@@ -1,0 +1,39 @@
+# Compila el juego y lo publica en GitHub Pages con cada subida a main.
+# Pages tiene que estar en «GitHub Actions» (Settings → Pages → Source). El dominio se guarda allí, no en el archivo CNAME.
+name: Publicar la web
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# una sola publicación a la vez: si llega otra subida, espera a que acabe la que está en marcha
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: github-pages
+      url: ${{ steps.publicar.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --omit=dev
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+      - id: publicar
+        uses: actions/deploy-pages@v5

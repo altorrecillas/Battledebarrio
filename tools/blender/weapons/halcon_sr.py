@@ -106,7 +106,7 @@ def receiver():
 def bolt():
     B = F('blued_bolt')
     body = lathe('Bolt', [(-0.1120, 0), (-0.1120, 0.0098), (0.0780, 0.0098), (0.0800, 0.0090), (0.0800, 0)],
-                 segs=32, axis='Y', mat=B)
+                 segs=48, axis='Y', mat=B)
     fl = [hexa('flute', [[(-0.0035, y, 0.0088), (0.0035, y, 0.0088), (0.0035, y, 0.02), (-0.0035, y, 0.02)]
                          for y in (-0.0600, 0.0500)])]
     for k in (1, 2):
@@ -124,12 +124,12 @@ def bolt():
     d = Vector((cos(radians(-28)), -0.10, sin(radians(-28)))).normalized()
     p0 = Vector((0.0060, -0.0930, 0.0010))
     p1 = p0 + d * 0.040
-    stem = L.sweep('stem', [p0, p0 + d * 0.02, p1], 0.0042, segs=14, mat=B, radii=[0.0050, 0.0042, 0.0040])
+    stem = L.sweep('stem', [p0, p0 + d * 0.02, p1], 0.0042, segs=28, mat=B, radii=[0.0050, 0.0042, 0.0040])
     knob = lathe('knob', [(0.0, 0), (0.0, 0.0050), (0.0040, 0.0085), (0.0160, 0.0100), (0.0200, 0.0095),
-                          (0.0220, 0.0070), (0.0228, 0)], segs=28, axis='X', mat=F('poly_black', stip=1))
+                          (0.0220, 0.0070), (0.0228, 0)], segs=40, axis='X', mat=F('poly_black', stip=1))
     grooves = [lathe('kg', [(0.0060 + 0.0030 * k, 0.0120), (0.0060 + 0.0030 * k, 0.0089 + 0.0001 * k),
                             (0.0072 + 0.0030 * k, 0.0089 + 0.0001 * k), (0.0072 + 0.0030 * k, 0.0120)],
-                     segs=28, axis='X', closed=True) for k in range(3)]
+                     segs=40, axis='X', closed=True) for k in range(3)]
     boolean(knob, grooves, solver='MANIFOLD')
     bevel(knob, 0.0004, 1, angle=40)
     ang = math.degrees(math.atan2(-d.z, d.x))
@@ -415,10 +415,10 @@ def scope():
              (0.3030, 0.0272)]
     inner = [(0.2980, 0.0266), (0.2460, 0.0266), (0.2350, 0.0240), (0.2000, 0.0150), (-0.0500, 0.0150),
              (-0.0600, 0.0166), (EYE_Y + 0.0060, 0.0180)]
-    tube = lathe('scope', outer + inner, segs=48, axis='Y', mat=O, center=(0, 0, SCOPE_Z), closed=True)
-    grooves = [lathe('sg', [(y, 0.0230), (y, 0.0201), (y + 0.0012, 0.0201), (y + 0.0012, 0.0230)], segs=48, axis='Y',
+    tube = lathe('scope', outer + inner, segs=80, axis='Y', mat=O, center=(0, 0, SCOPE_Z), closed=True)
+    grooves = [lathe('sg', [(y, 0.0230), (y, 0.0201), (y + 0.0012, 0.0201), (y + 0.0012, 0.0230)], segs=80, axis='Y',
                      center=(0, 0, SCOPE_Z), closed=True) for y in (-0.0960, -0.0930, -0.0900, -0.0870)]
-    grooves += [lathe('sg2', [(y, 0.0320), (y, 0.0292), (y + 0.0015, 0.0292), (y + 0.0015, 0.0320)], segs=48,
+    grooves += [lathe('sg2', [(y, 0.0320), (y, 0.0292), (y + 0.0015, 0.0292), (y + 0.0015, 0.0320)], segs=80,
                       axis='Y', center=(0, 0, SCOPE_Z), closed=True) for y in (0.2620, 0.2660, 0.2700)]
     boolean(tube, grooves, solver='MANIFOLD')
     parts = [tube]
@@ -457,7 +457,7 @@ def scope():
     parts.append(base)
     for y in (-0.0350, 0.1100):
         ring = lathe('ring', [(y - 0.0085, 0.0171), (y - 0.0085, 0.0225), (y + 0.0085, 0.0225), (y + 0.0085, 0.0171)],
-                     segs=48, axis='Y', mat=O, center=(0, 0, SCOPE_Z), closed=True)
+                     segs=64, axis='Y', mat=O, center=(0, 0, SCOPE_Z), closed=True)
         split = box('rsplit', (0.06, 0.03, 0.0008), (0, y, SCOPE_Z + 0.0040))
         boolean(ring, split, solver='MANIFOLD')
         stem = extrude('rstem', fillet([(y - 0.0085, 0.0280), (y + 0.0085, 0.0280), (y + 0.0085, SCOPE_Z - 0.0150),
@@ -558,10 +558,10 @@ def decals(shift):
     Wc = [255, 255, 255, 255]
     specs = [
         {'name': 'ch_left', 'w': 1536, 'h': 384, 'items': falcon_logo_items(20, 40, 3.0) + [
-            {'t': 'text', 'text': 'HALCÓN-338', 'font': 'sans_bold', 'size': 170, 'xy': [880, 130], 'fill': Wc,
-             'spacing': 16},
+            {'t': 'text', 'text': 'HALCÓN-338', 'font': 'sans_bold', 'size': 155, 'xy': [925, 130], 'fill': Wc,
+             'spacing': 14},
             {'t': 'text', 'text': 'BATTLE DE BARRIO  ·  PRECISION', 'font': 'sans_bold', 'size': 60,
-             'xy': [880, 285], 'fill': Wc, 'spacing': 6}]},
+             'xy': [925, 285], 'fill': Wc, 'spacing': 5}]},
         {'name': 'ch_right', 'w': 1536, 'h': 256, 'items': [
             {'t': 'text', 'text': '.338 LM  ·  BdB-338-00077', 'font': 'mono_bold', 'size': 96, 'xy': [768, 80],
              'fill': Wc},

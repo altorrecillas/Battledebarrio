@@ -414,7 +414,7 @@ export async function loadKitProps(engine, root, list, { envDiffuse, arboles = n
       dist.push(tinyVeg ? TINY_CULL : Infinity);
       const esfera = new THREE.Box3().setFromObject(lod0).getBoundingSphere(new THREE.Sphere());
       // con impostor: la planta de verdad deja de dibujarse en cuanto está entera al otro lado del cambio
-      const fin = rango ? { d: rango.value.y, r: Math.hypot(esfera.radius, esfera.center.x, esfera.center.z) * Math.max(...items.map((p) => p.scale || 1)) + 2 } : null;
+      const fin = rango ? { rango, r: Math.hypot(esfera.radius, esfera.center.x, esfera.center.z) * Math.max(...items.map((p) => p.scale || 1)) + 2 } : null;
       const L = { items, matrices, sets, dist, dist2: dist.map((d) => d * d), lodDist, fin,
         state: new Int8Array(items.length).fill(-1), at: new THREE.Vector2(Infinity, Infinity),
         esferas: matrices.map((m) => ({ p: esfera.center.clone().applyMatrix4(m).toArray(), r: esfera.radius * m.getMaxScaleOnAxis() + 0.35 })) };
@@ -483,7 +483,7 @@ export async function loadKitProps(engine, root, list, { envDiffuse, arboles = n
   const camPos = new THREE.Vector3();
   const col = new THREE.Color();
   const impostores = pagina ? await creaImpostores(engine, group, { lista: plantas, ficha, pagina, foliage, envDiffuse, sol, zona, escalaLuz }) : null;
-  if (impostores) globalThis.__BDB_IMPOSTORES = impostores; // depuración
+  if (impostores) globalThis.__BDB_IMPOSTORES = Object.assign(impostores, { rangos, lods }); // depuración
   const { uCam, uZoom } = foliage.uniforms;
   const antes = { p: new THREE.Vector3(Infinity, 0, 0), zoom: 0 }; // cámara con la que se repartieron las plantas la última vez
   const TAN40 = Math.tan((40 * Math.PI) / 180);
@@ -530,7 +530,7 @@ export async function loadKitProps(engine, root, list, { envDiffuse, arboles = n
     antes.p.copy(camPos);
     antes.zoom = uZoom.value;
     for (const L of lods) {
-      if (L.fin) for (let k = 0; k < L.dist.length; k++) L.dist2[k] = Math.min(L.dist[k], L.fin.d / uZoom.value + L.fin.r) ** 2;
+      if (L.fin) for (let k = 0; k < L.dist.length; k++) L.dist2[k] = Math.min(L.dist[k], L.fin.rango.value.y / uZoom.value + L.fin.r) ** 2;
       let dirty = false;
       for (let i = 0; i < L.items.length; i++) {
         const p = L.items[i].pos;

@@ -14,6 +14,8 @@ from . import props as PR
 from .geo import Frame, corner_normals, v_cross, v_dot, v_norm, v_sub
 from .int_comun import cuadro, lamina, marco
 
+PUESTOS_LUZ = (-24.95, -19.55, -14.25, -7.55, -2.25, 4.10)
+REBOTES = tuple(((x, 2.1, -67.7), (0.94, 0.97, 1.0), 3.5 if x < -24 else 5.0) for x in PUESTOS_LUZ)     # luces solo de rebote (structures.rebotes)
 ZW = -69.18                         # cara del muro norte (structures.market)
 ZF = -66.58                         # frente de los mostradores
 FONDO, PASO, POYO = 0.80, 1.35, 0.45     # mostrador, pasillo de servicio y poyo del fondo: suman ZF - ZW
@@ -280,7 +282,8 @@ def hoja(B, c, r, rng, verde=(0.10, 0.23, 0.025), claro=(0.40, 0.52, 0.14), nh=3
                     P.append((c[0] + math.cos(b) * qq * r, c[1] + (h - 0.10 * s * s * j / 2 + z) * r, c[2] + math.sin(b) * qq * r))
                     cc = mezcla(verde, claro, (0.80 if i == 2 else 0.12) * (1 - 0.3 * j) + (0.42 * riza if j == 2 else 0.0) + 0.12 * rng.random())
                     C.append((*(x * (0.55, 0.85, 1.0)[j] for x in cc), 0.6))
-            malla(B, P, [(i * 5 + s, (i + 1) * 5 + s, (i + 1) * 5 + s + 1, i * 5 + s + 1) for i in range(2) for s in range(4)], C)
+            q = [(i * 5 + s, (i + 1) * 5 + s, (i + 1) * 5 + s + 1, i * 5 + s + 1) for i in range(2) for s in range(4)]
+            malla(B, P, [t[::-1] for t in q] if nh > 2 and v == 0 else q, C)          # las tendidas se ven por arriba; las que abrazan, por fuera
 
 
 def cajon(B, F, w=0.5, d=0.33, h=0.15, col=TABLA, plast=None, abierta=True, vistos='fkrl'):

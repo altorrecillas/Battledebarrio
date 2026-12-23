@@ -13,7 +13,7 @@ from . import palette as PAL
 from . import props as PR
 from .building import REVEAL, reveal
 from .geo import Frame, poly_normal, rect_decompose, v_add, v_mul, v_norm, v_sub
-from .int_comun import AI, cuadro, lamina, marco
+from .int_comun import AI, cuadro, lamina, marco, portada
 
 SUR, ESTE, NORTE, OESTE = 0.0, math.pi / 2, math.pi, -math.pi / 2      # hacia dónde mira el frente de un mueble
 H1, H2 = 4.2, 7.35
@@ -1870,8 +1870,8 @@ def salon(B, rng):
     G = marco((x0, y, 8.28), 0.04)                                       # mesa baja
     mesa(B, G, 0.95, 0.46, 0.42, OSCURO, pata=0.045)
     col(B, G, 0.04, -0.475, 0.475, 0, 0.42, -0.23, 0.23)
-    papel(B, x0 - 0.17, y + 0.42, 8.30, 0.25, 'revistas', (0, 0, 0.5, 1))
-    papel(B, x0 - 0.05, y + 0.424, 8.24, -0.2, 'revistas', (0.5, 0, 1, 1))
+    for (i, dx, z, a, h) in ((5, -0.24, 8.29, 0.30, 0.004), (0, -0.13, 8.25, -0.22, 0.007), (14, -0.04, 8.31, 0.08, 0.010)):
+        portada(B, i, m3((x0 + dx, y + 0.42, z), a, -math.pi / 2), 0.0, 0.0, h, rug=0.4)
     for (x, z, t) in ((0.3, 0.05, 'taza'), (0.36, -0.12, 'vaso')):
         vajilla(B, G, x, 0.42, z, rng, t)
     torno(B, 'flat', G, 0.12, 0.42, 0.1, [(0.05, 0), (0.075, 0.018), (0.045, 0.006), (0, 0.006)], (0.25, 0.10, 0.03, 0.08), 10)

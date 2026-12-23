@@ -342,7 +342,7 @@ def stock():
     parts.append(hp)
     for (z0, z1, r) in ((0.0080, 0.0140, 0.0058), (-0.0170, -0.0480, 0.0052)):
         path = [Vector((0, -0.1120, z0)), Vector((0, -0.2200, (z0 + z1) / 2 + 0.002)), Vector((0, -0.3320, z1))]
-        tube = L.sweep('strut', path, r, segs=16, mat=A)
+        tube = L.sweep('strut', path, r, segs=32, mat=A)
         parts.append(tube)
     cheek = extrude('cheek', fillet([(-0.3000, 0.0090), (-0.2050, 0.0100), (-0.2050, 0.0230), (-0.2900, 0.0260),
                                      (-0.3060, 0.0200)], [0.004, 0.006, 0.006, 0.006, 0.004], 3), -0.0110, 0.0110, 'X',
@@ -441,6 +441,14 @@ def optic():
                                       [0.004, 0.004, 0.003, 0.003], 3), 0.0, 0.1, 'Z')
     boolean(base, bt, op='INTERSECT', solver='MANIFOLD')
     bevel(base, 0.0006, 2)
+    # deck between the emitter and the window: sawtooth steps facing the eye, matt (it mirrored a low sun)
+    saw, y = [], -0.0186
+    while y < -0.0064:
+        saw += [(y, 0.04296), (y + 0.00115, 0.0426)]
+        y += 0.0012
+    boolean(base, extrude('opt_saw', saw + [(y, 0.04296), (y, 0.0450), (-0.0186, 0.0450)], -0.0098, 0.0098, 'X'),
+            solver='MANIFOLD')
+    L.face_mat(base, F('antiglare'), lambda c, n: c.z > 0.0424 and abs(c.x) < 0.0112 and abs(n.x) < 0.9)
     parts.append(base)
     em = extrude('opt_emitter', fillet([(-0.0270, 0.0425), (-0.0190, 0.0425), (-0.0190, 0.0468), (-0.0250, 0.0475),
                                         (-0.0270, 0.0460)], 0.0008, 2), -0.0040, 0.0040, 'X', mat=O)
@@ -457,6 +465,8 @@ def optic():
     wc = (wz0 + wz1) / 2
     boolean(fr, extrude('opt_win', rrect(0.0206, wz1 - wz0, 0.0030, 3, 0, wc), -0.05, 0.05, 'Y'), solver='MANIFOLD')
     bevel(fr, 0.0005, 2)
+    L.face_mat(fr, F('antiglare'), lambda c, n: abs(c.x) < 0.0107 and wz0 - 0.0004 < c.z < wz1 + 0.0004
+               and abs(n.y) < 0.9)
     parts.append(fr)
     for sx in (-1, 1):
         b2 = extrude('opt_btn', rrect(0.0070, 0.0042, 0.0016, 3, -0.0150, 0.0398), sx * 0.0128 - 0.0012,
@@ -568,7 +578,7 @@ def decals(shift):
                 kind='engrave', fill=(0.9, 0.9, 0.88))
     L.add_decal('sel_R', paths['sel_R'], c(-LO_HW, -0.0395, -0.0200), (-1, 0, 0), (0, 0, 1), 0.0040, 0.0040,
                 kind='engrave', fill=(0.85, 0.35, 0.08))
-    L.add_decal('optic_l', paths['optic_l'], c(-0.0128, -0.0110, 0.0398), (-1, 0, 0), (0, 0, 1), 0.020, 0.0038,
+    L.add_decal('optic_l', paths['optic_l'], c(-0.0128, -0.0030, 0.0398), (-1, 0, 0), (0, 0, 1), 0.0152, 0.00285,
                 kind='engrave', fill=fill, fill_amt=0.7)
     L.add_decal('hg_logo', paths['hg_logo'], c(-0.0185, 0.1850, -0.0005), (-1, 0, 0), (0, 0, 1), 0.026, 0.0065,
                 kind='engrave', fill=fill, fill_amt=0.55)

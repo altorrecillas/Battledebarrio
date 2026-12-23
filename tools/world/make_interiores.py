@@ -2527,7 +2527,7 @@ def _radio(w, h, rng):
         for k in range(28):
             d.linea([(127 + k * 1.95, 21.5 + i * 11.5), (127 + k * 1.95, 23 + i * 11.5 + (k % 5 == 0))], '#4a4438', 0.35, False)
     d.linea([(153, 10), (153, 48)], '#c23a24', 1.2, False)
-    d.txt(147, 57, 'Levantina de Luxe', 'script', 12, '#d8b870', ancho=68)
+    d.txt(147, 57, 'Ondalba de Luxe', 'script', 12, '#d8b870', ancho=68)
     tela = mascara(w, h, lambda q: q.rect(11, 11, 101, 85, 255, r=3))
     x, y = malla(H, W)
     t = 0.80 + 0.16 * np.sin(x * 1.05) * np.sin(y * 1.05) + 0.12 * np.sin(x * 0.52 + y * 0.13)

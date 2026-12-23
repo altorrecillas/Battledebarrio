@@ -99,8 +99,8 @@ def slide():
     rs = extrude('rsight', fillet([(RS_Y0, 0.0160), (RS_Y1, 0.0160), (RS_Y1, 0.0230), (RS_Y0 + 0.0012, 0.0230),
                                    (RS_Y0, 0.0218)], [0, 0, 0.0005, 0.0008, 0.0004], 2),
                  -0.0082, 0.0082, 'X', mat=F('steel_park'))
-    boolean(rs, [box('notch', (0.0036, 0.030, 0.0060), (0, -0.075, 0.0222 + 0.0030)),
-                 cyl('notch_b', 0.0018, 0.030, (0, -0.075, 0.0222), 'Y', segs=16)], solver='MANIFOLD')
+    boolean(rs, [box('notch', (0.0046, 0.030, 0.0060), (0, -0.075, 0.0222 + 0.0030)),
+                 cyl('notch_b', 0.0023, 0.030, (0, -0.075, 0.0222), 'Y', segs=16)], solver='MANIFOLD')
     ch = []
     for sx in (-1, 1):       # chamfered outer top edges
         c = box('rs_ch', (0.004, 0.03, 0.004), (sx * 0.0090, -0.075, 0.0236))
@@ -112,9 +112,9 @@ def slide():
     screw = L.hex_screw('rs_screw', (0.0050, -0.0748, 0.0230), (0, 0, 1), r=0.0014, h=0.0004, mat=F('steel_park'))
     parts.append(screw)
     # front sight post on a dovetail base
-    fs = extrude('fsight', fillet([(FS_Y0, 0.0165), (0.0975, 0.0165), (0.0975, 0.0210), (0.0952, 0.0239),
-                                   (FS_Y0, 0.0239)], [0, 0, 0.0008, 0.0006, 0.0003], 2),
-                 -0.0016, 0.0016, 'X', mat=F('steel_park'))
+    fs = extrude('fsight', fillet([(FS_Y0, 0.0165), (0.0975, 0.0165), (0.0975, 0.0214), (0.0952, 0.0245),
+                                   (FS_Y0, 0.0245)], [0, 0, 0.0008, 0.0006, 0.0003], 2),
+                 -0.0020, 0.0020, 'X', mat=F('steel_park'))
     bevel(fs, 0.0002, 1)
     fb = extrude('fs_base', fillet([(-0.0046, 0.0168), (0.0046, 0.0168), (0.0034, 0.0184), (-0.0034, 0.0184)],
                                    0.0003, 1), 0.0895, 0.0985, 'Y', mat=F('steel_park'))
@@ -133,9 +133,9 @@ def slide():
 
 
 def sight_dots():
-    d = [cyl('dot_f', 0.0011, 0.0004, (0, FS_Y0 - 0.0001, SIGHT_Z), 'Y', segs=16)]
+    d = [cyl('dot_f', 0.00145, 0.0004, (0, FS_Y0 - 0.0001, SIGHT_Z), 'Y', segs=24)]
     for sx in (-1, 1):
-        d.append(cyl('dot_r', 0.0009, 0.0004, (sx * 0.0048, RS_Y0 - 0.0001, 0.0206), 'Y', segs=16))
+        d.append(cyl('dot_r', 0.0009, 0.0004, (sx * 0.0050, RS_Y0 - 0.0001, 0.0206), 'Y', segs=20))
     return join(d, 'SightDots')
 
 
@@ -408,10 +408,10 @@ def decals(shift):
                     kind='engrave', fill=(0.09, 0.06, 0.02), fill_amt=0.8, depth=0.002)
     L.add_decal('plate', paths['plate'], c((0, SL_Y0 - 0.0004, 0.0032)), (0, -1, 0), (0, 0, 1), 0.0092, 0.0092,
                 kind='engrave', fill=(0.55, 0.55, 0.52), fill_amt=0.6, depth=0.002)
-    L.add_decal('ring_f', paths['ring'], c((0, FS_Y0, SIGHT_Z)), (0, -1, 0), (0, 0, 1), 0.0032, 0.0032,
+    L.add_decal('ring_f', paths['ring'], c((0, FS_Y0, SIGHT_Z)), (0, -1, 0), (0, 0, 1), 0.0039, 0.0039,
                 kind='paint', color=(0.92, 0.92, 0.88), depth=0.0015)
     for sx in (-1, 1):
-        L.add_decal('ring_r%d' % (sx + 1), paths['ring'], c((sx * 0.0048, RS_Y0, 0.0206)), (0, -1, 0), (0, 0, 1),
+        L.add_decal('ring_r%d' % (sx + 1), paths['ring'], c((sx * 0.0050, RS_Y0, 0.0206)), (0, -1, 0), (0, 0, 1),
                     0.0028, 0.0028, kind='paint', color=(0.92, 0.92, 0.88), depth=0.0015)
     pc = gpt(0.985, MAG_U + 0.0006) + W_AX * 0.0125
     L.add_decal('magpad', paths['magpad'], c(pc), tuple(W_AX), tuple(U_AX), 0.026, 0.0065, kind='engrave',

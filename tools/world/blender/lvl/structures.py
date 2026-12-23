@@ -660,10 +660,11 @@ def sniper_house(B, ctx, lot):
     yt = H2 + ch
     stc = PAL.rgba(lot.st['tint'])
     # walls (outer faces + inner faces), door gap on the west wall z 11.35..12.85
-    wbox(B, 'plaster', cx0, H2, cz0, cx1, yt, cz0 + 0.2, stc, 'lm', faces='fkt')
-    wbox(B, 'plaster', cx0, H2, cz1 - 0.2, cx1, yt, cz1, stc, 'lm', faces='fkt')
-    wbox(B, 'plaster', cx1 - 0.2, H2, cz0, cx1, yt, cz1, stc, 'lm', faces='rlt')
-    wbox(B, 'plaster', cx0, H2 + 2.2, cz0, cx0 + 0.2, yt, cz1, stc, 'lm', faces='rlbt')
+    for (c_, caras) in ((stc, ('kt', 'ft', 'rt', 'lbt')), (PAL.rgba((0.90, 0.87, 0.80)), 'fklr')):      # por dentro, blanco como la escalera
+        wbox(B, 'plaster', cx0, H2, cz0, cx1, yt, cz0 + 0.2, c_, 'lm', faces=caras[0])
+        wbox(B, 'plaster', cx0, H2, cz1 - 0.2, cx1, yt, cz1, c_, 'lm', faces=caras[1])
+        wbox(B, 'plaster', cx1 - 0.2, H2, cz0, cx1, yt, cz1, c_, 'lm', faces=caras[2])
+        wbox(B, 'plaster', cx0, H2 + 2.2, cz0, cx0 + 0.2, yt, cz1, c_, 'lm', faces=caras[3])
     wbox(B, 'plaster', cx0 - 0.1, yt, cz0 - 0.1, cx1 + 0.1, yt + 0.15, cz1 + 0.1, PAL.rgba((0.9, 0.87, 0.8)), 'lm')
     cbox(B, cx0, H2, cz0, cx1, yt + 0.15, cz0 + 0.2)
     cbox(B, cx0, H2, cz1 - 0.2, cx1, yt + 0.15, cz1)
@@ -1130,6 +1131,16 @@ def vestir(modulo, B, ctx, lot=None):
     importlib.import_module('.' + modulo, __package__).construir(B, ctx, lot)
 
 
+def rebotes(ctx):
+    """Luces que solo cuentan para el horno: el motor enciende las 12 primeras de ctx.lights y esas ya van todas puestas, así que estas,
+    al final de la lista, dejan su claridad de rebote en el mapa de luz y en la malla de sondas sin costar nada en tiempo real."""
+    from . import int_casa, int_mercado
+    if len(ctx.lights) < 12:                                             # construcción parcial (--only): no ocupar sitio de las de verdad
+        return
+    for (p, c, i) in int_casa.REBOTES + int_mercado.REBOTES:
+        ctx.lights.append(dict(p=list(p), color=list(c), intensity=i, distance=0.01, rebote=True))
+
+
 def build_all(B, ctx, lots):
     byid = {l.id: l for l in lots}
     from . import layout as LY
@@ -1154,3 +1165,4 @@ def build_all(B, ctx, lots):
     if 'CB' in byid:
         scaffolding(B, ctx, 14.6, 41.4, 60.0, levels=5)
     bell_tower(B, -50.0, -96.0)
+    rebotes(ctx)

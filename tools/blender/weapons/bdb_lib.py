@@ -486,7 +486,7 @@ def boolean(target, cutters, op='DIFFERENCE', solver='EXACT', keep=False):
     if not cutters:
         return target
     if len(cutters) > 1:
-        cutter = join(cutters, target.name + '_cutters')
+        cutter = join(cutters, target.name + '_cutters', finish=False)
     else:
         cutter = cutters[0]
     cutter.hide_render = True
@@ -527,7 +527,7 @@ def clean_slots(ob):
     return ob
 
 
-def join(objs, name=None):
+def join(objs, name=None, finish=True):
     objs = [o for o in objs if o is not None]
     if len(objs) == 1:
         if name:
@@ -536,6 +536,8 @@ def join(objs, name=None):
         return objs[0]
     for o in objs:
         apply_all(o)
+        if finish:
+            round_flat(o)
     act = objs[0]
     with bpy.context.temp_override(active_object=act, object=act, selected_objects=objs,
                                    selected_editable_objects=objs):
@@ -545,6 +547,28 @@ def join(objs, name=None):
         act.name = name
         act.data.name = name
     return act
+
+
+def round_flat(ob, angle=32.0):
+    """Parts nobody finished (raw lathe / cyl / sweep, or cut with a boolean but not bevelled) come out faceted: give
+    them smooth shading with sharp edges by angle. Parts that already carry smooth faces are left alone."""
+    if ob.type == 'MESH' and len(ob.data.polygons) and not any(p.use_smooth for p in ob.data.polygons):
+        smooth_sharp(ob, angle)
+    return ob
+
+
+def face_mat(ob, mat, test):
+    """Give `mat` to the faces where test(centre, normal) is true. Returns how many."""
+    me = ob.data
+    me.materials.append(mat)
+    k = len(me.materials) - 1
+    n = 0
+    for p in me.polygons:
+        if test(p.center, p.normal):
+            p.material_index = k
+            n += 1
+    clean_slots(ob)
+    return n
 
 
 def smooth_sharp(ob, angle=30.0):
@@ -955,6 +979,11 @@ FINISH = {
                    metal=0.0, wear=0.2, wear_col=hexcol('#2b2b2a'), wear_metal=0.0, wear_rough=0.66,
                    edge_lighten=1.0, edge_sheen=0.2, scratch=0.15, grime=0.5, dust=0.5, smudge=0.1,
                    grain_scale=1000, grain_h=0.000022, grain_detail=4.0, grain_rough=0.06),
+    # inside of a sight: matt baffle paint that kills the glare when the sun is ahead
+    'antiglare': surf(base=hexcol('#0b0b0c'), base_var=0.05, mottle=0.04, rough=0.94, rough_var=0.03,
+                      metal=0.0, wear=0.0, wear_col=hexcol('#1c1c1c'), wear_metal=0.0, wear_rough=0.8,
+                      edge_lighten=1.0, edge_sheen=0.0, scratch=0.05, grime=0.2, dust=0.10, smudge=0.0,
+                      grain_scale=1200, grain_h=0.000018, grain_detail=4.0, grain_rough=0.03),
     'brass': surf(base=hexcol('#b08a48'), base_var=0.10, mottle=0.08, rough=0.32, rough_var=0.12,
                   metal=1.0, wear=0.3, wear_col=hexcol('#d8b673'), wear_metal=1.0, wear_rough=0.2,
                   scratch=0.3, grime=0.5, grime_col=(0.05, 0.035, 0.015), dust=0.1, smudge=0.4),
@@ -1773,7 +1802,7 @@ def bake_color(objs, res, out_dir, prefix, samples=6):
 # R = finish class / 7. Neighbouring classes look alike, so the texel that filters between two of them does not show.
 # G = where the coating rubs through to the metal: exposed edges x how much that zone is handled or knocked
 # B = 0.5 neutral; above, burnished and oiled by the hand; below, dust and grime held in the corners
-FINISH_CLASS = {'poly': 0, 'g10': 0, 'shell': 0, 'rubber': 1, 'wood': 2, 'cerakote': 3, 'paint': 3, 'optic': 4,
+FINISH_CLASS = {'poly': 0, 'g10': 0, 'shell': 0, 'rubber': 1, 'antiglare': 1, 'wood': 2, 'cerakote': 3, 'paint': 3, 'optic': 4,
                 'anod': 4, 'steel_park': 5, 'steel_carbon': 5, 'blade_coat': 5, 'steel_nitride': 6,
                 'steel_black': 6, 'blued': 6, 'steel_bare': 7, 'blade_edge': 7, 'brass': 7, 'copper': 7,
                 'tin': 7, 'zinc': 7}

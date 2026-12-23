@@ -10,7 +10,7 @@ Qué se guarda de cada planta (LOD0 del GLB publicado, así que hay que repetirl
   AZ acimuts × 2 alturas de cámara (EL, grados), en ortográfica, alrededor del centro de su caja. Por vista:
   · color sin luz (sRGB) y cobertura en alfa. El color es EXACTAMENTE el que calcula src/world/foliage.js para la hoja (verde
     natural, variación por racimo) menos lo que depende del sitio (tinte por ejemplar y manchas de tono: las pone el juego);
-  · normal doblada de la copa vista desde esa cámara, llevada al lado visible como en foliage.js. Dos canales: z = √(1−x²−y²);
+  · normal doblada de la copa con el relieve de la hoja, vista desde esa cámara y llevada al lado visible como en foliage.js. Dos canales: z = √(1−x²−y²);
   · oclusión de la copa y fondo (distancia al plano que pasa por el centro), a la mitad de resolución como la normal.
   Las hojas se leen con el mipmap `MIP` del atlas y su umbral compensado: es lo que se ve en el juego a la distancia del cambio.
 
@@ -49,6 +49,7 @@ PLANTAS = {
     'orange_tree_01': ('citricos', 38), 'orange_tree_02': ('citricos', 38), 'orange_tree_03': ('citricos', 42),
 }
 # albedo de cada especie de hoja: SPECIES en src/world/foliage.js
+NORMAL = {'citrus': 0.6, 'olive': 0.45, 'almond': 0.5, 'fig': 0.6, 'mulberry': 0.6, 'pine': 0.4, 'plaza': 0.5, 'scrub': 0.4, 'esparto': 0.3}   # y su normalScale
 ALBEDO = {'citrus': 0.92, 'olive': 1.0, 'almond': 1.0, 'fig': 0.95, 'mulberry': 0.95, 'pine': 1.0, 'plaza': 1.0, 'scrub': 1.0, 'esparto': 1.0}
 
 
@@ -173,6 +174,16 @@ def una_planta(bpy, core, pid, tmp):
         for nom, d in (('nrm', q_['N']), ('veg', np.concatenate([q_['V'] if q_['V'] is not None else np.tile((0.5, 1.0), (len(q_['P']), 1)), np.zeros((len(q_['P']), 1))], 1))):
             at = me.attributes.new(nom, 'FLOAT_VECTOR', 'POINT')
             at.data.foreach_set('vector', d.astype(np.float32).ravel())
+        # ejes de la textura en cada triángulo (dP/du y −dP/dv), para el relieve
+        p3, t3 = q_['P'][t].astype(np.float64), q_['T'][t].astype(np.float64)
+        e1, e2, d1, d2 = p3[:, 1] - p3[:, 0], p3[:, 2] - p3[:, 0], t3[:, 1] - t3[:, 0], t3[:, 2] - t3[:, 0]
+        det = d1[:, 0] * d2[:, 1] - d2[:, 0] * d1[:, 1]
+        det = np.where(np.abs(det) < 1e-12, np.inf, det)[:, None]
+        tu, tv = (e1 * d2[:, 1:2] - e2 * d1[:, 1:2]) / det, -(e2 * d1[:, 0:1] - e1 * d2[:, 0:1]) / det
+        lar = np.maximum(np.maximum(np.linalg.norm(tu, axis=1), np.linalg.norm(tv, axis=1)), 1e-9)[:, None]
+        for nom, d in (('tu', tu / lar), ('tv', tv / lar)):
+            at = me.attributes.new(nom, 'FLOAT_VECTOR', 'CORNER')
+            at.data.foreach_set('vector', np.repeat(d, 3, 0).astype(np.float32).ravel())
         me.update()
         me.materials.append(mats[-1])
         q_['me'] = me
@@ -242,6 +253,10 @@ def material(bpy, glb, q, especie, dr, tmp):
     alfa = reduce(col[..., 3:4], red)
     rgb = reduce(a_lineal(col[..., :3]), red)
     ao = reduce(orm[..., :1], max(1, orm.shape[0] // (1024 >> MIP))) if orm is not None else np.ones((4, 4, 1), np.float32)
+    rel = lee(M.get('normalTexture'))
+    fuerza = NORMAL.get(especie, 0.5) if q['hoja'] else 1.0
+    if rel is not None:
+        rel = reduce(rel[..., :2], max(1, rel.shape[0] // (1024 >> MIP)))
     rug = float(orm[..., 1][col[..., 3] > 0.5].mean()) if orm is not None and orm.shape[:2] == col.shape[:2] else 0.75
     if q['hoja']:
         # mismo cálculo que `hoja` en foliage.js (colorNode)
@@ -324,7 +339,14 @@ def material(bpy, glb, q, especie, dr, tmp):
         opaco = 1.0
     # normal en los ejes de la vista (la copia está girada) y al lado visible: n + V·max(0, 0,1 − n·V)
     vt = nodo('ShaderNodeVectorTransform', vector_type='VECTOR', convert_from='OBJECT', convert_to='WORLD')
-    une(atributo('nrm'), vt.inputs['Vector'])
+    n = atributo('nrm')
+    if rel is not None:
+        w = nodo('ShaderNodeSeparateXYZ')
+        une(tex(imagen('relieve', rel)).outputs[0], w.inputs[0])
+        x, y = (mat('MULTIPLY_ADD', w.outputs[i], 2.0, -1.0) for i in (0, 1))
+        z = mat('SQRT', mat('MAXIMUM', mat('SUBTRACT', 1.0, mat('ADD', mat('MULTIPLY', x, x), mat('MULTIPLY', y, y))), 0.0))
+        n = vec('ADD', vec('SCALE', n, k=z), vec('ADD', vec('SCALE', atributo('tu'), k=mat('MULTIPLY', x, fuerza)), vec('SCALE', atributo('tv'), k=mat('MULTIPLY', y, fuerza))))
+    une(n, vt.inputs['Vector'])
     n = vec('NORMALIZE', vt.outputs[0])
     n = vec('NORMALIZE', vec('ADD', n, une3(0.0, 0.0, mat('MAXIMUM', 0.0, mat('SUBTRACT', 0.1, vec('DOT_PRODUCT', n, (0, 0, 1)))))))
     n = vec('ADD', vec('SCALE', n, k=0.5), (0.5, 0.5, 0.5))
@@ -443,12 +465,14 @@ def empaqueta():
                           'tam': [round(v, 3) for v in q['tam']], 'rug': round(q['rug'], 3), 'vistas': [lo, hi], 'cob': q['cob']}
         os.makedirs(SALIDA, exist_ok=True)
         fich = {}
-        for nom, a, op in (('color', color, dict(quality=82, alpha_quality=75)), ('normal', normal, dict(quality=80)), ('aux', aux, dict(quality=80))):
+        for nom, a, op in (('color', color, dict(quality=82, alpha_quality=75)), ('normal', normal, dict(quality=92, use_sharp_yuv=True)), ('aux', aux, dict(quality=88, use_sharp_yuv=True))):
             f = f'{pag}_{nom}.webp'
             im = Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8), 'RGBA' if a.shape[2] == 4 else 'RGB')
             t = os.path.join(SALIDA, '.tmp_' + f)
             im.save(t, 'WEBP', method=6, exact=True, **op)
             os.replace(t, os.path.join(SALIDA, f))
+            v = np.asarray(Image.open(os.path.join(SALIDA, f)), np.float32)[..., :2] / 255
+            print(f'[impostores]   {f}: {os.path.getsize(os.path.join(SALIDA, f)) / 1e6:.2f} MB, error medio {np.abs(v - a[..., :2]).mean() * 255:.1f}/255')
             fich[nom] = f
             peso += os.path.getsize(os.path.join(SALIDA, f))
         ocupa = sum(Q[i]['tw'] * AZ * sum(Q[i]['th']) for i in ids) / (W * H)

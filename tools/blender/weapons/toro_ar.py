@@ -561,6 +561,19 @@ def optic():
     boolean(hood, [ch_f], solver='MANIFOLD')
     boolean(hood, flutes, solver='MANIFOLD')
     bevel(hood, 0.0006, 2)
+    # baffles: sawtooth steps all around the tunnel. The eye only sees their steep side, which faces backwards and is in
+    # shadow when the sun is ahead, instead of a smooth floor that mirrors it right under the reticle
+    rings, y, step, cut = [], -0.0288, 0.0018, 0.0005
+    while y + step < 0.0250:
+        for yy, g in ((y, 0.00004), (y + step * 0.95, cut)):
+            rings.append([Vector((x, yy, z)) for (x, z) in rrect(0.0300 + 2 * g, wz1 - wz0 + 2 * g, 0.0025, 2, 0, wc)])
+        y += step
+    boolean(hood, L.loft('opt_baffles', rings), solver='MANIFOLD')
+    n = L.face_mat(hood, F('antiglare'), lambda c, n: abs(c.x) < 0.0179 and wz0 - 0.0027 < c.z < wz1 + 0.0027
+                   and abs(n.y) < 0.97)
+    n += L.face_mat(hood, F('antiglare'), lambda c, n: -0.0290 < c.y < 0.0252 and abs(c.x) < 0.0158
+                    and wz0 - 0.0008 < c.z < wz1 + 0.0008)
+    L.log('HX-1 baffles: %d matt faces' % n)
     parts.append(hood)
     # battery tube (transverse, front-lower) with knurled cap on the left
     bt = cyl('opt_batt', 0.0088, 0.0400, (0.0, yb1 - 0.0010, z0 + 0.0120), 'X', segs=32, mat=O)
@@ -601,8 +614,8 @@ def optic():
     bevel(lever, 0.0005, 2)
     parts.append(lever)
     opt = join(parts, 'Optic')
-    lens_f = box('lens_f', (0.0306, 0.0016, wz1 - wz0 + 0.0004), (0, 0.0215, wc))
-    lens_r = box('lens_r', (0.0306, 0.0016, wz1 - wz0 + 0.0004), (0, -0.0265, wc))
+    lens_f = box('lens_f', (0.0313, 0.0016, wz1 - wz0 + 0.0011), (0, 0.0215, wc))
+    lens_r = box('lens_r', (0.0313, 0.0016, wz1 - wz0 + 0.0011), (0, -0.0265, wc))
     lens = join([lens_f, lens_r], 'Lens')
     ret = reticle_mesh('Reticle', (0, 0.0203, SIGHT_Z))
     return opt, lens, ret
@@ -1079,12 +1092,12 @@ def extra_fns():
         flank = nb.mul(nb.mul(band(yd, STOCK_Y1 + 0.0100, STOCK_Y0 - 0.0100), band(zd, zc + 0.0125, zc + 0.0235, 0.0008)),
                        nb.smooth(0.0150, 0.0175, ax))
         panel = nb.mx(cheek, flank)
-        cells = nb.voronoi(P, 520.0, feature='F1', rand=0.85)
+        cells = nb.voronoi(P, 980.0, feature='F1', rand=0.85)
         bumps = nb.inv(nb.smooth(0.12, 0.50, cells))
         fine = nb.inv(nb.smooth(0.15, 0.55, nb.voronoi(P, 1400.0, feature='F1', rand=0.9)))
         part = nb.mul(nb.inv(nb.smooth(0.00025, 0.00055, ax)), nb.smooth(zc + 0.020, zc + 0.026, zd))
         h = ch['height']
-        h = nb.add(h, nb.mul(nb.mul(bumps, panel), 0.00022))
+        h = nb.add(h, nb.mul(nb.mul(bumps, panel), 0.00009))
         h = nb.add(h, nb.mul(nb.mul(fine, nb.inv(panel)), 0.00004))
         h = nb.sub(h, nb.mul(panel, 0.00010))                    # the panels sit a little below their borders
         h = nb.add(h, nb.mul(part, 0.00009))

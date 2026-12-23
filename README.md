@@ -5,6 +5,9 @@ Todo es original: el barrio, las armas, los personajes, el sonido y la interfaz.
 
 **Mapas:** «Calle del Sol», un barrio mediterráneo inventado, y «Albanchez», un pueblo real de Almería recreado a partir de datos públicos (en construcción).
 
+**Jugar:** https://battledebarrio.torrecillas.cat/ (Chrome o Edge en un ordenador con tarjeta gráfica; la primera carga baja unos 200 MB).
+Cada subida a `main` compila y publica la web sola (`.github/workflows/web.yml`).
+
 ## Cómo jugar (desarrollo)
 ```bash
 npm install --no-bin-links

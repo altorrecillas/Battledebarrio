@@ -6,8 +6,8 @@
 //
 //  · Vista: la más cercana a la dirección en que se mira. Con el fondo guardado se recoloca cada píxel donde caería desde la cámara
 //    real, y en la franja entre dos vistas se reparten los píxeles entre ambas (tramado que integra el TRAA): no salta al girar.
-//  · Luz: normal, oclusión y manchas de tono en su sitio del mundo. La sombra que la copa se hace a sí misma se calcula con lo que
-//    anda el sol por dentro de un elipsoide; la de lo demás sale de las cascadas, leída por delante de la copa.
+//  · Luz: normal, oclusión y manchas de tono en su sitio del mundo. Para la sombra que la copa se hace a sí misma, la vista horneada
+//    más próxima al sol hace de mapa de sombra; la de lo demás sale de las cascadas, leída por delante de la copa.
 //  · Sombra: en las cascadas el rectángulo mira al sol y enseña la vista de ese lado. Las plantas que quedan lejos de la zona de
 //    juego no entran en las cascadas (la última perdería definición): su sombra es la silueta tendida sobre la ladera.
 //  · Cambio con la planta de verdad: las dos se funden con el mismo tramado, complementario, según la distancia de cada píxel
@@ -68,7 +68,10 @@ export function paginaDe(ficha, lista) {
   return Object.keys(cuenta).sort((a, b) => cuenta[b] - cuenta[a])[0] ?? null;
 }
 
-/** Cota e inclinación del suelo bajo cada planta (`mallas`: terreno del mapa). Las que no tienen suelo debajo quedan como estaban. */
+/**
+ * Cota e inclinación del suelo bajo cada planta (`mallas`: terreno del mapa). La sierra del fondo está muy simplificada: allí se
+ * admite más diferencia con la cota medida. Las que no tienen suelo cerca quedan como estaban.
+ */
 export function asienta(lista, mallas) {
   const C = 12, celdas = new Map();
   for (const p of lista) {
@@ -81,6 +84,7 @@ export function asienta(lista, mallas) {
   let X0 = Infinity, X1 = -Infinity, Z0 = Infinity, Z1 = -Infinity;
   for (const p of lista) { X0 = Math.min(X0, p.x); X1 = Math.max(X1, p.x); Z0 = Math.min(Z0, p.z); Z1 = Math.max(Z1, p.z); }
   for (const m of mallas) {
+    const margen = m.userData.backdrop ? 30 : 4;
     const pos = m.geometry.attributes.position, ix = m.geometry.index;
     const n = ix ? ix.count : pos.count;
     for (let i = 0; i < n; i += 3) {
@@ -98,12 +102,12 @@ export function asienta(lista, mallas) {
           const l0 = ((b.z - c.z) * (p.x - c.x) + (c.x - b.x) * (p.z - c.z)) / det, l1 = ((c.z - a.z) * (p.x - c.x) + (a.x - c.x) * (p.z - c.z)) / det;
           if (l0 < -1e-4 || l1 < -1e-4 || l0 + l1 > 1.0001) continue;
           const d = c.y + gx * (p.x - c.x) + gz * (p.z - c.z) - p.y;
-          if (Math.abs(d) < Math.abs(p.dy)) { p.dy = d; p.gx = gx; p.gz = gz; }
+          if (Math.abs(d) < Math.min(margen, Math.abs(p.dy))) { p.dy = d; p.gx = gx; p.gz = gz; }
         }
       }
     }
   }
-  for (const p of lista) { if (Math.abs(p.dy) < 4) p.y += p.dy; delete p.dy; }
+  for (const p of lista) { if (p.dy < Infinity) p.y += p.dy; delete p.dy; }
 }
 
 /** Luz de las hojas (foliage.js) con la sombra que la copa se hace a sí misma. */
@@ -173,10 +177,12 @@ export async function creaImpostores(engine, grupo, { lista, ficha, pagina, foli
   const F = foliage.uniforms;
   const u = {
     sol: uniform(sol.clone().normalize()),
-    sigma: uniform(0.62), // cuánto se apaga el sol por metro de copa
+    sigma: uniform(2), // cuánto se apaga el sol por metro de copa
     propiaMin: uniform(0.1), // lo que llega siempre al fondo de la copa
-    nitidez: uniform(1.5), // 1 = cobertura tal cual (blanda); más = copa más recortada
-    fundido: uniform(0.3), // media anchura de la franja en que se mezclan dos vistas (0,5 = siempre)
+    margen: uniform(0.12), // m: ruido del fondo guardado
+    detalle: uniform(0.75), // escala de las derivadas: < 1, mipmap más fino (lo limpia el TRAA)
+    nitidez: uniform(1.4), // 1 = cobertura tal cual (blanda); más = copa más recortada
+    fundido: uniform(0.18), // media anchura de la franja en que se mezclan dos vistas (0,5 = siempre)
     paralaje: uniform(1),
     tono: uniform(1),
     sombraK: uniform(0.62), // fuerza de las sombras tendidas
@@ -287,7 +293,8 @@ export async function creaImpostores(engine, grupo, { lista, ficha, pagina, foli
     const dUx = vec2(gx.x.mul(kk.x), gx.y.mul(kk.y).negate()).toVar(), dUy = vec2(gy.x.mul(kk.x), gy.y.mul(kk.y).negate()).toVar();
     const pie = max(length(dUx.mul(vec2(W, H))), length(dUy.mul(vec2(W, H)))).toVar(); // texeles por píxel
     const tope = min(float(1), float(20).div(max(pie, 1e-3))); // más allá del quinto mipmap se mezclarían vistas vecinas
-    dUx.mulAssign(tope); dUy.mulAssign(tope);
+    const fino = tope.mul(mix(float(1), u.detalle, F.uDither)).toVar();
+    dUx.mulAssign(fino); dUy.mulAssign(fino);
     const fondo0 = texture(tAux, q0.uv).grad(dUx.mul(3), dUy.mul(3)).y.mul(2).sub(1).mul(t[3].z);
     const ab = ab0.add(vec2(dot(D, Rj), dot(D, Uj)).mul(fondo0).mul(u.paralaje)).toVar();
     const q1 = enAtlas(ab, ia, ie, t[0], t[1], t[2], t[3]);
@@ -300,7 +307,8 @@ export async function creaImpostores(engine, grupo, { lista, ficha, pagina, foli
     // --- alfa: con TRAA, la cobertura del texel contra el azar; sin él, umbral con la cobertura de cada mipmap compensada
     const mip = clamp(log2(max(pie, 1)), 0, 4.3);
     const cob = mip.mul(mip.mul(t[7].z).add(t[7].y)).add(1);
-    const a = c.a.mul(cob).mul(q1.dentro);
+    // (el azar ya conserva la cobertura media: solo se compensa lo que quita afilar)
+    const a = c.a.mul(mix(cob, sqrt(cob), F.uDither)).mul(q1.dentro);
     pAlfa.assign(mix(a, a.sub(0.5).mul(u.nitidez).add(0.5), F.uDither));
     pUmb.assign(mix(float(0.5), n.mul(0.98).add(0.01), F.uDither));
 
@@ -326,15 +334,16 @@ export async function creaImpostores(engine, grupo, { lista, ficha, pagina, foli
     pLuz.assign(t[5]);
     pBrillo.assign(t[3].w);
 
-    // --- sol por dentro de la copa: tramo del rayo hasta salir del elipsoide
+    // --- autosombra: la vista horneada más próxima al sol hace de mapa de sombra de la planta (fondo y huecos)
     const L = gira(u.sol, cs, true).toVar();
-    const rad = vec3(t[6].z, t[6].w.mul(0.42), t[6].z).toVar();
-    const o = local.sub(vec3(0, t[6].w.mul(0.1), 0)).div(rad), l = L.div(rad);
-    const A = dot(l, l), B = dot(o, l), Cq = dot(o, o).sub(1);
-    const disc = B.mul(B).sub(A.mul(Cq)).toVar();
-    const raiz = sqrt(max(disc, 0));
-    const tramo = max(raiz.sub(B).div(A), 0).sub(max(raiz.negate().sub(B).div(A), 0)).mul(step(0, disc));
-    pPropia.assign(mix(u.propiaMin, float(1), exp(tramo.mul(esc).mul(u.sigma).negate())));
+    const sa = round(atan(L.x, L.z).div(TAU).add(1).mul(NA)).mod(NA).toVar(), se = step(0.5, asin(clamp(L.y, -1, 1)).sub(E0).div(E1 - E0)).toVar();
+    const S = baseVista(sa, se);
+    const qs = enAtlas(vec2(dot(local, S.r), dot(local, S.u)), sa, se, t[0], t[1], t[2], t[3]);
+    const us = qs.uv.toVar();
+    const grueso = texture(tAux, us).grad(dUx, dUy).y.mul(2).sub(1).mul(t[3].z).sub(dot(local, S.D)); // m de copa por delante
+    const tapa = texture(tCol, us).grad(dUx, dUy).a.mul(qs.dentro);
+    const pasa = exp(max(grueso.sub(u.margen), 0).mul(esc).mul(u.sigma).negate());
+    pPropia.assign(mix(u.propiaMin, float(1), mix(float(1), pasa, tapa)));
     // la sombra de los demás se mira por delante de la copa: dentro, el rectángulo que la proyecta se taparía a sí mismo
     pSom.assign(pP.add(u.sol.mul(max(t[3].z.sub(dot(local, L)), 0).mul(esc))));
   };

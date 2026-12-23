@@ -356,10 +356,15 @@ def stock():
 # ------------------------------------------------------------------ side saddle + shells
 def shell(name, y):
     hull = lathe(name + '_hull', [(-0.0280, 0), (-0.0280, 0.0098), (-0.0272, 0.0103), (0.0260, 0.0103),
-                                  (0.0260, 0)], segs=24, axis='Z', mat=F('shell_red'))
-    head = lathe(name + '_head', [(0.0255, 0), (0.0255, 0.0106), (0.0370, 0.0106), (0.0370, 0.0112),
-                                  (0.0385, 0.0112), (0.0388, 0.0040), (0.0386, 0)], segs=24, axis='Z', mat=F('brass'))
-    sh = join([hull, head], name)
+                                  (0.0260, 0)], segs=40, axis='Z', mat=F('shell_red'))
+    # brass head: rolled lower edge, extraction groove, rounded rim, base with the primer set in its pocket
+    head = lathe(name + '_head', [(0.0252, 0), (0.0252, 0.0103), (0.0256, 0.01062), (0.0263, 0.0107), (0.0361, 0.0107),
+                                  (0.0367, 0.0104), (0.0371, 0.0105), (0.0374, 0.0111), (0.0379, 0.01135),
+                                  (0.0384, 0.0112), (0.0387, 0.0107), (0.03875, 0.0098), (0.03855, 0.0068),
+                                  (0.03855, 0.0041), (0.0383, 0.00385), (0.0383, 0)], segs=40, axis='Z', mat=F('brass'))
+    primer = lathe(name + '_primer', [(0.0380, 0), (0.0380, 0.00335), (0.0384, 0.0032), (0.03855, 0.0028),
+                                      (0.03855, 0)], segs=28, axis='Z', mat=F('steel_bare'))
+    sh = join([hull, head, primer], name)
     sh.data.transform(Matrix.Translation((SHELL_X, y, -0.0060)))
     return sh
 
@@ -368,7 +373,7 @@ def side_saddle():
     pb = F('poly_black')
     c = extrude('saddle', fillet([(-0.0545, -0.0060), (0.0465, -0.0060), (0.0465, 0.0150), (-0.0545, 0.0150)],
                                  0.003, 3), -0.0405, -0.0145, 'X', mat=pb)
-    holes = [cyl('sh_hole', 0.0106, 0.06, (SHELL_X, y, 0.0), 'Z', segs=24) for y in SHELL_YS]
+    holes = [cyl('sh_hole', 0.0106, 0.06, (SHELL_X, y, 0.0), 'Z', segs=40) for y in SHELL_YS]
     boolean(c, holes, solver='MANIFOLD')
     bevel(c, 0.0008, 2)
     parts = [c]
@@ -410,10 +415,10 @@ def decals(shift):
     Wc = [255, 255, 255, 255]
     specs = [
         {'name': 'rc_left', 'w': 1536, 'h': 320, 'items': [
-            {'t': 'text', 'text': 'TRUENO-12', 'font': 'sans_bold', 'size': 170, 'xy': [870, 120], 'fill': Wc,
+            {'t': 'text', 'text': 'TRUENO-12', 'font': 'sans_bold', 'size': 170, 'xy': [930, 120], 'fill': Wc,
              'spacing': 20},
             {'t': 'text', 'text': 'BATTLE DE BARRIO  ·  12 GA  ·  BdB-12-00412', 'font': 'mono_bold', 'size': 54,
-             'xy': [870, 262], 'fill': Wc}] + L.bull_logo_items(30, 20, 2.8)},
+             'xy': [930, 262], 'fill': Wc}] + L.bull_logo_items(30, 20, 2.8)},
         {'name': 'rc_right', 'w': 1024, 'h': 192, 'items': [
             {'t': 'text', 'text': 'HECHO EN EL BARRIO', 'font': 'sans_bold', 'size': 74, 'xy': [512, 96],
              'fill': Wc, 'spacing': 6}]},
