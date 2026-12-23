@@ -1,5 +1,6 @@
 // Motor: renderer WebGPU (con fallback WebGL2), escenas, cámaras, bucle y sistemas.
 import * as THREE from 'three/webgpu';
+import { GpuGuard } from './GpuGuard.js';
 import '../render/materialPatches.js';
 import { EventBus } from './EventBus.js';
 import { Input } from './Input.js';
@@ -17,6 +18,7 @@ export class Engine {
     this.preset = getPreset(settings);
     this.params = URLP;
     this.bus = new EventBus();
+    this.guard = new GpuGuard((f) => this.bus.emit('engine:gpu', f));
     this.systems = [];
     this.time = { dt: 0, elapsed: 0, frame: 0, scale: 1 };
     this.paused = false;
@@ -35,7 +37,7 @@ export class Engine {
   }
 
   async init() {
-    const wantWebGL = this.settings.backend === 'webgl';
+    const wantWebGL = this.settings.backend === 'webgl' || this.guard.escalon.webgl;
     try {
       this.renderer = await this._createRenderer(wantWebGL);
     } catch (e) {
@@ -104,7 +106,7 @@ export class Engine {
     this.input = new Input(r.domElement, this.bus);
     this.assets = new Assets(r);
     this.assets.maxAnisotropy = this.preset.anisotropy;
-    this.assets.compressor.maxSize = this.preset.texMax ?? Infinity;
+    this.assets.compressor.maxSize = this._texMax();
     this.collision = new CollisionWorld();
 
     this.pipeline = new Pipeline(this);
@@ -147,16 +149,11 @@ export class Engine {
       requiredLimits,
     });
     await renderer.init();
+    this.guard.vigila(renderer);
     const b = renderer.backend;
     /** texturas que admite un sombreador de fragmentos en esta gráfica */
     this.maxTextures = b?.isWebGPUBackend ? Math.min(b.device.limits.maxSampledTexturesPerShaderStage, b.device.limits.maxSamplersPerShaderStage)
       : b?.gl?.getParameter(b.gl.MAX_TEXTURE_IMAGE_UNITS) ?? 16;
-    if (renderer.backend?.device?.lost) {
-      renderer.backend.device.lost.then((info) => {
-        console.error('[engine] dispositivo WebGPU perdido', info);
-        this.bus?.emit('engine:deviceLost', info);
-      });
-    }
     return renderer;
   }
 
@@ -201,12 +198,15 @@ export class Engine {
     return Math.round(Math.max(1, Math.min(cap, Math.sqrt(4.7e6 / px))) * 100) / 100;
   }
 
+  /** Lado máximo de las texturas: el del preset, o menos si la gráfica ya se ha quedado sin memoria (GpuGuard). */
+  _texMax() { return Math.min(this.preset.texMax ?? Infinity, this.guard.escalon.texMax); }
+
   setQuality(name) {
     this.settings.quality = name;
     this.preset = getPreset(this.settings);
     this.renderer.shadowMap.type = THREE.PCFShadowMap; // en WebGPURenderer PCF ya es suave (PCFSoft fue eliminado)
     this.assets.maxAnisotropy = this.preset.anisotropy;
-    this.assets.compressor.maxSize = this.preset.texMax ?? Infinity; // vale para lo que se cargue desde ahora
+    this.assets.compressor.maxSize = this._texMax(); // vale para lo que se cargue desde ahora
     this.dynScale = 1; // preset nuevo: la resolución dinámica vuelve a empezar desde la escala completa
     this._dyn.cooldown = 3;
     this._applySize();

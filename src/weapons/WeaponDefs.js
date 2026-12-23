@@ -349,8 +349,8 @@ export const WEAPONS = {
       slide: { pos: [0.06, -0.105, -0.215], rot: [5, 6, -18] },
       inspect: { pos: [0.04, -0.09, -0.24], rot: [8, 30, 45] },
       // corredera = nodo Bolt (+Z 3 cm); en recarga vacía se suelta con el retén (sin llevar la mano izquierda);
-      // en ADS los codos se abren en V (isósceles) para no tapar la parte baja de la pantalla
-      parts: { boltTravel: 0.03, slideStop: true, adsElbow: { Arm_L: [-0.08, -0.06, 0], Arm_R: [0.08, -0.06, 0] } },
+      // en ADS los codos bajan y se abren en V (isósceles): se ve la trasera de la corredera y no el dorso de los guantes
+      parts: { boltTravel: 0.03, slideStop: true, adsElbow: { Arm_L: [-0.12, -0.2, 0], Arm_R: [0.13, -0.22, 0] } },
       swayLook: 0.75,
       swayMove: 0.85,
       bob: 0.9,

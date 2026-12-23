@@ -6,13 +6,13 @@ Dos pasos (el segundo no necesita Blender):
     bash gpu.sh blender -P tools/blender/env/impostores.py -- [ids…]     # 1. vistas: _work/impostores/<id>.npz
     python3 tools/blender/env/impostores.py                              # 2. atlas:  public/assets/env/impostors/
 
-Qué se guarda de cada planta (LOD0 del GLB publicado, así que hay que repetirlo si cambia el modelo)
+Qué se guarda de cada planta (del GLB publicado: LOD0, o LOD1 en las matas. Hay que repetirlo si cambia el modelo)
   AZ acimuts × 2 alturas de cámara (EL, grados), en ortográfica, alrededor del centro de su caja. Por vista:
   · color sin luz (sRGB) y cobertura en alfa. El color es EXACTAMENTE el que calcula src/world/foliage.js para la hoja (verde
     natural, variación por racimo) menos lo que depende del sitio (tinte por ejemplar y manchas de tono: las pone el juego);
   · normal doblada de la copa con el relieve de la hoja, vista desde esa cámara y llevada al lado visible como en foliage.js. Dos canales: z = √(1−x²−y²);
   · oclusión de la copa y fondo (distancia al plano que pasa por el centro), a la mitad de resolución como la normal.
-  Las hojas se leen con el mipmap `MIP` del atlas y su umbral compensado: es lo que se ve en el juego a la distancia del cambio.
+  Las hojas se leen con el mipmap `MIP` de su atlas y su umbral compensado: es lo que se ve en el juego a la distancia del cambio.
 
 Atlas (página) = <pagina>_color.webp (RGBA), _normal.webp y _aux.webp (R oclusión, G fondo); lado múltiplo de 8 para que casen los
 bloques de compresión. El color se extiende fuera del alfa (sin halos). impostores.json lleva la posición de cada bloque y la
@@ -37,7 +37,7 @@ OBRA = os.path.join(AQUI, '_work', 'impostores')
 
 AZ = 12
 EL = (4.0, 36.0)
-MIP = 3
+MIP = {'scrub': 1, 'esparto': 1}    # las matas se cambian más cerca, y desde su LOD1 (ralo: con el LOD0 engordaban); el resto, 3
 MARGEN = 6                     # px libres a cada lado de una vista
 # id: (página, píxeles por metro)
 PLANTAS = {
@@ -45,12 +45,17 @@ PLANTAS = {
     'fig_tree_01': ('campo', 31), 'mulberry_tree_01': ('campo', 28), 'pine_tree_01': ('campo', 23), 'pine_tree_02': ('campo', 26),
     'plaza_tree_01': ('campo', 34), 'plaza_tree_02': ('campo', 34),
     'prickly_pear_01': ('campo', 56), 'agave_01': ('campo', 44), 'agave_02': ('campo', 26),
-    'dry_shrub_01': ('campo', 72), 'dry_shrub_02': ('campo', 80), 'esparto_01': ('campo', 64),
+    'dry_shrub_01': ('campo', 90), 'dry_shrub_02': ('campo', 100), 'esparto_01': ('campo', 80),
     'orange_tree_01': ('citricos', 38), 'orange_tree_02': ('citricos', 38), 'orange_tree_03': ('citricos', 42),
 }
 # albedo de cada especie de hoja: SPECIES en src/world/foliage.js
 NORMAL = {'citrus': 0.6, 'olive': 0.45, 'almond': 0.5, 'fig': 0.6, 'mulberry': 0.6, 'pine': 0.4, 'plaza': 0.5, 'scrub': 0.4, 'esparto': 0.3}   # y su normalScale
 ALBEDO = {'citrus': 0.92, 'olive': 1.0, 'almond': 1.0, 'fig': 0.95, 'mulberry': 0.95, 'pine': 1.0, 'plaza': 1.0, 'scrub': 1.0, 'esparto': 1.0}
+
+
+# brillo medido en el juego, planta de verdad / impostor, a la distancia del cambio y con el sol en todas las posiciones
+BRILLO = {'almond_tree_01': 0.9, 'almond_tree_02': 0.94, 'fig_tree_01': 0.87, 'mulberry_tree_01': 0.93, 'olive_tree_01': 0.92, 'olive_tree_02': 0.96,
+          'pine_tree_01': 0.93, 'pine_tree_02': 0.89, 'plaza_tree_01': 0.91, 'plaza_tree_02': 0.93, 'prickly_pear_01': 0.88, 'agave_01': 0.96, 'agave_02': 0.96}
 
 
 def base_vista(az, el):
@@ -94,8 +99,8 @@ class Glb:
         return self.b[o:o + v['byteLength']], i['mimeType'].split('/')[1]
 
 
-def lee_imagen(bpy, glb, tex, mip, tmp):
-    """textura del GLB como matriz de reales (v hacia arriba), reducida 2^mip por media de cajas; `mip` se ajusta al tamaño."""
+def lee_imagen(bpy, glb, tex, tmp):
+    """textura del GLB como matriz de reales (v hacia arriba), al tamaño original."""
     datos, ext = glb.imagen(tex)
     ruta = os.path.join(tmp, f't{tex}.{ext}')
     with open(ruta, 'wb') as f:
@@ -107,7 +112,7 @@ def lee_imagen(bpy, glb, tex, mip, tmp):
     a = np.empty(w * h * 4, np.float32)
     im.pixels.foreach_get(a)
     bpy.data.images.remove(im)
-    return a.reshape(h, w, 4), mip
+    return a.reshape(h, w, 4)
 
 
 def reduce(a, k):
@@ -133,8 +138,8 @@ def una_planta(bpy, core, pid, tmp):
     sc = bpy.context.scene
     J = glb.j
     raiz = next(n for n in J['nodes'] if n.get('name') == pid)
-    lod = next(n for n in J['nodes'] if n.get('name') == pid + '_LOD0')
     especie = raiz.get('extras', {}).get('foliage')
+    lod = next(n for n in J['nodes'] if n.get('name') == pid + ('_LOD1' if especie in MIP else '_LOD0'))
     partes = []
     for p in J['meshes'][lod['mesh']]['primitives']:
         A = p['attributes']
@@ -245,18 +250,18 @@ def una_planta(bpy, core, pid, tmp):
 
 
 def material(bpy, glb, q, especie, dr, tmp):
-    M = q['mat']
+    M, mip = q['mat'], MIP.get(especie, 3)
     pbr = M['pbrMetallicRoughness']
-    lee = lambda k: lee_imagen(bpy, glb, k['index'], 0, tmp)[0] if k else None
+    lee = lambda k: lee_imagen(bpy, glb, k['index'], tmp) if k else None
     col, orm = lee(pbr.get('baseColorTexture')), lee(M.get('occlusionTexture') or pbr.get('metallicRoughnessTexture'))
-    red = max(1, col.shape[0] // (1024 >> MIP))
+    red = max(1, col.shape[0] // (1024 >> mip))
     alfa = reduce(col[..., 3:4], red)
     rgb = reduce(a_lineal(col[..., :3]), red)
-    ao = reduce(orm[..., :1], max(1, orm.shape[0] // (1024 >> MIP))) if orm is not None else np.ones((4, 4, 1), np.float32)
+    ao = reduce(orm[..., :1], max(1, orm.shape[0] // (1024 >> mip))) if orm is not None else np.ones((4, 4, 1), np.float32)
     rel = lee(M.get('normalTexture'))
     fuerza = NORMAL.get(especie, 0.5) if q['hoja'] else 1.0
     if rel is not None:
-        rel = reduce(rel[..., :2], max(1, rel.shape[0] // (1024 >> MIP)))
+        rel = reduce(rel[..., :2], max(1, rel.shape[0] // (1024 >> mip)))
     rug = float(orm[..., 1][col[..., 3] > 0.5].mean()) if orm is not None and orm.shape[:2] == col.shape[:2] else 0.75
     if q['hoja']:
         # mismo cálculo que `hoja` en foliage.js (colorNode)
@@ -334,7 +339,7 @@ def material(bpy, glb, q, especie, dr, tmp):
         v0, v1 = np.array((0.66, 0.71, 0.59)) * alb, np.array((0.86, 0.85, 0.79)) * alb
         f = vec('ADD', tuple(v0), vec('SCALE', tuple(v1 - v0), k=veg.outputs[0]))
         c = vec('MULTIPLY', c, f)
-        opaco = mat('GREATER_THAN', tc.outputs[1], 0.5 / (1 + 0.22 * MIP))
+        opaco = mat('GREATER_THAN', tc.outputs[1], 0.5 / (1 + 0.22 * mip))
     else:
         opaco = 1.0
     # normal en los ejes de la vista (la copia está girada) y al lado visible: n + V·max(0, 0,1 − n·V)
@@ -437,6 +442,7 @@ def empaqueta():
         for i in ids:
             q = Q[i]
             C, N, X = (D[i][k].astype(np.float32) for k in ('color', 'normal', 'aux'))
+            C[..., :3] *= BRILLO.get(i, 1.0)
             v0, tw = 0, q['tw']
             cob = [[], []]
             for e in range(2):

@@ -237,10 +237,10 @@
   "trueno_sg": {
     "file": "trueno_sg.glb",
     "name": "TRUENO-12",
-    "tris": 85236,
-    "trisWeapon": 26018,
+    "tris": 90580,
+    "trisWeapon": 31362,
     "trisArms": 59218,
-    "sizeKB": 3953.6,
+    "sizeKB": 4243.8,
     "nodes": [
       "ADS",
       "Arm_L",

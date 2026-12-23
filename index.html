@@ -21,6 +21,10 @@
       #loading .bar { width: min(420px, 70vw); height: 3px; background: #ffffff1a; overflow: hidden; }
       #loading .bar i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, #ff8a3d, #ffd28a); transition: width .25s; }
       #loading .msg { font-size: 13px; letter-spacing: .2em; text-transform: uppercase; color: #cbb89c; }
+      #loading.aviso .bar { visibility: hidden; }
+      #loading.aviso .msg { max-width: 46em; text-align: center; line-height: 1.7; letter-spacing: .08em; font-size: 15px; color: #f3e6cf; }
+      #loading-retry { display: none; padding: 10px 26px; border: 1px solid #ff8a3d; background: none; color: #ffd28a; font: inherit; letter-spacing: .15em;
+        text-transform: uppercase; cursor: pointer; }
       #dev-error { position: fixed; left: 50%; top: 92px; transform: translateX(-50%); max-width: 60vw; z-index: 99; cursor: pointer; font: 12px/1.4 monospace; color: #ffd0d0;
         background: #400c; padding: 8px 10px; white-space: pre-wrap; display: none; }
       #fps { position: fixed; right: 8px; top: 8px; z-index: 60; font: 12px monospace; color: #d6ffd6; background: #0008; padding: 4px 6px; display: none; }
@@ -36,6 +40,7 @@
       <div class="title">Battle de <span>Barrio</span></div>
       <div class="bar"><i id="loading-bar"></i></div>
       <div class="msg" id="loading-msg">Cargando…</div>
+      <button id="loading-retry" type="button">Reintentar</button>
     </div>
     <div id="fps"></div>
     <div id="dev-error"></div>

@@ -1328,7 +1328,7 @@ def pose_mesh(R, k, Ms, mush=10, guarda=True):
     return X
 
 
-def solido(g, no=('Mag', 'Shell', 'Lens', 'Reticle', 'SightDots')):
+def solido(g, no=('Mag', 'Shell', 'Trigger', 'Lens', 'Reticle', 'SightDots')):
     """triángulos (n, 3, 3) de las piezas que toca la mano, en el espacio del arma y ejes de Blender"""
     out = []
 
@@ -1358,17 +1358,17 @@ def solido(g, no=('Mag', 'Shell', 'Lens', 'Reticle', 'SightDots')):
     return np.concatenate(out)
 
 
-def empuja(X, T, ng, W, hondo=.0024, aire=.00025, paso=.0008):
+def empuja(X, T, ng, W, hondo=.0034, aire=.0003, paso=.0008, vueltas=5, tope=.0042):
     """saca el guante de lo que se mete poco (< hondo) en el arma: si no, un trozo de la empuñadura asoma por la palma.
-    X: vértices colocados, T: triángulos del guante, W: triángulos del arma en el mismo espacio. Devuelve cuántos movió"""
-    A = X[:ng]
-    lo, hi_ = A.min(0) - .004, A.max(0) + .004
+    Mira los vértices, los centros y los lados de los triángulos (una arista del arma puede asomar entre tres vértices que
+    están fuera). X: vértices colocados, T: triángulos del guante, W: triángulos del arma en el mismo espacio"""
+    lo, hi_ = X[:ng].min(0) - .006, X[:ng].max(0) + .006
     W = W[((W.max(1) > lo) & (W.min(1) < hi_)).all(1)]
     N = np.cross(W[:, 1] - W[:, 0], W[:, 2] - W[:, 0])
     ar = np.linalg.norm(N, axis=1)
     W, N, ar = W[ar > 1e-12], N[ar > 1e-12], ar[ar > 1e-12]
     N /= ar[:, None]
-    # nube de puntos con normal sobre el arma, uno cada `paso`
+    # nube de puntos con normal sobre el arma, uno cada `paso`, ordenada por celdas
     rng = np.random.default_rng(3)
     k = np.maximum(1, np.ceil(ar * .5 / paso ** 2 * 1.6)).astype(int)
     t = np.repeat(np.arange(len(W)), k)
@@ -1382,32 +1382,58 @@ def empuja(X, T, ng, W, hondo=.0024, aire=.00025, paso=.0008):
     ident = lambda c: (c[..., 0] * dim[1] + c[..., 1]) * dim[2] + c[..., 2]
     o = np.argsort(ident(cel), kind='stable')
     S, Ns, ks = S[o], Ns[o], ident(cel)[o]
-    d2, cual = np.full(ng, r * r), np.full(ng, -1)
-    cv = np.floor((A - lo) / r).astype(np.int64)
-    for dx in (-1, 0, 1):
-        for dy in (-1, 0, 1):
-            for dz in (-1, 0, 1):
-                c = cv + (dx, dy, dz)
-                ok = np.flatnonzero(((c >= 0) & (c < dim)).all(1))
-                i0, i1 = np.searchsorted(ks, ident(c[ok])), np.searchsorted(ks, ident(c[ok]), 'right')
-                n = i1 - i0
-                v = np.repeat(ok, n)
-                if not len(v):
-                    continue
-                j = np.arange(len(v)) - np.repeat(np.cumsum(n) - n, n) + np.repeat(i0, n)
-                e = ((A[v] - S[j]) ** 2).sum(1)
-                m = np.lexsort((e, v))
-                v, j, e = v[m], j[m], e[m]
-                p = np.r_[True, v[1:] != v[:-1]]
-                v, j, e = v[p], j[p], e[p]
-                p = e < d2[v]
-                d2[v[p]], cual[v[p]] = e[p], j[p]
-    m = cual >= 0
-    D = np.zeros((ng, 3))
-    s = np.einsum('ij,ij->i', A[m] - S[cual[m]], Ns[cual[m]])
-    p = np.where((s < aire) & (s > -hondo), aire - s, 0)
-    D[m] = Ns[cual[m]] * p[:, None]
-    mov = np.linalg.norm(D, axis=1) > 0
+
+    def hundido(A):
+        """cuánto y hacia dónde hay que mover cada punto para dejarlo fuera"""
+        d2, cual = np.full(len(A), r * r), np.full(len(A), -1)
+        cv = np.floor((A - lo) / r).astype(np.int64)
+        for d in np.ndindex(3, 3, 3):
+            c = cv + np.array(d) - 1
+            ok = np.flatnonzero(((c >= 0) & (c < dim)).all(1))
+            i0, i1 = np.searchsorted(ks, ident(c[ok])), np.searchsorted(ks, ident(c[ok]), 'right')
+            n = i1 - i0
+            v = np.repeat(ok, n)
+            if not len(v):
+                continue
+            j = np.arange(len(v)) - np.repeat(np.cumsum(n) - n, n) + np.repeat(i0, n)
+            e = ((A[v] - S[j]) ** 2).sum(1)
+            m = np.lexsort((e, v))
+            v, j, e = v[m], j[m], e[m]
+            p = np.r_[True, v[1:] != v[:-1]]
+            v, j, e = v[p], j[p], e[p]
+            p = e < d2[v]
+            d2[v[p]], cual[v[p]] = e[p], j[p]
+        D = np.zeros((len(A), 3))
+        m = cual >= 0
+        s = np.einsum('ij,ij->i', A[m] - S[cual[m]], Ns[cual[m]])
+        D[m] = Ns[cual[m]] * np.where((s < aire) & (s > -hondo), aire - s, 0)[:, None]
+        return D
+    B = np.array([(1, 1, 1), (3, 3, 0), (0, 3, 3), (3, 0, 3), (4, 1, 1), (1, 4, 1), (1, 1, 4)], float)
+    B /= B.sum(1, keepdims=True)
+    X0 = X[:ng].copy()
+    fijo = np.zeros(ng, bool)
+    for _ in range(vueltas):
+        D = hundido(X[:ng])
+        L = np.linalg.norm(D, axis=1)
+        for b in B:
+            E = hundido((X[T] * b[None, :, None]).sum(1))
+            l = np.linalg.norm(E, axis=1)
+            for c in np.flatnonzero(b > .2):
+                m = l > 1e-9
+                v, e, le = T[m, c], E[m], l[m]
+                o = np.argsort(le)
+                v, e, le = v[o], e[o], le[o]
+                g = le > L[v]
+                D[v[g]], L[v[g]] = e[g], le[g]
+        L = np.linalg.norm(D, axis=1)
+        if L.max() < 5e-5:
+            break
+        # tope: lo que da vueltas entre dos caras de una pieza delgada se deja como estaba
+        N_ = X[:ng] + D - X0
+        ok = (L > 0) & (np.linalg.norm(N_, axis=1) < tope)
+        X[:ng][ok] = X0[ok] + N_[ok]
+        fijo |= ok
+    D = X[:ng] - X0
     # el escalón del borde se reparte entre los vecinos
     E = np.unique(np.sort(np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), 1), axis=0)
     I, J = np.r_[E[:, 0], E[:, 1]], np.r_[E[:, 1], E[:, 0]]
@@ -1415,9 +1441,9 @@ def empuja(X, T, ng, W, hondo=.0024, aire=.00025, paso=.0008):
     G = D.copy()
     for _ in range(6):
         G = np.stack([np.bincount(I, G[J, q], ng) for q in range(3)], 1) / val * .5 + G * .5
-        G[mov] = D[mov]
-    X[:ng] += G
-    return int(mov.sum()), float(np.linalg.norm(D, axis=1).max() * 1e3)
+        G[fijo] = D[fijo]
+    X[:ng] = X0 + G
+    return int(fijo.sum()), float(np.linalg.norm(D, axis=1).max() * 1e3)
 
 
 def arm_mesh(R, k, Ms=None, arma=None, nota=None):

@@ -1,6 +1,7 @@
 // Battle de Barrio: arranque, flujo menú → partida y cableado de sistemas.
 import * as THREE from 'three/webgpu';
 import { Engine } from './core/Engine.js';
+import { GpuGuard } from './core/GpuGuard.js';
 import { loadSettings, saveSettings, URLP, TEAMS } from './config.js';
 import { Combat } from './combat/Combat.js';
 import { Player } from './player/Player.js';
@@ -37,7 +38,7 @@ const $ = (id) => document.getElementById(id);
 
 function showDevError(msg) {
   const el = $('dev-error');
-  if (!el) return;
+  if (!el || !(DEV || import.meta.env.DEV)) return; // en la web publicada, solo por consola
   el.style.display = 'block';
   // Se guardan los 6 últimos mensajes; un clic lo cierra
   const lines = (el.textContent ? el.textContent.split('\n') : []).concat(String(msg).split('\n').slice(0, 4));
@@ -55,11 +56,14 @@ function mark(name) {
   console.info(`[boot] ${name}: ${bootTimes[name]} ms`);
 }
 
+let caida = false; // la gráfica ha fallado: la pantalla de carga es del aviso (Game._graficaCaida)
 function setLoading(p, msg) {
+  if (caida) return;
   if (p != null) $('loading-bar').style.width = `${Math.round(p * 100)}%`;
   if (msg) $('loading-msg').textContent = msg;
 }
 function hideLoading() {
+  if (caida) return;
   $('loading').classList.add('hidden');
 }
 function showLoading(msg) {
@@ -88,6 +92,7 @@ class Game {
   async boot() {
     setLoading(0.02, 'Iniciando motor gráfico…');
     const engine = new Engine({ container: $('app'), settings: this.settings });
+    engine.bus.on('engine:gpu', (f) => this._graficaCaida(engine, f));
     await engine.init();
     this.engine = engine;
     mark('engine');
@@ -148,10 +153,28 @@ class Game {
     window.__BDB_READY = true;
   }
 
+  /** La gráfica no puede seguir: se explica y se vuelve a arrancar con menos carga, en vez de dejar la pantalla en negro. */
+  _graficaCaida(engine, { causa, recarga, webgl }) {
+    console.warn(`[main] gráfica: ${causa}${recarga ? '; se reinicia con menos carga' : ''}`);
+    const que = causa === 'memoria' ? 'La tarjeta gráfica se ha quedado sin memoria' : 'Se ha perdido la conexión con la tarjeta gráfica';
+    showLoading(recarga ? `${que}. Reiniciando con texturas más ligeras${webgl ? ' y WebGL2' : ''}…`
+      : `${que}. Cierra otros juegos, vídeos o pestañas y vuelve a probar.`);
+    $('loading').classList.add('aviso');
+    caida = true;
+    engine.stop();
+    engine.paused = true;
+    engine.input?.exitLock();
+    if (recarga) { setTimeout(() => location.reload(), 3000); return; }
+    const b = $('loading-retry');
+    b.style.display = 'block';
+    b.onclick = () => { GpuGuard.olvida(); location.reload(); };
+  }
+
   /** Compila los sombreadores del mundo recién cargado y captura sus reflejos (con la pantalla de carga delante). */
   async _warmWorld() {
     const { engine } = this;
     setLoading(0.92, 'Compilando sombreadores…');
+    engine.guard.comprueba(); // texturas y geometría que no hayan cabido
     // Cámara inicial bonita para el precalentamiento
     this._placeMenuCamera(0);
     this.world?.update?.(0, engine); // reparte los props por distancia: sin esto los reflejos se capturaban sin sus sombras
@@ -162,6 +185,7 @@ class Game {
       await engine.captureProbes((p) => setLoading(0.96 + 0.04 * p));
       mark('probes');
     }
+    engine.guard.comprueba();
   }
 
   /** Cambia de mapa sin recargar la página: suelta el mundo actual, carga el nuevo y lo precalienta. */
@@ -283,7 +307,7 @@ class Game {
     saveSettings(this.settings);
     const e = this.engine;
     // Solo se reconstruye el pipeline si la calidad cambia de verdad (s.quality es un id: 'low'…'ultra')
-    if (s.quality && s.quality !== prevQuality) e.setQuality(this.settings.quality);
+    if (s.quality && s.quality !== prevQuality) { GpuGuard.olvida(); e.setQuality(this.settings.quality); }
     e.baseFov = this.settings.fov;
     e.setWorldFov(this.settings.fov);
     e.setViewmodelFov(this.settings.vmFov);
@@ -422,6 +446,7 @@ class Game {
     mark('match-setup');
     await engine.prewarm(2);
     mark('match-ready');
+    engine.guard.comprueba();
     hideLoading();
     // Captura del ratón sin un clic extra: el clic en "Desplegar" sigue contando como gesto del usuario
     // durante unos segundos. Si el navegador no la concede, queda el aviso "Haz clic para jugar".

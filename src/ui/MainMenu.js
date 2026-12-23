@@ -97,7 +97,7 @@ export class MainMenu {
   _worldName() { return this.engine?.world?.name || mapInfo(this.map).name; }
 
   _footHTML() {
-    return `<span><b>${esc(this._worldName())}</b> · Mapa</span><span>Motor <b>${esc(this._backendName())}</b></span><span>v0.9</span>`;
+    return `<span><b>${esc(this._worldName())}</b> · Mapa</span><span>Motor <b>${esc(this._backendName())}</b>${this.engine?.guard?.nivel ? ' · texturas ligeras (faltó memoria gráfica)' : ''}</span><span>v0.9</span>`;
   }
 
   _backendName() {

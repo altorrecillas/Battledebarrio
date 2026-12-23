@@ -42,6 +42,9 @@ class Turno:
         if cls.depth > 1:
             return self
         t0 = time.time()
+        partida = os.path.join(DIR, 'jugando.sh')      # jugar tiene prioridad: se espera a que acabe la partida
+        while os.path.exists(partida) and subprocess.run(['bash', partida]).returncode == 0:
+            time.sleep(5)
         for name, mode in (('gpu.bake', fcntl.LOCK_EX), ('gpu.gate', fcntl.LOCK_EX), ('gpu.lock', fcntl.LOCK_SH)):
             f = open(os.path.join(DIR, name), 'a')
             fcntl.flock(f, mode)
