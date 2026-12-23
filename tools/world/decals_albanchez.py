@@ -23,8 +23,12 @@ def _p(nombre, x, y, w, h, an, al):
 # fila 1: tapas grandes y chorretones de alero
 _p('tapa_saneamiento', 0, 0, 512, 512, 0.70, 0.70)
 _p('tapa_agua', 512, 0, 512, 512, 0.70, 0.70)
-_p('churrete_alero_a', 1024, 0, 512, 512, 2.82, 2.82)
-_p('churrete_alero_b', 1536, 0, 512, 512, 2.82, 2.82)
+_p('churrete_alero_a', 1024, 0, 512, 336, 2.82, 1.85)
+_p('churrete_alero_b', 1536, 0, 512, 336, 2.82, 1.85)
+_p('pie_comido', 1024, 336, 512, 176, 1.6, 0.55)         # cal que se cae a escamas al pie del muro; el canto de abajo es el suelo o el zócalo
+_p('colillas', 1536, 336, 176, 176, 0.45, 0.45)          # colillas, cáscaras de pipas y algún chicle
+_p('papeles', 1712, 336, 176, 176, 0.60, 0.60)           # papeles arrugados sin nada escrito
+_p('aire_chorro', 1888, 336, 160, 176, 0.80, 0.88)       # lo que gotea un aparato de aire
 # fila 2: otras piezas de suelo
 _p('tapa_alumbrado', 0, 512, 384, 384, 0.62, 0.62)      # la tapa mide 0,42; alrededor, su corona de mortero
 _p('aro_mortero', 384, 512, 384, 384, 0.96, 0.96)
@@ -66,9 +70,13 @@ _p('linea_pintura', 1280, 1696, 512, 96, 2.0, 0.15)
 _p('desconchon_bajo', 1792, 1408, 256, 256, 1.0, 1.0)
 _p('tacos', 1792, 1664, 256, 128, 0.40, 0.20)
 # fila 6: números pintados a brocha (máscara blanca: el color lo pone COLOR_0)
-NUMEROS = 60
+NUMEROS = 32
 for _n in range(1, NUMEROS + 1):
     _p(f'pintado_{_n}', (_n - 1) % 32 * 64, 1792 + (_n - 1) // 32 * 64, 64, 64, 0.14, 0.14)
+_p('hierba_pie', 0, 1856, 512, 64, 1.6, 0.20)            # mala hierba en la junta de la pared con la calle (canto de arriba: la pared)
+_p('hierba_pie_b', 512, 1856, 512, 64, 1.6, 0.20)
+_p('oxido_linea', 1024, 1856, 512, 64, 1.6, 0.20)        # goteo de óxido de una baranda o una chapa, a lo largo
+_p('chicles', 1536, 1856, 256, 64, 0.80, 0.20)
 _p('flecha_pintada', 1792, 1856, 128, 64, 0.30, 0.15)
 _p('mancha_goteo', 1920, 1856, 128, 64, 0.30, 0.15)
 # fila 7: bordes y cables
@@ -82,10 +90,10 @@ _p('llave_paso', 1792, 1920, 128, 128, 0.16, 0.16)
 _p('musgo_junta', 1920, 1920, 128, 128, 0.5, 0.5)
 
 PERIODICAS = ('churrete_alero_a', 'churrete_alero_b', 'humedad_a', 'humedad_b', 'cal_borde', 'cal_borde_b', 'verdin_muro', 'hojas_rincon',
-              'tierra_rincon', 'tierra_rincon_b', 'linea_pintura', 'grapas_linea', 'cable_marca')
+              'tierra_rincon', 'tierra_rincon_b', 'linea_pintura', 'grapas_linea', 'cable_marca', 'pie_comido', 'hierba_pie', 'hierba_pie_b', 'oxido_linea')
 DE_SUELO = ('tapa_saneamiento', 'tapa_agua', 'tapa_alumbrado', 'tapa_contador', 'llave_paso', 'aro_mortero', 'parche_suelo', 'hojas_a', 'rejilla',
             'cal_borde', 'cal_borde_b', 'cal_gotas', 'verdin_suelo', 'aceite_a', 'aceite_b', 'sumidero', 'hojas_rincon', 'tierra_rincon',
-            'tierra_rincon_b', 'linea_pintura', 'musgo_junta')
+            'tierra_rincon_b', 'linea_pintura', 'musgo_junta', 'colillas', 'papeles', 'hierba_pie', 'hierba_pie_b', 'chicles')
 
 
 def rect_uv(que, inset=1.5):

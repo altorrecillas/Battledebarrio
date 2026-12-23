@@ -1,0 +1,611 @@
+// Capa del arma y de la vida: encima del cuerpo capturado decide hacia dónde miran pecho y cabeza, sostiene el arma en la
+// postura que toca (baja, preparada, al hombro, cruzada al esprintar), lleva las manos a su sitio con los codos abajo,
+// absorbe el retroceso con hombros y tronco, y cuenta recarga, granada, cerrojo, señas y respiración por fases.
+// Trabaja en el espacio «cuerpo» (Cuerpo.js): +Z adelante, +X a su izquierda, metros.
+import { clamp, envuelve, lerp, suave, ruido, qMul, qMulInv, qRot, qRotInv, qEje, qBase, qMezcla, qLog, qExp, qNorm, Muelle } from './mate.js';
+import { H } from './Cuerpo.js';
+import { DEDOS } from './armas3p.js';
+
+const G2R = Math.PI / 180;
+const _q = new Float64Array(4), _q2 = new Float64Array(4), _q3 = new Float64Array(4), _r = new Float64Array(3), _v = new Float64Array(3), _w = new Float64Array(3);
+const _d = new Float64Array(4), _dc = new Float64Array(4), _dh = new Float64Array(4), _qf = new Float64Array(4);
+const ARMA0 = Float64Array.of(0, 1, 0, 0); // del espacio del arma al del cuerpo, apuntando al frente
+const FR = [0.3, 0.66, 1];                 // reparto del giro del tronco en la columna
+
+/** R = Ry(giro) · Rx(inclinación hacia delante) · Rz(-ladeo a la izquierda) */
+function compone(o, y, p, r) {
+  qEje(o, 0, 0, 1, 0, y);
+  qEje(_qf, 0, 1, 0, 0, p); qMul(o, 0, o, 0, _qf, 0);
+  if (r) { qEje(_qf, 0, 0, 0, 1, -r); qMul(o, 0, o, 0, _qf, 0); }
+}
+/** Inversa de compone: [giro, inclinación, ladeo] */
+function descompone(q, o) {
+  _v[0] = 0; _v[1] = 0; _v[2] = 1; qRot(_v, 0, q, 0, _v, 0);
+  const y = Math.atan2(_v[0], _v[2]);
+  _w[0] = 0; _w[1] = 1; _w[2] = 0; qRot(_w, 0, q, 0, _w, 0);
+  const s = Math.sin(y), c = Math.cos(y);
+  const ux = c * _w[0] - s * _w[2], uz = s * _w[0] + c * _w[2];
+  o[0] = y; o[1] = Math.atan2(uz, Math.hypot(_w[1], ux)); o[2] = Math.atan2(ux, _w[1]);
+}
+
+// posturas: culata respecto al hueco del hombro (izquierda, arriba, adelante) y giro del arma: izquierda, arriba, alabeo; cuánto sigue a la mira
+const POSTURA = {
+  hombro: [0, 0, 0, 0, 0, 0, 1],
+  preparada: [0.015, -0.035, 0.0, 9, -27, -4, 0.55],
+  baja: [0.03, -0.1, 0.01, 24, -47, -10, 0.2],
+  cruzada: [0.035, -0.3, 0.07, 58, 24, 16, 0],
+  recarga: [0.02, -0.06, 0.03, 13, 8, -20, 0.15],
+  granada: [0.03, -0.12, 0.0, 30, -44, -12, 0],
+};
+
+export class CapaArma {
+  constructor(cuerpo, manos, ojo, semilla = 0) {
+    this.c = cuerpo;
+    this.manos = manos;               // [izq, der] → { q: ejes anatómicos en el hueso, palma: [3] }
+    this.ojo = ojo;                   // ojo derecho respecto al hueso Head en reposo (ejes del cuerpo)
+    this.cuello = new Float64Array(2);  // ladeo y flexión de más para llevar el ojo a la mira
+    this.error = new Float64Array(3);   // lo que le queda al ojo para estar en la línea de mira (cuerpo, m)
+    const z = (n) => { const x = Math.sin((semilla + 1) * 127.1 + n * 311.7) * 43758.5453; return (x - Math.floor(x)) * 2 - 1; };
+    this.s = semilla;
+    // cada soldado, su manera: perfilado, inclinación del arma, dónde lleva el cañón, cabeza, ritmo
+    this.yo = { perfil: (-21 + z(1) * 6) * G2R, alabeo: z(2) * 2.5, prep: z(3) * 6, baja: z(4) * 9, lado: z(5) * 7, cabeza: z(6) * 3 * G2R, resp: 1 + z(7) * 0.15, tronco: z(8) * 2.5 * G2R, codo: z(9) * 0.12 };
+    this.m = new Muelle(7, 11, 0.82);  // postura
+    this.m.fija(POSTURA.preparada);
+    this.pesoArma = new Muelle(5, 9.5, 0.55); // el arma llega tarde: x, y, z, giro, cabeceo
+    this.golpe = new Muelle(4, 21, 0.75); // retroceso: atrás, sube, tronco, lado
+    this.dano = new Muelle(3, 9, 0.6);  // impactos: adelante, lado, cabeza
+    this.mirada = new Muelle(2, 9, 0.95); // cabeza: giro y cabeceo de más (mirar alrededor)
+    this.tronco = new Muelle(3, 8.5, 0.95); // pecho: giro, inclinación, ladeo
+    this.lento = [0, 0, 0]; this.fijo = false;
+    this.apunta = 0; this.corre = 0; this.esfuerzo = 0; this.fr = 0; this.asomo = 0; this.peek = 0;
+    this.t = semilla * 3.7;
+    this.arma = { q: new Float64Array(4), p: new Float64Array(3) };
+    this.ag = null;
+    this.acc = null;                  // acción en curso { tipo, t, dur, … }
+    this.gesto = null; this.gT = 1 + (z(10) + 1) * 2.2;
+    this.dedos = [new Float64Array(20), new Float64Array(20)]; // 5 dedos × 3 falanges y lo que se abre cada dedo
+    this.dedosObj = ['guarda', 'empuna'];
+    for (let i = 0; i < 2; i++) this._dedos(i, i ? 'empuna' : 'guarda', 1);
+    this.mI = { p: new Float64Array(3), q: new Float64Array(4) }; this.mD = { p: new Float64Array(3), q: new Float64Array(4) };
+    this.cargador = 0;                // 0 en el arma, 1 en la mano, 2 guardado
+    this.mag = { q: new Float64Array(4), p: new Float64Array(3) }; this._agarraMag = null;
+    this.enMano = 0;                  // 1 granada en la derecha, 2 cartucho en la izquierda
+    // corte de un gesto o de una acción: la mano no salta, lleva la diferencia y la va perdiendo
+    this.flanco = { ant: 0, v: 0, v0: 0, t: 0, hay: false };
+    this.lanza = [0, 0]; this.corte = false; this.resto = [0, 1].map(() => ({ t: 9, v: new Float64Array(6), p: new Float64Array(3), q: new Float64Array([0, 0, 0, 1]), hay: false }));
+    this.vAnt = [0, 0, 0]; this.yAnt = 0; this.mira = [0, 0];
+    this.fallo = [0, 0];
+  }
+
+  coge(ag) { this.ag = ag; this.acc = this.gesto = null; this.cargador = this.enMano = 0; this._agarraMag = null; this.corte = true; }
+
+  // ------------------------------------------------------------------ sucesos
+  dispara(f = 1) {
+    const k = Math.min(1.6, f), R = this.ag?.golpe || [1, 1], v = 0.8 + Math.random() * 0.4;
+    // [0] m hacia atrás, [1] rad de boca arriba, [2] tronco y hombro, [3] rad de lado (picos por disparo ≈ v/46)
+    this.golpe.v[0] += 0.42 * k * R[0]; this.golpe.v[1] += 0.85 * k * R[1] * v; this.golpe.v[2] += 0.6 * k * R[0]; this.golpe.v[3] += (Math.random() - 0.4) * 0.6 * k * R[1];
+    this.tiro = 0.12;
+    if (this.gesto) { this.gesto = null; this.corte = true; }
+    if (!this.acc && this.ag?.corredera) this.acc = { tipo: 'corredera', t: -0.12, dur: 0.62 };
+    if (!this.acc && this.ag?.palanca) this.acc = { tipo: 'palanca', t: -0.22, dur: 1.05 };
+  }
+
+  golpea(adelante, lado, cabeza) { this.dano.v[0] += adelante; this.dano.v[1] += lado; this.dano.v[2] += cabeza; }
+
+  recarga(dur, def) {
+    const r = def?.reload || {}, a = { tipo: 'recarga', t: 0, dur, estilo: r.style || 'mag' };
+    const E = r.empty, T = r.tactical;
+    a.vacia = !!(E && T && dur > T.time * 1.06 && E.time > T.time);
+    const L = (a.vacia ? E : T) || { time: 2.1, magOut: 0.42, magIn: 1.28 };
+    const k = 1 / (L.time || 2.1);
+    a.sale = (L.magOut ?? 0.42) * k; a.entra = (L.magIn ?? 1.28) * k; a.cierra = (L.bolt && L.bolt > L.magIn ? L.bolt : 0) * k;
+    a.palanca = r.style === 'boltmag' ? [(L.bolt ?? 0.35) * k, (L.boltSeat ?? 2.45) * k] : null;
+    if (r.style === 'shells') {
+      a.ini = (r.start ?? 0.38) / dur; a.ciclo = (r.perShell ?? 0.45) / dur; a.mete = (r.shellInsert ?? 0.28) / dur;
+      a.fin = 1 - (r.end ?? 0.36) / dur;
+    }
+    this.corte = true; this.gesto = null; this.acc = a; this._agarraMag = null; this.cargador = 0;
+  }
+
+  granada(dur = 1.25) { this.corte = true; this.cargador = 0; this._agarraMag = null; this.gesto = null; this.acc = { tipo: 'granada', t: 0, dur }; }
+
+  reinicia() {
+    this.acc = null; this.gesto = null; this.cargador = 0; this.enMano = 0; this.fijo = false; this.corte = false;
+    for (const m of this.resto) { m.t = 9; m.hay = false; }
+    this.flanco.hay = false; this.flanco.v = this.flanco.v0 = 0; this.lanza[0] = this.lanza[1] = 0;
+    for (const m of [this.pesoArma, this.golpe, this.dano, this.mirada]) m.fija(null);
+    this.apunta = this.corre = 0;
+  }
+
+  // ------------------------------------------------------------------ fotograma
+  /**
+   * s: { yaw (raíz visible), aimYaw, aimPitch, apunta 0..1, esprinta, agachado, rapidez, wy (giro de la raíz), ay (aceleración vertical),
+   *      asomo -1..1 (+ derecha), cojera, lejos }
+   */
+  paso(dt, s) {
+    const c = this.c, G = c.G, P = c.P, R = c.r, yo = this.yo;
+    this.t += dt;
+    const A = this.acc;
+    this.enMano = 0;
+    if (A) { A.t += dt; if (A.t >= A.dur) { this.acc = null; this.cargador = 0; this.corte = true; } }
+    const acc = this.acc && this.acc.t >= 0 ? this.acc : null;
+    const u = acc ? clamp(acc.t / acc.dur, 0, 1) : 0;
+    const rec = acc?.tipo === 'recarga', gra = acc?.tipo === 'granada';
+    // ---- intención suavizada
+    const kA = 1 - Math.exp(-dt * 9);
+    this.apunta += ((gra || rec ? Math.min(s.apunta, 0.3) : s.apunta) - this.apunta) * kA;
+    this.corre += ((s.esprinta && s.rapidez > 3.4 && !acc ? 1 : 0) - this.corre) * (1 - Math.exp(-dt * 6));
+    this.asomo += (clamp(s.asomo || 0, -1, 1) - this.asomo) * (1 - Math.exp(-dt * 8));
+    const ap = suave(0.45, 0.85, this.apunta), co = this.corre;
+    // esfuerzo: sube corriendo, baja despacio
+    const es = clamp((s.rapidez - 1.5) / 5, 0, 1);
+    this.esfuerzo += (es - this.esfuerzo) * (1 - Math.exp(-dt * (es > this.esfuerzo ? 0.12 : 0.05)));
+    this.fr += dt * (0.23 + this.esfuerzo * 0.42) * yo.resp * Math.PI * 2;
+    const inh = Math.sin(this.fr) * 0.5 + 0.5, resp = (inh * inh * (3 - 2 * inh) - 0.5) * (0.55 + this.esfuerzo * 1.6) * (s.lejos > 1 ? 0 : 1);
+    // ---- pecho capturado: lo lento (postura) y lo rápido (vaivén del paso)
+    c.delta(H.spine_03, _d); descompone(_d, _r);
+    const cy = _r[0], cp = _r[1], cr = _r[2];
+    if (!this.fijo) { this.lento[0] = cy; this.lento[1] = cp; this.lento[2] = cr; }
+    const kl = 1 - Math.exp(-dt / 0.32);
+    this.lento[0] += (cy - this.lento[0]) * kl; this.lento[1] += (cp - this.lento[1]) * kl; this.lento[2] += (cr - this.lento[2]) * kl;
+    const vy = cy - this.lento[0], vp = cp - this.lento[1], vr = cr - this.lento[2];
+    // ---- pecho deseado
+    const mir = envuelve(s.aimYaw - s.yaw);
+    // mirando justo atrás, el lado corto cambia de golpe (de +180° a -180°): el arma y la cabeza cambian de lado sin saltar
+    const F = this.flanco;
+    if (Math.abs(mir - F.ant) > Math.PI && F.hay) { F.v0 = F.v + Math.sign(F.ant); F.t = 0; }
+    F.ant = mir; F.hay = true;
+    if (F.v0) { F.t += dt; F.v = F.v0 * Math.exp(-F.t * 6) * (1 + F.t * 6); if (F.t > 1.4) F.v = F.v0 = 0; }
+    const mirA = clamp(mir, -1.6, 1.6) + F.v * 3.2, mirC = clamp(mir, -2.6, 2.6) + F.v * 5.2;
+    const wA = lerp(lerp(0.62, 0.9, suave(0.2, 0.45, this.apunta)), 1, ap) * (1 - co * 0.75);
+    const perfil = yo.perfil * ap * (s.agachado ? 1.5 : 1);
+    const T = this.tronco;
+    T.obj[0] = clamp(lerp(this.lento[0] * 0.8, mir + perfil, wA), -1.35, 1.35);
+    const vm = suave(1.4, 4.6, s.rapidez), pMin = lerp(-0.02, 0.07, ap) + vm * 0.1, pMax = lerp(0.3, 0.22, ap) + vm * 0.06 + co * 0.1; // corriendo, pecho adelante
+    T.obj[1] = clamp(this.lento[1], pMin, pMax) + yo.tronco - s.aimPitch * 0.42 * lerp(0.45, 1, ap) + (rec ? 0.06 : 0);
+    T.obj[2] = this.lento[2] * 0.5 + (s.cojera ? 0 : 0) - this.asomo * 0.36;
+    let gy = 0, gp = 0;
+    if (gra) { // cuerpo del lanzamiento: carga atrás, suelta y acompaña
+      gy = curva(u, [[0, 0], [0.22, -0.1], [0.48, -0.62], [0.6, 0.35], [0.74, 0.42], [1, 0]]);
+      gp = curva(u, [[0, 0], [0.45, -0.16], [0.6, 0.2], [0.76, 0.26], [1, 0]]);
+    } else { const k = Math.exp(-dt * 11); gy = this.lanza[0] * k; gp = this.lanza[1] * k; } // cortado a medias: el cuerpo vuelve, no salta
+    this.lanza[0] = gy; this.lanza[1] = gp;
+    if (!this.fijo) { T.fija([T.obj[0], T.obj[1], T.obj[2]]); this.fijo = true; }
+    T.paso(dt, gra ? 16 : 9 + ap * 4, 0.95);
+    const g = this.golpe; g.paso(dt); const D = this.dano; D.paso(dt);
+    const ks = lerp(lerp(0.8, 0.5, ap), 0.7, co);
+    const py = T.x[0] + vy * ks + gy + D.x[1] * 0.05;
+    const pp = T.x[1] + vp * ks * 0.8 + gp - resp * 0.014 - g.x[2] - D.x[0] * 0.1;
+    const pr = T.x[2] + vr * ks * 0.8 + D.x[1] * 0.09;
+    // corrección repartida en la columna
+    compone(_q, py, pp, pr); qMulInv(_q, 0, _q, 0, _d, 0); qNorm(_q, 0); qLog(_r, 0, _q, 0);
+    for (let i = 0; i < 3; i++) {
+      _v[0] = _r[0] * FR[i]; _v[1] = _r[1] * FR[i]; _v[2] = _r[2] * FR[i];
+      qExp(_q2, 0, _v, 0);
+      qMul(G, (1 + i) * 4, _q2, 0, G, (1 + i) * 4);
+    }
+    for (const i of [H.neck_01, H.clavicle_l, H.clavicle_r]) qMul(G, i * 4, _q, 0, G, i * 4);
+    // asomarse también lleva la cadera
+    if (Math.abs(this.asomo) > 0.01) for (let i = 1; i < 8; i++) P[i * 3] -= 0;
+    for (let i = 1; i < 5; i++) c.pos(i);
+    c.pos(H.clavicle_l); c.pos(H.clavicle_r);
+    c.delta(H.spine_03, _dc);
+    // hombros: respiran, suben al encarar y encajan el retroceso
+    const hd = ap * 7 * G2R + resp * 0.012, hi = ap * 4 * G2R + resp * 0.012;
+    if (hd > 1e-3) { c.gira(H.clavicle_r, 0, 0, 1, -hd - g.x[2] * 1.2); c.gira(H.clavicle_l, 0, 0, 1, hi); }
+    c.gira(H.clavicle_r, 0, 1, 0, ap * 0.1 - g.x[2] * 2.4);
+    c.pos(H.upperarm_l); c.pos(H.upperarm_r);
+    // ---- cabeza: mira antes de que gire el cuerpo
+    this._gestos(dt, s, acc);
+    const gs = this.gesto;
+    this.mirada.obj[0] = (gs?.mira?.[0] || 0) + (rec && u > 0.12 && u < 0.72 ? 0.16 : 0); this.mirada.obj[1] = (gs?.mira?.[1] || 0) + (rec && u > 0.12 && u < 0.72 ? -0.42 : 0);
+    if (!acc && !gs && this.paseo) { // la vista pasea a saltos cortos
+      const pz = this.paseo, q = (1 - ap) * (s.lejos ? 0 : 1);
+      if ((pz.t -= dt) <= 0) { pz.t = 0.7 + Math.random() * 2.2; pz.a = (Math.random() - 0.5) * 0.7; pz.b = (Math.random() - 0.6) * 0.16; }
+      this.mirada.obj[0] += pz.a * q * (s.rapidez > 3 ? 0.35 : 1); this.mirada.obj[1] += pz.b * q;
+    }
+    this.mirada.paso(dt);
+    const hy = clamp(mirC + this.mirada.x[0], py - 1.3, py + 1.3) + vy * 0.15;
+    const hp = -clamp(s.aimPitch, -1, 1) * 0.92 - this.mirada.x[1] - vp * 0.1 - D.x[2] * 0.12 + ap * 0.03 - resp * 0.004;
+    const enc = ap * (1 - (rec || gra ? 1 : 0));
+    this.enc = (this.enc || 0) + (enc - (this.enc || 0)) * (1 - Math.exp(-dt * 10));
+    const pist = this.ag?.tipo === 'corto';
+    const hr = -this.enc * (pist ? 0.05 : 0.23) + yo.cabeza - this.asomo * 0.12 + D.x[1] * 0.12;
+    compone(_dh, hy, hp, hr);
+    // cuello: a medio camino, adelantado y ladeado hacia la culata
+    // lo que falta para que el ojo caiga en la mira lo busca el cuello, poco a poco
+    const cu = this.cuello, kc = 1 - Math.exp(-dt * 5);
+    cu[0] += (clamp(cu[0] + this.error[0] * 5, 0, 0.3) * this.enc - cu[0]) * kc;
+    cu[1] += (clamp(cu[1] + this.error[1] * 5, 0, 0.3) * this.enc - cu[1]) * kc;
+    compone(_q3, lerp(py, hy, 0.45), lerp(pp, hp, 0.4) + this.enc * (pist ? 0.12 : 0.3) + 0.03 + cu[1], lerp(pr, hr, 0.6) - this.enc * (pist ? 0 : 0.2) - cu[0]);
+    qMul(G, H.neck_01 * 4, _q3, 0, R.G, H.neck_01 * 4);
+    qMul(G, H.Head * 4, _dh, 0, R.G, H.Head * 4);
+    c.pos(H.Head);
+    if (!this.ag) return;
+    this._arma(dt, s, { ap, co, mir: mirA, py, pp, pr, vy, vp, resp, acc, u, rec, gra });
+  }
+
+  // ------------------------------------------------------------------ arma y brazos
+  _arma(dt, s, e) {
+    const c = this.c, P = c.P, ag = this.ag, yo = this.yo, W = this.arma, E = c.e;
+    const { ap, co, mir, py, vy, vp, resp, acc, u, rec, gra } = e;
+    const corto = ag.tipo === 'corto';
+    // ---- postura: mezcla de las que tocan
+    const m = this.m, cal = 1 - suave(0.18, 0.36, this.apunta);
+    const O = m.obj;
+    for (let i = 0; i < 7; i++) {
+      let v = lerp(POSTURA.preparada[i], POSTURA.baja[i], cal);
+      v = lerp(v, POSTURA.hombro[i], ap);
+      v = lerp(v, POSTURA.cruzada[i], co);
+      O[i] = v;
+    }
+    const w0 = 1 - ap;
+    O[3] += yo.lado * w0; O[4] += lerp(yo.prep, yo.baja, cal) * w0 * (1 - co); O[5] += yo.alabeo;
+    const gs = this.gesto;
+    if (gs?.arma) for (let i = 0; i < 7; i++) O[i] = lerp(O[i], O[i] + gs.arma[i], gs.w);
+    if (rec) { const k = suave(0, 0.1, u) * (1 - suave(0.86, 0.98, u)); for (let i = 0; i < 7; i++) O[i] = lerp(O[i], POSTURA.recarga[i], k); }
+    if (gra) { const k = suave(0, 0.12, u) * (1 - suave(0.8, 0.98, u)); for (let i = 0; i < 7; i++) O[i] = lerp(O[i], POSTURA.granada[i], k); }
+    m.paso(dt, 9 + ap * 6, 0.84);
+    const X = m.x;
+    // ---- inercia del arma: llega tarde a los giros y a los botes
+    const pa = this.pesoArma, sg = clamp(s.wy || 0, -7, 7), rl = (1 - ap * 0.72);
+    const dM = dt > 0 ? clamp(envuelve(s.aimYaw - this.yAnt) / dt, -8, 8) : 0; this.yAnt = s.aimYaw;
+    pa.obj[0] = -sg * 0.006 * rl; pa.obj[1] = clamp(-(s.ay || 0) * 0.0011, -0.03, 0.03) * rl; pa.obj[2] = 0;
+    pa.obj[3] = -dM * 0.03 * lerp(1, 0.3, ap); pa.obj[4] = clamp(-(s.ay || 0) * 0.003, -0.09, 0.09) * rl;
+    pa.paso(dt);
+    const g = this.golpe;
+    // ---- hueco del hombro, solidario con el pecho
+    const hr = H.upperarm_r * 3;
+    _v[0] = (corto ? 0.17 : 0.083) * E; _v[1] = (corto ? 0.06 : 0.052) * E; _v[2] = (corto ? 0.16 : 0.078) * E;
+    qRot(_v, 0, _dc, 0, _v, 0);
+    let bx = P[hr] + _v[0], by = P[hr + 1] + _v[1], bz = P[hr + 2] + _v[2];
+    // ---- orientación
+    const yF = lerp(py, mir, lerp(0.35, 1, ap)) * 1;
+    const giro = yF + X[3] * G2R + pa.x[3] + vy * 0.45 * (1 - ap) + g.x[3];
+    const cab = clamp(s.aimPitch, -1.2, 1.2) * X[6] + X[4] * G2R + pa.x[4] - vp * 0.5 * (1 - ap) + g.x[1] + resp * 0.008 * (1 - ap * 0.6)
+      + ruido(this.t * 1.3, this.s) * 0.004 * ap;
+    compone(_q, giro + ruido(this.t * 1.1, this.s + 5) * 0.004 * ap, -cab, -X[5] * G2R);
+    qMul(W.q, 0, _q, 0, ARMA0, 0);
+    // desplazamiento de la postura en el marco del pecho (solo giro)
+    const sy = Math.sin(py), cy = Math.cos(py);
+    const ox = X[0] + pa.x[0], oy = X[1] + pa.x[1] + resp * 0.004, oz = X[2] - g.x[0];
+    bx += (cy * ox + sy * oz) * E; by += oy * E; bz += (-sy * ox + cy * oz) * E;
+    // posición: la culata en su sitio
+    _r[0] = ag.culata[0]; _r[1] = ag.culata[1]; _r[2] = ag.culata[2];
+    qRot(_r, 0, W.q, 0, _r, 0);
+    W.p[0] = bx - _r[0]; W.p[1] = by - _r[1]; W.p[2] = bz - _r[2];
+    // encarada: la línea de mira sube a buscar el ojo
+    if (this.enc > 0.01) {
+      const O2 = this.ojo;
+      _v[0] = O2[0] * E; _v[1] = O2[1] * E; _v[2] = O2[2] * E; qRot(_v, 0, _dh, 0, _v, 0);
+      const ex = P[H.Head * 3] + _v[0], ey = P[H.Head * 3 + 1] + _v[1], ez = P[H.Head * 3 + 2] + _v[2];
+      // punto de la línea de mira más cercano al ojo
+      _r[0] = 0; _r[1] = ag.mira; _r[2] = 0; qRot(_r, 0, W.q, 0, _r, 0);
+      _w[0] = 0; _w[1] = 0; _w[2] = -1; qRot(_w, 0, W.q, 0, _w, 0);
+      const mx = W.p[0] + _r[0], my = W.p[1] + _r[1], mz = W.p[2] + _r[2];
+      const t = (ex - mx) * _w[0] + (ey - my) * _w[1] + (ez - mz) * _w[2];
+      const dy = ey - (my + _w[1] * t), dx = ex - (mx + _w[0] * t), dz = ez - (mz + _w[2] * t);
+      const k = this.enc, l = corto ? 0.3 : 0.095, sx = clamp(dx, corto ? -0.3 : -0.02, corto ? 0.3 : 0.04), sy2 = clamp(dy, -0.03, l);
+      W.p[1] += sy2 * k; W.p[0] += sx * k;
+      this.error[0] = dx - sx; this.error[1] = dy - sy2; this.error[2] = dz;
+    }
+    // ---- manos
+    const D = this.mD, I = this.mI;
+    this._mano(1, ag.dcha, D); this._mano(0, ag.izda, I);
+    let dI = ag.izda.dedos || 'guarda', dD = this.tiro > 0 ? 'gatillo' : 'empuna';
+    if (this.tiro > 0) this.tiro -= dt;
+    if (acc) {
+      if (rec) {
+        if (acc.estilo === 'shells') dI = this._cartuchos(acc, u, I, dI);
+        else dI = this._cargador(acc, u, I, D, dI);
+        if (acc.palanca && ag.palanca) { const r = this._palanca(acc, u, D); if (r) dD = r; }
+      } else if (gra) dD = this._lanza(acc, u, D, dD);
+      else if (acc.tipo === 'corredera') {
+        const k = Math.sin(Math.PI * clamp(u / 0.8, 0, 1)); _v[0] = 0; _v[1] = 0; _v[2] = ag.corredera * k; qRot(_v, 0, W.q, 0, _v, 0);
+        I.p[0] += _v[0]; I.p[1] += _v[1]; I.p[2] += _v[2];
+      } else if (acc.tipo === 'palanca') { const r = this._ciclo(u, D); if (r) dD = r; }
+    } else if (gs?.mano) dI = this._sena(gs, I, dI);
+    this._dedos(0, dI, 1 - Math.exp(-dt * 16)); this._dedos(1, dD, 1 - Math.exp(-dt * 20));
+    this._empalma(0, I, dt); this._empalma(1, D, dt); this.corte = false;
+    // ---- hombros que acompañan a la mano y brazos con los codos abajo
+    const yo2 = yo.codo;
+    this._brazo(1, D, -0.44 - yo2 - co * 0.25, -0.86, -0.32 - co * 0.35);
+    this._brazo(0, I, lerp(0.34, 0.12, ap) + yo2 + co * 0.1, -0.95, -0.12);
+    if (this._agarraMag) { // cargador solidario con la mano izquierda
+      const h = H.hand_l; qMul(this.mag.q, 0, c.G, h * 4, this._agarraMag.q, 0);
+      qRot(_v, 0, c.G, h * 4, this._agarraMag.p, 0);
+      for (let i = 0; i < 3; i++) this.mag.p[i] = P[h * 3 + i] + _v[i];
+    }
+  }
+
+  /** Tras un corte, la mano sigue desde donde estaba (en ejes del pecho) y llega a su sitio nuevo en ~0,25 s. */
+  _empalma(lado, m, dt) {
+    const S = this.resto[lado], P = this.c.P, s = H.spine_03 * 3;
+    if (this.corte && S.hay) {
+      for (let i = 0; i < 3; i++) S.v[i] = S.p[i] - (m.p[i] - P[s + i]);
+      qMulInv(_q2, 0, S.q, 0, m.q, 0); if (_q2[3] < 0) for (let i = 0; i < 4; i++) _q2[i] = -_q2[i];
+      qLog(S.v, 3, _q2, 0);
+      S.t = Math.hypot(S.v[0], S.v[1], S.v[2]) + 0.1 * Math.hypot(S.v[3], S.v[4], S.v[5]) > 0.004 ? 0 : 9;
+    }
+    if (S.t < 0.5) {
+      const k = Math.exp(-S.t * 18) * (1 + S.t * 18); S.t += dt;
+      for (let i = 0; i < 3; i++) { m.p[i] += S.v[i] * k; _v[i] = S.v[3 + i] * k; }
+      qExp(_q2, 0, _v, 0); qMul(m.q, 0, _q2, 0, m.q, 0);
+    }
+    for (let i = 0; i < 3; i++) S.p[i] = m.p[i] - P[s + i];
+    S.q.set(m.q); S.hay = true;
+  }
+
+  /** Orientación global del hueso de la mano y muñeca para un agarre {y, n, p} en ejes del arma. */
+  _mano(lado, a, out) {
+    ejesMano(_q, a.y, a.n);
+    qMul(_q, 0, this.arma.q, 0, _q, 0);
+    this._pon(lado, _q, a.p, out, true);
+  }
+
+  /** Con la orientación anatómica q y la palma en p (arma o cuerpo) → muñeca y giro del hueso. */
+  _pon(lado, q, p, out, enArma) {
+    const M = this.manos[lado], E = this.c.e;
+    qMulInv(out.q, 0, q, 0, M.q, 0);
+    _v[0] = p[0]; _v[1] = p[1]; _v[2] = p[2];
+    if (enArma) { qRot(_v, 0, this.arma.q, 0, _v, 0); _v[0] += this.arma.p[0]; _v[1] += this.arma.p[1]; _v[2] += this.arma.p[2]; }
+    _w[0] = M.palma[0] * E; _w[1] = M.palma[1] * E; _w[2] = M.palma[2] * E; qRot(_w, 0, out.q, 0, _w, 0);
+    out.p[0] = _v[0] - _w[0]; out.p[1] = _v[1] - _w[1]; out.p[2] = _v[2] - _w[2];
+  }
+
+  _brazo(lado, m, px, py, pz) {
+    const c = this.c, P = c.P, ua = lado ? H.upperarm_r : H.upperarm_l, cl = lado ? H.clavicle_r : H.clavicle_l;
+    const alc = (c.r.brazo + c.r.antebrazo) * c.e;
+    let dx = m.p[0] - P[ua * 3], dy = m.p[1] - P[ua * 3 + 1], dz = m.p[2] - P[ua * 3 + 2];
+    const L = Math.hypot(dx, dy, dz);
+    // el hombro se adelanta cuando el brazo va a quedar estirado
+    const falta = L - alc * 0.9;
+    if (falta > 0) {
+      const ax = P[ua * 3] - P[cl * 3], ay = P[ua * 3 + 1] - P[cl * 3 + 1], az = P[ua * 3 + 2] - P[cl * 3 + 2];
+      dx /= L; dy /= L; dz /= L;
+      let nx = ay * dz - az * dy, ny = az * dx - ax * dz, nz = ax * dy - ay * dx;
+      const n = Math.hypot(nx, ny, nz);
+      if (n > 1e-4) { nx /= n; ny /= n; nz /= n; c.gira(cl, nx, ny, nz, Math.min(0.42, falta / 0.17)); c.pos(ua); }
+    }
+    // polo en ejes del pecho
+    _v[0] = px; _v[1] = py; _v[2] = pz; qRot(_v, 0, _dc, 0, _v, 0);
+    this.fallo[lado] = c.brazoIK(lado, m.p[0], m.p[1], m.p[2], _v[0], _v[1], _v[2], m.q, 0.45);
+  }
+
+  _dedos(lado, nombre, k) {
+    const F = this.ag?.dedos?.[nombre], D = F?.flex || DEDOS[nombre] || DEDOS.suelta, X = this.dedos[lado];
+    for (let f = 0; f < 5; f++) X[15 + f] += ((F?.abre?.[f] || 0) * G2R - X[15 + f]) * k;
+    for (let f = 0; f < 5; f++) for (let j = 0; j < 3; j++) X[f * 3 + j] += (D[f][j] * G2R - X[f * 3 + j]) * k;
+  }
+
+  // ------------------------------------------------------------------ sitios de la mano izquierda
+  /** Punto del pecho (marco del tronco, relativo a spine_03) → cuerpo. */
+  _pecho(x, y, z, o) {
+    _v[0] = x * this.c.e; _v[1] = y * this.c.e; _v[2] = z * this.c.e; qRot(_v, 0, _dc, 0, _v, 0);
+    const p = this.c.P; o[0] = p[9] + _v[0]; o[1] = p[10] + _v[1]; o[2] = p[11] + _v[2];
+  }
+
+  /** Coloca la mano `out` a medio camino entre dos sitios. */
+  _viaje(lado, a, b, k, arco, out) {
+    const A = this._sitio(lado, a, TA), B = this._sitio(lado, b, TB);
+    const s = Math.sin(Math.PI * k) * arco;
+    for (let i = 0; i < 3; i++) out.p[i] = lerp(A.p[i], B.p[i], k);
+    // arco hacia fuera del cuerpo: la mano no atraviesa el arma
+    _v[0] = lado ? -0.6 : 0.6; _v[1] = -0.35; _v[2] = 0.5; qRot(_v, 0, _dc, 0, _v, 0);
+    out.p[0] += _v[0] * s; out.p[1] += _v[1] * s; out.p[2] += _v[2] * s;
+    qMezcla(out.q, 0, A.q, 0, B.q, 0, k);
+  }
+
+  _sitio(lado, n, out) {
+    const ag = this.ag, C = ag.cargador;
+    if (n === 'arma') { this._mano(lado, lado ? ag.dcha : ag.izda, out); return out; }
+    if (C && (n === 'cargador' || n === 'fuera')) {
+      const f = n === 'fuera' ? C.fuera : 0, K = ag.manoCargador;
+      if (K) { for (let i = 0; i < 3; i++) { SITIO.p[i] = K.p[i] + C.eje[i] * f; SITIO.y[i] = K.y[i]; SITIO.n[i] = K.n[i]; } this._mano(0, SITIO, out); return out; }
+      SITIO.p[0] = C.mano[0] - 0.018 + C.eje[0] * f; SITIO.p[1] = C.mano[1] + C.eje[1] * f; SITIO.p[2] = C.mano[2] + C.eje[2] * f;
+      SITIO.y[0] = 0.12; SITIO.y[1] = 0.42; SITIO.y[2] = -0.9; SITIO.n[0] = 0.98; SITIO.n[1] = 0.1; SITIO.n[2] = 0.16;
+      this._mano(0, SITIO, out); return out;
+    }
+    if (n === 'cerrojo') {
+      const K = ag.cerrojo; SITIO.p[0] = K[0] - 0.02; SITIO.p[1] = K[1] + 0.012; SITIO.p[2] = K[2];
+      SITIO.y[0] = 0.75; SITIO.y[1] = 0.12; SITIO.y[2] = -0.6; SITIO.n[0] = 0.3; SITIO.n[1] = -0.92; SITIO.n[2] = 0.2;
+      this._mano(0, SITIO, out); return out;
+    }
+    if (n === 'atras') {
+      const K = ag.cerrojo; SITIO.p[0] = K[0] - 0.02; SITIO.p[1] = K[1] + 0.012; SITIO.p[2] = K[2] + 0.07;
+      SITIO.y[0] = 0.75; SITIO.y[1] = 0.12; SITIO.y[2] = -0.6; SITIO.n[0] = 0.3; SITIO.n[1] = -0.92; SITIO.n[2] = 0.2;
+      this._mano(0, SITIO, out); return out;
+    }
+    if (n === 'cartucho') {
+      const K = ag.cartucho; SITIO.p[0] = K[0] - 0.01; SITIO.p[1] = K[1] - 0.035; SITIO.p[2] = K[2];
+      SITIO.y[0] = 0.2; SITIO.y[1] = 0.5; SITIO.y[2] = -0.84; SITIO.n[0] = 0.55; SITIO.n[1] = 0.75; SITIO.n[2] = 0.35;
+      this._mano(0, SITIO, out); return out;
+    }
+    if (n === 'palanca' || n === 'palancaArriba' || n === 'palancaAtras') {
+      const K = ag.palanca, a = n === 'palanca' ? 0 : 1, z = n === 'palancaAtras' ? 0.1 : 0;
+      SITIO.p[0] = K[0] + 0.012 - a * 0.012; SITIO.p[1] = K[1] + a * 0.045; SITIO.p[2] = K[2] + z;
+      SITIO.y[0] = -0.35; SITIO.y[1] = 0.25; SITIO.y[2] = -0.9; SITIO.n[0] = -0.75; SITIO.n[1] = -0.6; SITIO.n[2] = 0.1;
+      this._mano(1, SITIO, out); return out;
+    }
+    // --- sitios del cuerpo: [x, y, z respecto a spine_03, eje de la mano, palma] en el marco del pecho
+    const S = CUERPO[n];
+    if (!S) return this._sitio(lado, 'arma', out);
+    this._pecho(S[0], S[1], S[2], _r);
+    const px = _r[0], py = _r[1], pz = _r[2];
+    ejesMano(_q2, S[3], S[4]);
+    qMul(_q2, 0, _dc, 0, _q2, 0);
+    _r[0] = px; _r[1] = py; _r[2] = pz;
+    this._pon(lado, _q2, _r, out, false);
+    return out;
+  }
+
+  _pista(lado, P, u, out) {
+    let i = 0;
+    while (i < P.length - 1 && u >= P[i + 1][0]) i++;
+    if (i >= P.length - 1) { this._viaje(lado, P[i][1], P[i][1], 0, 0, out); return P[i]; }
+    const a = P[i], b = P[i + 1], k = suave(0, 1, (u - a[0]) / (b[0] - a[0] || 1));
+    this._viaje(lado, a[1], b[1], k, a[1] === b[1] ? 0 : b[3] ?? 0.05, out);
+    return k > 0.55 ? b : a;
+  }
+
+  _cargador(A, u, I, D, dI) {
+    const ag = this.ag;
+    if (!ag.cargador) return this._cartuchos(A, u, I, dI);
+    if (!A.pista) {
+      const o = A.sale, e = A.entra, ha = e - o; // ha: lo que dura el cambio
+      A.pista = [[0, 'arma', dI], [Math.max(0.05, o - 0.09), 'cargador', 'cargador', 0.05], [o, 'cargador', 'cargador'], [o + ha * 0.16, 'fuera', 'cargador', 0.01],
+        [o + ha * 0.4, 'bolsa', 'cargador', 0.05], [o + ha * 0.52, 'bolsa', 'cargador'], [o + ha * 0.84, 'fuera', 'cargador', 0.05], [e, 'cargador', 'cargador', 0], [e + 0.05, 'cargador', 'cargador']];
+      if (A.cierra && ag.cerrojo) A.pista.push([A.cierra - 0.06, 'cerrojo', 'suelta', 0.06], [A.cierra - 0.02, 'cerrojo', 'puno'], [A.cierra + 0.02, 'atras', 'puno', 0]);
+      A.pista.push([Math.min(0.97, Math.max(e + 0.2, (A.cierra || 0) + 0.12)), 'arma', dI, 0.05]);
+      A.toque = 0;
+    }
+    const r = this._pista(0, A.pista, u, I);
+    const o = A.sale, e = A.entra, ha = e - o;
+    const est = u < o ? 0 : u < o + ha * 0.42 ? 1 : u < o + ha * 0.5 ? 2 : u < e ? 1 : 0;
+    if (est === 1 && !this._agarraMag) {
+      // el cargador se va con la mano: se guarda su sitio respecto a ella (con la mano en el cargador)
+      const S = this._sitio(0, 'cargador', TB), W = this.arma;
+      const q = new Float64Array(4), p = new Float64Array(3);
+      qMezcla(q, 0, S.q, 0, S.q, 0, 0);
+      _q[0] = -q[0]; _q[1] = -q[1]; _q[2] = -q[2]; _q[3] = q[3];
+      const mq = new Float64Array(4); qMul(mq, 0, _q, 0, W.q, 0);
+      for (let i = 0; i < 3; i++) p[i] = W.p[i] - S.p[i];
+      qRot(p, 0, _q, 0, p, 0);
+      this._agarraMag = { q: mq, p };
+    }
+    if (est === 0) this._agarraMag = null;
+    this.cargador = est;
+    // golpe seco al sacar y al encajar
+    if (A.toque === 0 && u >= o) { A.toque = 1; this.pesoArma.v[1] -= 0.18; this.pesoArma.v[4] -= 0.5; }
+    if (A.toque === 1 && u >= e) { A.toque = 2; this.pesoArma.v[1] += 0.3; this.pesoArma.v[4] += 0.9; }
+    void D;
+    return r[2] || dI;
+  }
+
+  _cartuchos(A, u, I, dI) {
+    if (!this.ag.cartucho) return dI;
+    const ini = A.ini ?? 0.12, fin = A.fin ?? 0.9, cic = A.ciclo || 0.2, met = A.mete || cic * 0.6;
+    if (u < ini) { this._viaje(0, 'arma', 'bolsa', suave(0, 1, u / ini), 0.05, I); return 'suelta'; }
+    if (u > fin) { this._viaje(0, 'cartucho', 'arma', suave(0, 1, (u - fin) / Math.max(0.03, 1 - fin) * 1.5), 0.03, I); return 'suelta'; }
+    const n = Math.floor((u - ini) / cic), k = (u - ini) / cic - n, m = met / cic, tot = Math.max(1, Math.round((fin - ini) / cic));
+    if (n < tot && k < m) { this.enMano = 2; this._viaje(0, 'bolsa', 'cartucho', suave(0, 1, k / m), 0.03, I); } else if (n >= tot - 1) this._viaje(0, 'cartucho', 'cartucho', 1, 0, I); // el último: de ahí, al guardamanos
+    else this._viaje(0, 'cartucho', 'bolsa', suave(0, 1, (k - m) / (1 - m)), 0.04, I);
+    if (A.nT !== n && n < tot && k >= m) { A.nT = n; this.pesoArma.v[1] += 0.14; }
+    return 'granada';
+  }
+
+  _palanca(A, u, D) {
+    const [a, b] = A.palanca;
+    if (u < a - 0.08 || u > b + 0.1) return null;
+    if (u < a) this._viaje(1, 'arma', 'palanca', suave(a - 0.08, a, u), 0.03, D);
+    else if (u < a + 0.05) this._viaje(1, 'palanca', 'palancaArriba', (u - a) / 0.05, 0, D);
+    else if (u < a + 0.1) this._viaje(1, 'palancaArriba', 'palancaAtras', (u - a - 0.05) / 0.05, 0, D);
+    else if (u < a + 0.18) this._viaje(1, 'palancaAtras', 'arma', suave(a + 0.1, a + 0.18, u), 0.03, D);
+    else if (u < b - 0.2) return null;
+    else if (u < b - 0.12) this._viaje(1, 'arma', 'palancaAtras', suave(b - 0.2, b - 0.12, u), 0.03, D);
+    else if (u < b - 0.05) this._viaje(1, 'palancaAtras', 'palancaArriba', suave(b - 0.12, b - 0.05, u), 0, D);
+    else if (u < b) this._viaje(1, 'palancaArriba', 'palanca', (u - b + 0.05) / 0.05, 0, D);
+    else this._viaje(1, 'palanca', 'arma', suave(b, b + 0.1, u), 0.03, D);
+    return 'suelta';
+  }
+
+  _ciclo(u, D) {
+    const K = [[0, 'arma'], [0.18, 'palanca'], [0.28, 'palancaArriba'], [0.42, 'palancaAtras'], [0.5, 'palancaAtras'], [0.64, 'palancaArriba'], [0.74, 'palanca'], [0.95, 'arma']];
+    this._pista(1, K, u, D);
+    return u > 0.12 && u < 0.85 ? 'suelta' : 'empuna';
+  }
+
+  _lanza(A, u, D, dD) {
+    // coge del pecho, quita la anilla junto a la mano izquierda, carga atrás, lanza por encima del hombro y acompaña
+    const K = [[0, 'arma'], [0.1, 'granadaPecho', '', 0.04], [0.14, 'granadaPecho'], [0.22, 'anilla', '', 0.02], [0.27, 'anilla'], [0.42, 'atrasAlto', '', 0.08], [0.48, 'atrasAlto2'],
+      [0.6, 'suelta', '', -0.06], [0.7, 'sigue', '', 0], [0.78, 'sigue'], [0.97, 'arma', '', 0.04]];
+    this._pista(1, K, u, D);
+    this.enMano = u > 0.12 && u < 0.6 ? 1 : 0;
+    return u > 0.08 && u < 0.585 ? 'granada' : u < 0.8 && u > 0.5 ? 'abierta' : dD;
+  }
+
+  // ------------------------------------------------------------------ vida en calma
+  _gestos(dt, s, acc) {
+    const g = this.gesto;
+    // de pie sin hacer nada nadie es una estatua: el peso va de una pierna a otra y la vista pasea
+    if (!this.paseo) this.paseo = { t: 0, a: 0, b: 0 };
+    const calma = !acc && s.apunta <= 0.42 && s.rapidez < 0.4 && !s.lejos;
+    if (g) {
+      g.t += dt;
+      const f = g.t / g.dur;
+      if (f >= 1 || !calma) { this.corte = true; this.gesto = null; this.gT = 1.5 + Math.random() * 5; return; }
+      g.w = suave(0, 0.2, f) * (1 - suave(0.8, 1, f));
+      if (g.tipo === 'mira') { const k = f < 0.5 ? 1 : -0.8; g.mira = [g.a * k * g.w, g.b * g.w]; }
+      if (g.tipo === 'revisa') g.mira = [0.1 * g.w, -0.5 * g.w];
+      return;
+    }
+    if (!calma) { this.gT = Math.max(this.gT, 2); return; }
+    this.gT -= dt;
+    if (this.gT > 0) return;
+    const r = Math.random();
+    if (r < 0.62) this.gesto = { tipo: 'mira', t: 0, dur: 2.4 + Math.random() * 2, a: (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.6), b: Math.random() * 0.25 - 0.1, w: 0 };
+    else if (r < 0.8 && this.ag?.cargador) this.gesto = { tipo: 'revisa', t: 0, dur: 2.3, w: 0, arma: [0, 0.06, 0.06, 14, 34, -34, 0], mano: 'cargador' };
+    else if (r < 0.92) this.gesto = { tipo: 'sena', t: 0, dur: 1.9, w: 0, mano: Math.random() < 0.5 ? 'alto' : 'avanza' };
+    else this.gesto = { tipo: 'casco', t: 0, dur: 1.8, w: 0, mano: 'casco' };
+  }
+
+  _sena(g, I, dI) {
+    const f = g.t / g.dur, k = g.w;
+    if (g.mano === 'cargador') { this._viaje(0, 'arma', 'cargador', k, 0.04, I); return k > 0.4 ? 'cargador' : dI; }
+    if (g.mano === 'alto') { this._viaje(0, 'arma', 'puno', k, 0.06, I); return k > 0.3 ? 'puno' : dI; }
+    if (g.mano === 'casco') { this._viaje(0, 'arma', 'casco', k, 0.08, I); return k > 0.3 ? 'abierta' : dI; }
+    // avanza: brazo atrás y adelante dos veces
+    const v = suave(0.2, 0.36, f) - suave(0.44, 0.56, f) + suave(0.62, 0.76, f);
+    this._viaje(0, 'senaA', 'senaB', clamp(v, 0, 1), 0, I);
+    const B = { p: Float64Array.from(I.p), q: Float64Array.from(I.q) };
+    this._sitio(0, 'arma', TA);
+    for (let i = 0; i < 3; i++) I.p[i] = lerp(TA.p[i], B.p[i], k);
+    qMezcla(I.q, 0, TA.q, 0, B.q, 0, k);
+    return k > 0.3 ? 'abierta' : dI;
+  }
+}
+
+const TA = { p: new Float64Array(3), q: new Float64Array(4) }, TB = { p: new Float64Array(3), q: new Float64Array(4) };
+const SITIO = { y: [0, 0, 0], n: [0, 0, 0], p: [0, 0, 0] };
+// sitios sobre el cuerpo: x izquierda, y arriba, z adelante desde spine_03; eje de la mano; palma
+const CUERPO = {
+  bolsa: [0.1, -0.1, 0.2, [-0.75, -0.55, 0.35], [-0.2, -0.3, -0.93]],
+  granadaPecho: [-0.11, -0.06, 0.2, [0.75, -0.5, 0.35], [0.2, -0.25, -0.94]],
+  anilla: [0.0, 0.1, 0.27, [0.8, 0.45, 0.3], [0.1, 0.3, -0.94]],
+  atrasAlto: [-0.36, 0.36, -0.14, [-0.1, 0.9, -0.42], [0.2, 0.42, 0.88]],
+  atrasAlto2: [-0.34, 0.42, -0.18, [-0.05, 0.8, -0.6], [0.2, 0.6, 0.78]],
+  suelta: [-0.2, 0.52, 0.42, [0.05, 0.72, 0.68], [0.1, -0.68, 0.72]],
+  sigue: [0.02, 0.06, 0.52, [0.3, -0.5, 0.8], [0.25, -0.8, -0.55]],
+  puno: [0.3, 0.42, 0.2, [0.05, 0.99, 0.1], [-0.15, -0.1, 0.98]],
+  casco: [0.13, 0.52, 0.12, [-0.5, 0.75, -0.3], [-0.85, -0.45, -0.2]],
+  senaA: [0.34, 0.34, 0.02, [0.15, 0.95, -0.2], [-0.3, 0.25, 0.92]],
+  senaB: [0.22, 0.28, 0.46, [0, 0.35, 0.94], [-0.25, -0.9, 0.34]],
+};
+
+/** Base anatómica: X = y × n (el índice de la derecha mira a +X; el de la izquierda, a -X), Y = eje de la mano, Z = palma. */
+function ejesMano(o, y, n) {
+  let [yx, yy, yz] = y, [nx, ny, nz] = n;
+  let l = 1 / (Math.hypot(yx, yy, yz) || 1); yx *= l; yy *= l; yz *= l;
+  const d = nx * yx + ny * yy + nz * yz; nx -= yx * d; ny -= yy * d; nz -= yz * d;
+  l = 1 / (Math.hypot(nx, ny, nz) || 1); nx *= l; ny *= l; nz *= l;
+  qBase(o, 0, yy * nz - yz * ny, yz * nx - yx * nz, yx * ny - yy * nx, yx, yy, yz, nx, ny, nz);
+}
+
+/** Ejes anatómicos de una mano a partir de sus nudillos (posiciones en el espacio del hueso). lado: 0 izquierda, 1 derecha. */
+export function manoAnatomica(lado, indice, corazon, menique) {
+  const y = corazon, x = [0, 1, 2].map((i) => (indice[i] - menique[i]) * (lado ? 1 : -1));
+  const ly = Math.hypot(...y), Y = y.map((v) => v / ly);
+  const n = [x[1] * Y[2] - x[2] * Y[1], x[2] * Y[0] - x[0] * Y[2], x[0] * Y[1] - x[1] * Y[0]];
+  const q = new Float64Array(4);
+  ejesMano(q, Y, n);
+  const ln = Math.hypot(...n), N = n.map((v) => v / ln);
+  return { q, palma: Float64Array.from([0, 1, 2].map((i) => Y[i] * 0.078 + N[i] * 0.021)) };
+}
+
+function curva(u, K) {
+  let i = 0;
+  while (i < K.length - 1 && u >= K[i + 1][0]) i++;
+  if (i >= K.length - 1) return K[K.length - 1][1];
+  return lerp(K[i][1], K[i + 1][1], suave(K[i][0], K[i + 1][0], u));
+}
+void qRotInv;

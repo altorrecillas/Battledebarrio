@@ -17,6 +17,7 @@ tools/world/_texgen/
 .sig
 # Albanchez: descargas en bruto (se vuelven a bajar siguiendo docs/maps/albanchez/FUENTES.md)
 tools/world/albanchez/raw/
+tools/world/miami_platja/raw/
 # Capturas de trabajo; al repositorio solo van las de la galería
 docs/renders/*
 !docs/renders/galeria/

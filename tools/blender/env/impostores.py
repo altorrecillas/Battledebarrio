@@ -54,8 +54,8 @@ ALBEDO = {'citrus': 0.92, 'olive': 1.0, 'almond': 1.0, 'fig': 0.95, 'mulberry': 
 
 
 # brillo medido en el juego, planta de verdad / impostor, a la distancia del cambio y con el sol en todas las posiciones
-BRILLO = {'almond_tree_01': 0.9, 'almond_tree_02': 0.94, 'fig_tree_01': 0.87, 'mulberry_tree_01': 0.93, 'olive_tree_01': 0.92, 'olive_tree_02': 0.96,
-          'pine_tree_01': 0.93, 'pine_tree_02': 0.89, 'plaza_tree_01': 0.91, 'plaza_tree_02': 0.93, 'prickly_pear_01': 0.88, 'agave_01': 0.96, 'agave_02': 0.96}
+BRILLO = {'almond_tree_01': 0.85, 'almond_tree_02': 0.94, 'fig_tree_01': 0.82, 'mulberry_tree_01': 0.93, 'olive_tree_01': 0.92, 'olive_tree_02': 0.96,
+          'pine_tree_01': 0.93, 'pine_tree_02': 0.89, 'plaza_tree_01': 0.98, 'plaza_tree_02': 0.93, 'prickly_pear_01': 0.88, 'agave_01': 0.96, 'agave_02': 0.96, 'dry_shrub_01': 0.92, 'esparto_01': 0.88}
 
 
 def base_vista(az, el):
@@ -467,7 +467,7 @@ def empaqueta():
             q['cob'] = np.mean(cob, (0, 1)).round(3).tolist()
             lo, hi = [{'x': pos[(i, e)][0], 'y': pos[(i, e)][1], 'col': pos[(i, e)][2], 'h': q['th'][e], 'cv': round(sum(q['alto'][e]) / 2, 4)} for e in range(2)]
             a = C[..., 3]
-            plantas[i] = {'pagina': pag, 'especie': q['especie'], 'w': q['tw'], 'ppm': q['ppm'], 'centro': [round(v, 4) for v in q['C']], 'fondo': round(q['dr'], 4),
+            plantas[i] = {'pagina': pag, 'pie': pie(i), 'especie': q['especie'], 'w': q['tw'], 'ppm': q['ppm'], 'centro': [round(v, 4) for v in q['C']], 'fondo': round(q['dr'], 4),
                           'tam': [round(v, 3) for v in q['tam']], 'rug': round(q['rug'], 3), 'vistas': [lo, hi], 'cob': q['cob']}
         os.makedirs(SALIDA, exist_ok=True)
         fich = {}
@@ -489,6 +489,15 @@ def empaqueta():
     json.dump({'version': 1, 'acimuts': AZ, 'alturas': list(EL), 'paginas': paginas, 'plantas': plantas}, open(t, 'w'), separators=(',', ':'))
     os.replace(t, os.path.join(SALIDA, 'impostores.json'))
     print(f'[impostores] descarga {peso / 1e6:.2f} MB')
+
+
+def pie(pid):
+    """radio (m) de lo que la planta apoya en el suelo: alcorque, cepa o mata entera."""
+    glb = Glb(os.path.join(PROPS, pid + '.glb'))
+    lod = next(n for n in glb.j['nodes'] if n.get('name') == pid + '_LOD0')
+    P = np.concatenate([glb.acc(p['attributes']['POSITION']) for p in glb.j['meshes'][lod['mesh']]['primitives']])
+    P = P[P[:, 1] < 0.12]
+    return round(float(np.clip(np.hypot(P[:, 0], P[:, 2]).max() if len(P) else 0.2, 0.1, 1.2)), 3)
 
 
 def cobertura(a, niveles=6):

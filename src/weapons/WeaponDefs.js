@@ -602,6 +602,8 @@ export const WEAPONS = {
         // knobGrip = puño cerrado (Arm_R_Bolt) sobre el pomo; knobGripOpen = mano abierta al acercarse
         // boltPose.pos compensa la cadera baja: durante el cerrojo el fusil vuelve a la altura de antes (puño a la vista)
         boltPose: { rot: [-8, 2, 28], pos: [0.0, 0.035, -0.09] }, knobGrip: [0.0166, -0.01, 0.0257], knobGripOpen: [0.035, -0.05, -0.01],
+        // con el cerrojo delante: 20° menos de palanca y el puño 14 mm a la derecha y 10 mm abajo (libra el ocular)
+        boltClear: { lift: 20, hand: [0.014, -0.01] },
         Arm_R: { follow: 0.6, anchor: 0.4 },
       },
       swayLook: 1.3,

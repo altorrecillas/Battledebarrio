@@ -252,7 +252,7 @@ export async function loadKitProps(engine, root, list, { envDiffuse, arboles = n
     }
   }
   // las de `arboles` que pueden verse de cerca llevan también su modelo
-  const cerca = plantas.filter((p) => !pagina || !zona || Math.hypot(Math.max(zona.x0 - p.x, 0, p.x - zona.x1), Math.max(zona.z0 - p.z, 0, p.z - zona.z1)) < ALCANCE_MODELO);
+  const cerca = plantas.filter((p) => !zona || Math.hypot(Math.max(zona.x0 - p.x, 0, p.x - zona.x1), Math.max(zona.z0 - p.z, 0, p.z - zona.z1)) < ALCANCE_MODELO);
   for (const p of cerca) p.cerca = true;
   if (cerca.length) list = [...list, ...cerca.map((p) => ({ kind: 'kit', id: p.id, pos: [p.x, p.y, p.z], yaw: p.giro, scale: p.escala, nocol: true }))];
   for (const p of list) if (p.kind === 'kit' && !p.burned && !p.nocol && rangos.has(p.id)) plantas.push({ id: p.id, x: p.pos[0], y: p.pos[1], z: p.pos[2], giro: p.yaw || 0, escala: p.scale || 1, cerca: true });

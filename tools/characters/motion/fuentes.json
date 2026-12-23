@@ -1,0 +1,257 @@
+{
+ "fuentes": [
+  {
+   "id": "100style",
+   "ruta": "tools/characters/_cache/100style/zip/100STYLE.zip",
+   "escala": 0.01,
+   "cortes": "Frame_Cuts.csv",
+   "neutra": "Neutral_ID.bvh",
+   "licencia": "CC BY 4.0 · 100STYLE (Ian Mason, Sebastian Starke, Taku Komura, 2022), adaptado",
+   "patron": "Swat_*.bvh",
+   "peso": 2.5
+  },
+  {
+   "id": "100style",
+   "ruta": "tools/characters/_cache/100style/zip/100STYLE.zip",
+   "escala": 0.01,
+   "cortes": "Frame_Cuts.csv",
+   "neutra": "Neutral_ID.bvh",
+   "licencia": "CC BY 4.0 · 100STYLE (Ian Mason, Sebastian Starke, Taku Komura, 2022), adaptado",
+   "patron": "Swat_ID.bvh",
+   "peso": 4,
+   "obligado": true,
+   "sufijo": "_q",
+   "recorte": [
+    2,
+    42
+   ]
+  },
+  {
+   "id": "100style",
+   "ruta": "tools/characters/_cache/100style/zip/100STYLE.zip",
+   "escala": 0.01,
+   "cortes": "Frame_Cuts.csv",
+   "neutra": "Neutral_ID.bvh",
+   "licencia": "CC BY 4.0 · 100STYLE (Ian Mason, Sebastian Starke, Taku Komura, 2022), adaptado",
+   "patron": "Rushed_*.bvh|Neutral_*.bvh|StartStop_*.bvh",
+   "peso": 1.0
+  },
+  {
+   "id": "100style",
+   "ruta": "tools/characters/_cache/100style/zip/100STYLE.zip",
+   "escala": 0.01,
+   "cortes": "Frame_Cuts.csv",
+   "neutra": "Neutral_ID.bvh",
+   "licencia": "CC BY 4.0 · 100STYLE (Ian Mason, Sebastian Starke, Taku Komura, 2022), adaptado",
+   "patron": "BentKnees_*.bvh|Crouched_*.bvh",
+   "peso": 1.0
+  },
+  {
+   "id": "100style",
+   "ruta": "tools/characters/_cache/100style/zip/100STYLE.zip",
+   "escala": 0.01,
+   "cortes": "Frame_Cuts.csv",
+   "neutra": "Neutral_ID.bvh",
+   "licencia": "CC BY 4.0 · 100STYLE (Ian Mason, Sebastian Starke, Taku Komura, 2022), adaptado",
+   "patron": "Angry_FR.bvh|Angry_TR1.bvh",
+   "peso": 0.7
+  },
+  {
+   "id": "100style",
+   "ruta": "tools/characters/_cache/100style/zip/100STYLE.zip",
+   "escala": 0.01,
+   "cortes": "Frame_Cuts.csv",
+   "neutra": "Neutral_ID.bvh",
+   "licencia": "CC BY 4.0 · 100STYLE (Ian Mason, Sebastian Starke, Taku Komura, 2022), adaptado",
+   "patron": "Neutral_ID.bvh|StartStop_ID.bvh|Rushed_ID.bvh",
+   "peso": 1,
+   "obligado": true,
+   "sufijo": "_q",
+   "recorte": [
+    1,
+    null
+   ]
+  },
+  {
+   "id": "100style",
+   "ruta": "tools/characters/_cache/100style/zip/100STYLE.zip",
+   "escala": 0.01,
+   "cortes": "Frame_Cuts.csv",
+   "neutra": "Neutral_ID.bvh",
+   "licencia": "CC BY 4.0 · 100STYLE (Ian Mason, Sebastian Starke, Taku Komura, 2022), adaptado",
+   "patron": "LimpLeft_FW.bvh|LimpLeft_TR1.bvh",
+   "peso": 1.0,
+   "obligado": true,
+   "recorte": [
+    2,
+    37
+   ],
+   "etiquetas": [
+    "cojo_l"
+   ]
+  },
+  {
+   "id": "100style",
+   "ruta": "tools/characters/_cache/100style/zip/100STYLE.zip",
+   "escala": 0.01,
+   "cortes": "Frame_Cuts.csv",
+   "neutra": "Neutral_ID.bvh",
+   "licencia": "CC BY 4.0 · 100STYLE (Ian Mason, Sebastian Starke, Taku Komura, 2022), adaptado",
+   "patron": "LimpLeft_FR.bvh",
+   "peso": 1.0,
+   "obligado": true,
+   "recorte": [
+    2,
+    22
+   ],
+   "etiquetas": [
+    "cojo_l"
+   ]
+  },
+  {
+   "id": "accad",
+   "escala": 0.01,
+   "licencia": "CC BY 3.0 · Open Motion Project by ACCAD/The Ohio State University, adaptado",
+   "ruta": "tools/characters/_cache/accad/zip/Male1_bvh.zip",
+   "referencia": "Male1_A1_Stand.bvh",
+   "excluye": [
+    "*Box*",
+    "*Skip*",
+    "*Hop*",
+    "*Leap*",
+    "*Crouch*"
+   ],
+   "patron": "Male1_C0[1-9]_*|Male1_C1[0-8]_*|Male1_C[1-9]_*|Male1_C2[4-7]_*",
+   "obligado": true,
+   "peso": 2.5
+  },
+  {
+   "id": "accad",
+   "escala": 0.01,
+   "licencia": "CC BY 3.0 · Open Motion Project by ACCAD/The Ohio State University, adaptado",
+   "ruta": "tools/characters/_cache/accad/zip/Male1_bvh.zip",
+   "referencia": "Male1_A1_Stand.bvh",
+   "excluye": [
+    "*Box*",
+    "*Skip*",
+    "*Hop*",
+    "*Leap*",
+    "*Crouch*"
+   ],
+   "patron": "Male1_B1_*|Male1_B2_*|Male1_B0[1-9]_*|Male1_B[3-9]_*|Male1_B1[0-6]_*|Male1_B2[2-5]_*",
+   "peso": 1.0
+  },
+  {
+   "id": "accad",
+   "escala": 0.01,
+   "licencia": "CC BY 3.0 · Open Motion Project by ACCAD/The Ohio State University, adaptado",
+   "ruta": "tools/characters/_cache/accad/zip/Male1_bvh.zip",
+   "referencia": "Male1_A1_Stand.bvh",
+   "excluye": [
+    "*Box*",
+    "*Skip*",
+    "*Hop*",
+    "*Leap*",
+    "*Crouch*"
+   ],
+   "patron": "Male1_A7_*|Male1_A07_*|Male1_A4_*|Male1_A04_*|Male1_A1_*|Male1_A01_*",
+   "peso": 1.0
+  },
+  {
+   "id": "accad",
+   "escala": 0.01,
+   "licencia": "CC BY 3.0 · Open Motion Project by ACCAD/The Ohio State University, adaptado",
+   "ruta": "tools/characters/_cache/accad/zip/Male2_bvh.zip",
+   "referencia": "Male2_A1_Stand.bvh",
+   "excluye": [
+    "*Box*",
+    "*Skip*",
+    "*Hop*",
+    "*Leap*"
+   ],
+   "patron": "Male2_C0[1-9]_*|Male2_C1[0-8]_*|Male2_C[1-9]_*|Male2_C2[4-7]_*",
+   "obligado": true,
+   "peso": 2.5
+  },
+  {
+   "id": "accad",
+   "escala": 0.01,
+   "licencia": "CC BY 3.0 · Open Motion Project by ACCAD/The Ohio State University, adaptado",
+   "ruta": "tools/characters/_cache/accad/zip/Male2_bvh.zip",
+   "referencia": "Male2_A1_Stand.bvh",
+   "excluye": [
+    "*Box*",
+    "*Skip*",
+    "*Hop*",
+    "*Leap*"
+   ],
+   "patron": "Male2_B1_*|Male2_B2_*|Male2_B0[1-9]_*|Male2_B[3-9]_*|Male2_B1[0-6]_*|Male2_B2[2-5]_*",
+   "peso": 1.0
+  },
+  {
+   "id": "accad",
+   "escala": 0.01,
+   "licencia": "CC BY 3.0 · Open Motion Project by ACCAD/The Ohio State University, adaptado",
+   "ruta": "tools/characters/_cache/accad/zip/Male2_bvh.zip",
+   "referencia": "Male2_A1_Stand.bvh",
+   "excluye": [
+    "*Box*",
+    "*Skip*",
+    "*Hop*",
+    "*Leap*"
+   ],
+   "patron": "Male2_A7_*|Male2_A07_*|Male2_A4_*|Male2_A04_*|Male2_A1_*|Male2_A01_*",
+   "peso": 1.0,
+   "obligado": true
+  },
+  {
+   "id": "accad",
+   "escala": 0.01,
+   "licencia": "CC BY 3.0 · Open Motion Project by ACCAD/The Ohio State University, adaptado",
+   "ruta": "tools/characters/_cache/accad/zip/Female1_bvh.zip",
+   "referencia": "Female1_A01_Stand.bvh",
+   "excluye": [
+    "*Box*",
+    "*Skip*",
+    "*Hop*",
+    "*Leap*",
+    "*Crouch*"
+   ],
+   "patron": "Female1_C0[1-9]_*|Female1_C1[0-8]_*|Female1_C[1-9]_*|Female1_C2[4-7]_*",
+   "obligado": true,
+   "peso": 2.5
+  },
+  {
+   "id": "accad",
+   "escala": 0.01,
+   "licencia": "CC BY 3.0 · Open Motion Project by ACCAD/The Ohio State University, adaptado",
+   "ruta": "tools/characters/_cache/accad/zip/Female1_bvh.zip",
+   "referencia": "Female1_A01_Stand.bvh",
+   "excluye": [
+    "*Box*",
+    "*Skip*",
+    "*Hop*",
+    "*Leap*",
+    "*Crouch*"
+   ],
+   "patron": "Female1_B1_*|Female1_B2_*|Female1_B0[1-9]_*|Female1_B[3-9]_*|Female1_B1[0-6]_*|Female1_B2[2-5]_*",
+   "peso": 1.0
+  },
+  {
+   "id": "accad",
+   "escala": 0.01,
+   "licencia": "CC BY 3.0 · Open Motion Project by ACCAD/The Ohio State University, adaptado",
+   "ruta": "tools/characters/_cache/accad/zip/Female1_bvh.zip",
+   "referencia": "Female1_A01_Stand.bvh",
+   "excluye": [
+    "*Box*",
+    "*Skip*",
+    "*Hop*",
+    "*Leap*",
+    "*Crouch*"
+   ],
+   "patron": "Female1_A7_*|Female1_A07_*|Female1_A4_*|Female1_A04_*|Female1_A1_*|Female1_A01_*",
+   "peso": 1.0
+  }
+ ]
+}

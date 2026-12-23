@@ -4,15 +4,26 @@
 // Aquí un sombreador las recodifica a bloques de 4 × 4 que la gráfica lee directamente, a 1 byte por texel:
 // - BC7 (modo 6: una recta RGBA por bloque, 16 pasos) para color, ORM y recortes con transparencia.
 // - BC5 (dos canales independientes de 8 pasos) para normales; la Z se reconstruye al leer (`normalTexel`).
+// - BC6H (luz en coma flotante) para las sondas de reflexión (`comprimeCubo`).
 // Cada textura se sube una vez, se codifican todos sus mipmaps en un solo dibujo, se leen y se libera la original.
 // Sin soporte de BC7 y BC5 (móviles), las texturas se quedan como estaban. `?bc=0` lo apaga para comparar.
+//
+// Tamaño: muchas texturas vienen más grandes que el detalle que llevan (un mapa de normales de un coche a 4096 que se dibuja
+// igual a 2048). Antes de codificar se mide en la gráfica cuánto se perdería al quitar el nivel grande, y si no se nota
+// (LIMITES) no se sube: ocupa la cuarta parte. Al medirse cada imagen, vale para las que lleguen nuevas. `?texauto=0` lo apaga.
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, Loop, Break, uniform, uniformArray, textureLoad, screenCoordinate, vec2, vec3, vec4, float, int, ivec2, uint, select, clamp, max, min,
-  dot, floor, round, sqrt, mix, step,
+  Fn, If, Loop, Break, uniform, uniformArray, textureLoad, texture, cubeTexture, screenCoordinate, vec2, vec3, vec4, float, int, ivec2,
+  uint, select, clamp, max, min, dot, floor, round, sqrt, mix, step, fract, sin, abs, exp2, log2, ceil,
 } from 'three/tsl';
 
 const MAX_LEVELS = 14;
+// Error (0..255, media cuadrática por tesela de 1/64 del lado) al leer el nivel siguiente ampliado en vez del grande: lo que
+// pueden tener el 10 % y el 1 % peor de las teselas para darlo por invisible. El ruido propio de BC7 ronda 1,5-2,5. En la
+// oclusión y la rugosidad se nota menos que en el color. Comparado con capturas a 0,5 m.
+const LIMITES = { color: [4.5, 9], normal: [5, 10.5], datos: [10, 15] };
+const TESELAS = 64, MUESTRAS = 8, ESCALA = 51; // la medida se guarda en 8 bits: 0..51
+const MIN_AJUSTE = 1024; // por debajo de este lado no compensa medir
 const _quad = new THREE.QuadMesh();
 let _state;
 
@@ -114,6 +125,49 @@ function encodeBC4(vals) {
   ].map((w) => w.toVar());
 }
 
+/** 16 texeles rgb (luz, ≥ 0) → 4 palabras del bloque BC6H sin signo en modo 11: una recta de 10 bits por extremo y 16 pasos */
+function encodeBC6(px) {
+  // la recta se busca donde interpola la gráfica: sobre los bits del número de 16 bits en coma flotante, casi el logaritmo
+  const q = px.map((c) => {
+    const v = clamp(c, 0, 65000).toVar();
+    const e = floor(log2(max(v, vec3(6.2e-5)))).toVar();
+    const h = select(v.lessThan(vec3(6.2e-5)), v.mul(16777216), e.add(15).mul(1024).add(v.mul(exp2(e.negate())).sub(1).mul(1024)));
+    return clamp(h.sub(15.5).div(31), 0, 1023).toVar();
+  });
+  const sum = (l) => l.reduce((a, b) => a.add(b));
+  const mean = sum(q).div(16).toVar();
+  const d = q.map((c) => c.sub(mean).toVar());
+  const cov = ['x', 'y', 'z'].map((c) => sum(d.map((v) => v.mul(v[c]))).toVar());
+  const v = cov[1].add(vec3(1e-3)).toVar();
+  for (let i = 0; i < 5; i++) {
+    const n = vec3(dot(cov[0], v), dot(cov[1], v), dot(cov[2], v)).toVar();
+    v.assign(n.div(max(max(n.x.abs(), max(n.y.abs(), n.z.abs())), 1e-6)));
+  }
+  v.assign(v.div(sqrt(max(dot(v, v), 1e-8))));
+  const t = d.map((c) => dot(c, v).toVar());
+  // los extremos se redondean hacia fuera: un degradado suave de cielo cae entre dos valores seguidos y usa los 16 pasos entre
+  // ellos; redondeados al más cercano saldría a escalones del 3 %
+  const p0 = clamp(mean.add(v.mul(t.reduce((a, b) => min(a, b)))), 0, 1023).toVar();
+  const p1 = clamp(mean.add(v.mul(t.reduce((a, b) => max(a, b)))), 0, 1023).toVar();
+  const sube = v.greaterThanEqual(vec3(0)).toVar();
+  const e0 = select(sube, floor(p0), ceil(p0)).toVar(), e1 = select(sube, ceil(p1), floor(p1)).toVar();
+  const L = e1.sub(e0).toVar();
+  const k = float(15).div(max(dot(L, L), 1e-6)).toVar();
+  const s = q.map((c) => clamp(round(dot(c.sub(e0), L).mul(k)), 0, 15).toVar());
+  const swap = s[0].greaterThan(7.5).toVar(); // como en BC7: el primer índice va sin su bit alto
+  const a = select(swap, e1, e0).toVar(), b = select(swap, e0, e1).toVar();
+  const [rw, gw, bw, rx, gx, bx] = [a.x, a.y, a.z, b.x, b.y, b.z].map((x) => uint(x).toVar());
+  const ix = s.map((x) => uint(select(swap, float(15).sub(x), x)).toVar());
+  const or = (...x) => x.reduce((p, r) => p.bitOr(r));
+  const sh = (x, n) => (n ? x.shiftLeft(uint(n)) : x);
+  return [
+    or(uint(3), sh(rw, 5), sh(gw, 15), sh(bw, 25)),
+    or(bw.shiftRight(uint(7)), sh(rx, 3), sh(gx, 13), sh(bx, 23)),
+    or(bx.shiftRight(uint(9)), ...ix.slice(0, 8).map((x, i) => (i ? sh(x, 4 * i) : sh(x, 1)))),
+    or(...ix.slice(8).map((x, i) => sh(x, 4 * i))),
+  ].map((w) => w.toVar());
+}
+
 const toSRGB = (c) => mix(c.mul(12.92), c.max(1e-5).pow(1 / 2.4).mul(1.055).sub(0.055), step(0.0031308, c));
 
 class Encoder {
@@ -146,11 +200,91 @@ class Encoder {
       for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
         const c = min(ivec2(block.mul(4).add(vec2(i, j))), lim);
         const tx = this.src.load(c).level(level);
-        px.push((kind === 'bc7srgb' ? vec4(toSRGB(tx.rgb), tx.a) : tx).mul(255).toVar());
+        px.push(kind === 'bc6' ? tx.rgb : (kind === 'bc7srgb' ? vec4(toSRGB(tx.rgb), tx.a) : tx).mul(255).toVar());
       }
       const word = int(sc.x.mod(4)).toVar();
-      const w = kind === 'bc5' ? [...encodeBC4(px.map((p) => p.x)), ...encodeBC4(px.map((p) => p.y))] : encodeBC7(px);
+      const w = kind === 'bc5' ? [...encodeBC4(px.map((p) => p.x)), ...encodeBC4(px.map((p) => p.y))] : kind === 'bc6' ? encodeBC6(px) : encodeBC7(px);
       return packWord(pick4(word, w).toVar());
+    })();
+  }
+
+  dispose() { this.material.dispose(); }
+}
+
+/** Un cubo con sus niveles → BC6H. Las seis caras de cada nivel van en fila y los niveles, uno debajo de otro. */
+class CodificaCubo {
+  constructor(flipY) {
+    const nada = new THREE.CubeTexture();
+    nada.isRenderTargetTexture = true; // en WebGL el sentido de X depende de esto, y se decide al compilar
+    this.nada = nada;
+    this.cubo = cubeTexture(nada);
+    this.niveles = uniformArray(Array.from({ length: MAX_LEVELS }, () => new THREE.Vector4()), 'vec4'); // y, bloques de lado y texeles de lado
+    // hacia dónde crecen en cada cara la columna y la fila guardadas, y su centro (tabla de cubos, común a WebGPU y WebGL). En
+    // WebGPU three le cambia el signo a la X al leer (CubeTextureNode): aquí se deshace.
+    const mx = flipY ? 1 : -1;
+    const caras = [[0, 0, -1, 0, -1, 0, 1, 0, 0], [0, 0, 1, 0, -1, 0, -1, 0, 0], [1, 0, 0, 0, 0, 1, 0, 1, 0], [1, 0, 0, 0, 0, -1, 0, -1, 0], [1, 0, 0, 0, -1, 0, 0, 0, 1], [-1, 0, 0, 0, -1, 0, 0, 0, -1]];
+    this.ejes = uniformArray(caras.flatMap((c) => [0, 3, 6].map((i) => new THREE.Vector3(c[i] * mx, c[i + 1], c[i + 2]))), 'vec3');
+    this.cuantos = uniform(1, 'int');
+    this.alto = uniform(1);
+    this.material = new THREE.NodeMaterial();
+    this.material.name = 'TextureCompressor.bc6';
+    this.material.depthTest = this.material.depthWrite = false;
+    this.material.fragmentNode = Fn(() => {
+      const sc = floor(screenCoordinate.xy).toVar();
+      if (flipY) sc.y.assign(this.alto.sub(1).sub(sc.y));
+      const lv = int(0).toVar(), n = vec4(0, 1, 4, 0).toVar(), dentro = int(0).toVar();
+      Loop({ start: int(0), end: this.cuantos, type: 'int' }, ({ i }) => {
+        const r = this.niveles.element(i);
+        If(sc.y.greaterThanEqual(r.x).and(sc.y.lessThan(r.x.add(r.y))).and(sc.x.lessThan(r.y.mul(24))), () => { lv.assign(i); n.assign(r); dentro.assign(1); Break(); });
+      });
+      dentro.equal(int(0)).discard();
+      const bx = floor(sc.x.div(4)).toVar(), cara = floor(bx.div(n.y)).toVar();
+      const bloque = vec2(bx.sub(cara.mul(n.y)), sc.y.sub(n.x)).toVar();
+      const f = int(cara).mul(int(3)).toVar();
+      const X = this.ejes.element(f).toVar(), Y = this.ejes.element(f.add(int(1))).toVar(), Z = this.ejes.element(f.add(int(2))).toVar();
+      const px = [];
+      for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+        const c = min(bloque.mul(4).add(vec2(i, j)), vec2(n.z.sub(1))).add(0.5).div(n.z).mul(2).sub(1).toVar();
+        px.push(this.cubo.sample(Z.add(X.mul(c.x)).add(Y.mul(c.y))).level(float(lv)).rgb);
+      }
+      return packWord(pick4(int(sc.x.mod(4)), encodeBC6(px)).toVar());
+    })();
+  }
+
+  dispose() { this.material.dispose(); }
+}
+
+/** Mide lo que se pierde al empezar en el nivel siguiente (R) y en el de después (G): un píxel por tesela de la textura. */
+class Medidor {
+  constructor() {
+    this.first = uniform(0, 'int');
+    this.size = uniform(new THREE.Vector2(4, 4)); // del nivel grande
+    this.srgb = uniform(0);
+    this.mask = uniform(new THREE.Vector4(1, 1, 1, 1)); // canales que cuentan
+    this.src = textureLoad(new THREE.Texture());
+    this.lee = texture(new THREE.Texture());
+    this.material = new THREE.NodeMaterial();
+    this.material.name = 'TextureCompressor.detalle';
+    this.material.depthTest = this.material.depthWrite = false;
+    this.material.fragmentNode = Fn(() => {
+      const celda = floor(screenCoordinate.xy).toVar();
+      const suma = vec2(0).toVar();
+      const ver = (t) => vec4(mix(t.rgb, toSRGB(t.rgb), this.srgb), t.a);
+      Loop({ start: int(0), end: int(MUESTRAS * MUESTRAS), type: 'int' }, ({ i }) => {
+        const k = vec2(float(i.mod(int(MUESTRAS))), float(i.div(int(MUESTRAS)))).toVar();
+        const h = dot(celda.mul(MUESTRAS).add(k), vec2(12.9898, 78.233)).toVar();
+        const azar = vec2(fract(sin(h).mul(43758.5453)), fract(sin(h.add(1.7)).mul(24634.6345))); // sin compás con el dibujo
+        const c = floor(celda.add(k.add(azar).div(MUESTRAS)).div(TESELAS).mul(this.size)).min(this.size.sub(1)).toVar();
+        const uvc = c.add(0.5).div(this.size).toVar();
+        const t0 = ver(this.src.load(ivec2(c)).level(this.first)).toVar();
+        const error = (n) => {
+          const d = abs(ver(this.lee.sample(uvc).level(float(this.first.add(int(n))))).sub(t0)).mul(this.mask).toVar();
+          const e = max(max(d.x, max(d.y, d.z)).mul(t0.a), d.w).mul(255); // el color de lo transparente no se ve
+          return e.mul(e);
+        };
+        suma.addAssign(vec2(error(1), error(2)));
+      });
+      return vec4(sqrt(suma.div(MUESTRAS * MUESTRAS)).div(ESCALA).min(1), 0, 1);
     })();
   }
 
@@ -173,7 +307,7 @@ export function normalTexel(texel, tex) {
 }
 
 export class TextureCompressor {
-  constructor(renderer, { parallel = 4 } = {}) {
+  constructor(renderer, { texeles = 36e6 } = {}) {
     this.renderer = renderer;
     const b = renderer.backend;
     this.webgl = !b?.isWebGPUBackend;
@@ -182,26 +316,69 @@ export class TextureCompressor {
       : !!b?.device?.features?.has('texture-compression-bc');
     this.enabled = this.supported;
     this.maxSize = Infinity; // lado máximo en la gráfica (preset): lo que sobre se queda en los mipmaps grandes que no se suben
-    this.stats = { textures: 0, before: 0, after: 0, ms: 0, skipped: 0, failed: 0 };
+    this.ajusta = true; // quitar los niveles grandes que no aportan detalle
+    this.stats = { textures: 0, before: 0, after: 0, ms: 0, skipped: 0, failed: 0, reducidas: 0, ahorro: 0 };
     this._enc = {};
     this._rts = [];
+    // sin comprimir, una imagen de 4096 con mipmaps ocupa 85 MB mientras se codifica: el tope es de texeles a la vez, no de imágenes
     this._busy = 0;
-    this._parallel = parallel;
+    this._texeles = 0;
+    this._max = texeles;
     this._queue = [];
   }
 
   _encoder(kind) { return (this._enc[kind] ??= new Encoder(kind, this.webgl)); }
 
-  async _slot() {
-    if (this._busy >= this._parallel) await new Promise((r) => this._queue.push(r));
-    this._busy++;
+  async _slot(n) {
+    if (this._busy && (this._queue.length || this._texeles + n > this._max || this._busy >= 12)) await new Promise((listo) => this._queue.push({ n, listo }));
+    else { this._busy++; this._texeles += n; }
   }
 
-  _free() {
+  _free(n) {
     this._busy--;
-    this._queue.shift()?.();
+    this._texeles -= n;
+    while (this._queue.length && (!this._busy || (this._texeles + this._queue[0].n <= this._max && this._busy < 12))) {
+      const q = this._queue.shift();
+      this._busy++; this._texeles += q.n; // el sitio se reserva aquí: quien espera ya lo encuentra suyo
+      q.listo();
+    }
     clearTimeout(this._t);
     this._t = setTimeout(() => this.idle(), 2000);
+  }
+
+  /** Cuántos niveles grandes sobran (0, 1 o 2) a partir de `first`: ver LIMITES. */
+  async _sobran(src, w, h, first, { srgb, clase }) {
+    const m = (this._med ??= new Medidor());
+    const rt = this._rts.pop() || new THREE.RenderTarget(4, 4, { depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+    rt.setSize(TESELAS, TESELAS);
+    try {
+      m.src.value = m.lee.value = src;
+      m.first.value = first;
+      m.size.value.set(w >> first, h >> first);
+      m.srgb.value = srgb ? 1 : 0;
+      m.mask.value.set(1, 1, clase === 'normal' ? 0 : 1, clase === 'color' ? 1 : 0);
+      const r = this.renderer;
+      _state = THREE.RendererUtils.resetRendererState(r, _state);
+      r.setRenderTarget(rt);
+      _quad.material = m.material;
+      _quad.name = 'TextureCompressor.detalle';
+      _quad.render(r);
+      THREE.RendererUtils.restoreRendererState(r, _state);
+      const px = await r.readRenderTargetPixelsAsync(rt, 0, 0, TESELAS, TESELAS);
+      const [l90, l99] = LIMITES[clase];
+      const N = TESELAS * TESELAS;
+      const cabe = (c) => {
+        const v = new Uint8Array(N);
+        for (let i = 0; i < N; i++) v[i] = px[i * 4 + c];
+        v.sort();
+        const k = ESCALA / 255;
+        return v[Math.floor(N * 0.9)] * k <= l90 && v[Math.floor(N * 0.99)] * k <= l99;
+      };
+      const par = (n) => (w >> (first + n)) % 4 === 0 && (h >> (first + n)) % 4 === 0;
+      return cabe(0) && par(1) ? (cabe(1) && par(2) ? 2 : 1) : 0;
+    } finally {
+      this._rts.push(rt);
+    }
   }
 
   /**
@@ -209,18 +386,31 @@ export class TextureCompressor {
    * puede, si es pequeña o si su lado no es múltiplo de 4.
    * @param tex textura con imagen ya decodificada
    * @param normal true: mapa de normales de espacio tangente (BC5)
+   * @param datos true: oclusión, rugosidad y metal (se pueden reducir algo más que el color sin que se note)
+   * @param luz true: panorámica en coma flotante (.hdr) → BC6H, solo su nivel grande
    */
-  async compress(tex, { normal = false } = {}) {
+  async compress(tex, { normal = false, datos = false, luz = false } = {}) {
     const im = tex?.image;
     const w = im?.naturalWidth || im?.width || 0, h = im?.naturalHeight || im?.height || 0;
-    if (!this.enabled || !tex?.isTexture || tex.isCompressedTexture || tex.isDataTexture || w % 4 || h % 4 || w * h < 128 * 128) { this.stats.skipped++; return tex; }
-    await this._slot();
+    if (!this.enabled || !tex?.isTexture || tex.isCompressedTexture || (tex.isDataTexture && !(luz && tex.type === THREE.HalfFloatType)) || w % 4 || h % 4 || w * h < 128 * 128) { this.stats.skipped++; return tex; }
+    await this._slot(w * h);
     const t0 = performance.now();
     let src = null, rt = null;
     try {
-      const all = Math.floor(Math.log2(Math.max(w, h))) + 1;
+      const all = luz ? 1 : Math.floor(Math.log2(Math.max(w, h))) + 1;
       let first = 0;
-      while (Math.max(w, h) >> first > this.maxSize && (w >> (first + 1)) % 4 === 0 && (h >> (first + 1)) % 4 === 0) first++;
+      while (!luz && Math.max(w, h) >> first > this.maxSize && (w >> (first + 1)) % 4 === 0 && (h >> (first + 1)) % 4 === 0) first++;
+      const srgb = tex.colorSpace === THREE.SRGBColorSpace;
+      src = tex.clone();
+      src.generateMipmaps = !luz;
+      src.minFilter = luz ? THREE.LinearFilter : THREE.LinearMipmapLinearFilter;
+      src.anisotropy = 1;
+      src.needsUpdate = true;
+      const lado = Math.max(w, h) >> first;
+      if (this.ajusta && !luz && lado >= MIN_AJUSTE && Math.min(w, h) >> first >= TESELAS * 4) {
+        const n = await this._sobran(src, w, h, first, { srgb, clase: normal ? 'normal' : srgb || !datos ? 'color' : 'datos' });
+        if (n) { this.stats.reducidas++; this.stats.ahorro += ((w >> first) * (h >> first) - (w >> (first + n)) * (h >> (first + n))) * 4 / 3; first += n; }
+      }
       const levels = [];
       let x = 0, y = 0, W = 0, H = 0;
       for (let l = first; l < all; l++) {
@@ -231,13 +421,7 @@ export class TextureCompressor {
         // 8192 llena justo el límite de WebGPU)
         if (l === first) y = bh; else if (l === first + 1) x = bw; else y += bh;
       }
-      const srgb = tex.colorSpace === THREE.SRGBColorSpace;
-      const enc = this._encoder(normal ? 'bc5' : srgb ? 'bc7srgb' : 'bc7');
-      src = tex.clone();
-      src.generateMipmaps = true;
-      src.minFilter = THREE.LinearMipmapLinearFilter;
-      src.anisotropy = 1;
-      src.needsUpdate = true;
+      const enc = this._encoder(luz ? 'bc6' : normal ? 'bc5' : srgb ? 'bc7srgb' : 'bc7');
       rt = this._rts.pop() || new THREE.RenderTarget(4, 4, { depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
       rt.setSize(W * 4, H);
       enc.src.value = src;
@@ -262,7 +446,8 @@ export class TextureCompressor {
       tex.source = new THREE.TextureSource({ width: levels[0].lw, height: levels[0].lh });
       tex.mipmaps = mipmaps;
       tex.isCompressedTexture = true;
-      tex.format = normal ? THREE.RED_GREEN_RGTC2_Format : THREE.RGBA_BPTC_Format;
+      tex.isDataTexture = false;
+      tex.format = luz ? THREE.RGB_BPTC_UNSIGNED_Format : normal ? THREE.RED_GREEN_RGTC2_Format : THREE.RGBA_BPTC_Format;
       tex.type = THREE.UnsignedByteType;
       tex.internalFormat = null;
       tex.generateMipmaps = false;
@@ -277,9 +462,64 @@ export class TextureCompressor {
     } finally {
       src?.dispose();
       if (rt) this._rts.push(rt);
-      this._free();
+      this._free(w * h);
     }
     return tex;
+  }
+
+  /**
+   * Comprime un cubo prefiltrado (PMREM, 8 bytes por texel) a BC6H, luz en coma flotante a 1 byte por texel: es como los motores
+   * grandes guardan sus sondas de reflexión. Devuelve algo que hace las veces del destino de render ({ texture, dispose }) o el
+   * mismo si la gráfica no puede; el viejo lo suelta quien llama, cuando haya cambiado el uno por el otro.
+   */
+  async comprimeCubo(rt) {
+    const t = rt?.texture, r = this.renderer;
+    if (!this.enabled || !t?.isCubeTexture || t.type !== THREE.HalfFloatType) return rt;
+    const lado = rt.width, n = Math.max(1, t.mipmaps.length);
+    const enc = (this._bc6 ??= new CodificaCubo(this.webgl));
+    const niveles = [];
+    let H = 0;
+    for (let l = 0; l < n; l++) {
+      const s = Math.max(1, lado >> l), b = Math.ceil(s / 4);
+      niveles.push({ s, b, y: H });
+      enc.niveles.array[l].set(H, b, s, 0);
+      H += b;
+    }
+    const W = niveles[0].b * 6; // en bloques
+    const dst = this._rts.pop() || new THREE.RenderTarget(4, 4, { depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+    dst.setSize(W * 4, H);
+    enc.cubo.value = t;
+    enc.cuantos.value = n;
+    enc.alto.value = H;
+    _state = THREE.RendererUtils.resetRendererState(r, _state);
+    r.setRenderTarget(dst);
+    _quad.material = enc.material;
+    _quad.name = 'TextureCompressor.bc6';
+    _quad.render(r);
+    THREE.RendererUtils.restoreRendererState(r, _state);
+    enc.cubo.value = enc.nada;
+    try {
+      const data = await r.readRenderTargetPixelsAsync(dst, 0, 0, W * 4, H);
+      const caras = [];
+      for (let f = 0; f < 6; f++) {
+        caras.push({ width: lado, height: lado, mipmaps: niveles.map(({ s, b, y }) => {
+          const out = new Uint8Array(b * b * 16);
+          for (let j = 0; j < b; j++) { const o = ((y + j) * W + f * b) * 16; out.set(data.subarray(o, o + b * 16), j * b * 16); }
+          return { data: out, width: s, height: s };
+        }) });
+      }
+      const c = new THREE.CompressedCubeTexture(caras, THREE.RGB_BPTC_UNSIGNED_Format, THREE.UnsignedByteType);
+      Object.assign(c, { name: t.name || 'PMREM', mapping: t.mapping, minFilter: t.minFilter, magFilter: t.magFilter, colorSpace: t.colorSpace, generateMipmaps: false, isPMREMTexture: t.isPMREMTexture });
+      c.needsUpdate = true;
+      r.initTexture(c);
+      // ya está en la gráfica: ahora se hace pasar por el destino de render al que sustituye (mismo sentido de las caras y mismos niveles)
+      c.isRenderTargetTexture = true;
+      c.mipmaps = caras[0].mipmaps;
+      for (const k of caras) for (const m of k.mipmaps) m.data = null;
+      return { texture: c, width: lado, height: lado, comprimido: true, dispose: () => c.dispose() };
+    } finally {
+      this._rts.push(dst);
+    }
   }
 
   /** libera lo que solo hace falta mientras se carga */
@@ -294,5 +534,9 @@ export class TextureCompressor {
     this.idle();
     for (const e of Object.values(this._enc)) e.dispose();
     this._enc = {};
+    this._med?.dispose();
+    this._med = null;
+    this._bc6?.dispose();
+    this._bc6 = null;
   }
 }

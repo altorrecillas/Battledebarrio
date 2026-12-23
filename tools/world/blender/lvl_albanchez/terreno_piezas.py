@@ -208,6 +208,9 @@ def _tramo(S, m, P, ids, caja):
     if i0 or i1 < len(P) - 1:
         S.cara_muro.pop()
         return _tramo(S, m, P[i0:i1 + 1], ids, caja)
+    from .terreno import empalme
+    # el pie baja con la rampa del pico de la Huerta: a la cota de datos, el murete quedaba en el aire
+    ya, yb = (np.asarray(empalme(D, z, R[:, 0], R[:, 1], np.array(y, float))) for z, R, y in ((m.arriba, A, ya), (m.abajo, Q, yb)))
     mat, t, cap = _acabado(m, ta, tb, r)
     dentro = b.dentro_anillos([[(caja[0], caja[1]), (caja[2], caja[1]), (caja[2], caja[3]), (caja[0], caja[3])]], *[np.array([v]) for v in eje[len(eje) // 2]])[0]
     fino = dentro
@@ -252,10 +255,11 @@ def _tramo(S, m, P, ids, caja):
     if m.remate == 'barandilla':
         c = b.desplaza(eje, (d0 + d1) / 2)
         cerca = m.calle in ('plaza', 'era', 'cuesta', 'norte') or (m.arriba or '').startswith('huerta_alta')
-        b.baranda(B, [(x, float(v) + canto, z) for (x, z), v in zip(c, top)], alto=1.0, barrotes=bool(cerca and dentro), postes=1.6 if cerca else 2.2,
+        L_ = aligera_linea([(x, float(v) + canto, z) for (x, z), v in zip(c, top)])
+        b.baranda(B, L_, alto=1.0, sep=.13, barrotes=bool(cerca and dentro), postes=1.6 if cerca else 2.2,
                   color=b.HIERRO)
         if not (cerca and dentro):
-            B.tube('iron', [(x, float(v) + canto + .55, z) for (x, z), v in zip(c, top)], .018, seg=6, color=b.HIERRO)
+            B.tube('iron', [(x, y + .55, z) for x, y, z in L_], .018, seg=6, color=b.HIERRO)
     if m.remate == 'malla':                          # malla de gallinero con postes de tubo (016): se ve a través, no se pasa
         c = b.desplaza(eje, (d0 + d1) / 2)
         L = [(x, float(v) + canto, z) for (x, z), v in zip(c, top)]
@@ -388,7 +392,7 @@ def _muro_carretera(S, m):
         B.tube('plastic', [tuple(en(x + 6 * u, .46 - .10 * u * (1 - u), .17)) for u in (0, .2, .4, .6, .8, 1)], .014, seg=4, color=(.05, .05, .05, 1), smooth=False)
     for x in (esquina + (1.2 if norte_izq else -1.2), esquina + (13.5 if norte_izq else -13.5)):
         p, w = en(x, .47, .12), en(x, .5, 1) - en(x, .5)
-        S.ctx.prop('wall_lantern_01', float(p[0]), float(p[2]), math.atan2(w[0], w[2]), y=float(p[1]))
+        S.ctx.prop('wall_lantern_forja_01', float(p[0]), float(p[2]), math.atan2(w[0], w[2]), y=float(p[1]))
     # remate corrido de piedra y barandilla
     cc = [(float(q[0]), float(q[2])) for q in c]
     nn = [(float(q[0]), float(q[2])) for q in nh]
@@ -404,7 +408,7 @@ def _muro_carretera(S, m):
     pts = [(x, v_ + .13, z) for (x, z), v_ in zip(off(.05), y)] + [(x, v_ + .13, z) for (x, z), v_ in zip(off(-m.grosor), y)]
     b.col_tris(B, pts, [q for i in range(0, n - 1) for q in ((i, i + 1, n + i + 1), (i, n + i + 1, n + i))], 'concrete')
     linea = [(x, v_ + .13, z) for (x, z), v_ in zip(off(-m.grosor / 2), y)]
-    b.baranda(B, linea[::3] + ([linea[-1]] if (n - 1) % 3 else []), alto=1.0, barrotes=True, postes=2.0, color=b.HIERRO)
+    b.baranda(B, aligera_linea(linea[::3] + ([linea[-1]] if (n - 1) % 3 else [])), alto=1.0, sep=.13, barrotes=True, postes=2.0, color=b.HIERRO)
 
 
 def _placa(B, p, t, w, color):
@@ -514,6 +518,8 @@ def pintura(S):
             tira(R + u * .34, R + u * .19)
     for q in D.marcas_viales():
         R = np.array(q['anillo'], float)
+        if q['tipo'] == 'cebreado' and _rota(D, R):
+            continue
         a = R[1:] - R[:-1]
         i = int(np.argmax(np.hypot(*a.T)))
         g = math.atan2(a[i, 1], a[i, 0])
@@ -551,6 +557,18 @@ def pintura(S):
                 w = w if (R.mean(0) - p) @ w > 0 else -w
                 X = p * (1 - f) + c * f
                 tira(X, X + w * .14)
+
+
+def _rota(D, R):
+    """¿La marca cruza un escalón entre calzadas? Se mide el salto de cota en una rejilla de 30 cm dentro del anillo."""
+    g = [np.arange(R[:, k].min(), R[:, k].max(), .3) for k in (0, 1)]
+    X, Z = (v.ravel() for v in np.meshgrid(*g))
+    k = b.dentro_anillos([[tuple(p) for p in R]], X, Z)
+    X, Z = X[k], Z[k]
+    if not len(X):
+        return False
+    y = np.asarray(D.altura(X, Z), float)
+    return bool((np.abs(np.asarray(D.altura(X + .15, Z), float) - y) + np.abs(np.asarray(D.altura(X, Z + .15), float) - y) > .06).mean() > .02)
 
 
 def b_eje(eje, cor, d):
@@ -670,6 +688,9 @@ def mesetas(S):
         x, z = p['x'], p['z']
         if p.get('parte') == '2772101WG7227S_part1' and math.dist((x, z), (-23.02, -2.02)) < 3.5:      # casa n.º 1: lleva su patio delantero (casas.py)
             continue
+        if p.get('parte') == '2671403WG7227S_part1' and math.dist((x, z), (1.85, 119.02)) < 1.5:     # Puerta de Vera: el andén con escalera lo pone fuente.py (anden_vera)
+            S.mesetas += [dict(x=1.95, z=119.06, y=8.312, normal=(.282, -.959), fondo=1.3, largo=2.2), dict(x=6.59, z=120.45, y=6.985, normal=(.333, -.943), fondo=1.3, largo=5.2)]
+            continue
         nx, nz = p['normal']
         tx, tz = -nz, nx                             # a lo largo de la pared
         w = p['ancho'] / 2
@@ -711,9 +732,9 @@ def mesetas(S):
         n_esc = 0 if h < .40 else int(math.ceil(h / .30)) - 1
         if not all(S.zona_en(*xy(s, d)) == zona for s in lados for d in (.12, fondo)):
             continue
-        adoquin = larga or r.random() < .3
-        g0 = r.uniform(.88, 1.0)
-        cem = (.95 * g0, .96 * g0, .98 * g0)
+        adoquin = larga or r.random() < .55
+        g0 = r.uniform(.56, .74)
+        cem = (g0, g0 * .97, g0 * .90)
         _bloque(S, xy, lados[0], lados[1], fondo, top, g, 'alb_adoquin_rojo' if adoquin else 'alb_cemento', cem)
         s = lados[1]
         for i in range(n_esc):                       # peldaños cuesta abajo
@@ -728,50 +749,222 @@ def mesetas(S):
 
 
 def _bloque(S, xy, s0, s1, fondo, top, g, mat, cem):
-    """Losa a nivel entre s0 y s1 (a lo largo de la pared) con canto de cemento; los costados bajan 8 cm bajo el suelo."""
+    """Losa a nivel entre s0 y s1 (a lo largo de la pared) con canto de cemento matado; los costados, más sucios hacia el pie, bajan
+    8 cm bajo el suelo."""
+    from . import terreno as T
     B = S.B
     a, c = min(s0, s1), max(s0, s1)
-    q = [xy(a, 0), xy(c, 0), xy(c, fondo), xy(a, fondo)]
+    r = b.azar('bloque', *(round(v, 1) for v in xy(a, 0)))
     o, u = xy(a, 0), xy(c, 0)
-    k = .10
+    k, m = .10, .016
+    q = [xy(a, 0), xy(c, 0), xy(c, fondo), xy(a, fondo)]
+    q2 = [xy(a + m, 0), xy(c - m, 0), xy(c - m, fondo - m), xy(a + m, fondo - m)]
     if mat == 'alb_adoquin_rojo' and fondo > .45 and c - a > .6:
-        _llano(B, mat, [xy(a + k, 0), xy(c - k, 0), xy(c - k, fondo - k), xy(a + k, fondo - k)], top - .004, o, u, (.86, .80, .79), 'lm')
-        for r in ([xy(a, 0), xy(a + k, 0), xy(a + k, fondo), xy(a, fondo)], [xy(c - k, 0), xy(c, 0), xy(c, fondo), xy(c - k, fondo)],
-                  [xy(a + k, fondo - k), xy(c - k, fondo - k), xy(c - k, fondo), xy(a + k, fondo)]):
-            _llano(B, 'alb_cemento', r, top, o, u, cem, 'lm')
+        _llano(B, mat, [xy(a + k, 0), xy(c - k, 0), xy(c - k, fondo - k), xy(a + k, fondo - k)], top - .004, o, u, (.88, .74, .66), 'lm')
+        for w in ([q2[0], xy(a + k, 0), xy(a + k, fondo - k), q2[3]], [xy(c - k, 0), q2[1], q2[2], xy(c - k, fondo - k)],
+                  [xy(a + k, fondo - k), xy(c - k, fondo - k), q2[2], q2[3]]):
+            _llano(B, 'alb_cemento', w, top, o, u, cem, 'lm')
     else:
-        _llano(B, 'alb_cemento', q, top, o, u, cem, 'lm')
+        _llano(B, 'alb_cemento', q2, top, o, u, cem, 'lm')
     cen = xy((a + c) / 2, fondo / 2)
-    for p0, p1, y0 in ((q[1], q[2], min(g(c, .05), g(c, fondo))), (q[2], q[3], min(g(a, fondo), g(c, fondo))), (q[3], q[0], min(g(a, .05), g(a, fondo)))):
-        if y0 < top + .02:
-            m = ((p0[0] + p1[0]) / 2 - cen[0], (p0[1] + p1[1]) / 2 - cen[1])
-            _cara_hacia(B, 'alb_cemento', p0, p1, y0 - .08, top, m, cem, 'lm')
+    P, F, UV, C, N = [], [], [], [], []
+    for i0, i1, y0 in ((1, 2, min(g(c, .05), g(c, fondo))), (2, 3, min(g(a, fondo), g(c, fondo))), (3, 0, min(g(a, .05), g(a, fondo)))):
+        if y0 >= top + .02:
+            continue
+        p0, p1, e0, e1 = q[i0], q[i1], q2[i0], q2[i1]
+        n = np.array([(p0[0] + p1[0]) / 2 - cen[0], (p0[1] + p1[1]) / 2 - cen[1]])
+        w = np.array([p1[1] - p0[1], -(p1[0] - p0[0])]) / math.dist(p0, p1)
+        if w @ n < 0:
+            p0, p1, e0, e1, w = p1, p0, e1, e0, -w
+        L, k0 = math.dist(p0, p1), len(P)
+        g0, g1 = g(*_inv(xy, p0)), g(*_inv(xy, p1))
+        bajo = [min(v, top - .02) for v in (g0, g1)]
+        # filas: bajo tierra, pie sucio, arista, canto
+        fil = [(p0, bajo[0] - .08, p1, bajo[1] - .08, .34), (p0, min(bajo[0] + .07, top - m - .002), p1, min(bajo[1] + .07, top - m - .002), .62),
+               (p0, top - m, p1, top - m, .80), (e0, top, e1, top, 1.05)]
+        for f, (x0, h0, x1, h1, t) in enumerate(fil):
+            nn = (w[0], 0, w[1]) if f < 2 else (w[0] * .75, .66, w[1] * .75) if f == 2 else (w[0] * .25, .97, w[1] * .25)
+            for x, h, uu in ((x0, h0, 0), (x1, h1, L)):
+                P.append((x[0], h, x[1])), UV.append((uu + a, top - h)), N.append(nn)
+                C.append(tuple(v * t * z for v, z in zip(cem, (1, .97, .92) if t < .7 else (1, 1, 1))))
+        F += [t for f in range(3) for t in ((k0 + 2 * f, k0 + 2 * f + 2, k0 + 2 * f + 1), (k0 + 2 * f + 1, k0 + 2 * f + 2, k0 + 2 * f + 3))]
+        x, y, z = (np.array(P[t]) for t in F[-6])
+        if np.cross(y - x, z - x) @ np.array([w[0], 0, w[1]]) < 0:
+            F[-6:] = [t[::-1] for t in F[-6:]]
+    if F:
+        T.emite(B, 'alb_cemento', 'vc', P, F, UV, np.array(C), np.array(N, float))
+    if c - a > .9 and fondo > .4 and mat != 'alb_adoquin_rojo':           # grietas y mugre del paso
+        n = (0, 1, 0)
+        gi = math.atan2(-(u[1] - o[1]), u[0] - o[0])
+        p = xy(r.uniform(a + .45, c - .45), fondo * .5)
+        calca_llana(S, r.choice(('grieta_a', 'grieta_mapa', 'aceite_b', 'chicles')), (p[0], top, p[1]), n, gi, min(.9, fondo * 1.0), min(.9, fondo) * .9, (.8, .78, .74, .8), .003)
+
+
+def _inv(xy, p):
+    """(s, d) de un punto en el marco de una puerta."""
+    o, u, v = np.array(xy(0, 0)), np.array(xy(1, 0)), np.array(xy(0, 1))
+    q = np.array(p) - o
+    return float(q @ (u - o)), float(q @ (v - o))
 
 
 def _rampilla(S, p, w, g, u):
-    """Cuña de cemento rayado delante de un garaje."""
-    B, D = S.B, S.D
+    """Cuña de cemento rayado delante de un garaje: rodadas negras, canto irregular y el borde de abajo comido."""
+    from . import terreno as T
+    B = S.B
     x, z, (nx, nz) = p['x'], p['z'], p['normal']
     tx, tz = -nz, nx
     xy = lambda s, d: (x + tx * s + nx * d, z + tz * s + nz * d)  # noqa: E731
+    r = b.azar('rampilla', round(x, 1), round(z, 1))
     w += .06
     f = min(.8, max(.35, (u - min(g(-w), g(w))) * 3))
-    n = 4
-    pts, uv = [], []
+    n = max(4, int(2 * w / .3))
+    g0 = r.uniform(.56, .70)
+    base = np.array([g0, g0 * .97, g0 * .90])
+    P, UV, C, N = [], [], [], []
     for i in range(n + 1):
         s = -w + 2 * w * i / n
-        pts += [(*xy(s, 0), max(u - .01, g(s))), (*xy(s, f), g(s, f) - .004)]
-        uv += [(s, 0), (s, f)]
-    P = [(a[0], a[2], a[1]) for a in pts]
-    tr = [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(n)]
-    a, bb, c = (np.array(P[i]) for i in tr[0][:3])
+        e = f + (r.uniform(-.03, .035) if 0 < i < n else 0)
+        y0, y1 = max(u - .01, g(s)), g(s, e)
+        rod = math.exp(-((abs(s) - .68) / .17) ** 2)
+        v = r.uniform(.92, 1.08)
+        for d, y, k in ((0, y0, .80), (e - .05, y0 + (y1 + .012 - y0) * (e - .05) / e, 1.0), (e, y1 - .006, .62)):
+            P.append((xy(s, d)[0], y, xy(s, d)[1])), UV.append((s, d))
+            C.append(tuple(base * k * v * (1 - .42 * rod)))
+            m = np.array([nx * (y0 - y1), f, nz * (y0 - y1)])
+            N.append(tuple(m / np.linalg.norm(m)))
+    F = [t for i in range(n) for q in (0, 1) for t in ((3 * i + q, 3 * i + q + 1, 3 * i + q + 4), (3 * i + q, 3 * i + q + 4, 3 * i + q + 3))]
+    a, bb, c = (np.array(P[i]) for i in F[0])
     if np.cross(bb - a, c - a)[1] < 0:
-        tr = [t[::-1] for t in tr]
-    b.malla(B, 'alb_cemento', P, tr, uv, (.93, .94, .95), 'lm')
-    for s in (-w, w):
+        F = [t[::-1] for t in F]
+    T.emite(B, 'alb_cemento', 'lm', P, F, UV, np.array(C), np.array(N))
+    for s in (-w, w):                                # costados de la cuña
+        if max(u - .01, g(s)) - g(s) < .015:
+            continue
         q = [(*xy(s, 0), g(s) - .05), (*xy(s, f), g(s, f) - .05), (*xy(s, 0), max(u - .01, g(s)))]
-        T = [(k[0], k[2], k[1]) for k in q]
-        b.malla(B, 'alb_cemento', T, [(0, 1, 2) if s > 0 else (2, 1, 0)], [(0, 0), (f, 0), (0, .2)], (.9, .92, .95), 'vc')
+        t = (0, 1, 2) if s > 0 else (2, 1, 0)
+        b.malla(B, 'alb_cemento', [(k[0], k[2], k[1]) for k in q], [t], [(0, 0), (f, 0), (0, .2)], tuple(base * .6), 'vc')
+
+
+def arena(S):
+    """Franja central de las calles: la arena clara que llena las juntas y se queda en el roce (fotos 016, 039, 047 y 048), como velo
+    del atlas por las dos caras del eje, con claros y cargas."""
+    from . import terreno as T
+    import decals_albanchez as C
+    B, D = S.B, S.D
+    for q in S.zonas:
+        if q.mat != 'alb_adoquin_rojo' or not T._toca(q.z.anillos[0], T.CAJA) or q.id.split('.')[0] in T.SIN_COCHES:
+            continue
+        eje = S.ejes(q)
+        if not isinstance(eje, T.Eje):
+            continue
+        r = b.azar('arena', q.id)
+        s = np.arange(.5, eje.s[-1], 1.5)
+        if len(s) < 3:
+            continue
+        P = np.stack([np.interp(s, eje.s, eje.P[:, k]) for k in (0, 1)], 1)
+        t = np.gradient(P, axis=0)
+        t /= np.maximum(np.hypot(t[:, 0], t[:, 1]), 1e-9)[:, None]
+        sem, m = r.randrange(1 << 12), len(s)
+        ru = lambda e, k: T.ruido(s + sem, np.full(m, .5 + k), e, 80 + k)  # noqa: E731
+        des, an, al = (ru(9.0, 1) - .5) * .35, .48 + .42 * ru(6.0, 2), .10 + .34 * ru(6.5, 3) * (.45 + .55 * ru(2.6, 4))
+        nor = np.stack([-t[:, 1], t[:, 0]], 1)
+        cen = P + nor * des[:, None]
+        # cinco hilos de lado a lado, con el velo cayendo a cero en los de fuera
+        K = np.array([-1.0, -.52, 0.0, .52, 1.0])
+        G = np.array([0.0, .72, 1.0, .72, 0.0])
+        ok = ~np.array([S.en_hueco(*p) or any(math.dist(p, g[0]) < 1.1 for g in S.lista_rejillas) for p in cen])
+        for k in (-1.0, 0.0, 1.0):
+            ok &= b.dentro_anillos(q.z.anillos, *(cen + nor * (k * (an + .15))[:, None]).T)
+        ok &= np.concatenate(([True], (t[1:] * t[:-1]).sum(1) > .80))        # donde el eje quiebra, los hilos se cruzan: fuera
+        al = al * np.where(ok & np.roll(ok, 1) & np.roll(ok, -1), 1.0, 0.0)
+        al[[0, -1]] = 0
+        X = (cen[None] + nor[None] * (K[:, None] * an[None])[..., None]).reshape(-1, 2)
+        Y = S.cota(q.id, X[:, 0], X[:, 1]) + .012
+        u0, v0, u1, v1 = C.rect_uv('remiendo_b')                              # el trozo liso y opaco del remiendo: el resto tiene grietas
+        us = u0 + (u1 - u0) * (.34 + .18 * K)
+        vs = v0 + (v1 - v0) * np.where(np.arange(m) % 2, .29, .60)
+        UV = np.stack([np.repeat(us, m), np.tile(vs, 5)], 1)
+        CC = np.stack([np.full(5 * m, 1.0), np.full(5 * m, .97), np.full(5 * m, .93), (G[:, None] * al[None]).ravel()], 1)
+        F = [f for i in range(m - 1) if ok[i] and ok[i + 1] and al[i] + al[i + 1] > 0 for j in range(4)
+             for f in ((j * m + i, j * m + i + 1, (j + 1) * m + i + 1), (j * m + i, (j + 1) * m + i + 1, (j + 1) * m + i))]
+        if F:
+            A = np.stack([X[:, 0], Y, X[:, 1]], 1)
+            a, c, d = (A[i] for i in F[0])
+            if np.cross(c - a, d - a)[1] < 0:
+                F = [k[::-1] for k in F]
+            T.emite(B, 'alb_calcas', 'vc', A, F, UV, CC, np.array([(0, 1.0, 0)] * len(A)))
+
+
+def sueltas(S):
+    """Adoquines octogonales fuera de sitio: unos faltan y se han rellenado de mortero o de tierra, otros han cedido y asoman por un canto.
+    Casan con la trama de la textura: pieza de 22,5 x 11,25 cm al tresbolillo. La UV del GLB lleva la v invertida (1 - v) y el juego
+    divide por el tamaño de la textura, así que la fila cae en y = 1 - v metros."""
+    from . import terreno as T
+    B, p, sitios = S.B, .225, []
+    for q_id, V, F, UV in S.trama:
+        if not T._toca(S.por_id[q_id].z.anillos[0], T.CAJA) or q_id in S.reservadas:
+            continue
+        r = b.azar('sueltas', q_id, len(F))
+        a = V[F]
+        area = np.linalg.norm(np.cross(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]), axis=1) / 2
+        ac = np.cumsum(area)
+        n = int(ac[-1] / 26 + r.random())
+        for _ in range(n):
+            k = int(min(np.searchsorted(ac, r.random() * ac[-1]), len(F) - 1))
+            P3, uv = V[F[k]], UV[F[k]]
+            M = np.array([uv[1] - uv[0], uv[2] - uv[0]]).T
+            if abs(np.linalg.det(M)) < 1e-6:
+                continue
+            Mi = np.linalg.inv(M)
+            g = uv.mean(0)
+            j = round((1 - g[1]) / p * 2 - .5)
+            i = round(g[0] / p - .25 - .5 * (j % 2))
+            c0 = np.array([(i + .25 + .5 * (j % 2)) * p, 1 - (.25 + .5 * j) * p])
+            for (di, dj) in ((0, 0), *r.choices(((1, 0), (.5, 1), (-.5, 1), (-1, 0)), k=r.choice((0, 0, 1, 2)))):
+                c = c0 + np.array((di * p, dj * p / 2))
+                m, h = .0655, .040                   # medio lado y media cara del octógono, hasta la junta
+                O = np.array([(m, h), (h, m), (-h, m), (-m, h), (-m, -h), (-h, -m), (h, -m), (m, -h)])
+                w = ((c + O) - uv[0]) @ Mi.T
+                if w.min() < -.35 or w.sum(1).max() > 1.35:              # se sale del triángulo: otra
+                    continue
+                X = P3[0] + w[:, :1] * (P3[1] - P3[0]) + w[:, 1:] * (P3[2] - P3[0])
+                if S.en_hueco(X[:, 0].mean(), X[:, 2].mean()):
+                    continue
+                nn = np.cross(P3[1] - P3[0], P3[2] - P3[0])
+                nn = nn / np.linalg.norm(nn) * (1 if nn[1] > 0 else -1)
+                falta = r.random() < .5
+                sitios.append((falta, *(round(float(v), 2) for v in X.mean(0))))
+                tapa = [(0, z, z + 1) for z in range(1, 7)]
+                s = np.cross(X[1] - X[0], X[2] - X[0]) @ nn > 0
+                tapa = tapa if s else [t[::-1] for t in tapa]
+                if falta:
+                    e = r.uniform(.42, .66)
+                    mat, col = ('alb_cemento', (e, e * .96, e * .88)) if r.random() < .7 else ('alb_tierra', (e, e * .95, e * .85))
+                    T.emite(B, mat, 'vc', X + nn * .0035, tapa, c + O, np.array(col), np.broadcast_to(nn, X.shape))
+                    continue
+                g_ = r.uniform(0, 2 * math.pi)       # cedida: gira alrededor de un canto y el contrario levanta 5-9 mm
+                sube = (O @ np.array((math.cos(g_), math.sin(g_)))) / m
+                hh = .0015 + r.uniform(.0035, .0065) * sube
+                Xt = X + nn * hh[:, None]
+                n2 = np.cross(Xt[2] - Xt[0], Xt[5] - Xt[0])
+                n2 = n2 / np.linalg.norm(n2) * (1 if n2 @ nn > 0 else -1)
+                e = r.uniform(.72, .95)
+                T.emite(B, 'alb_adoquin_rojo', 'vc', Xt, tapa, c + O, np.array((e, e * .82, e * .75)), np.broadcast_to(n2, X.shape))
+                lado = [z for z in range(8) if hh[z] + hh[(z + 1) % 8] > .003]
+                Q = np.concatenate([X - nn * .002, Xt])
+                F2 = []
+                for z in lado:
+                    w_ = (z + 1) % 8
+                    fuera = X[z] + X[w_] - 2 * X.mean(0)
+                    t = [(z, w_, 8 + w_), (z, 8 + w_, 8 + z)]
+                    if np.cross(Q[w_] - Q[z], Q[8 + w_] - Q[z]) @ fuera < 0:
+                        t = [q_[::-1] for q_ in t]
+                    F2 += t
+                if F2:
+                    Nl = np.concatenate([X - X.mean(0)] * 2)
+                    Nl /= np.linalg.norm(Nl, axis=1)[:, None]
+                    T.emite(B, 'alb_cemento', 'vc', Q, F2, np.concatenate([c + O, c + O * 1.1]), np.array((.30, .26, .23)), Nl)
+    print(f'[terreno] adoquines: {sum(s[0] for s in sitios)} rellenos y {sum(not s[0] for s in sitios)} cedidos, por ejemplo', sitios[::max(1, len(sitios) // 6)])
 
 
 # ------------------------------------------------------------------------------------------------ rejillas, tapas y mortero
@@ -831,9 +1024,22 @@ def registros(S, caja):
     S.lista_rejillas.append(((a + c) / 2 + n * .62 + (a - c) / L * .25, (c - a) / L, 1.96))
     for m, d, L in S.lista_rejillas:
         r, v = b.azar('parche', round(float(m[0]), 1)), np.array([-d[1], d[0]])
-        h = r.uniform(.40, .52)
-        q = [m + d * (sa * (L / 2 + r.uniform(.12, .3))) + v * (sb * h * r.uniform(.9, 1.1)) for sa, sb in ((-1, -1), (-.3, -1.04), (.4, -.97), (1, -1), (1, 1), (.3, 1.03), (-.4, .96), (-1, 1))]
+        # faldón de hormigón: el borde va a saltos de media pieza y una pieza, como queda al rellenar contra el adoquín
+        q, x0 = [], L / 2 + .1125
+        for sb in (-1, 1):
+            u, h, fila = -x0, .225 + .1125 * r.choice((1, 1, 2)), []
+            while u < x0 - .05:
+                w = min(x0 - u, .225 * r.choice((1, 2, 2, 3)))
+                fila += [(u, h), (u + w, h)]
+                u, h = u + w, h + .1125 * r.choice((-1, 0, 1, 1))
+                h = min(.45, max(.3375, h))
+            fila = [p for i, p in enumerate(fila) if not i or math.dist(p, fila[i - 1]) > .01]
+            q += [m + d * a + v * (sb * h) for a, h in (fila if sb < 0 else fila[::-1])]
         _parche(S, [tuple(map(float, p)) for p in q])
+        z = S.zona_en(float(m[0]), float(m[1]))      # y debajo, hueco de verdad: el suelo asomaba entre las pletinas
+        if z is not None and not S.en_hueco(*m):
+            h = L / 2 - .02
+            S.por_id[z].huecos = [*S.por_id[z].huecos, dict(anillo=[tuple(map(float, m + d * a + v * c)) for a, c in ((-h, -.198), (h, -.198), (h, .198), (-h, .198))])]
     puntos = [q for q in TAPAS]
     for tid, t in sorted(T.items()):
         if tid in ('carretera', 'carretera_so', 'glorieta', 'escalinata', 'pista_sur', 'fuente', 'plaza_n', 'plaza_s', 'plaza_e', 'paso', 'aparcamiento', 'mirador'):
@@ -857,29 +1063,18 @@ def registros(S, caja):
         if q is None or S.por_id[q].mat not in ('alb_adoquin_rojo', 'alb_adoquin_gris', 'alb_hormigon', 'asphalt') or S.en_hueco(x, z):
             continue
         r = b.azar('tapa', round(x, 1), round(z, 1))
-        parche = S.por_id[q].mat.startswith('alb_adoquin') and r.random() < .55
-        if parche:                                   # mancha de hormigón claro de borde irregular
-            g0, n = r.uniform(0, 6), 9
-            k, f = r.uniform(.52, .85), r.uniform(.7, 1.0)
-            c, si = math.cos(g0), math.sin(g0)
-            an = []
-            for i in range(n):
-                g, h = 2 * math.pi * i / n, r.uniform(.86, 1.12)
-                u, v = math.cos(g) * k * h, math.sin(g) * k * f * h
-                an.append((x + u * c - v * si, z + u * si + v * c))
-            _parche(S, an)
-        S.lista_tapas.append((x, z, rad, dib, parche))
+        S.lista_tapas.append((x, z, rad, dib, S.por_id[q].mat.startswith('alb_adoquin') and r.random() < .7))
 
 
 def _parche(S, r):
     """Apunta un parche de cemento en las zonas de adoquín que toca."""
     if any(S.en_hueco(*p) for p in r):
         return
-    k = b.azar('tono', round(r[0][0], 1)).uniform(.86, 1.0)
+    k = b.azar('tono', round(r[0][0], 1)).uniform(.56, .70)
     for zid in {S.zona_en(*p) for p in r} - {None}:
         q = S.por_id[zid]
         if q.mat.startswith('alb_adoquin'):
-            q.parches.append((r, 'alb_cemento', (k, k * .99, k * .97)))
+            q.parches.append((r, 'alb_cemento', (k, k * .96, k * .89)))
 
 
 def _loma(D, o, n, radios):
@@ -912,47 +1107,45 @@ def rejillas(S):
             c0 = c0 + N * _loma(D, c0, N, (.15, .3, .42))
             ll = float(np.linalg.norm(p1 - p0)) - .012
             ox = r.uniform(.8, 1.1)
-            oxido, fe = (.30 * ox, .19 * ox, .13 * ox), (.125, .115, .10)
-            cajon(B, 'iron', c0, U, v, N, (ll, .45, .010), (.35, .32, .30))
+            oxido, fe = (.30 * ox, .19 * ox, .13 * ox), (.34, .33, .31)
+            # el sumidero: cuatro paredes de mortero y el fondo con barro, 9 cm más abajo
+            E = [c0 + U * (a * ll / 2) + v * (c * .205) for a, c in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+            caras = [([e - N * .09 for e in E], N, (.34, .29, .22))] + [([E[j] - N * .09, E[(j + 1) % 4] - N * .09, E[(j + 1) % 4] + N * .009, E[j] + N * .009], c0 - (E[j] + E[(j + 1) % 4]) / 2, (.46, .43, .38)) for j in range(4)]
+            for q, hacia, col in caras:
+                f = (0, 1, 2, 3) if np.cross(q[1] - q[0], q[2] - q[0]) @ hacia > 0 else (3, 2, 1, 0)
+                e = np.linalg.norm(q[1] - q[0]), np.linalg.norm(q[2] - q[1])
+                b.malla(B, 'alb_cemento', [tuple(map(float, w)) for w in q], [f], [(0, 0), (e[0], 0), (e[0], e[1]), (0, e[1])], col, 'vc')
+            q = [tuple(map(float, e + N * .012)) for e in E]
+            t = [(0, 1, 2), (0, 2, 3)]
+            b.col_tris(B, q, t if np.cross(E[1] - E[0], E[2] - E[0]) @ N > 0 else [w[::-1] for w in t], 'metal')
             for s in (-1, 1):
                 cajon(B, 'steel', c0 + N * .008 + v * s * .21, U, v, N, (ll, .03, .012), oxido)
                 cajon(B, 'steel', c0 + N * .008 + U * s * (ll / 2 - .015), U, v, N, (.03, .39, .012), oxido)
             for j in range(9):
-                cajon(B, 'steel', c0 + N * .010 + U * ((ll - .06) * ((j + .5) / 9 - .5)), U, v, N, (.058, .39, .008), fe if r.random() < .8 else (.2, .14, .1))
+                cajon(B, 'steel', c0 + N * .013 + U * ((ll - .06) * ((j + .5) / 9 - .5)), U, v, N, (.058, .370, .008), fe if r.random() < .8 else (.33, .24, .18))
+            if i + 1 < k:                                # la junta entre dos tramos, tapada: por ella se veía el vacío
+                cajon(B, 'steel', c0 + U * (ll / 2 + .006) - N * .012, U, v, N, (.022, .45, .0335), oxido)
         S.rejillas.append(dict(p=tuple(map(float, o)), d=tuple(map(float, d)), largo=L))
 
 
 def tapas(S):
-    """Tapas de registro; S.tapas queda para quien ponga las calcas (texto y dibujo): p, n, radio, tipo."""
+    """Tapas de registro con las calcas del atlas (dibujo, relieve y óxido) sobre su aro de mortero, y un cerco fino que asoma;
+    S.tapas las deja apuntadas: p, n, radio, tipo."""
     B, D = S.B, S.D
     S.tapas = []
     for x, z, rad, dib, parche in S.lista_tapas:
         r = b.azar('tapa fundida', round(x, 1), round(z, 1))
         o, n = _plano(D, x, z)
         o = o + n * _loma(D, o, n, (.12, .24, rad))
-        g = r.uniform(.85, 1.0)
-        if not parche:
-            disco(B, 'alb_cemento', o, n, rad + .01, rad + r.uniform(.09, .15), 16, r.choice([(1.0 * g, .92 * g, .88 * g), (.97 * g, .97 * g, .96 * g)]), .009, (x, z), r, .10)
-        h = r.uniform(.11, .15)
-        fe = (h * 1.06, h * .99, h * .90)
-        t = lambda k: tuple(min(1, v * k) for v in fe)  # noqa: E731
-        disco(B, 'steel', o, n, rad - .005, rad + .03, 24, t(.8), .013)
-        disco(B, 'steel', o, n, 0, rad - .005, 24, t(.8), .011)
-        if dib == 'aros':
-            for r0 in (.115, .16, .27):
-                disco(B, 'steel', o, n, r0, r0 + .016, 18, t(1.5), .0145)
-        else:
-            disco(B, 'steel', o, n, .185, .20, 18, t(1.5), .0145)
-            u = np.cross((0, 0, 1.0), n)
-            u /= np.linalg.norm(u)
-            v = np.cross(n, u)
-            g = r.uniform(0, 1.5)
-            U, V = u * math.cos(g) + v * math.sin(g), v * math.cos(g) - u * math.sin(g)
-            for i in range(-3, 4):                   # nervios cruzados del centro
-                w = math.sqrt(max(0, .185 ** 2 - (i * .045) ** 2)) * 2
-                cajon(B, 'steel', o + n * .0115 + U * i * .045, U, V, n, (.010, w, .003), t(1.5))
-                cajon(B, 'steel', o + n * .0115 + V * i * .045, V, U, n, (.010, w, .003), t(1.5))
-        S.tapas.append(dict(p=tuple(map(float, o)), n=tuple(map(float, n)), radio=rad, tipo='redonda', dibujo=dib))
+        g, giro = r.uniform(.62, .84), r.uniform(0, 2 * math.pi)
+        if parche:                                   # aro de mortero agrietado; sin él, la tapa va a ras del adoquín
+            e = r.uniform(1.0, 1.16)
+            calca_llana(S, 'aro_mortero', o, n, r.uniform(0, 6), .96 * (rad / .35) * e, .96 * (rad / .35) * r.uniform(1.0, 1.1), (g, g * .95, g * .88, 1), .003)
+        disco(B, 'steel', o, n, rad - .002, rad + .022, 20, (.17, .145, .12), .007)
+        nom = 'tapa_saneamiento' if dib == 'aros' else 'tapa_agua'
+        k = r.uniform(.60, .85)
+        calca_llana(S, nom, o, n, giro, rad * 2, rad * 2, (k, k * .97, k * .92, 1), .006)
+        S.tapas.append(dict(p=tuple(map(float, o)), n=tuple(map(float, n)), radio=rad, tipo='redonda con calca', dibujo=dib))   # ya lleva su calca: suciedad.py no la repite
     for x, z, a, c in ARQUETAS:
         if S.zona_en(x, z) is None or S.en_hueco(x, z):
             continue
@@ -960,43 +1153,289 @@ def tapas(S):
         u = np.cross((0, 0, 1.0), n)
         u /= np.linalg.norm(u)
         v = np.cross(n, u)
-        cajon(B, 'alb_cemento', o, u, v, n, (a + .22, c + .22, .009), (.95, .95, .94))
-        cajon(B, 'steel', o, u, v, n, (a, c, .013), (.13, .12, .11))
+        cajon(B, 'alb_cemento', o, u, v, n, (a + .16, c + .16, .006), (.55, .53, .48))
+        cajon(B, 'steel', o, u, v, n, (a, c, .009), (.13, .12, .11))
         S.tapas.append(dict(p=tuple(map(float, o)), n=tuple(map(float, n)), radio=max(a, c) / 2, tipo='rectangular', lados=(a, c)))
 
 
-def mortero(S, caja):
-    """Remate de mortero irregular entre el adoquín y el pie de las casas (fotos 032, 039 y 048)."""
-    B, D = S.B, S.D
+def calca_llana(S, nombre, o, n, giro=0.0, ancho=None, alto=None, color=(1, 1, 1, 1), alza=.004):
+    """Calca del atlas echada en un plano (o, n)."""
+    import decals_albanchez as C
+    A, H = C.TAM[nombre]
+    A, H = (ancho or A) / 2, (alto or H) / 2
+    n = np.asarray(n, float) / np.linalg.norm(n)
+    u = np.cross((0, 0, 1.0), n)
+    u /= np.linalg.norm(u)
+    v = np.cross(n, u)
+    if v[2] > 0:                                     # v hacia el norte del mapa: la calca se lee desde el sur
+        u, v = -u, -v
+    U, V = u * math.cos(giro) + v * math.sin(giro), v * math.cos(giro) - u * math.sin(giro)
+    o = np.asarray(o, float) + n * alza
+    P = [tuple(map(float, o + U * (i * A) + V * (k * H))) for i, k in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    u0, v0, u1, v1 = C.rect_uv(nombre)
+    t = [(0, 1, 2, 3)]
+    if np.dot(np.cross(np.subtract(P[1], P[0]), np.subtract(P[2], P[0])), n) < 0:
+        t = [(3, 2, 1, 0)]
+    b.malla(S.B, 'alb_calcas', P, t, [(u0, v0), (u1, v0), (u1, v1), (u0, v1)], color, 'vc')
+
+
+def aligera_linea(linea, tol=.008):
+    """La misma polilínea 3D con solo los puntos en los que dobla más de `tol` metros: los muros vienen troceados cada pocos palmos."""
+    P = np.array([p[:3] for p in linea], float)
+    deja, pila = {0, len(P) - 1}, [(0, len(P) - 1)]
+    while pila:
+        i, j = pila.pop()
+        if j - i < 2:
+            continue
+        d = P[j] - P[i]
+        t = np.clip((P[i:j + 1] - P[i]) @ d / max(d @ d, 1e-12), 0, 1)
+        e = np.linalg.norm(P[i:j + 1] - P[i] - t[:, None] * d, axis=1)
+        k = int(e.argmax())
+        if e[k] > tol and 0 < k < j - i:
+            deja.add(i + k)
+            pila += [(i, i + k), (i + k, j)]
+    return [tuple(P[i].tolist()) for i in sorted(deja)]
+
+
+def tira_calca(S, nombres, eje, y, lado, ancho, clave, alfa=(.5, 1.0), color=(1, .97, .92), alza=.009, llena=.75, escala=1.0):
+    """Calca periódica a lo largo de un eje en planta: el canto cerrado de la calca va sobre la línea y se deshace `ancho` metros hacia
+    (dz, -dx) * lado. y: función de cota (x, z). llena: parte del recorrido que la lleva, a tramos de varios metros."""
+    from . import terreno as T
+    import decals_albanchez as C
+    E = np.array([p[:2] for p in eje], float)
+    L = np.concatenate(([0], np.cumsum(np.hypot(*np.diff(E, axis=0).T))))
+    r = b.azar('tira', clave)
+    n = max(2, int(L[-1] / 1.0) + 1)
+    s = np.linspace(0, L[-1], n)
+    P = np.stack([np.interp(s, L, E[:, k]) for k in (0, 1)], 1)
+    t = np.gradient(P, axis=0)
+    t /= np.maximum(np.hypot(t[:, 0], t[:, 1]), 1e-9)[:, None]
+    nn = np.stack([t[:, 1], -t[:, 0]], 1) * lado
+    sem = r.randrange(1 << 12)
+    ru = lambda e, k: T.ruido(s + sem, np.full(n, .5 + k), e, 120 + k)  # noqa: E731
+    w = ancho * (.65 + .7 * ru(4.0, 1))
+    al = np.where(ru(6.0, 2) < llena, alfa[0] + (alfa[1] - alfa[0]) * ru(3.0, 3), 0.0)
+    al = al * np.clip(np.minimum(np.arange(n), np.arange(n)[::-1]) / 2, 0, 1)       # los extremos se pierden, no se cortan a cuchillo
+    X = np.concatenate([P, P + nn * w[:, None]])
+    Y = np.asarray(y(X[:, 0], X[:, 1]), float) + alza
+    A, F, UV, CC, x, nom = [], [], [], [], r.random(), r.choice(nombres)
+    for i in range(n - 1):
+        paso = (s[i + 1] - s[i]) / (C.TAM[nom][0] * escala)
+        cort, w0 = [], 0.0
+        while w0 < 1 - 1e-6:                         # el periodo del atlas se corta en su costura
+            d = min(1 - w0, (1 - x) / paso)
+            cort.append((x, x + d * paso, w0, w0 + d, nom))
+            x += d * paso
+            w0 += d
+            if x > 1 - 1e-6:
+                x, nom = 0.0, r.choice(nombres)
+        if al[i] + al[i + 1] <= 0:
+            continue
+        for a0, a1, w0, w1, q in cort:
+            u0, v0, u1, v1 = C.rect_uv(q)
+            k0 = len(A)
+            for f, a in ((w0, a0), (w1, a1)):
+                for j, v in ((0, v1), (n, v0)):
+                    p = X[j + i] * (1 - f) + X[j + i + 1] * f
+                    A.append((p[0], Y[j + i] * (1 - f) + Y[j + i + 1] * f, p[1]))
+                    UV.append((u0 + (u1 - u0) * a, v))
+                    CC.append((*color, al[i] * (1 - f) + al[i + 1] * f))
+            F += [(k0, k0 + 1, k0 + 3), (k0, k0 + 3, k0 + 2)]
+    if not F:
+        return
+    a, c, d = (np.array(A[i]) for i in F[0])
+    if np.cross(c - a, d - a)[1] < 0:
+        F = [k[::-1] for k in F]
+    T.emite(S.B, 'alb_calcas', 'vc', A, F, UV, np.array(CC), np.array([(0, 1.0, 0)] * len(A)))
+
+
+def _pies(S, caja):
+    """Líneas de encuentro de las casas con la calle: [(clave, [(x, z)], [zona de cada lado], [huecos a ras (s0, s1)])], con
+    los lados seguidos de una misma casa ya encadenados para que el remate doble las esquinas."""
+    D = S.D
+    vale = lambda a: a.tipo == 'calle' and a.largo > .12 and a.zona in S.por_id and a.zona not in S.reservadas and \
+        S.por_id[a.zona].tipo not in BAJAS and caja[0] < a.punto(a.largo / 2)[0] < caja[2] and caja[1] < a.punto(a.largo / 2)[1] < caja[3]  # noqa: E731
+    grupos = {}
     for a in D.aristas():
-        if a.tipo != 'calle' or a.largo < .6 or a.zona in S.reservadas or a.zona not in S.por_id:
+        grupos.setdefault((a.parte, a.anillo), []).append(a)
+    ras = [p for p in puertas(S.ctx)]
+    out = []
+    for (parte, anillo), L in sorted(grupos.items(), key=lambda t: (str(t[0][0]), t[0][1])):
+        L.sort(key=lambda a: a.indice)
+        n, ok = len(L), [vale(a) for a in L]
+        ini = next((i for i in range(n) if ok[i] and not ok[i - 1]), 0 if ok and ok[0] else None)
+        if ini is None:
             continue
-        x, z = a.punto(a.largo / 2)
-        if not (caja[0] < x < caja[2] and caja[1] < z < caja[3]) or S.por_id[a.zona].tipo in BAJAS:
+        cad = []
+        for i in range(n + 1):
+            a = L[(ini + i) % n]
+            sigue = i < n and ok[(ini + i) % n] and (not cad or math.dist(cad[-1].b, a.a) < .02)
+            if sigue:
+                cad.append(a)
+                continue
+            if cad:
+                eje, zon, hue, s = [tuple(cad[0].a)], [], [], 0.0
+                for c in cad:
+                    q = [tuple(p) for p in c.vertices[1:]] if len(c.vertices) > 2 else [tuple(c.b)]
+                    for p in q:
+                        if math.dist(p, eje[-1]) > .02:
+                            eje.append(p)
+                            zon.append(c.zona)
+                    for p in ras:
+                        if p['parte'] == c.parte:
+                            t = (p['x'] - c.a[0]) * (c.b[0] - c.a[0]) / c.largo + (p['z'] - c.a[1]) * (c.b[1] - c.a[1]) / c.largo
+                            w = (p['x'] - c.a[0]) * c.normal[0] + (p['z'] - c.a[1]) * c.normal[1]
+                            if abs(w) < .1 and 0 < t < c.largo:
+                                hue.append((s + t - p['ancho'] / 2 - .03, s + t + p['ancho'] / 2 + .03, p['y'] - c.suelo_en(t), p['tipo']))
+                    s += c.largo
+                if len(eje) > 1:
+                    out.append(((parte, anillo, cad[0].indice), eje, zon, hue))
+                cad = []
+            if i < n and ok[(ini + i) % n]:
+                cad.append(a)
+    return out
+
+
+def mortero(S, caja):
+    """Encuentro del pavimento con el pie de las casas (fotos 023, 028, 032, 039 y 048): un cordón de mortero estrecho y sucio que
+    sube a la pared, en alguna casa una rigola de hormigón con sus juntas, y encima la calca de tierra, hierba o cal que deshace
+    el borde contra el adoquín."""
+    from . import terreno as T
+    import decals_albanchez as C
+    D, B = S.D, S.B
+    for clave, eje, zon, hue in _pies(S, caja):
+        r = b.azar('mortero', *map(str, clave))
+        E = np.array(eje, float)
+        L = np.concatenate(([0], np.cumsum(np.hypot(*np.diff(E, axis=0).T))))
+        if L[-1] < .3:
             continue
-        r = b.azar('mortero', a.parte, a.indice)
-        k = r.random()
-        if k < .22:
-            continue
-        n = max(1, int(a.largo / .55 + .5))
-        ancho = r.uniform(.15, .25) if k > .66 else r.uniform(.045, .09)
-        g = r.uniform(.82, 1.0)
-        t = (g, g * r.uniform(.98, 1.02), min(1, g * r.uniform(1.0, 1.08)))
-        pts, uv = [], []
-        ss = [a.largo * i / n for i in range(n + 1)]
-        w = [max(.02, ancho + r.uniform(-.035, .045)) for _ in ss]
-        q0 = np.array([a.punto(s) for s in ss])
-        q1 = np.array([a.punto(s, k) for s, k in zip(ss, w)])
-        y0 = D.altura_zona(a.zona, q0[:, 0] + a.normal[0] * .02, q0[:, 1] + a.normal[1] * .02)
-        y1 = D.altura_zona(a.zona, q1[:, 0], q1[:, 1])
+        rigola = r.random() < .16 and L[-1] > 2.5
+        w0 = r.uniform(.17, .26) if rigola else r.uniform(.035, .075)
+        h0 = r.uniform(.012, .022) if rigola else r.uniform(.022, .045)
+        sem = r.randrange(1 << 16)
+        # estaciones: vértices de la planta y cada 1,15 m, más los bordes de los huecos a ras de suelo
+        ras = [(max(0, a), min(L[-1], c)) for a, c, y, t in hue if y < .07]
+        ss = set(np.round(L, 4).tolist())
+        for a, c in zip(L, L[1:]):
+            k = max(1, int((c - a) / 1.15 + .5))
+            ss |= {round(a + (c - a) * i / k, 4) for i in range(k)}
+        for a, c in ras:
+            ss |= {round(a, 4), round(c, 4)}
+        ss = sorted(ss)
+        ss = [s for i, s in enumerate(ss) if i == 0 or s - ss[i - 1] > .03 or s in L]
+        ss = np.array(ss)
+        k = np.clip(np.searchsorted(L, ss + 1e-6) - 1, 0, len(L) - 2)
+        f = (ss - L[k]) / np.maximum(1e-9, L[k + 1] - L[k])
+        P0 = E[k] + (E[k + 1] - E[k]) * f[:, None]
+        # hacia fuera, con inglete en las esquinas
+        g = np.diff(E, axis=0)
+        g = np.stack([g[:, 1], -g[:, 0]], 1) / np.hypot(*g.T)[:, None]
+        n = g[k].copy()
         for i, s in enumerate(ss):
-            pts += [(q0[i, 0], float(y0[i]) + .035, q0[i, 1]), (q1[i, 0], float(y1[i]) - .006, q1[i, 1])]
-            uv += [(s, 0), (s, w[i])]
-        tr = [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(n)]
-        p, q, c = (np.array(pts[i]) for i in tr[0][:3])
-        if np.cross(q - p, c - p)[1] < 0:
-            tr = [k[::-1] for k in tr]
-        b.malla(B, 'alb_cemento', pts, tr, uv, t, 'vc', suave=True)
+            v = int(np.argmin(np.abs(L - s)))
+            if abs(L[v] - s) < 1e-3 and 0 < v < len(L) - 1:
+                m = g[v - 1] + g[v]
+                q = m @ m
+                n[i] = m * min(2.0 / q, 1.6) if q > .3 else g[v]
+        zid = [zon[min(len(zon) - 1, i)] for i in k]
+        ru = lambda e, q: T.ruido(ss + sem, np.full(len(ss), .5 + q), e, 60 + q)  # noqa: E731
+        ancho = w0 * (.62 + .76 * ru(1.9, 1)) * (1 if rigola else (.55 + .75 * ru(4.3, 2)))
+        alto = h0 * (.55 + .8 * ru(1.3, 3))
+        vy = lambda Q: np.array([float(D.altura_zona(z, np.array([q[0]]), np.array([q[1]]))[0]) for z, q in zip(zid, Q)])  # noqa: E731
+        cor = np.concatenate([P0 + n * .004]), P0 + n * ancho[:, None]
+        yp, y1 = vy(P0 + n * .02), vy(cor[1])
+        dentro = np.zeros(len(ss) - 1, bool)         # tramos bajo una puerta a ras: ahí llega el umbral
+        for a, c in ras:
+            m = (ss[1:] + ss[:-1]) / 2
+            dentro |= (m > a) & (m < c)
+        g0 = r.uniform(.58, .76)
+        base = np.array([g0, g0 * r.uniform(.93, .98), g0 * r.uniform(.84, .93)])
+        ton = (.74 + .42 * ru(.9, 4))[:, None] * base
+        N1 = np.stack([n[:, 0] * .55, np.full(len(ss), 1.0), n[:, 1] * .55], 1)
+        N1 /= np.linalg.norm(N1, axis=1)[:, None]
+        m = len(ss)
+        if rigola:                                   # losa con canto: arriba plana, el canto baja al adoquín
+            lab = P0 + n * (ancho - .012)[:, None]
+            yl = vy(lab)
+            A = np.concatenate([np.stack([cor[0][:, 0], yp + alto + .012, cor[0][:, 1]], 1), np.stack([lab[:, 0], yl + alto, lab[:, 1]], 1),
+                                np.stack([cor[1][:, 0], y1 - .004, cor[1][:, 1]], 1)])
+            uv = np.concatenate([np.stack([ss, np.zeros(m)], 1), np.stack([ss, ancho], 1), np.stack([ss, ancho + .02], 1)])
+            col, nor = np.concatenate([ton * .72, ton * 1.05, ton * .55]), np.concatenate([[(0, 1.0, 0)] * m, [(0, 1.0, 0)] * m, N1])
+        else:
+            A = np.concatenate([np.stack([cor[0][:, 0], yp + alto, cor[0][:, 1]], 1), np.stack([cor[1][:, 0], y1 - .003, cor[1][:, 1]], 1)])
+            uv = np.concatenate([np.stack([ss, np.zeros(m)], 1), np.stack([ss, ancho + alto], 1)])
+            col, nor = np.concatenate([ton * .70, ton]), np.concatenate([N1, N1])
+        tr = []
+        for i in range(m - 1):
+            if dentro[i]:
+                continue
+            for q in range(len(A) // m - 1):
+                p0, p1, p2, p3 = q * m + i, q * m + i + 1, (q + 1) * m + i + 1, (q + 1) * m + i
+                tr += [(p0, p2, p1), (p0, p3, p2)]
+        if not tr:
+            continue
+        a, c, d = (A[i] for i in tr[0])
+        if np.cross(c - a, d - a)[1] < 0:
+            tr = [t[::-1] for t in tr]
+        T.emite(B, 'alb_cemento', 'vc', A, tr, uv, col, nor)
+        if rigola:                                   # juntas de la rigola: raya hundida de 8 mm, cada 0,9-1,4 m
+            s = r.uniform(.3, 1.1)
+            while s < ss[-1] - .2:
+                if not any(a - .05 < s < c + .05 for a, c in ras):
+                    i = int(np.clip(np.searchsorted(ss, s) - 1, 0, m - 2))
+                    t = (s - ss[i]) / (ss[i + 1] - ss[i])
+                    q = [A[z * m + i] * (1 - t) + A[z * m + i + 1] * t + np.array([0, .0012, 0]) for z in (0, 1)]
+                    e = (A[m + i + 1] - A[m + i]) / np.linalg.norm(A[m + i + 1] - A[m + i]) * .004
+                    pp = [q[0] - e, q[0] + e, q[1] + e, q[1] - e]
+                    t = (0, 1, 2, 3) if np.cross(pp[1] - pp[0], pp[2] - pp[0])[1] > 0 else (3, 2, 1, 0)
+                    b.malla(B, 'alb_cemento', [tuple(map(float, z)) for z in pp], [t], [(0, 0), (.01, 0), (.01, .2), (0, .2)], (.16, .14, .11), 'vc')
+                s += r.uniform(.9, 1.4)
+        # calca del borde: periodos de 1,6 m; arranca sobre el cordón y se pierde en el adoquín
+        s, fase = 0.0, r.random()
+        tipos = r.choices(('tierra_rincon', 'tierra_rincon_b', 'hierba_pie', 'hierba_pie_b', None), (5, 5, 2.5, 2.5, 8), k=2)
+        P, TT, UV, CC = [], [], [], []
+        cr = L[-1] < 1.2 and .8 or r.uniform(1.6, 5.0)
+        qi = 0
+        for i in range(m - 1):
+            if dentro[i]:
+                continue
+            if ss[i] > cr:
+                cr, qi = ss[i] + r.uniform(1.6, 5.0), qi + 1
+                if qi % 2 == 0:
+                    tipos = r.choices(('tierra_rincon', 'tierra_rincon_b', 'hierba_pie', 'hierba_pie_b', None), (5, 5, 2.5, 2.5, 8), k=2)
+            nom = tipos[qi % 2]
+            if nom is None:
+                continue
+            Tm, H = C.TAM[nom]
+            u0, v0, u1, v1 = C.rect_uv(nom)
+            H = {'tierra_rincon': .30, 'tierra_rincon_b': .30, 'cal_borde': .34, 'hojas_rincon': .32}.get(nom, H)
+            f0 = (ss[i] / Tm + fase) % 1.0
+            f1 = f0 + (ss[i + 1] - ss[i]) / Tm
+            cort = [(f0, min(f1, 1.0), ss[i], ss[i] + (min(f1, 1.0) - f0) * Tm)]
+            if f1 > 1.0 + 1e-4:
+                cort.append((0.0, f1 - 1.0, cort[0][3], ss[i + 1]))
+            for a0, a1, sa, sc in cort:
+                if sc - sa < .02:
+                    continue
+                k0 = len(P)
+                for s, a in ((sa, a0), (sc, a1)):
+                    t = (s - ss[i]) / (ss[i + 1] - ss[i])
+                    p, nn, w = P0[i] * (1 - t) + P0[i + 1] * t, n[i] * (1 - t) + n[i + 1] * t, ancho[i] * (1 - t) + ancho[i + 1] * t
+                    x0 = w * (.80 if not rigola else .97)
+                    for h, v in ((x0, v1), (x0 + H, v0)):
+                        q = p + nn * h
+                        P.append((q[0], q[1], zid[i]))
+                        UV.append((u0 + (u1 - u0) * a, v))
+                    CC += [(.80, .76, .70), (.86, .82, .76)] if nom.startswith(('tierra', 'cal')) else [(.9, .9, .85)] * 2
+                TT += [(k0, k0 + 1, k0 + 3), (k0, k0 + 3, k0 + 2)]
+        if TT:
+            X = np.array([p[:2] for p in P])
+            Y = np.array([float(D.altura_zona(p[2], np.array([p[0]]), np.array([p[1]]))[0]) for p in P]) + .007
+            A = np.stack([X[:, 0], Y, X[:, 1]], 1)
+            a, c, d = (A[i] for i in TT[0])
+            if np.cross(c - a, d - a)[1] < 0:
+                TT = [t[::-1] for t in TT]
+            T.emite(B, 'alb_calcas', 'vc', A, TT, UV, np.array(CC), np.array([(0, 1.0, 0)] * len(A)))
 
 
 # ------------------------------------------------------------------------------------------------ patios, solares y ribazos

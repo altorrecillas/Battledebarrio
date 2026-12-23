@@ -1358,7 +1358,7 @@ def solido(g, no=('Mag', 'Shell', 'Trigger', 'Lens', 'Reticle', 'SightDots')):
     return np.concatenate(out)
 
 
-def empuja(X, T, ng, W, hondo=.0034, aire=.0003, paso=.0008, vueltas=5, tope=.0042):
+def empuja(X, T, ng, W, hondo=.0042, aire=.0004, paso=.0008, vueltas=7, tope=.0060):
     """saca el guante de lo que se mete poco (< hondo) en el arma: si no, un trozo de la empuñadura asoma por la palma.
     Mira los vértices, los centros y los lados de los triángulos (una arista del arma puede asomar entre tres vértices que
     están fuera). X: vértices colocados, T: triángulos del guante, W: triángulos del arma en el mismo espacio"""
@@ -1591,7 +1591,8 @@ def swap(armas=ARMAS, desde=GLB_DIR, a=GLB_DIR):
             T[:3, 3] = -t[0], t[2], -t[1]
             Ms = [T @ np.array(p[n]) for n in HUESOS]
             old = acc(g.j, g.B, g.j['meshes'][nd['mesh']]['primitives'][0]['attributes']['POSITION'])
-            P, N, U, idx, _ = arm_mesh(R, k, Ms, arma + T[:3, 3], nota)
+            # las variantes (Arm_R_Bolt) están posadas contra piezas movidas: no se comparan con el arma en reposo
+            P, N, U, idx, _ = arm_mesh(R, k, Ms, arma + T[:3, 3] if len(nd['name']) == 5 else None, nota)
             g.swap(nd['mesh'], P, N, U, idx)
             nota.append('%s %d tris, %d vért, codo a %.1f mm del anterior' % (nd['name'], len(idx), len(P),
                     1e3 * np.linalg.norm(elbow(P) - elbow(old))))

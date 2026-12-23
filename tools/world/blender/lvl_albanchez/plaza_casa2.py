@@ -178,8 +178,9 @@ def _balcon(B, fr, u0, u1, y, r, celda, pilar=True):
     eje = borde(0.085)
     s_ = np.concatenate(([0], np.cumsum([math.dist(p, q) for p, q in zip(eje, eje[1:])])))
     n = int((s_[-1] - 0.24) / 0.215)
-    perfil = [(0.052, 0.0), (0.052, 0.035), (0.040, 0.05), (0.052, 0.075), (0.034, 0.10), (0.040, 0.17), (0.054, 0.25), (0.050, 0.34), (0.036, 0.47), (0.029, 0.585), (0.044, 0.615), (0.034, 0.64), (0.052, 0.665), (0.054, 0.725)]
-    # del suelo a la cornisa hay 72,5 cm; el fuste y la panza se leen con ocho caras
+    perfil = [(0.052, 0.0), (0.052, 0.035), (0.036, 0.085), (0.040, 0.17), (0.054, 0.26), (0.048, 0.36), (0.029, 0.585), (0.046, 0.63), (0.054, 0.67), (0.054, 0.725)]
+    # del suelo a la cornisa hay 72,5 cm; el fuste y la panza se leen con ocho caras en el balcón de abajo y con seis en el de arriba
+    caras = 8 if y < 20 else 6
     for i in range(n + 1):
         s0 = 0.12 + (s_[-1] - 0.24) * i / n
         u, w = float(np.interp(s0, s_, [p[0] for p in eje])), float(np.interp(s0, s_, [p[1] for p in eje]))
@@ -188,7 +189,7 @@ def _balcon(B, fr, u0, u1, y, r, celda, pilar=True):
             continue
         if w < 0.06:
             continue
-        pp.torno(B, 'alb_cal', fr.p(u, y + 0.075, w), perfil, 8, pp.por(ROSA, r.uniform(0.62, 1.12)), celda, giro=r.random())
+        pp.torno(B, 'alb_cal', fr.p(u, y + 0.075, w), perfil, caras, pp.por(ROSA, r.uniform(0.62, 1.12)), celda, giro=r.random())
     # colisión: suelo y antepecho
     q = borde(0.0)
     b.col_tris(B, P, t, 'tile')

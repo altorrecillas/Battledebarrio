@@ -1,19 +1,147 @@
-// Navegación de los bots: navmesh de recast-navigation (WASM) generado al cargar desde
-// world.navMeshSources, podado a la zona conectada con los puntos de aparición, y consultas
-// (caminos, puntos aleatorios, punto más cercano, raycast sobre el navmesh).
+// Navegación de los bots: malla de recast-navigation (WASM) de world.navMeshSources, podada a la zona conectada con las salidas, y
+// consultas (caminos, puntos aleatorios, punto más cercano, raycast sobre la malla).
+//
+// La malla se publica ya calculada con el mapa (`nav` en el JSON; tools/world/hornea_nav.mjs). Al cargarla se comprueba que
+// corresponde a la geometría que hay; si no, o si el mapa no la trae, se calcula en un worker (construye.js), sin parar el juego.
+// preparaNav() se llama en cuanto el mapa está cargado: cuando se despliega, la malla lleva rato lista.
 import * as THREE from 'three/webgpu';
-import { init as recastInit, NavMeshQuery, floodFillPruneNavMesh } from '@recast-navigation/core';
-import { generateTiledNavMesh, generateSoloNavMesh } from '@recast-navigation/generators';
+import { NavMeshQuery } from '@recast-navigation/core';
+import { construye, difiere, firma, importa, initRecast } from './construye.js';
 
-let _initPromise = null;
-export function initRecast() {
-  if (!_initPromise) _initPromise = recastInit();
-  return _initPromise;
-}
+export { initRecast };
 
 const _v = new THREE.Vector3();
-const _box = new THREE.Box3();
 const _sphere = new THREE.Sphere();
+const listas = new WeakMap(); // mundo → Promise<{ navMesh, stats }>
+
+/** Mallas de origen válidas: descarta cielos, cúpulas y mallas gigantes o invisibles. */
+function fuentes(world) {
+  const out = [];
+  for (const m of world?.navMeshSources || []) {
+    if (!m || !m.isMesh || !m.geometry?.attributes?.position) continue;
+    const n = (m.name || '').toLowerCase();
+    if (n.includes('sky') || m.isSkyMesh || m.material?.side === THREE.BackSide) continue;
+    if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+    m.updateWorldMatrix(true, false);
+    _sphere.copy(m.geometry.boundingSphere).applyMatrix4(m.matrixWorld);
+    if (!Number.isFinite(_sphere.radius) || _sphere.radius > 3000) continue;
+    out.push(m);
+  }
+  return out;
+}
+
+function junta(meshes) {
+  let nv = 0;
+  let ni = 0;
+  for (const m of meshes) {
+    const g = m.geometry;
+    nv += g.attributes.position.count;
+    ni += g.index ? g.index.count : g.attributes.position.count;
+  }
+  const positions = new Float32Array(nv * 3);
+  const indices = new Uint32Array(ni);
+  let vo = 0;
+  let io = 0;
+  for (const m of meshes) {
+    const g = m.geometry;
+    const pos = g.attributes.position;
+    const base = vo;
+    for (let i = 0; i < pos.count; i++) {
+      _v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
+      positions[vo * 3] = _v.x;
+      positions[vo * 3 + 1] = _v.y;
+      positions[vo * 3 + 2] = _v.z;
+      vo++;
+    }
+    if (g.index) {
+      const idx = g.index.array;
+      for (let i = 0; i < g.index.count; i++) indices[io++] = base + idx[i];
+    } else {
+      for (let i = 0; i < pos.count; i++) indices[io++] = base + i;
+    }
+  }
+  return { positions, indices };
+}
+
+/** Geometría de entrada de un mundo (World.js o las pruebas), con sus límites y sus salidas. */
+export function entradaNav(world, seeds = null) {
+  const meshes = fuentes(world);
+  if (!meshes.length) throw new Error('world.navMeshSources vacío');
+  const b = world.bounds;
+  const vale = b && !b.isEmpty?.() && Number.isFinite(b.min.x) && b.getSize(_v).length() <= 6000;
+  if (!seeds) {
+    seeds = [];
+    for (const k of ['A', 'B', 'FFA']) for (const s of world.spawnPoints?.[k] || []) seeds.push(s.position);
+  }
+  return {
+    ...junta(meshes),
+    mallas: meshes.length,
+    bounds: vale ? [...b.min.toArray(), ...b.max.toArray()] : null,
+    seeds: seeds.map((p) => [p.x, p.y, p.z]),
+  };
+}
+
+/** Calcula la malla en un worker; si el navegador no puede, aquí mismo. */
+async function calcula(e) {
+  if (typeof Worker !== 'undefined') {
+    let w = null;
+    try {
+      w = new Worker(new URL('./nav.worker.js', import.meta.url), { type: 'module' });
+      const bytes = await new Promise((res, rej) => {
+        w.onmessage = ({ data }) => (data.error ? rej(new Error(data.error)) : res(data.bytes));
+        w.onerror = (ev) => rej(new Error(ev.message || 'worker'));
+        w.postMessage({ positions: e.positions, indices: e.indices, bounds: e.bounds, seeds: e.seeds });
+      });
+      return await importa(bytes);
+    } catch (err) {
+      console.warn('[nav] sin worker, se calcula en el hilo principal:', err.message);
+    } finally {
+      w?.terminate();
+    }
+  }
+  return (await construye(e)).navMesh;
+}
+
+async function descomprime(url) {
+  const r = await fetch(url);
+  if (!r.ok || /html/.test(r.headers.get('content-type') || '')) throw new Error(`no está ${url}`);
+  const flujo = r.body.pipeThrough(new DecompressionStream('deflate'));
+  return new Uint8Array(await new Response(flujo).arrayBuffer());
+}
+
+/** Deja lista la malla del mundo (una sola vez por mundo). No hace falta esperarla: build() lo hace. */
+export function preparaNav(world, seeds = null) {
+  let p = listas.get(world);
+  if (p) return p;
+  p = (async () => {
+    const t0 = performance.now();
+    const e = entradaNav(world, seeds);
+    const pub = world.nav; // { url, firma } del JSON del mapa
+    let navMesh = null, origen = 'calculada';
+    if (pub?.url) {
+      const mal = difiere(pub.firma, firma(e.positions, e.indices, e));
+      if (mal) console.info(`[nav] la malla publicada no corresponde a este mapa (${mal}): se recalcula`);
+      else {
+        try { navMesh = await importa(await descomprime(pub.url)); origen = 'publicada'; } catch (err) { console.warn('[nav] malla publicada ilegible, se recalcula:', err.message); }
+      }
+    }
+    navMesh ??= await calcula(e);
+    if (listas.get(world) !== p) { navMesh.destroy(); throw new Error('el mapa ya no está'); }
+    const stats = { meshes: e.mallas, tris: e.indices.length / 3, ms: Math.round(performance.now() - t0), origen };
+    console.info(`[nav] malla ${origen}: ${stats.meshes} mallas, ${Math.round(stats.tris / 1000)}k tris, ${stats.ms} ms`);
+    return { navMesh, stats };
+  })();
+  listas.set(world, p);
+  p.catch(() => { if (listas.get(world) === p) listas.delete(world); }); // que se pueda reintentar
+  return p;
+}
+
+/** Suelta la malla de un mundo que se va (cambio de mapa). */
+export function sueltaNav(world) {
+  const p = listas.get(world);
+  listas.delete(world);
+  p?.then(({ navMesh }) => navMesh.destroy()).catch(() => {});
+}
 
 export class NavSystem {
   constructor({ world, collision }) {
@@ -27,148 +155,14 @@ export class NavSystem {
     this.stats = null;
   }
 
-  /** Mallas de origen válidas: descarta cielos, cúpulas y mallas gigantes o invisibles. */
-  _sources() {
-    const out = [];
-    const src = this.world?.navMeshSources || [];
-    for (const m of src) {
-      if (!m || !m.isMesh || !m.geometry?.attributes?.position) continue;
-      const n = (m.name || '').toLowerCase();
-      if (n.includes('sky') || m.isSkyMesh || m.material?.side === THREE.BackSide) continue;
-      if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
-      m.updateWorldMatrix(true, false);
-      _sphere.copy(m.geometry.boundingSphere).applyMatrix4(m.matrixWorld);
-      if (!Number.isFinite(_sphere.radius) || _sphere.radius > 3000) continue;
-      out.push(m);
-    }
-    return out;
-  }
-
-  _gather(meshes) {
-    let nv = 0;
-    let ni = 0;
-    for (const m of meshes) {
-      const g = m.geometry;
-      nv += g.attributes.position.count;
-      ni += g.index ? g.index.count : g.attributes.position.count;
-    }
-    const positions = new Float32Array(nv * 3);
-    const indices = new Uint32Array(ni);
-    let vo = 0;
-    let io = 0;
-    for (const m of meshes) {
-      const g = m.geometry;
-      const pos = g.attributes.position;
-      const base = vo;
-      for (let i = 0; i < pos.count; i++) {
-        _v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
-        positions[vo * 3] = _v.x;
-        positions[vo * 3 + 1] = _v.y;
-        positions[vo * 3 + 2] = _v.z;
-        vo++;
-      }
-      if (g.index) {
-        const idx = g.index.array;
-        for (let i = 0; i < g.index.count; i++) indices[io++] = base + idx[i];
-      } else {
-        for (let i = 0; i < pos.count; i++) indices[io++] = base + i;
-      }
-    }
-    return { positions, indices };
-  }
-
-  /** Añade 4 muros (cajas) alrededor de world.bounds a la geometría de entrada. */
-  _addBoundsWalls(positions, indices) {
-    const b = this.world?.bounds;
-    if (!b || b.isEmpty?.() || !Number.isFinite(b.min.x) || b.getSize(_v).length() > 6000) return { positions, indices };
-    const y0 = b.min.y - 3;
-    const y1 = b.max.y + 6;
-    const T = 1.5;
-    const { min, max } = b;
-    const boxes = [
-      [min.x - T, min.z - T, min.x, max.z + T],
-      [max.x, min.z - T, max.x + T, max.z + T],
-      [min.x - T, min.z - T, max.x + T, min.z],
-      [min.x - T, max.z, max.x + T, max.z + T],
-    ];
-    const np = new Float32Array(positions.length + boxes.length * 8 * 3);
-    np.set(positions);
-    const ni = new Uint32Array(indices.length + boxes.length * 36);
-    ni.set(indices);
-    let vo = positions.length / 3;
-    let io = indices.length;
-    const F = [0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7];
-    for (const [x0, z0, x1, z1] of boxes) {
-      const v = [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]];
-      for (let i = 0; i < 8; i++) np.set(v[i], (vo + i) * 3);
-      for (const f of F) ni[io++] = vo + f;
-      vo += 8;
-    }
-    return { positions: np, indices: ni };
-  }
-
-  async build({ agentRadius = 0.36, agentHeight = 1.75, maxClimb = 0.42, maxSlope = 47, seeds = [] } = {}) {
-    await initRecast();
+  async build({ seeds = null } = {}) {
     const t0 = performance.now();
-    const meshes = this._sources();
-    if (!meshes.length) throw new Error('world.navMeshSources vacío');
-    let { positions, indices } = this._gather(meshes);
-    // Límites del área jugable: muros virtuales para que el navmesh no salga del mapa
-    ({ positions, indices } = this._addBoundsWalls(positions, indices));
-    _box.makeEmpty();
-    for (let i = 0; i < positions.length; i += 3) _box.expandByPoint(_v.set(positions[i], positions[i + 1], positions[i + 2]));
-    const size = _box.getSize(new THREE.Vector3());
-    const cs = size.x * size.z > 250000 ? 0.25 : 0.2;
-    const ys = seeds.map((q) => q.y);
-    const relief = ys.length ? Math.max(...ys) - Math.min(...ys) : 0; // desnivel entre las salidas
-    const ch = 0.1;
-    const cfg = {
-      cs,
-      ch,
-      walkableSlopeAngle: maxSlope,
-      walkableHeight: Math.ceil(agentHeight / ch),
-      walkableClimb: Math.floor(maxClimb / ch),
-      walkableRadius: Math.ceil(agentRadius / cs),
-      maxEdgeLen: Math.round(12 / cs),
-      maxSimplificationError: 1.3,
-      minRegionArea: 8,
-      mergeRegionArea: 20,
-      maxVertsPerPoly: 6,
-      // con desnivel, afinar la malla de detalle cada pocos decímetros cuesta un minuto; cada 6 m da los mismos polígonos en 3 s
-      detailSampleDist: relief > 8 ? 6 : cs * 6,
-      detailSampleMaxError: ch,
-      tileSize: 64,
-      expectedLayersPerTile: 4,
-      maxObstacles: 0,
-    };
-    let res = null;
-    try {
-      res = generateTiledNavMesh(positions, indices, cfg);
-    } catch (e) {
-      console.warn('[nav] tiled falló, pruebo solo', e);
-    }
-    if (!res || !res.success) {
-      const { tileSize, ...solo } = cfg;
-      void tileSize;
-      res = generateSoloNavMesh(positions, indices, solo);
-    }
-    if (!res.success) throw new Error('No se pudo generar el navmesh: ' + (res.error || '?'));
-    this.navMesh = res.navMesh;
-    this.query = new NavMeshQuery(this.navMesh);
-    this.bounds = _box.clone();
-    // Podar islas inalcanzables (tejados, interiores cerrados): flood fill desde los spawns
-    const refs = [];
-    for (const s of seeds) {
-      const r = this.query.findNearestPoly(s, { halfExtents: { x: 2, y: 4, z: 2 } });
-      if (r.success && r.nearestRef) refs.push(r.nearestRef);
-    }
-    if (refs.length) {
-      try { floodFillPruneNavMesh(this.navMesh, refs); } catch (e) { console.warn('[nav] poda falló', e); }
-    }
+    const { navMesh, stats } = await preparaNav(this.world, seeds);
+    this.navMesh = navMesh;
+    this.query = new NavMeshQuery(navMesh);
     this.ready = true;
-    this.buildMs = performance.now() - t0;
-    this.stats = { meshes: meshes.length, tris: indices.length / 3, ms: Math.round(this.buildMs), cs };
-    console.info(`[nav] navmesh: ${meshes.length} mallas, ${Math.round(indices.length / 3000)}k tris, ${Math.round(this.buildMs)} ms`);
+    this.buildMs = performance.now() - t0; // lo que ha habido que esperar
+    this.stats = stats;
     return this;
   }
 
@@ -211,9 +205,9 @@ export class NavSystem {
     return r.success && r.t > 0.999;
   }
 
+  /** La malla es del mundo (sirve para la partida siguiente): la suelta sueltaNav(). */
   dispose() {
     try { this.query?.destroy?.(); } catch (e) { /* */ }
-    try { this.navMesh?.destroy?.(); } catch (e) { /* */ }
     this.query = null;
     this.navMesh = null;
     this.ready = false;

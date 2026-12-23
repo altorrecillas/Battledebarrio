@@ -116,6 +116,7 @@ accessible roofs (hatched), trees, fountain, metro entrance. The HUD falls back 
 | `sky.js` | golden-hour sky: sun-free HDRI as background + PMREM IBL, `DirectionalLight` sun with CSM shadows (`engine.preset`: map size, cascades, far), height + Mie fog |
 | `gameplay.js` | collision proxies, invisible boundary, spawns, cover, nav sources, minimap, `surfaceAt()` |
 | `props.js` | kit props from `public/assets/env/props/props_manifest.json` (env-kit agent) as InstancedMesh (LOD0/LOD1 swap), collision from their `COL` node. Works around three r188's GLTFLoader reading the kit's text `extras.pivot` ("bottom") as a numeric GLTFExporter pivot (it made every kit root NaN: props invisible and without collision); rename requested in docs/requests/env_kit.md |
+| `impostors.js` | árboles y matas de lejos: vistas horneadas de los modelos del kit en rectángulos de cara a la cámara. Lo monta `props.js`, que también lee el campo `arboles` del JSON (miles de plantas sin geometría). Formato y horneado: [PROPS.md §4d](PROPS.md) |
 
 **Lighting model** (nothing is counted twice):
 * **Sun** — real-time `DirectionalLight`, azimuth 245° (WSW), elevation 22°, warm (1, 0.80, 0.57), CSM shadows;
@@ -533,6 +534,7 @@ Nada del pipeline lleva `calle_del_sol` cableado: el id del mapa es un parámetr
    Se puede reutilizar casi todo `lvl/` (geo, building, props, structures, wear, zones, decal_place, ground):
    `lvl/level.py` es el ejemplo. Rasgos de desgaste: ver la cabecera de `lvl/wear.py`; zonas: `lvl/zones.py`
    (`finish_zones()` es genérica, solo hay que darle las cajas).
+   Árboles y matas que no se tocan: en el campo `arboles` del JSON, no en `props` ni como geometría (PROPS.md §4d).
 2. **Materiales**: los de `tools/world/matlib.py` (si hacen falta nuevos, añadirlos allí con su fuente Poly Haven
    CC0 y `python3 -I tools/world/fetch_hires.py` / `fetch_assets.py` → `process_textures.py`).
 3. **Cielo**: un HDRI de Poly Haven sin disco solar o con él (se borra) en `_cache/hdri/<hdri>_{1k,2k}.hdr`.

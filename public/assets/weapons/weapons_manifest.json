@@ -2,10 +2,10 @@
   "toro_ar": {
     "file": "toro_ar.glb",
     "name": "TORO-7",
-    "tris": 128660,
-    "trisWeapon": 69442,
+    "tris": 129012,
+    "trisWeapon": 69794,
     "trisArms": 59218,
-    "sizeKB": 6232.7,
+    "sizeKB": 6055.4,
     "nodes": [
       "ADS",
       "Arm_L",
@@ -82,10 +82,10 @@
   "bravo_pistol": {
     "file": "bravo_pistol.glb",
     "name": "BRAVO-45",
-    "tris": 76960,
-    "trisWeapon": 17742,
+    "tris": 76906,
+    "trisWeapon": 17688,
     "trisArms": 59218,
-    "sizeKB": 2665.0,
+    "sizeKB": 2598.9,
     "nodes": [
       "ADS",
       "Arm_L",
@@ -160,7 +160,7 @@
     "tris": 91668,
     "trisWeapon": 32450,
     "trisArms": 59218,
-    "sizeKB": 4487.0,
+    "sizeKB": 4331.4,
     "nodes": [
       "ADS",
       "Arm_L",
@@ -240,7 +240,7 @@
     "tris": 90580,
     "trisWeapon": 31362,
     "trisArms": 59218,
-    "sizeKB": 4243.8,
+    "sizeKB": 4088.3,
     "nodes": [
       "ADS",
       "Arm_L",
@@ -313,13 +313,13 @@
   "halcon_sr": {
     "file": "halcon_sr.glb",
     "name": "HALC\u00d3N-338",
-    "tris": 138259,
-    "trisWeapon": 49514,
+    "tris": 143787,
+    "trisWeapon": 55042,
     "trisArms": 59218,
     "trisArmVariants": {
       "Arm_R_Bolt": 29527
     },
-    "sizeKB": 5715.5,
+    "sizeKB": 5713.9,
     "nodes": [
       "ADS",
       "Arm_L",
@@ -408,7 +408,7 @@
             -3.0,
             3.5
           ],
-          "armTurnDeg": 17.6
+          "armTurnDeg": 17.5
         }
       }
     },
@@ -433,7 +433,7 @@
     "tris": 42639,
     "trisWeapon": 13112,
     "trisArms": 29527,
-    "sizeKB": 1462.9,
+    "sizeKB": 1455.2,
     "nodes": [
       "Arm_R",
       "Arms",
@@ -470,7 +470,7 @@
     "tris": 75906,
     "trisWeapon": 16688,
     "trisArms": 59218,
-    "sizeKB": 2184.4,
+    "sizeKB": 2169.1,
     "nodes": [
       "Arm_L",
       "Arm_R",

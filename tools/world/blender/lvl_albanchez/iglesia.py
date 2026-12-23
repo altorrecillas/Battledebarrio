@@ -184,7 +184,9 @@ def _porton(B, ctx, M, su):
                            [M.p(c, yb - .3, .03), M.p(c2, yb - .3, f), M.p(c2, H(1.4), f), M.p(c, H(1.4), .03)], [M.p(c, H(1.4), 0), M.p(c2, H(1.4), f), M.p(c2, yt - .04, f), M.p(c, yt, 0)]],
             [[(0, 0), (.5, 0), (.5, 1.4), (0, 1.4)], [(0, 1.4), (.5, 1.4), (.5, 3.5), (0, 3.5)]] * 2, [U, U, -U, -U], [p.ZOCALO, p.PANO, p.ZOCALO, p.PANO], 'vc', celda=M.C)
     z.quads(B, 'alb_cal', [[M.p(a, yt, 0), M.p(c, yt, 0), M.p(c2, yt - .04, f), M.p(a2, yt - .04, f)]], None, (0, -1, 0), p.PANO, 'vc', celda=M.C)
-    M.caja(a - .03, c + .03, yb - .5, yb, f - .1, 0.11, 'paint', MARMOL, 'frlt')
+    M.caja(a - .03, c + .03, yb - .5, yb, f - .1, 0.11, 'paint', MARMOL, 'ft')
+    for u, k in ((a - .03, 'l'), (c + .03, 'r')):               # cantos: solo lo que asoma del muro (si no, su trozo del mapa de luz sale negro)
+        M.caja(u, u, yb - .20, yb, .036, 0.11, 'paint', MARMOL, k)
     M.caja(a - .03, c + .03, yb - .004, yb + .0005, .098, .112, 'paint', p.var(MARMOL, .72), 'ft')
     # cerco y hojas
     for u0, u1 in ((a2 - .02, a2 + .07), (c2 - .07, c2 + .02)):
@@ -480,7 +482,7 @@ def _campanario(B, ctx, an, y0, y1, red):
         q1, q0 = bo[i], bo[(i + 1) % n]                         # izquierda vista desde fuera = extremo c
         d = abs((c[0] - q0[0]) * (q1[1] - q0[1]) - (c[1] - q0[1]) * (q1[0] - q0[0])) / math.dist(q0, q1)
         F = Faldon(q0, q1, ye, (ya - ye) / d)
-        F.tejas(B, r, tinte=p.TEJA_C)
+        F.tejas(B, r, 3, tinte=p.TEJA_C)
         F.agua(B, [q1, q0, c], p.TEJA_C, modo='vc')
         p.lima(B, (bo[i][0], ye + .05, bo[i][1]), (c[0], ya + .06, c[1]), r, .11, p.TEJA_C)
     osc = (0.045, 0.042, 0.043, 1)
@@ -605,12 +607,12 @@ def nave(B, ctx):
     dist = lambda a, c, o: abs((c[0] - a[0]) * (o[1] - a[1]) - (c[1] - a[1]) * (o[0] - a[0])) / math.dist(a, c)  # noqa: E731
     FO = Faldon(cm, q1, ye, (A(APICE[2]) - ye) / dist(cm, q1, ap))
     FN = Faldon(q0, cm, ye, (A(APICE[2]) - ye) / dist(cm, q0, ap))
-    FO.tejas(B, r, t1=.10)
+    FO.tejas(B, r, 3, t1=.10)
     W_ = np.array((FO.n[0], 0, FO.n[2]))                          # testa del alero contra la torre
     e = np.array((T0[0], 0, T0[1]))
     z.quads(B, 'alb_cal', [[tuple(e + (0, ye - .06, 0)), tuple(e + W_ * .41 + (0, ye - .06, 0)), tuple(e + W_ * .41 + (0, ye + .05, 0)), tuple(e + (0, ye + .05 + FO.cae * .41, 0))]],
             None, (TE[0] - IG[0], 0, TE[1] - IG[1]), p.GOLA, 'vc')
-    FN.tejas(B, r)
+    FN.tejas(B, r, 3)
     FO.agua(B, [cm, ap, P(.6, 9.0), q1])
     FN.agua(B, [cm, P(15.5, -.42), P(16.5, 4.35), ap])
     ds = .41
@@ -741,11 +743,11 @@ def crucero(B, ctx):
     d = lambda a, q: abs((q[0] - a[0]) * (ap[1] - a[1]) - (q[1] - a[1]) * (ap[0] - a[0])) / math.dist(a, q)  # noqa: E731
     for q0, q1 in ((ne, no), (no, so), (se, ne)):
         F = Faldon(q0, q1, ye, (ya - ye) / d(q0, q1))
-        F.tejas(B, r, tinte=p.TEJA_C)
+        F.tejas(B, r, 3, tinte=p.TEJA_C)
         F.agua(B, [q1, q0, ap], p.TEJA_C)
     s0, s1 = P(u0 + .02, vs + .40), P(u1 + .30, vs + .40)
     F = Faldon(s0, s1, ps(vs + .40), cae)
-    F.tejas(B, r, tinte=p.TEJA_C)
+    F.tejas(B, r, 3, tinte=p.TEJA_C)
     F.agua(B, [ap, se, P(u1 + .10, vb), P(u1 + .10, vs + .40), P(u0 - .10, vs + .40), P(u0 - .10, vb), so][::1], p.TEJA_C)
     for q in (no, ne, so, se):
         p.lima(B, (q[0], ye + .06, q[1]), (ap[0], ya + .05, ap[1]), r, tinte=p.TEJA_C)
@@ -836,7 +838,7 @@ def _zocalo(B, ctx, M, su, y1, u=(0.0, None), tinte=p.ZOCALO, humedad=True, w=.0
     b.muro(B, 'alb_cal', f2, M.W, bajo(su), y1, (), tinte, 'lm', None, u, M.C)
     a, c = u[0], M.W if u[1] is None else u[1]
     if humedad:
-        M.calca_corrida(('humedad_a', 'humedad_b'), a, c, lambda q: _en(su, q) - .02, lambda q: _en(su, q) + .95, 2.4, (.45, .42, .37, .95), w + .004, ('hz', a, c))
+        M.calca_corrida(('humedad_a', 'humedad_b'), a, c, lambda q: _en(su, q) - .02, lambda q: _en(su, q) + .95, 2.4, (.60, .56, .49, .80), w + .004, ('hz', a, c), .8)
         M.calca_corrida(('verdin_muro',), a, c, lambda q: _en(su, q) - .02, lambda q: _en(su, q) + .5, 1.6, (.5, .5, .45, .6), w + .006, ('vz', a, c))
 
 
@@ -959,11 +961,11 @@ def brazo(B, ctx):
     m = 29.75
     u_ = lambda q, k: (q[0] + p._E[0] * k, q[1] + p._E[1] * k)  # noqa: E731
     F = Faldon(u_(o[1], .06), u_(o[0], -.06), ye, .58)
-    F.tejas(B, r2)
+    F.tejas(B, r2, 3)
     F.agua(B, [u_(o[0], -.06), u_(o[1], .06), RQ, P(24.8, p.loc(*RQ)[1]), P(24.8, .25), P(15.24, .25)])
     q0, q1 = P(m, 10.28), P(m, 1.44)
     F = Faldon(q0, q1, ye, .285)
-    F.tejas(B, r2)
+    F.tejas(B, r2, 3)
     F.agua(B, [q1, q0, P(24.95, 10.28), P(24.95, 1.44)])
     M3 = Muro(B, X, P(24.9, 10.23), *esq)                       # testero sur, sobre la sacristía
     M3.verdugada(.1, M3.W, H(9.17), r)
@@ -971,7 +973,7 @@ def brazo(B, ctx):
     _coping(B, M3, 0, A(pE(24.9) + .06), M3.W + .05, A(pE(29.3) + .06), r)
     p.esquina(B, RE, X, P(24.9, 10.23), H(7.4), y1, 'cabecera se')
     # farol y su tubo
-    B.kitprop('wall_lantern_01', M.p(7.72, A(3.45), .02), math.atan2(M.fr.W[0], M.fr.W[2]), 1.0)
+    B.kitprop('wall_lantern_forja_01', M.p(7.72, A(3.05), .0), math.atan2(M.fr.W[0], M.fr.W[2]), 1.0)
     z.tubo(B, 'plastic', [M.p(7.55, A(3.9), .03), M.p(7.55, A(2.6), .03), M.p(7.62, A(2.4), .035), M.p(7.62, _en(su, 7.62) + .02, .045)], .016, 5, (0.33, 0.33, 0.32, 1), celda=M.C)
     M.caja(7.44, 7.60, A(3.55), A(3.75), .0, .09, 'plastic', (0.45, 0.45, 0.43, 1))
     for q, sf in ((M, 'brick'), (C, 'brick'), (N, 'brick'), (E, 'brick')):
@@ -1002,8 +1004,8 @@ def anexo(B, ctx):
     _tubo_hueco(B, O, .60, A(3.45), .335, .16, (.55, .22, .14, 1), 32, 'alb_cal', None)
     _vidriera(B, O, .60, A(3.45), .335, -.13)
     p.lima(B, O.p(-.32, A(pa(va - .32) + .03), .02), O.p(O.W, A(pa(0) + .03), .02), r, .10, p.TEJA, 4, .40)
-    O.calca('churrete_alero_a', .02, O.W - .02, A(5.0), A(6.5), (.75, .68, .58, .8), .004)
-    O.calca('humedad_a', 0, O.W, so[0][1] - .02, so[0][1] + .7, (.8, .75, .68, .8), .004)
+    O.calca_corrida(('churrete_alero_a',), .0, O.W, A(5.0), A(6.5), 2.8, (.75, .68, .58, .8), .004, 'aoc', .4)
+    O.calca_corrida(('humedad_a',), 0, O.W, lambda u: _en(so, u) - .02, lambda u: _en(so, u) + .7, 2.3, (.8, .75, .68, .8), .004, 'ao', .3)
     N = Muro(B, AN, BO, *cal)
     sn = suelo_en(ctx, N)
     N.pano(rect(.02, 2.28, H(1.12), H(2.10)), 'alb_esquisto', p.PIEDRA, .012, canto=('alb_cal', p.BLANCA))
@@ -1018,6 +1020,10 @@ def anexo(B, ctx):
     F = Faldon(P(15.28, p.loc(*o[1])[1]), o[0], A(pa(va - .32)) - .02, .463)
     F.tejas(B, r)
     F.agua(B, [o[0], P(15.28, p.loc(*o[1])[1]), P(15.28, .03), IE])
+    # el callejón, de metro y medio y a la sombra todo el día: un farol y, solo para el horno, la claridad que baja de las fachadas al sol
+    B.kitprop('wall_lantern_forja_01', N.p(N.W * .52, A(3.0), .0), math.atan2(N.fr.W[0], N.fr.W[2]), 1.0)
+    for k, h, i in ((-.05, 2.7, 1.1), (.30, 2.5, 1.4), (.72, 2.5, 1.4), (1.15, 2.7, 1.1)):
+        ctx.lights.append(dict(p=[float(q) for q in N.p(N.W * k, _en(sn, max(0, min(N.W, N.W * k))) + h, .80)], color=[1.0, .975, .93], intensity=i, distance=.01, rebote=True))
     p.colision(B, IE, AN, A(-.6), A(7))
     p.colision(B, AN, BO, A(-1.6), A(6))
     # canalón de la nave y sus dos bajantes
@@ -1094,7 +1100,7 @@ def sacristia(B, ctx):
         _ventana_reja(B, M, v, .30, tinte=p.BLANCA)
         M.caja(v[0] - .05, v[1] + .05, v[2] - .05, v[2] + .012, -.02, .05, 'alb_ladrillo', p.LAD_R, 'frltb')
         M.calca('alfeizar_a' if i % 2 else 'alfeizar_b', v[0] - .1, v[1] + .1, v[2] - .85, v[2] - .05, (.8, .75, .68, .8), .004)
-    _zocalo(B, ctx, M, su, A(.55), tinte=p.hexa_('#cfc6b6'))
+    _zocalo(B, ctx, M, su, A(.55), tinte=p.BLANCA)
     # este, a la cuesta
     E = Muro(B, S0, S1, *cal)
     se = suelo_en(ctx, E)
@@ -1104,7 +1110,7 @@ def sacristia(B, ctx):
     E.cierra(bajo(se, .5), [(0, A(ps(v0) - .02)), (E.W, A(ps(v1) - .02))])
     _ventana_reja(B, E, v, .30, tinte=p.BLANCA)
     E.calca('alfeizar_b', v[0] - .1, v[1] + .1, v[2] - .85, v[2] - .05, (.8, .75, .68, .8), .004)
-    _zocalo(B, ctx, E, se, A(.55), tinte=p.hexa_('#cfc6b6'))
+    _zocalo(B, ctx, E, se, A(.55), tinte=p.BLANCA)
     _coping(B, E, -.35, A(ps(v0 + .35) + .06), E.W + .05, A(ps(v1) + .06), r, discos=False, alto=.22)
     Muro(B, X, S0, *cal).cierra(A(1.2), A(ps(10.2) - .02))        # cierre norte, sobre el cuerpo bajo
     # tejado, con su remate contra la cabecera
@@ -1131,7 +1137,7 @@ def sacristia(B, ctx):
         if i == 1:
             _ventana_reja(B, M, w, .26, tinte=p.BLANCA)
             M.calca('alfeizar_a', w[0] - .1, w[1] + .1, w[2] - .8, w[2] - .03, (.8, .75, .68, .85), .004)
-        _zocalo(B, ctx, M, sm, A(-.62), tinte=p.hexa_('#cfc6b6'))
+        _zocalo(B, ctx, M, sm, A(-.62), tinte=p.BLANCA)
         p.colision(B, a, c, A(-3.4), A(2.3), 'plaster')
         if i == 0:
             _coping(B, M, -.1, A(pb(31.0) + .05), M.W, A(pb(29.3) + .05), r, discos=False, alto=.16)

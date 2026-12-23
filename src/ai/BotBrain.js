@@ -1,9 +1,14 @@
 // Cerebro de un bot: percepción (vista con cono y detección progresiva, oído, avisos del equipo),
 // selección de objetivo y decisiones por utilidad (combatir, cubrirse, recargar, flanquear,
 // cazar, patrullar/apoyar, retirarse, granadas) + control de tiro por ráfagas.
+//
+// Se mueven como gente entrenada: por parejas (uno abre y el otro va detrás, a un lado), al cazar se turnan (uno avanza y el
+// otro cubre), miran a donde lleva el camino y barren la esquina antes de llegar, bajan el paso cerca del peligro, van
+// agachados junto a los muros bajos, tras una cobertura se asoman por el lado y se paran a mirar al llegar a un sitio.
 import * as THREE from 'three/webgpu';
 import { FRAG } from '../weapons/WeaponDefs.js';
 import { Bot, wrapPi } from './Bot.js';
+import { MARCHA } from './difficulty.js';
 
 const _v = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
@@ -14,6 +19,7 @@ const _right = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 const DEG = Math.PI / 180;
 
+const lim = (x, a, b) => (x < a ? a : x > b ? b : x);
 const rand = (a, b) => a + Math.random() * (b - a);
 
 export class BotBrain {
@@ -47,6 +53,20 @@ export class BotBrain {
     this.headAim = false;
     this.lastThink = 0;
     this.spottedLineT = 0;
+    this.sigueA = null; // compañero al que acompaña
+    this.leSigue = null; // y quién le acompaña a él
+    this.miraPareja = 0;
+    this.sigueHasta = 0;
+    this.lado = Math.random() < 0.5 ? -1 : 1; // por qué lado le acompaña
+    this.saltaHasta = -10; // turno de avance por saltos
+    this.prisa = 0; // m/s de la ronda
+    this.paradaHasta = 0;
+    this.vistazo = null; // { yaw, pitch, hasta }: a dónde mira mientras no hay nadie
+    this.agachaHasta = 0;
+    this.veSitio = false; // ¿tiene a la vista el sitio donde cree que está el rival?
+    this.empuje = false; this.empujeHasta = 0; this.empujeA = null; this.acercaHasta = 0;
+    this.corre = false; // corre mirando a donde va, no a quien le dispara
+    if (this.bot) { this.bot.pausa = false; this.bot.asomoObj = 0; }
   }
 
   // ------------------------------------------------------------------ memoria
@@ -202,7 +222,8 @@ export class BotBrain {
         if (s > bestScore) { bestScore = s; best = r; }
       } else {
         const t = Math.max(r.seenT, r.heardT);
-        if (now - t < 9 && t > knownT) { knownT = t; known = r; }
+        const t2 = t + (r === this.huntRec && this.mode !== 'roam' ? 2.5 : 0); // no cambiar de presa a cada ruido
+        if (now - t < 9 && t2 > knownT) { knownT = t2; known = r; }
       }
     }
     const prevTarget = this.target;
@@ -226,6 +247,9 @@ export class BotBrain {
     if (best) {
       if (hp < 0.35 && underFire && D.coverSkill > Math.random() * 0.8) this.mode = 'retreat';
       else this.mode = 'combat';
+    } else if (known && this.cover && now - Math.max(known.seenT, known.heardT) < 8) {
+      this.mode = 'cubierto'; // tras la cobertura no se ve al rival: eso no es haberlo perdido
+      this.huntRec = known;
     } else if (known) {
       this.mode = 'hunt';
       this.huntRec = known;
@@ -235,15 +259,20 @@ export class BotBrain {
       bot.stop();
     }
 
-    if (this.mode === 'combat' && prevMode !== 'combat') this.combatStart = now;
+    if (this.mode === 'combat' && prevMode !== 'combat' && prevMode !== 'cubierto') this.combatStart = now;
     bot.wantSprint = false;
+    bot.pausa = false;
+    this.corre = false;
+    if (!this.cover) bot.asomoObj = 0;
+    if (this.mode !== 'roam') { this.sigueA = null; this.paradaHasta = 0; }
     // huida de granada: tiene prioridad sobre el resto durante ~2 s
     if (this.evadeGoal && now < this.evadeUntil) {
       if (now >= this.evadeStart) {
         bot.strafeDir.set(0, 0, 0);
         bot.wantCrouch = false;
         bot.wantSprint = true;
-        bot.setGoal(this.evadeGoal, 6.8);
+        bot.setGoal(this.evadeGoal, MARCHA.esprint);
+        this.corre = true;
       }
       return;
     }
@@ -251,6 +280,7 @@ export class BotBrain {
     switch (this.mode) {
       case 'combat': this._planCombat(now, best, underFire, visibleCount); break;
       case 'retreat': this._planRetreat(now, best); break;
+      case 'cubierto': bot.strafeDir.set(0, 0, 0); if (!this._cubierto(now, this._sitio(known))) this._planHunt(now, known); break;
       case 'hunt': this._planHunt(now, known); break;
       default: this._planRoam(now); break;
     }
@@ -284,57 +314,39 @@ export class BotBrain {
 
     // --- cobertura: bajo fuego con poca vida o recargando expuesto
     const wantCover = (underFire && bot.health < 70 && Math.random() < D.coverSkill) || (w.reloading && d < 45 && Math.random() < D.coverSkill);
-    if (this.cover) {
-      const c = this.cover;
-      if (c.state === 'moving') {
-        if (bot.atGoal || bot.position.distanceTo(c.pos) < 0.6) {
-          c.state = 'hold';
-          c.until = now + rand(1.2, 2.8);
-          bot.stop();
-        }
-        bot.wantCrouch = false;
-        return;
-      }
-      if (c.state === 'hold') {
-        bot.wantCrouch = c.crouch;
-        if (now > c.until && !w.reloading) {
-          c.state = 'peek';
-          c.until = now + rand(1.5, 3.5);
-          bot.wantCrouch = c.crouch && Math.random() < 0.5 ? true : false;
-        }
-        return;
-      }
-      if (c.state === 'peek') {
-        bot.wantCrouch = false;
-        if (now > c.until) this.cover = null;
-        else return;
-      }
-    }
+    if (this.cover && this._cubierto(now, r.pos)) return;
     if (wantCover && now > this.coverCheckT) {
       this.coverCheckT = now + 1.5;
       const c = mgr.findCover(bot, e.eyePosition || e.position, 14);
       if (c) {
-        this.cover = { pos: c.pos, crouch: c.crouch, state: 'moving', until: now + 6 };
-        bot.setGoal(c.pos, 5.2);
-        bot.wantCrouch = false;
+        this.cover = { pos: c.pos, crouch: c.crouch, state: 'moving', until: now + 6, veces: 0 };
+        bot.setGoal(c.pos, MARCHA.carrera);
+        this._cubierto(now, r.pos);
         return;
       }
     }
 
     // --- empujar si superamos en número o el objetivo está tocado
     const allies = mgr.countAllies(bot, 18);
-    const push = (allies >= visibleCount + 1 && bot.health > 60) || (e.health !== undefined && e.health < 35 && Math.random() < 0.5);
+    if (now > this.empujeHasta || this.empujeA !== e) { // se decide y se mantiene un rato: ni titubeos ni idas y venidas
+      this.empujeHasta = now + rand(1.6, 3.2);
+      this.empujeA = e;
+      this.empuje = (allies >= visibleCount + 1 && bot.health > 60) || (e.health !== undefined && e.health < 35 && Math.random() < 0.75);
+    }
+    const push = this.empuje;
+    const sigue = now < this.acercaHasta;
     const strafeSpeed = D.strafeSpeed;
     if (w.def.class === 'sniper') {
       // francotirador: quieto, agachado, a distancia
       bot.stop();
       bot.wantCrouch = d > 20;
-      if (d < 15) this._moveAway(e, 3.0);
+      if (d < 15) this._moveAway(e, MARCHA.trote);
       return;
     }
-    if (d > ideal * 1.7 || (push && d > ideal * 0.6)) {
+    if (d > ideal * (sigue ? 1.25 : 1.7) || (push && d > ideal * (sigue ? 0.5 : 0.75))) {
+      if (!sigue) this.acercaHasta = now + rand(1.2, 2.4);
       // acercarse disparando
-      this._approach(e.position, Math.min(d - ideal * 0.8, 12), push ? 3.6 : 2.6);
+      this._approach(e.position, Math.min(d - ideal * 0.8, 12), push ? MARCHA.trote : 2.4);
       bot.wantCrouch = false;
       return;
     }
@@ -346,7 +358,7 @@ export class BotBrain {
     bot.stop();
     if (now > this.strafeUntil) {
       this.strafeSign = Math.random() < 0.55 ? -this.strafeSign : this.strafeSign;
-      this.strafeUntil = now + rand(0.6, 1.8) / Math.max(0.3, D.strafeSkill);
+      this.strafeUntil = now + rand(0.9, 2) / Math.max(0.3, D.strafeSkill);
       if (Math.random() < D.crouchChance && d > 12) this.crouchUntil = now + rand(1.5, 3.5);
       if (Math.random() > D.strafeSkill) this.strafeSign = 0;
     }
@@ -361,6 +373,108 @@ export class BotBrain {
       }
       bot.strafeDir.copy(_right).multiplyScalar(strafeSpeed);
     }
+  }
+
+  /** Dónde cree que está alguien a quien no ve. */
+  _sitio(r) { return r.seenT >= r.heardT ? r.pos : r.heardPos; }
+
+  /**
+   * Tras una cobertura: correr hasta ella mirando a dónde se va, agacharse al llegar, aguantar (y recargar) y asomarse: por
+   * encima si es baja, dando un paso al lado si es alta. Devuelve false si ya no hay cobertura que valga.
+   */
+  _cubierto(now, amenaza) {
+    const bot = this.bot;
+    const c = this.cover;
+    if (!c) return false;
+    if (c.state === 'moving') {
+      const queda = bot.restante(8);
+      this.corre = queda > 2.5 && bot.moveSpeed > 3;
+      bot.wantCrouch = c.crouch && queda < 1;
+      if (bot.atGoal || bot.position.distanceTo(c.pos) < 0.4) {
+        c.state = 'hold';
+        c.until = now + rand(0.9, 2.2);
+        bot.stop();
+      } else if (now > c.until) { this.cover = null; return false; }
+      return true;
+    }
+    if (c.state === 'hold') {
+      bot.wantCrouch = c.crouch;
+      bot.asomoObj = 0;
+      if (now > c.until && !bot.weapon.reloading) {
+        c.state = 'peek';
+        c.until = now + rand(1.5, 3.2);
+        c.veces = (c.veces || 0) + 1;
+        const p = c.crouch ? null : this._salida(c, amenaza);
+        if (p) { bot.setGoal(p, MARCHA.andar); bot.asomoObj = c.lado; } else if (!c.crouch) { this.cover = null; return false; }
+        bot.wantCrouch = false;
+      }
+      return true;
+    }
+    // asomado
+    bot.wantCrouch = false;
+    const tocado = now - bot.lastDamageTime < 0.5;
+    if (now > c.until || (tocado && bot.health < 55)) {
+      bot.asomoObj = 0;
+      if (c.veces >= 3 || (!tocado && bot.health > 60 && Math.random() < 0.6)) { this.cover = null; return false; }
+      c.state = 'moving';
+      c.until = now + 3;
+      bot.setGoal(c.pos, MARCHA.alerta);
+    }
+    return true;
+  }
+
+  /** Paso al lado desde el que se ve la amenaza sin separarse de la pared. Deja en c.lado hacia dónde (+1 = derecha). */
+  _salida(c, amenaza) {
+    const { nav, collision } = this.mgr;
+    if (!nav.ready) return null;
+    _dir.subVectors(amenaza, c.pos).setY(0).normalize();
+    _v2.copy(amenaza); _v2.y += 1.3;
+    for (const d of [0.55, 0.85, 1.2]) for (const s of [this.lado, -this.lado]) {
+      const p = new THREE.Vector3(c.pos.x - _dir.z * s * d, c.pos.y, c.pos.z + _dir.x * s * d);
+      if (!nav.walkableLine(c.pos, p)) continue;
+      _v.set(p.x, p.y + 1.58, p.z);
+      this.mgr.stats.los++;
+      if (collision.lineOfSight(_v, _v2)) { c.lado = s; return p; }
+    }
+    return null;
+  }
+
+  /** Compañero más cercano en el mismo modo. */
+  _companero(modo, radio) {
+    const bot = this.bot;
+    if (bot.team == null) return null;
+    let mejor = null, m2 = radio * radio;
+    for (const b of this.mgr.bots) {
+      if (b === bot || !b.alive || b.team !== bot.team || b.brain.mode !== modo) continue;
+      const d2 = b.position.distanceToSquared(bot.position);
+      if (d2 < m2) { m2 = d2; mejor = b; }
+    }
+    return mejor;
+  }
+
+  /** Avance por saltos: ¿me toca moverme? Mientras uno avanza, el otro se queda quieto y cubre. */
+  _turno(now) {
+    if (now < this.saltaHasta) return true;
+    const o = this._companero('hunt', 14);
+    if (!o) return true;
+    if (now < o.brain.saltaHasta) return false;
+    if (now - this.saltaHasta < 0.5) return false; // que salga primero el otro
+    this.saltaHasta = now + rand(1.6, 2.8);
+    return true;
+  }
+
+  /** ¿Hay un muro bajo entre el peligro y yo? Entonces, agachado. */
+  _muroBajo(now, amenaza) {
+    const p = this.bot.position;
+    for (const c of this.mgr._covers || []) {
+      if (c.height > 1.45) continue;
+      const dx = c.pos.x - p.x, dz = c.pos.z - p.z;
+      if (dx * dx + dz * dz > 1.7 || Math.abs(c.pos.y - p.y) > 1) continue;
+      if (c.normal && ((amenaza.x - p.x) * c.normal.x + (amenaza.z - p.z) * c.normal.z) / (Math.hypot(amenaza.x - p.x, amenaza.z - p.z) || 1) > -0.3) continue;
+      this.agachaHasta = now + 0.9;
+      break;
+    }
+    return now < this.agachaHasta;
   }
 
   _approach(target, step, speed) {
@@ -386,26 +500,18 @@ export class BotBrain {
     const bot = this.bot;
     const mgr = this.mgr;
     bot.strafeDir.set(0, 0, 0);
-    if (this.cover && this.cover.state !== 'peek') {
-      if (this.cover.state === 'moving' && (bot.atGoal || bot.position.distanceTo(this.cover.pos) < 0.6)) {
-        this.cover.state = 'hold';
-        this.cover.until = now + rand(2.5, 4.5);
-        bot.stop();
-      }
-      bot.wantCrouch = this.cover.state === 'hold' && this.cover.crouch;
-      if (this.cover.state === 'hold' && now > this.cover.until) this.cover.state = 'peek';
-      return;
-    }
+    if (this.cover && this._cubierto(now, r.pos)) return;
     if (now > this.coverCheckT) {
       this.coverCheckT = now + 1.2;
       const c = mgr.findCover(bot, r.e.eyePosition || r.e.position, 18);
       if (c) {
-        this.cover = { pos: c.pos, crouch: c.crouch, state: 'moving', until: now + 8 };
-        bot.setGoal(c.pos, 5.6);
+        this.cover = { pos: c.pos, crouch: c.crouch, state: 'moving', until: now + 8, veces: 0 };
+        bot.setGoal(c.pos, MARCHA.carrera);
+        this._cubierto(now, r.pos);
         bot.wantSprint = bot.position.distanceTo(c.pos) > 6;
         return;
       }
-      this._moveAway(r.e, 4.6);
+      this._moveAway(r.e, MARCHA.trote);
     }
   }
 
@@ -416,8 +522,11 @@ export class BotBrain {
     bot.strafeDir.set(0, 0, 0);
     bot.wantCrouch = false;
     this.cover = null;
-    const pos = r.seenT >= r.heardT ? r.pos : r.heardPos;
+    const pos = this._sitio(r);
     const age = now - Math.max(r.seenT, r.heardT);
+    _v2.copy(pos); _v2.y += 1.3;
+    this.mgr.stats.los++;
+    this.veSitio = mgr.collision.lineOfSight(bot.eyePosition, _v2);
     // granada si se escondió hace poco a distancia media
     const dist = pos.distanceTo(bot.position);
     if (!this.grenadeAct && bot.grenades > 0 && now > this.grenadeCd && age < 4 && dist > 8 && dist < 30 && mgr.canThrowGrenades) {
@@ -438,16 +547,23 @@ export class BotBrain {
         if (p) this.flank = p;
       }
       const goal = this.flank || mgr.nav.closest(pos, new THREE.Vector3(), { x: 3, y: 4, z: 3 }) || pos;
-      bot.setGoal(goal, this.flank ? 4.6 : 3.4);
+      bot.setGoal(goal, this.flank ? MARCHA.carrera : MARCHA.trote);
     } else if (this.flank && bot.atGoal) {
       this.flank = null;
-      bot.setGoal(mgr.nav.closest(pos, new THREE.Vector3()) || pos, 3.2);
+      bot.setGoal(mgr.nav.closest(pos, new THREE.Vector3()) || pos, MARCHA.trote);
     } else if (bot.atGoal && age > 3) {
       // nada aquí: olvidar
       r.seenT = r.heardT = -100;
       this.mode = 'roam';
       this.roamUntil = 0;
+      return;
     }
+    // de lejos se corre; cerca, con el arma en la cara, agachado si hay un muro bajo y turnándose con el compañero
+    const cerca = dist < 13;
+    if (!this.flank) bot.moveSpeed = cerca ? MARCHA.alerta : dist > 30 ? MARCHA.carrera : MARCHA.trote;
+    else bot.moveSpeed = cerca ? MARCHA.trote : MARCHA.carrera;
+    bot.wantCrouch = dist > 6 && dist < 40 && age < 6 && this._muroBajo(now, pos);
+    bot.pausa = !this.flank && dist > 7 && dist < 34 && !this._turno(now);
   }
 
   _planRoam(now) {
@@ -456,20 +572,80 @@ export class BotBrain {
     bot.strafeDir.set(0, 0, 0);
     bot.wantCrouch = false;
     this.cover = null;
+    if (this._acompana(now)) return;
+    if (now < this.paradaHasta) { bot.wantCrouch = this.paradaBaja; return; }
     if (!bot.hasGoal || bot.atGoal || now > this.roamUntil) {
+      if (bot.hasGoal && bot.atGoal && this.roamUntil > 0) { // ha llegado: un momento para mirar alrededor
+        bot.stop();
+        this.paradaHasta = now + rand(0.8, 2.4);
+        this.paradaBaja = Math.random() < 0.35;
+        this.vistazo = null;
+        this.roamUntil = 0;
+        return;
+      }
       const g = mgr.pickRoamGoal(bot);
       if (g) {
-        const far = g.distanceTo(bot.position) > 28;
-        bot.setGoal(g, 4.6);
-        bot.wantSprint = far && Math.random() < 0.45;
-        this.sprinting = bot.wantSprint;
-        this.roamUntil = now + 25;
+        const lejos = g.distanceTo(bot.position);
+        this.sprinting = lejos > 28 && Math.random() < 0.45;
+        this.prisa = this.sprinting ? MARCHA.esprint : lejos > 16 || Math.random() < 0.5 ? MARCHA.carrera : MARCHA.trote;
+        bot.setGoal(g, this.prisa);
+        this.roamUntil = now + 28;
+        this._empareja(now);
       } else {
         this.roamUntil = now + 2;
       }
-    } else {
-      bot.wantSprint = !!this.sprinting && bot.distToGoal() > 10;
     }
+    if (now > this.miraPareja) { this.miraPareja = now + rand(1.5, 3); if (this._empareja(now)) return; }
+    if (bot.hasGoal) {
+      const queda = bot.restante(14);
+      bot.wantSprint = this.sprinting && queda > 10;
+      bot.moveSpeed = queda < 5 ? MARCHA.alerta : this.sprinting && queda < 10 ? MARCHA.trote : this.prisa;
+      // si le siguen, no se despega: afloja hasta que el otro llega
+      const s = this.leSigue;
+      if (s && (s.brain.sigueA !== bot || !s.alive)) this.leSigue = null;
+      else if (s) {
+        const d = s.position.distanceTo(bot.position);
+        if (d > 7) bot.wantSprint = false;
+        bot.moveSpeed = Math.min(bot.moveSpeed, d > 9 ? MARCHA.alerta : d > 5.8 ? MARCHA.trote : 4.4);
+      }
+    }
+  }
+
+  /** ¿Alguien cerca va a lo suyo? Mejor los dos juntos: el que está más atrás sigue al otro. */
+  _empareja(now) {
+    const bot = this.bot;
+    if (this.sigueA || (this.leSigue && this.leSigue.brain.sigueA === bot)) return false;
+    const o = this._companero('roam', 22);
+    if (!o || o.brain.sigueA || !o.hasGoal || (o.brain.leSigue && o.brain.leSigue.brain.sigueA === o) || Math.random() > 0.8) return false;
+    // si el otro va por detrás según su propia marcha, ya se emparejará él
+    const v = Math.hypot(o.velocity.x, o.velocity.z);
+    if (v > 0.6 && ((bot.position.x - o.position.x) * o.velocity.x + (bot.position.z - o.position.z) * o.velocity.z) / v > 5) return false;
+    this.sigueA = o;
+    this.sigueHasta = now + rand(18, 32);
+    o.brain.leSigue = bot;
+    return true;
+  }
+
+  /** Va detrás de su compañero, a un lado y a unos metros. Devuelve false si no acompaña a nadie. */
+  _acompana(now) {
+    const o = this.sigueA;
+    if (!o) return false;
+    const bot = this.bot;
+    const d = o.position.distanceTo(bot.position);
+    if (!o.alive || o.brain.mode !== 'roam' || now > this.sigueHasta || d > 32) { this.sigueA = null; this.roamUntil = 0; bot.stop(); return false; }
+    const v = Math.hypot(o.velocity.x, o.velocity.z);
+    if (v > 0.6) (this._rumboO ??= new THREE.Vector3()).set(o.velocity.x / v, 0, o.velocity.z / v);
+    const f = this._rumboO;
+    if (!f) return true;
+    // 3,8 m por detrás y 1,8 a un lado
+    _v.copy(o.position).addScaledVector(f, -3.8);
+    _v.x += -f.z * 1.8 * this.lado; _v.z += f.x * 1.8 * this.lado;
+    const p = this.mgr.nav.closest(_v, _v2) || _v;
+    const falta = p.distanceTo(bot.position);
+    if (falta > 1.1 && (!bot.hasGoal || bot.goal.distanceToSquared(p) > 1.2)) bot.setGoal(p, MARCHA.trote);
+    bot.wantSprint = falta > 12 && v > 4;
+    bot.moveSpeed = falta > 4 ? MARCHA.carrera : falta > 1.6 ? Math.max(MARCHA.trote, Math.min(MARCHA.carrera, v + 1)) : Math.max(MARCHA.andar, v * 0.92);
+    return true;
   }
 
   // ------------------------------------------------------------------ granadas
@@ -580,9 +756,8 @@ export class BotBrain {
       _aim.addScaledVector(_right, ex * errM).addScaledVector(_v, ey * errM * 0.6);
       haveAim = true;
       aiming = r.visible ? 1 : 0.7;
-    } else if (this.mode === 'hunt' && this.huntRec) {
-      const rr = this.huntRec;
-      _aim.copy(rr.seenT >= rr.heardT ? rr.pos : rr.heardPos).add(_v.set(0, 1.3, 0));
+    } else if ((this.mode === 'hunt' && this.veSitio || this.mode === 'cubierto') && this.huntRec) {
+      _aim.copy(this._sitio(this.huntRec)).add(_v.set(0, 1.3, 0));
       haveAim = true;
       aiming = 0.75;
     } else if (this.mode === 'retreat' && r) {
@@ -598,16 +773,27 @@ export class BotBrain {
       _dir.subVectors(_aim, bot.eyePosition);
       desiredYaw = Math.atan2(-_dir.x, -_dir.z);
       desiredPitch = Math.atan2(_dir.y, Math.hypot(_dir.x, _dir.z));
-    } else {
-      const vx = bot.desiredVel.x, vz = bot.desiredVel.z;
-      if (vx * vx + vz * vz > 0.5) desiredYaw = Math.atan2(-vx, -vz);
-      desiredPitch = -0.06 + Math.sin(now * 0.4 + this._ph[0]) * 0.04;
+    }
+    // corriendo a cubrirse o a otra parte se mira a donde se va, salvo que el rival esté por delante
+    const hs = Math.hypot(bot.velocity.x, bot.velocity.z);
+    const anda = bot.hasGoal && !bot.pausa && !bot.atGoal;
+    if (haveAim && anda && (this.corre || this.mode === 'hunt') && bot.delante(1.6 + hs * 0.35, _v)) {
+      const ir = Math.atan2(-(_v.x - bot.position.x), -(_v.z - bot.position.z));
+      if (Math.abs(wrapPi(desiredYaw - ir)) > (this.corre ? 0.95 : 1.15)) { haveAim = false; if (this.corre) aiming = 0; }
+    }
+    if (!haveAim) this._mirada(now, hs, anda);
+    if (!haveAim) {
+      desiredYaw = this._mYaw ?? bot.aimYaw;
+      desiredPitch = (this._mPitch ?? -0.05) + Math.sin(now * 0.4 + this._ph[0]) * 0.02;
+      if (this.mode === 'hunt') aiming = 0.6;
+      else if (this.mode === 'roam' && !this.corre) aiming = hs > 2.6 ? 0.1 : 0.35;
     }
     if (bot.weapon.reloading || this.grenadeAct) aiming = Math.min(aiming, 0.2);
     if (bot.wantSprint) aiming = 0;
     bot.aiming += (aiming - bot.aiming) * (1 - Math.exp(-8 * dt));
-    const turn = D.turnRate * (dist < 6 ? 1.6 : 1);
-    bot.updateAim(dt, desiredYaw, desiredPitch, turn);
+    // para disparar, tan rápido como sepa; para mirar alrededor, con calma
+    const turn = haveAim ? D.turnRate * (dist < 6 ? 1.6 : 1) : this.mode === 'hunt' || this.corre ? 3.6 : 2.4;
+    bot.updateAim(dt, desiredYaw, desiredPitch, turn, haveAim ? 60 : 16);
 
     // ---- disparo
     if (this.mode !== 'combat' || !r || !r.visible || w.reloading || this.grenadeAct || bot.wantSprint) return;
@@ -642,6 +828,43 @@ export class BotBrain {
     bot.avatar?.fireKick(w.def.class === 'sniper' || w.def.class === 'shotgun' ? 1.6 : 1);
     this.burstLeft--;
     if (this.burstLeft <= 0) this.pauseUntil = now + this._burstPause(dTrue);
+  }
+
+  /**
+   * A dónde mirar sin nadie a la vista: andando, a lo que descubre el camino unos metros más allá (así barre cada esquina
+   * antes de doblarla) con algún vistazo a los lados; parado, un barrido con pausas hacia donde hay más vista. Deja el
+   * resultado en _mYaw/_mPitch.
+   */
+  _mirada(now, hs, anda) {
+    const bot = this.bot;
+    const g = this.vistazo;
+    if (anda && bot.delante(3 + hs * 0.6, _v3)) {
+      const dx = _v3.x - bot.position.x, dz = _v3.z - bot.position.z;
+      const l = Math.hypot(dx, dz);
+      if (l > 0.5) {
+        const ir = Math.atan2(-dx, -dz);
+        this._mPitch = lim(Math.atan2(_v3.y - bot.position.y, l) * 0.7, -0.5, 0.5) - 0.04;
+        if (g && now < g.hasta && g.anda) { this._mYaw = wrapPi(ir + g.yaw); return; }
+        if (!g || !g.anda || now > g.otro) this.vistazo = { anda: true, yaw: rand(0.5, 1) * (Math.random() < 0.5 ? -1 : 1), hasta: hs < 4 ? now + rand(0.5, 0.9) : 0, otro: now + rand(2.8, 6) };
+        this._mYaw = ir;
+        return;
+      }
+    }
+    if (g && !g.anda && now < g.hasta) return;
+    // parado: de tres direcciones al azar, la que más lejos deja ver
+    const base = this._mBase = g && !g.anda ? this._mBase : bot.yaw;
+    let mejor = bot.aimYaw, lejos = -1;
+    for (let i = 0; i < 3; i++) {
+      const y = base + rand(-1.5, 1.5);
+      if (Math.abs(wrapPi(y - bot.aimYaw)) < 0.35) continue;
+      _dir.set(-Math.sin(y), 0, -Math.cos(y));
+      const h = this.mgr.collision.raycast(bot.eyePosition, _dir, 30, { solid: true });
+      const d = (h ? h.distance : 30) * rand(0.6, 1);
+      if (d > lejos) { lejos = d; mejor = y; }
+    }
+    this._mYaw = wrapPi(mejor);
+    this._mPitch = rand(-0.1, 0.03);
+    this.vistazo = { anda: false, yaw: 0, hasta: now + rand(0.8, 1.9), otro: 0 };
   }
 
   _reaction() {

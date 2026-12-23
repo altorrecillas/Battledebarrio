@@ -750,7 +750,10 @@ def bolt_hand(objs, arm_r):
                                            GAME_FOLLOW, GAME_ANCHOR)
     # palm centre -> shared origin (= Arm_R origin), then undo the game's turn so that game(turn) o bake = posed fist
     e_posed = bdb_arms.mesh_elbow(mesh, palm) - palm
-    mesh.data.transform(q_game.inverted().to_matrix().to_4x4() @ Matrix.Translation(-palm))
+    move = q_game.inverted().to_matrix().to_4x4() @ Matrix.Translation(-palm)
+    mesh.data.transform(move)
+    # the stored pose must include this move (the node ends up at Arm_R's origin), or 'arms_hi.py swap' undoes it
+    bdb_arms.move_stored_pose('%s/Arm_R_Bolt' % WID, Matrix.Translation(hand0) @ move)
     g = palm - kb                                       # palm relative to the knob point (Blender axes)
     grip_gl = [round(g.x, 4), round(g.z, 4), round(-g.y, 4)]
     e_var = bdb_arms.mesh_elbow(mesh)

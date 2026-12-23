@@ -431,7 +431,7 @@ def alero(c, bocas, s):
     f = c.ruido(0.011, 0.06, s + 3, beta=0.6)
     velo = paso(1.1, 0.0, c.y + 0.25 * n) * 0.22
     d = np.clip(1 - np.exp(-1.15 * (ancha * (0.95 + 0.28 * v + 0.22 * n) + velo)), 0, 1)
-    d = np.clip(d * (1 + 0.10 * f) + 0.45 * difumina(hilo, 1.0) * (0.4 + 0.6 * d), 0, 1) * paso(0.0, 0.05, c.H - c.y)
+    d = np.clip(d * (1 + 0.10 * f) + 0.45 * difumina(hilo, 1.0) * (0.4 + 0.6 * d), 0, 1) * paso(0.0, 0.30, c.H - c.y)
     c.echa(d * 0.80, '#bb9864', 0.94)
     c.tine(paso(0.35, 0.95, d) * 0.65, (0.80, 0.68, 0.54))
     q = np.clip(ne * (0.9 + 0.2 * f) + 0.28 * paso(0.09, 0.0, c.y + 0.03 * n), 0, 1)
@@ -1082,6 +1082,153 @@ def cinta(c, k):
     c.tine(m * paso(0.4, 1.8, -ar) * 0.3, 1.3)
 
 
+# ------------------------------------------------------------------------------------------------ lo que deja la gente y lo que gotea
+def pie_comido(c):
+    """La cal del pie del muro, bufada por la humedad: escamas sueltas arriba que abajo se juntan en calvas, y polvo de sales."""
+    s, y = c.s, c.H - c.y
+    n, f = c.suave(0.10, 0.8, s, beta=1.2), c.ruido(0.006, 0.07, s + 1, beta=1.0)
+    e = (0.20 * (1 + 0.75 * n) - y) / 0.17 + 0.95 * c.suave(0.018, 0.16, s + 2, beta=1.3) + 0.16 * f
+    m = paso(-0.02, 0.06, e) * paso(0.50, 0.38, y)
+    c.echa(paso(0.46, 0.05, y + 0.07 * n) * (0.30 + 0.10 * f) * paso(0.0, 0.05, c.y), '#a0917c', 0.96)       # velo de humedad
+    sal = paso(0.4, 1.7, c.ruido(0.008, 0.06, s + 4, beta=0.7) + 0.9 * n) * paso(0.46, 0.20, y)
+    c.echa(sal * 0.65, '#e9e6de', 0.98, sube=0.0005)
+    # antes de llegar al mortero se ven las manos de cal de debajo, cada una más vieja y más parda: sin ellas parece pintura de camuflaje
+    c.echa(paso(-0.62, -0.52, e + 0.10 * c.suave(0.02, 0.2, s + 8)) * paso(0.52, 0.40, y) * 0.80, '#cfc6b5', 0.97, sube=-0.0006)
+    c.echa(paso(-0.27, -0.19, e) * paso(0.51, 0.39, y) * 0.85, '#b5aa98', 0.97, sube=-0.0008)
+    desconcha(c, m, s + 6, 0.0025)
+    c.echa(m * paso(-0.9, 1.3, c.suave(0.015, 0.22, s + 9, beta=1.1) + 0.35 * f) * 0.62, '#c4baa9', 0.97)          # lechada que aún agarra
+    b = paso(0.12, 0.0, y + 0.03 * n + 0.012 * f)
+    c.echa(b * 0.45, '#75624c', 0.97)
+    c.a *= paso(0.0, 0.05, c.y)
+
+
+def aire_chorro(c):
+    """Goteo de años de un aparato de aire: dos o tres hilos casi negros con su halo verdoso."""
+    az = c.az
+    v = c.ruido(0.012, 0.10, c.s, est=7, ang=math.pi / 2, beta=0.9)
+    g = c.ruido(0.005, 0.04, c.s + 1, beta=0.6)
+    m, halo = np.zeros((c.h, c.w), F), np.zeros((c.h, c.w), F)
+    for x, L, a in ((0.36, 0.84, 0.055), (0.47, 0.66, 0.035), (0.27, 0.45, 0.028), (0.55, 0.30, 0.020)):
+        m = np.maximum(m, c.chorro(x, 0.0, L, a, az.randrange(1 << 30), 1.0, 0.3))
+        halo = np.maximum(halo, np.exp(-((c.x - x) / (a * 1.5)) ** 2) * np.clip(1 - c.y / L, 0, 1) ** 1.1)
+    velo = paso(0.30, 0.0, c.y + 0.06 * v) * paso(0.06, 0.20, c.x) * paso(0.06, 0.20, c.W - c.x)
+    c.echa(np.clip(halo * 0.55 * (1 + 0.25 * v) + velo * 0.30, 0, 1) * paso(-3.2, -0.2, g), '#7d7a68', 0.95)
+    c.echa(difumina(m, 1.2) * 0.72 * (1 + 0.15 * v) * paso(-3.0, 0.1, g), '#454539', 0.92)
+    c.a *= paso(0.0, 0.03, c.canto())
+
+
+def pieza(c, x, y, a, b, ang, forma=6.0):
+    """(m, u, v): máscara de una cosa de a × b metros tirada en (x, y), y sus coordenadas propias de −1 a 1."""
+    u, v = c.x - x, c.y - y
+    u, v = (u * math.cos(ang) + v * math.sin(ang)) / (a / 2), (-u * math.sin(ang) + v * math.cos(ang)) / (b / 2)
+    d = (np.abs(u) ** forma + np.abs(v) ** forma) ** (1 / forma)
+    k = min(a, b) / 2 * c.ppm
+    return paso(0.6, -0.6, (d - 1) * k).astype(F), u, v
+
+
+def sombrea(c, m, dx, fuerza=0.55, blando=1.2):
+    c.echa(np.clip(mueve(difumina(m, blando), dx, -dx), 0, 1) * fuerza, '#1d1812', 0.96)
+
+
+def colillas(c):
+    """Al pie de un banco o de una puerta: colillas pisadas, cáscaras de pipas y dos chicles."""
+    az = c.az
+    cx, cy = c.W / 2, c.H / 2
+    donde = lambda q: (min(max(cx + az.gauss(0, q), 0.03), c.W - 0.03), min(max(cy + az.gauss(0, q), 0.03), c.H - 0.03))  # noqa: E731
+    for _ in range(3):
+        x, y = donde(0.12)
+        m = c.mancha(x, y, az.uniform(0.009, 0.014), az.randrange(1 << 20), 0.35, 0.25)
+        c.echa(m * 0.85, az.choice(['#4a4641', '#625c55', '#8d877d']), 0.75)
+    for _ in range(46):                                         # pipas: media cáscara, clara por fuera y parda por dentro
+        x, y = donde(0.105)
+        m, u, v = pieza(c, x, y, az.uniform(0.009, 0.013), az.uniform(0.0045, 0.006), az.uniform(0, 6.28), 2.0)
+        sombrea(c, m, 1.5, 0.45, 0.8)
+        c.echa(m, az.choice(['#b7ab96', '#a4957d', '#8a7a64', '#cfc6b4', '#5f5446']), 0.85, sube=0.0015)
+        c.tine(m * (np.abs(u) < 0.25) * 0.4, 0.6)
+    for _ in range(8):
+        x, y = donde(0.12)
+        L, an, g = az.uniform(0.018, 0.031), az.uniform(0.0072, 0.0092), az.uniform(0, 6.28)
+        m, u, v = pieza(c, x, y, L, an, g)
+        sombrea(c, m, 2, 0.6)
+        c.echa(m, '#cfc9bd', 0.85, sube=0.006)
+        c.pinta(m * (u > 1 - 2 * 0.017 / L * az.uniform(0.7, 1)), az.choice(['#a9783f', '#b58a55', '#c9c2b5']), 0.8)
+        c.pinta(m * (u < -0.72), '#2b2622', 0.95)
+        c.tine(m * np.clip(np.abs(v), 0, 1) ** 2 * 0.55, 0.45)
+    c.a *= paso(0.0, 0.012, c.canto())
+
+
+def chicles(c):
+    """Chicles y gotas negras pegados al suelo."""
+    az = c.az
+    for _ in range(17):
+        x, y, r = az.uniform(0.03, c.W - 0.03), az.uniform(0.03, c.H - 0.03), az.uniform(0.006, 0.015)
+        m = c.mancha(x, y, r, az.randrange(1 << 20), 0.30, 0.22)
+        c.echa(m * az.uniform(0.55, 0.9), az.choice(['#3f3b36', '#4e4943', '#6a645b', '#2f2b27']), 0.7)
+
+
+def papel(c, x, y, a, b_, ang, color, s, dobla):
+    """Papel arrugado: plano con facetas, canto que se levanta y su sombra."""
+    az = random.Random(s)
+    m, u, v = pieza(c, x, y, a, b_, ang, 9.0)
+    m = m * paso(-0.02, 0.02, 1.35 + 0.4 * c.ruido(0.02, 0.10, s) - np.abs(u) - np.abs(v))
+    sombrea(c, m, 3, 0.65, 2.0)
+    P = np.random.default_rng(s).random((dobla, 2)) * 2 - 1
+    q = np.stack([(u - p) ** 2 * (a / b_) ** 2 + (v - k) ** 2 for p, k in P])
+    cual = q.argmin(0)
+    o = np.sort(q, 0)[:2]
+    gx = np.random.default_rng(s + 1).uniform(-1, 1, (dobla, 2)).astype(F)
+    luz = 1 + 0.16 * (gx[cual, 0] * 0.8 - gx[cual, 1] * 0.6)
+    raya = np.exp(-((np.sqrt(o[1]) - np.sqrt(o[0])) / 0.045) ** 2)
+    c.echa(m, color, 0.75, sube=0.004)
+    c.tine(m, luz[..., None] if luz.ndim == 2 else luz)
+    c.tine(m * raya * 0.35, 0.72)
+    c.tine(m * paso(0.2, 1.6, c.ruido(0.01, 0.12, s + 3)) * 0.35, (0.82, 0.74, 0.60))
+    c.z += m * (gx[cual, 0] * u + gx[cual, 1] * v) * 0.0022
+    return m, u, v
+
+
+def papeles(c):
+    m, u, v = papel(c, 0.21, 0.23, 0.105, 0.075, 0.5, '#d9d6cd', c.s, 13)            # servilleta
+    m, u, v = papel(c, 0.41, 0.36, 0.115, 0.052, -0.85, '#e4e2dc', c.s + 5, 7)       # tique: renglones borrados, sin letra ninguna
+    c.tine(m * (np.abs(u) < 0.8) * (np.abs(v) < 0.75) * (np.sin(u * 34) > 0.35) * paso(-0.8, 0.8, c.ruido(0.004, 0.02, c.s + 6)) * 0.30, 0.55)
+    m, u, v = papel(c, 0.22, 0.43, 0.050, 0.026, 1.9, '#8d2f26', c.s + 9, 6)         # envoltorio de caramelo
+    c.pinta(m * (np.abs(u) > 0.62) * 0.8, '#c9c6bd', 0.35)
+    hojas(c, [(0.36, 0.17, 0.055), (0.12, 0.36, 0.05), (0.44, 0.22, 0.045)], c.s + 3)
+    c.a *= paso(0.0, 0.012, c.canto())
+
+
+def hierba(c, s, n):
+    """Mala hierba que nace en la junta de la pared: matas ralas y verdes, y otras ya secas; tierra debajo."""
+    az = random.Random(s)
+    f, k = c.ruido(0.003, 0.04, s, beta=0.8), c.suave(0.05, 0.5, s + 1, beta=1.2)
+    t = paso(0.0, 0.5, (0.035 * (1 + 0.8 * k) - c.y) / 0.035 + 0.25 * f)
+    c.echa(t * 0.80, '#5c5140', 0.97, sube=0.002)
+    c.tine(t * paso(0, 1.8, f) * 0.5, 0.65)
+    c.pinta(t * paso(0.3, 1.5, k + 0.25 * f) * 0.7, '#4b4a30', 0.96)
+    hechas = []
+    for _ in range(n):
+        x = az.uniform(0.09, c.W - 0.09)
+        if any(abs(x - q) < 0.05 for q in hechas):
+            continue
+        hechas.append(x)
+        c.a = np.maximum(c.a, np.clip(brote(c, x, az.uniform(0.004, 0.018), az.randint(9, 22), az.uniform(0.035, 0.105), az.randrange(1 << 20)), 0, 1))
+    c.a *= paso(0.0, 0.01, c.H - c.y)
+
+
+def hierba_pie(c):
+    hierba(c, c.s, 19)
+
+
+def hierba_pie_b(c):
+    hierba(c, c.s + 31, 11)
+
+
+def oxido_linea(c):
+    az = c.az
+    oxido(c, [0.08 + 1.44 * (i + az.uniform(0.2, 0.8)) / 14 for i in range(14)], 0.19, 0.026)
+    c.a *= paso(0.0, 0.02, c.H - c.y)
+
+
 # ------------------------------------------------------------------------------------------------ atlas
 def dibuja(nombre):
     c = Calca(nombre)
@@ -1119,7 +1266,7 @@ def sangra(rgb, a):
     return base
 
 
-MEZCLA = {'churrete_alero_b': 'churrete_alero_a', 'humedad_b': 'humedad_a', 'tierra_rincon_b': 'tierra_rincon'}
+MEZCLA = {'churrete_alero_b': 'churrete_alero_a', 'humedad_b': 'humedad_a', 'tierra_rincon_b': 'tierra_rincon', 'hierba_pie_b': 'hierba_pie'}
 
 
 def construye(ver=None):

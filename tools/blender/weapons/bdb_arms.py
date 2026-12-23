@@ -2057,6 +2057,14 @@ def attach_arms(wid, objs, pts, pose, flat=True):
     return arms
 
 
+def move_stored_pose(key, M):
+    """Compose M (4x4, Blender axes) on top of a pose saved by deform_apply, for meshes moved after posing."""
+    import arms_hi
+    with open(arms_hi.POSES) as f:
+        p = json.load(f)[key]
+    arms_hi.poses_guardar(key, [np.array(M) @ np.array(p[n]) for n in arms_hi.HUESOS])
+
+
 def pose_extra_arm(objs, spec, side_key='R', out_name='Arm_R_Bolt'):
     """Pose one more copy of an arm (a hand variant such as Arm_R_Bolt) against objs (weapon parts in world space).
     Returns (mesh in world space, palm centre). The copy shares the arms material/texture set already in the file."""

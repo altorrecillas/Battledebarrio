@@ -2,12 +2,14 @@
 import * as THREE from 'three/webgpu';
 import { Engine } from './core/Engine.js';
 import { GpuGuard } from './core/GpuGuard.js';
-import { loadSettings, saveSettings, URLP, TEAMS } from './config.js';
+import { loadSettings, saveSettings, getPreset, URLP, TEAMS } from './config.js';
 import { Combat } from './combat/Combat.js';
 import { Player } from './player/Player.js';
 import { Match, MODES } from './game/Match.js';
 import { Killstreaks } from './game/Killstreaks.js';
 import { mapId, mapInfo, mapAvailable } from './world/maps.js';
+import { Pipeline } from './render/Pipeline.js';
+import SSRNode from 'three/addons/tsl/display/SSRNode.js';
 
 // Módulos de otros equipos: se cargan solo si existen (el proyecto se construye en paralelo).
 const OPTIONAL = import.meta.glob([
@@ -57,18 +59,189 @@ function mark(name) {
 }
 
 let caida = false; // la gráfica ha fallado: la pantalla de carga es del aviso (Game._graficaCaida)
+const carga = { p: 0, msg: '' };
 function setLoading(p, msg) {
   if (caida) return;
-  if (p != null) $('loading-bar').style.width = `${Math.round(p * 100)}%`;
-  if (msg) $('loading-msg').textContent = msg;
+  if (msg) carga.msg = msg;
+  if (p != null) carga.p = Math.max(carga.p, Math.min(1, p)); // nunca hacia atrás
+  $('loading-bar').style.width = `${(carga.p * 100).toFixed(1)}%`;
+  $('loading-msg').textContent = p == null ? carga.msg : `${carga.msg} ${Math.floor(carga.p * 100)} %`;
 }
+/** Un trozo de la barra: devuelve una función que la mueve de `a` a `b` según el avance (0..1) de esa fase. */
+const tramo = (a, b, msg) => (k) => setLoading(a + (b - a) * Math.min(1, Math.max(0, k)), msg);
 function hideLoading() {
   if (caida) return;
   $('loading').classList.add('hidden');
 }
 function showLoading(msg) {
+  if ($('loading').classList.contains('hidden')) carga.p = 0;
   $('loading').classList.remove('hidden');
-  if (msg) $('loading-msg').textContent = msg;
+  if (msg) { carga.msg = msg; $('loading-msg').textContent = msg; }
+}
+/** Deja que el navegador pinte (con la ventana tapada no hay fotogramas: sigue igual). */
+const pinta = () => new Promise((r) => { const t = setTimeout(r, 60); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r); }); });
+
+// Cuántos archivos lleva cargar cada mapa: se apunta al acabar, y la siguiente vez la barra avanza con la cuenta exacta
+const ARCHIVOS = { albanchez: 190, calle_del_sol: 150 };
+const CLAVE_ARCHIVOS = 'bdb.archivos.v1';
+const archivosDe = (id) => { try { return JSON.parse(localStorage.getItem(CLAVE_ARCHIVOS))?.[id] || ARCHIVOS[id] || 180; } catch (e) { return ARCHIVOS[id] || 180; } };
+function apuntaArchivos(id, n) {
+  try { localStorage.setItem(CLAVE_ARCHIVOS, JSON.stringify({ ...JSON.parse(localStorage.getItem(CLAVE_ARCHIVOS) || '{}'), [id]: n })); } catch (e) { /* sin almacenamiento */ }
+}
+
+// three r188 rehace los sombreadores del SSR (y los compila en el acto) cada vez que se compila CUALQUIER material que lo lee, que
+// son todos los del mundo: era la mitad larga de la espera al cargar, y un parón por cada soldado o arma nueva. Con una vez basta.
+const montaSSR = SSRNode.prototype.setup;
+SSRNode.prototype.setup = function setup(builder) {
+  if (this._montado) return this.getTextureNode();
+  this._montado = true;
+  return montaSSR.call(this, builder);
+};
+
+/**
+ * Compilación en paralelo. three compila al dibujar: cada sombreador nuevo para el juego hasta que está listo, uno detrás de otro.
+ * Aquí lo que se encuentra sin compilar al dibujar un fotograma se pide sin esperar (three no dibuja un objeto hasta que su
+ * sombreador está listo) y `espera()` avisa cuando están todos. Solo vale para los fotogramas del juego y para lo que se dibuja de
+ * paso durante compileAsync (SSR, sombras): lo que se dibuja una sola vez (sondas, compresión de texturas) sigue siendo inmediato.
+ */
+class Compilador {
+  constructor(engine) {
+    this.engine = engine;
+    this.pend = new Set();
+    this.curso = new Map(); // pipeline → promesa
+    this.dibujando = false;
+    const r = engine.renderer, P = r._pipelines, pide = P?.getForRender;
+    this.activo = typeof pide === 'function' && URLP.get('paralelo') !== '0';
+    if (!this.activo) return;
+    P.getForRender = (ro, promesas = null) => {
+      if (promesas || !(this.dibujando || r._precompilationState) || /^PMREM|^TextureCompressor/.test(ro.material?.name || '')) return pide.call(P, ro, promesas);
+      const nuevas = [];
+      const res = pide.call(P, ro, nuevas);
+      for (const p of nuevas) {
+        this.pend.add(p);
+        this.curso.set(res, p);
+        p.finally(() => { this.pend.delete(p); this.curso.delete(res); });
+      }
+      return res;
+    };
+    // si algo se deja de usar mientras se compila, se suelta al acabar: en WebGL se le seguiría preguntando a un programa borrado
+    const suelta = P._releasePipeline;
+    P._releasePipeline = (q) => {
+      const p = this.curso.get(q);
+      if (p) { if (URLP.has('paralelo')) console.info('[compilador] sobra', q.fragmentProgram?.name); p.finally(() => { if (q.usedTimes === 0) suelta.call(P, q); }); } else suelta.call(P, q);
+    };
+    const yo = this, dibuja = Pipeline.prototype.render;
+    Pipeline.prototype.render = function render(...a) { // el pipeline se rehace al cambiar la calidad
+      yo.dibujando = true;
+      try { return dibuja.apply(this, a); } finally { yo.dibujando = false; }
+    };
+  }
+
+  /** Espera a los sombreadores pedidos. avance(0..1). */
+  async espera(avance) {
+    let max = 0;
+    while (this.pend.size) {
+      max = Math.max(max, this.pend.size);
+      avance?.(1 - this.pend.size / max);
+      await Promise.race([...this.pend, new Promise((r) => { setTimeout(r, 200); })]);
+    }
+  }
+
+  /** Compila todo lo que hay en las dos escenas y lo dibuja una vez. Con la pantalla de carga delante. */
+  async todo(avance = () => {}) {
+    const { engine } = this, r = engine.renderer;
+    if (!this.activo) { await engine.prewarm(2); return; }
+    const compila = r.compileAsync;
+    r.compileAsync = (e, c, d = null, f = null) => compila.call(r, e, c, d, f || ((ev) => avance(0.7 * (ev.loaded / Math.max(1, ev.total)))));
+    try {
+      await engine.prewarm(1); // pide lo que falte: sombras, SSR, oclusión, composición…
+      engine._holdRender = engine._prewarming = true; // ni se dibuja ni corre la partida mientras tanto
+      try { await this.espera((k) => avance(0.7 + 0.25 * k)); } finally { engine._holdRender = engine._prewarming = false; }
+    } finally {
+      r.compileAsync = compila;
+    }
+    await engine.prewarm(1); // y ahora se dibuja todo de verdad
+    await this.espera();
+    avance(1);
+  }
+
+  /** Compila lo que cuelga de `grupo` como si estuviera en `escena`, sin añadirlo ni parar el juego. */
+  async grupo(grupo, pase, escena, camara) {
+    const r = this.engine.renderer;
+    if (!this.activo || !pase?.renderTarget) return;
+    const vacios = [];
+    grupo.traverse((o) => {
+      o.frustumCulled = false;
+      if (o.isInstancedMesh && o.count === 0) { vacios.push(o); o.count = 1; }
+    });
+    const rt = r.getRenderTarget(), mrt = r.getMRT(), ctx = r.contextNode;
+    let p;
+    try {
+      r.setRenderTarget(pase.renderTarget);
+      r.setMRT(pase.getMRT?.() ?? null);
+      if (pase.contextNode !== null && pase._getContextNode) r.contextNode = pase._getContextNode(r);
+      p = r.compileAsync(grupo, camara, escena); // guarda el estado al llamarlo: se puede devolver ya
+    } finally {
+      r.setRenderTarget(rt);
+      r.setMRT(mrt);
+      r.contextNode = ctx;
+    }
+    try { await p; } finally { for (const o of vacios) o.count = 0; }
+  }
+}
+
+/**
+ * ¿Cabe el juego en la gráfica? El navegador no dice cuánta memoria hay libre, pero sí si una reserva falla: antes de arrancar se
+ * piden texturas por lo que ocupa una partida y se sueltan enseguida (unos 100 ms). Si no caben, se empieza ya en el escalón ligero
+ * de GpuGuard (texturas menores, o menores y WebGL2) en vez de cargar entero, quedarse sin memoria y tener que reiniciar.
+ * Donde el sistema presta memoria del equipo a la gráfica (Windows) todo cabe siempre: ahí sigue decidiendo GpuGuard.
+ */
+const MB_LIGERA = 1000;
+/** Lo que ocupa una partida en la gráfica (medido en Albanchez, Alta): mapa, soldados y armas, y las imágenes intermedias según la pantalla. */
+function mbPartida(settings) {
+  const p = getPreset(settings);
+  const lado = Math.min(devicePixelRatio || 1, p.maxPixelRatio ?? 1) * (p.renderScale ?? 1);
+  return (p.texMax <= 1024 ? 1000 : p.maxPixelRatio > 1 ? 1750 : 1400) + 125 * (innerWidth * innerHeight * lado * lado) / 1e6;
+}
+async function eligeSegunMemoria(settings) { // → true si se ha bajado de escalón
+  const pide = URLP.get('memoria'); // ?memoria=0 no mira; ?memoria=900 hace como si solo cupieran 900 MB
+  if (!navigator.gpu || settings.backend === 'webgl' || pide === '0' || navigator.userAgentData?.mobile) return;
+  const CLAVE = 'bdb.grafica'; // la de GpuGuard: { n: escalón, t: cuándo }
+  try {
+    const s = JSON.parse(sessionStorage.getItem(CLAVE));
+    if (s?.sonda) sessionStorage.removeItem(CLAVE); // lo puso esta prueba en otra carga: se vuelve a mirar
+    else if (new GpuGuard(() => {}).nivel > 0) return; // viene de un fallo de verdad: manda ese escalón
+  } catch (e) { return; }
+  let device = null;
+  try {
+    const t0 = performance.now();
+    const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance', featureLevel: 'compatibility' });
+    if (!adapter) return;
+    device = await adapter.requestDevice();
+    const hace = mbPartida(settings);
+    let cabe = Infinity;
+    if (pide) cabe = Number(pide);
+    else {
+      const tope = Math.ceil(hace / 128), pruebas = [];
+      for (let i = 0; i < tope; i++) { // de 128 en 128 MB: así se sabe también cuánto cabe
+        device.pushErrorScope('out-of-memory');
+        device.createTexture({ size: [4096, 4096], format: 'rgba16float', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+        pruebas.push(device.popErrorScope());
+      }
+      const i = (await Promise.race([Promise.all(pruebas), new Promise((r) => { setTimeout(r, 2000, []); })])).findIndex(Boolean);
+      if (i >= 0) cabe = i * 128;
+    }
+    window.__BDB_MEMORIA = { hace: Math.round(hace), cabe: Number.isFinite(cabe) ? cabe : 'de sobra', ms: Math.round(performance.now() - t0) };
+    console.info(`[main] memoria gráfica: ${Number.isFinite(cabe) ? `caben ${cabe} MB de los ${Math.round(hace)} que hacen falta` : `hay los ${Math.round(hace)} MB que hacen falta`} (${window.__BDB_MEMORIA.ms} ms)`);
+    if (cabe < hace) {
+      sessionStorage.setItem(CLAVE, JSON.stringify({ n: cabe >= MB_LIGERA ? 1 : 2, t: Date.now(), sonda: true }));
+      return true;
+    }
+  } catch (e) {
+    console.info('[main] sin medir la memoria gráfica:', e.message);
+  } finally {
+    device?.destroy(); // suelta todo lo reservado
+  }
 }
 
 const BOT_NAMES = [
@@ -90,25 +263,43 @@ class Game {
   }
 
   async boot() {
-    setLoading(0.02, 'Iniciando motor gráfico…');
+    setLoading(0.01, 'Iniciando motor gráfico…');
+    // Módulos opcionales: se piden ya, mientras arranca el motor
+    const modulos = Promise.all(['world/World', 'weapons/WeaponSystem', 'ai/BotManager', 'audio/AudioSystem', 'ui/MainMenu', 'ui/HUD', 'ui/PauseMenu'].map((m) => optional(`./${m}.js`)));
+    this.ligero = await eligeSegunMemoria(this.settings);
     const engine = new Engine({ container: $('app'), settings: this.settings });
     engine.bus.on('engine:gpu', (f) => this._graficaCaida(engine, f));
     await engine.init();
     this.engine = engine;
     mark('engine');
     window.__BDB = this;
-    engine.assets.onProgress((l, t) => setLoading(0.1 + 0.75 * (l / Math.max(1, t)), `Cargando ${mapInfo(this.mapId).article}… ${l}/${t}`));
+    this.compilador = new Compilador(engine);
+    engine.assets.onProgress((l, t) => this._archivo?.(l, t));
+    // Un muro con sondas de reflexión lee hasta 19 texturas. Hay gráficas y navegadores que solo dan 16 (WebGL2 en Windows, por
+    // ejemplo): allí esos muros no se dibujarían, así que se quedan con el reflejo del cielo.
+    const b = engine.renderer.backend;
+    const caben = b.isWebGPUBackend ? b.device.limits.maxSampledTexturesPerShaderStage : engine.maxTextures;
+    if (caben < 20) {
+      engine._probeSize = () => 0;
+      console.info(`[main] ${caben} texturas por sombreador: sin sondas de reflexión locales`);
+    }
+    // Al compilar, las ranuras de sondas tienen todas la misma textura (el cielo) y three las juntaría en una sola para siempre: los
+    // coches y los cristales reflejarían el cielo en vez de la calle. Se separan solo las que usa el mapa (dos de sala, dos de calle).
+    const { probes } = engine, ponMundo = probes.setWorld;
+    probes.setWorld = (mundo, opciones) => {
+      ponMundo.call(probes, mundo, opciones);
+      probes.u.slots.forEach((r, i) => { r.tex.mergeable = !probes.zones.some((z) => (z.kind === 'interior') === (i < 2)); });
+    };
+    // las sondas se guardan comprimidas (la octava parte): se pasan según se van capturando
+    const captura = engine.captureProbes;
+    engine.captureProbes = async (avance) => {
+      if (this._sinCapturar) { this._sinCapturar = 'pedida'; return; } // al cambiar la calidad, después de compilar
+      const enMarcha = [];
+      await captura.call(engine, (k) => { enMarcha.push(this._comprimeSondas()); avance?.(k); });
+      await Promise.all(enMarcha);
+    };
 
-    // Módulos opcionales
-    const [worldMod, weaponsMod, aiMod, audioMod, menuMod, hudMod, pauseMod] = await Promise.all([
-      optional('./world/World.js'),
-      optional('./weapons/WeaponSystem.js'),
-      optional('./ai/BotManager.js'),
-      optional('./audio/AudioSystem.js'),
-      optional('./ui/MainMenu.js'),
-      optional('./ui/HUD.js'),
-      optional('./ui/PauseMenu.js'),
-    ]);
+    const [worldMod, weaponsMod, aiMod, audioMod, menuMod, hudMod, pauseMod] = await modulos;
     this.mods = { worldMod, weaponsMod, aiMod, audioMod, menuMod, hudMod, pauseMod };
     mark('modules');
 
@@ -170,22 +361,88 @@ class Game {
     b.onclick = () => { GpuGuard.olvida(); location.reload(); };
   }
 
+  /** Comprime los reflejos capturados que sigan como salieron de la captura. */
+  async _comprimeSondas() {
+    const { probes, assets } = this.engine;
+    if (URLP.get('sondas16') === '1') return; // sin comprimir, para comparar
+    await Promise.all((probes.zones || []).filter((z) => z.pmrem && !z.pmrem.comprimido && z._enMarcha !== z.pmrem).map(async (z) => {
+      const antes = (z._enMarcha = z.pmrem);
+      let n = null;
+      try { n = await assets.compressor.comprimeCubo(antes); } catch (e) { console.warn('[main] sonda sin comprimir:', e.message); }
+      if (!n || n === antes) return; // la gráfica no puede
+      if (z.pmrem !== antes || !probes.zones.includes(z)) { n.dispose(); return; } // ya hay otra captura u otro mapa
+      z.pmrem = n;
+      for (const s of probes._slots) if (s.zone === z) probes._bind(s, z);
+      antes.dispose();
+    }));
+  }
+
   /** Compila los sombreadores del mundo recién cargado y captura sus reflejos (con la pantalla de carga delante). */
   async _warmWorld() {
     const { engine } = this;
-    setLoading(0.92, 'Compilando sombreadores…');
+    const avance = tramo(0.55, 0.93, 'Compilando sombreadores…');
+    avance(0);
     engine.guard.comprueba(); // texturas y geometría que no hayan cabido
     // Cámara inicial bonita para el precalentamiento
     this._placeMenuCamera(0);
     this.world?.update?.(0, engine); // reparte los props por distancia: sin esto los reflejos se capturaban sin sus sombras
-    await engine.prewarm(2);
+    await this.compilador.todo(avance);
     mark('prewarm');
     if (engine.probes?.active) {
-      setLoading(0.96, 'Capturando reflejos…');
-      await engine.captureProbes((p) => setLoading(0.96 + 0.04 * p));
+      await engine.captureProbes(tramo(0.93, 1, 'Capturando reflejos…'));
       mark('probes');
     }
     engine.guard.comprueba();
+  }
+
+  /**
+   * Con el menú ya en pantalla se adelanta lo que hará falta al desplegar y no depende de la partida: malla de navegación,
+   * soldados, armas y sus sombreadores. Si se despliega antes de que acabe, se espera a lo que quede.
+   */
+  _prepara() {
+    const { engine, world } = this;
+    if (this._listo?.world === world) return this._listo.promesa;
+    const t0 = performance.now();
+    const p = (this._listo = { world, avance: 0, armas: this._listo?.armas ?? null });
+    p.promesa = (async () => {
+      await this._recompilando;
+      await pinta();
+      const BM = this.mods.aiMod?.BotManager;
+      const { pipeline, scene, vmScene, camera, vmCamera } = engine;
+      const [soldados] = await Promise.all([
+        BM?.prepara && !URLP.has('nobots') ? BM.prepara(engine, world, { paso: pinta, avance: (k) => { p.avance = 0.6 * k; } }) : null,
+        (async () => { p.armas ??= await this._armasDeMuestra(); })(),
+      ]);
+      if (this.world !== world) return;
+      p.avance = 0.6;
+      if (soldados) await this.compilador.grupo(soldados, pipeline.scenePass, scene, camera);
+      p.avance = 0.85;
+      if (p.armas) {
+        await this.compilador.grupo(p.armas.mundo, pipeline.scenePass, scene, camera);
+        await this.compilador.grupo(p.armas.mano, pipeline.vmPass, vmScene, vmCamera);
+      }
+      p.avance = 1;
+      mark('preparado');
+      console.info(`[main] despliegue preparado en ${Math.round(performance.now() - t0)} ms`);
+    })().catch((e) => { console.warn('[main] preparar el despliegue:', e); });
+    return p.promesa;
+  }
+
+  /** Un juego de armas y efectos como el de la partida, fuera de la escena: deja en memoria sus modelos y sombreadores. */
+  async _armasDeMuestra() {
+    const WS = this.mods.weaponsMod?.WeaponSystem;
+    if (!WS) return null;
+    const { engine } = this;
+    const mundo = new THREE.Group(), mano = new THREE.Group();
+    const aparte = Object.create(engine, { scene: { value: mundo }, vmScene: { value: mano }, vmCamera: { value: mano } });
+    const player = { yaw: 0, pitch: 0, team: 'A', position: new THREE.Vector3(), velocity: new THREE.Vector3() };
+    const ws = new WS({ engine: aparte, player, combat: null, bus: new engine.bus.constructor() });
+    ws.scope?.dispose?.();
+    await ws.equip({ ...(this.menu?.loadout || { primary: 'toro_ar', secondary: 'bravo_pistol' }), grenades: 2 });
+    for (const k of ['primary', 'secondary']) { const h = ws.slots?.[k]?.model?.holder; if (h && !h.parent) mano.add(h); }
+    mano.traverse((o) => { o.visible = true; });
+    mundo.traverse((o) => { o.visible = true; });
+    return { ws, mundo, mano };
   }
 
   /** Cambia de mapa sin recargar la página: suelta el mundo actual, carga el nuevo y lo precalienta. */
@@ -200,6 +457,7 @@ class Game {
       if (this._menuCam) { engine.removeSystem(this._menuCam); this._menuCam = null; }
       const old = this.world;
       this.world = null;
+      this.mods.aiMod?.BotManager?.suelta?.(old);
       engine.probes?.dispose();
       old?.dispose?.();
       engine.collision.clear();
@@ -217,7 +475,11 @@ class Game {
 
   async loadWorld() {
     const engine = this.engine;
-    setLoading(0.1, `Cargando ${mapInfo(this.mapId).article}…`);
+    const { assets } = engine;
+    const avance = tramo(0.02, 0.55, `Cargando ${mapInfo(this.mapId).article}${this.ligero ? ' con texturas ligeras: queda poca memoria gráfica' : ''}…`);
+    avance(0);
+    const antes = assets.loaded, previstos = archivosDe(this.mapId); // lo que ya estaba cargado (otro mapa) no cuenta
+    this._archivo = (l, t) => avance((l - antes) / Math.max(previstos, t - antes));
     let world = null;
     if (LAB) {
       const { createMaterialLab } = await import('./world/MaterialLab.js');
@@ -237,6 +499,8 @@ class Game {
       world = await createTestArena(engine);
     }
     this.world = world;
+    this._archivo = null;
+    if (world.id === this.mapId && !antes) apuntaArchivos(world.id, assets.loaded);
     if (!engine.collision.ready) engine.collision.finalize();
     engine.setWorld(world);
   }
@@ -280,6 +544,7 @@ class Game {
     }
     this.menu.show();
     engine.bus.emit('ui:menu', { open: true });
+    this._prepara();
   }
 
   _placeMenuCamera(dt) {
@@ -307,12 +572,48 @@ class Game {
     saveSettings(this.settings);
     const e = this.engine;
     // Solo se reconstruye el pipeline si la calidad cambia de verdad (s.quality es un id: 'low'…'ultra')
-    if (s.quality && s.quality !== prevQuality) { GpuGuard.olvida(); e.setQuality(this.settings.quality); }
+    if (s.quality && s.quality !== prevQuality) { GpuGuard.olvida(); this._cambiaCalidad(); }
     e.baseFov = this.settings.fov;
     e.setWorldFov(this.settings.fov);
     e.setViewmodelFov(this.settings.vmFov);
     this.audio?.setVolumes?.(this.settings.volumes);
     $('fps').style.display = this.settings.showFps || URLP.has('fps') ? 'block' : 'none';
+  }
+
+  /** Cambia la calidad con la pantalla de carga delante: rehace los sombreadores en paralelo y luego captura los reflejos. */
+  _cambiaCalidad() {
+    const { engine } = this;
+    if (!this.compilador?.activo || !this.world) { engine.setQuality(this.settings.quality); return; }
+    const previa = this._listo; // la que ya estuviera en marcha: una posterior espera ella a este cambio
+    this._recompilando ??= (async () => {
+      const avance = tramo(0, 0.8, 'Ajustando la calidad…');
+      showLoading('Ajustando la calidad…');
+      avance(0);
+      try {
+        await pinta();
+        // lo que el menú prepara por detrás compila para las imágenes intermedias que se van a rehacer: que acabe antes
+        const { probes } = engine;
+        await previa?.promesa;
+        while (probes._capturing) await probes._capturing;
+        let hecha, pedida = false;
+        do { // si se vuelve a cambiar mientras tanto, otra vuelta
+          hecha = this.settings.quality;
+          this._sinCapturar = true;
+          engine.setQuality(hecha);
+          pedida ||= this._sinCapturar === 'pedida';
+          this._sinCapturar = false;
+          await this.compilador.todo(avance);
+        } while (hecha !== this.settings.quality);
+        if (pedida) await engine.captureProbes(tramo(0.8, 1, 'Capturando reflejos…'));
+      } catch (e) {
+        console.error('[main] cambio de calidad', e);
+      } finally {
+        this._sinCapturar = false;
+        this._recompilando = null;
+        hideLoading();
+      }
+    })();
+    return this._recompilando;
   }
 
   // ------------------------------------------------------------------ partida
@@ -322,6 +623,7 @@ class Game {
     } catch (e) {
       // Si algo falla al desplegar, se informa y se vuelve al menú (sin dejar la pantalla de carga colgada)
       console.error('[main] error al empezar la partida', e);
+      this.engine._holdRender = false;
       showDevError('startMatch: ' + (e.stack || e.message));
       setLoading(null, 'Error al desplegar: ' + e.message);
       setTimeout(() => {
@@ -334,14 +636,23 @@ class Game {
   async _startMatch({ mode = 'tdm', loadout = {}, map = null } = {}) {
     const { engine } = this;
     if (this.session) this.endSession();
+    await this._recompilando;
     if (map && map !== this.world?.id) {
       this.menu?.hide();
       await this.switchMap(map);
     }
     // Pantalla de despliegue: tapa la aparición de bots y el precalentamiento de sombreadores
-    setLoading(0.95, `Desplegando en ${mapInfo(this.world?.id ?? this.mapId).article}…`);
-    showLoading();
+    const lugar = `Desplegando en ${mapInfo(this.world?.id ?? this.mapId).article}…`;
+    showLoading(lugar);
+    setLoading(0, lugar);
     this.menu?.hide();
+    // con la pantalla tapada no se dibuja: solo quitaba tiempo a la carga
+    engine._holdRender = true;
+    if (this._listo?.world === this.world) { // lo que quede por preparar del menú
+      const reloj = setInterval(() => setLoading(0.5 * this._listo.avance, lugar), 100);
+      try { await this._listo.promesa; } finally { clearInterval(reloj); }
+    }
+    await pinta();
     if (this._menuCam) { engine.removeSystem(this._menuCam); this._menuCam = null; }
     engine.bus.emit('ui:menu', { open: false });
     this.state = 'playing';
@@ -379,6 +690,7 @@ class Game {
         engine.addSystem(ws);
         session.systems.push(ws);
         await ws.equip?.({ primary: loadout.primary || 'toro_ar', secondary: loadout.secondary || 'bravo_pistol', grenades: 2 });
+        setLoading(0.55, lugar);
       } catch (e) {
         console.error('[main] WeaponSystem falló', e);
         showDevError('WeaponSystem: ' + e.message);
@@ -406,8 +718,10 @@ class Game {
           const s = match.pickSpawn(fake);
           const bot = await bm.spawn({ team, name: names[n++ % names.length], position: s.position.clone(), yaw: s.yaw });
           if (bot) match.addParticipant(bot);
+          setLoading(0.6 + 0.2 * (n / total), lugar);
         };
         const m = MODES[mode] || MODES.tdm;
+        const total = m.teams ? m.botsPerTeam[0] + m.botsPerTeam[1] : m.bots;
         if (m.teams) {
           const [allies, enemies] = m.botsPerTeam;
           for (let i = 0; i < allies; i++) await spawnBot('A');
@@ -444,7 +758,8 @@ class Game {
     this._setupClickToPlay();
     match.start();
     mark('match-setup');
-    await engine.prewarm(2);
+    await this.compilador.todo(tramo(0.8, 1, lugar));
+    engine._holdRender = false;
     mark('match-ready');
     engine.guard.comprueba();
     hideLoading();

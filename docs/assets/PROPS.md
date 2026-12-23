@@ -558,6 +558,88 @@ Datos reales del manifiesto (LOD0, glTF x·y·z en m: ancho × alto × fondo). C
 | `pot_geraniums_01` | maceta de geranios de alféizar / balcón / umbral | 0,51×0,51×0,51 | 840 / 292 | 16 m | — | base de la maceta |
 | `pot_gitanilla_01` | maceta de gitanillas para barandillas | 0,66×0,96×0,67 | 1168 / 420 | 16 m | — | base de la maceta (las ramas cuelgan bajo y = 0) |
 
+## 4d. Impostores: árboles de lejos y campo `arboles` del mapa
+
+A partir de unos 35 m (17 m las matas, 72 m como mucho los pinos) las plantas de la tabla de abajo dejan de dibujarse con su
+modelo y pasan a **dos triángulos** con vistas horneadas del propio modelo. Con eso el mapa puede plantar miles sin geometría.
+
+**Horneado** (`tools/blender/env/impostores.py`; repetir para cada planta cuyo GLB cambie):
+
+```bash
+bash gpu.sh blender -P tools/blender/env/impostores.py -- olive_tree_01   # vistas → _work/impostores/<id>.npz (sin ids: todas)
+python3 tools/blender/env/impostores.py                                   # atlas  → public/assets/env/impostors/
+```
+
+* 12 acimuts × 2 alturas de cámara (4° y 36°), en ortográfica. Por vista: color sin luz con cobertura en el alfa (el mismo
+  cálculo de hoja que `foliage.js`), normal de la copa con el relieve de la hoja, oclusión y fondo (distancia al plano central).
+* Color extendido fuera del alfa (sin halos) y, por planta, la corrección de cobertura de cada mipmap.
+* Dos páginas: `campo` (3584×3456, 24,8 MB en la gráfica) y `citricos` (los tres naranjos, 2048×1216, 5,0 MB en la gráfica). Un mapa carga solo la que más usa.
+  Descarga total 4,3 MB.
+* Planta nueva: añadirla a `PLANTAS` (página y píxeles por metro) y, si su especie de hoja es nueva, a `NORMAL` y `ALBEDO`. `BRILLO` es
+  la corrección medida en el juego entre la planta de verdad y su impostor.
+
+**En el juego** (`src/world/impostors.js`, lo monta `props.js`; solo TSL):
+
+* Rectángulo de cara a la cámara, colocado en el vertex shader. Se elige la vista más próxima, se recoloca cada píxel con el fondo
+  guardado y, en la franja entre dos vistas, los píxeles se reparten entre ambas con tramado: al girar no salta.
+* Misma luz que las hojas de verdad (`FoliageLightingModel`). La copa se hace sombra a sí misma con la vista horneada más próxima
+  al sol, que sirve de mapa de sombra; las sombras de lo demás salen de las cascadas.
+* Cambio tramado y complementario con la planta de verdad, por distancia de cada píxel y descontando el zoom de la mira
+  (`lejania` en `foliage.js`, `rangoImpostor` en `impostors.js`).
+* Sombra: hasta 70 m de la zona de juego (`play` del JSON), en las cascadas, con un rectángulo de cara al sol. Más lejos, la silueta
+  tendida sobre la ladera, todas en un dibujo: así la última cascada no tiene que abarcar la sierra.
+* Velocidad solo la del balanceo para el TRAA: que el rectángulo gire con la cámara no cuenta como movimiento.
+* Las que no llegan a 1,3 px de alto no se dibujan.
+* Coste medido con 19.000 plantas (alta, 1080p, RTX 3060 Ti, WebGL2): de 0,1 a 0,6 ms según lo que se vea, con ±0,2 de error, y de
+  7 a 10 dibujos en el pase principal.
+* Depuración: `?impostores=0` los quita; `__BDB_IMPOSTORES.uniforms.ver.value = 1` los fuerza a cualquier distancia.
+
+**Campo `arboles` del JSON del mapa** (opcional). Un objeto con una lista por id de planta; cada lista es llana, de cinco en
+cinco números: `x, y, z, giro, escala`.
+
+```json
+"arboles": {
+  "olive_tree_01": [104.2, -13.9, 22.6, 1.57, 0.92,  118.0, -14.4, 31.3, 4.02, 1.1],
+  "pine_tree_01":  [-210.5, 8.3, 140.0, 0.4, 1.35]
+}
+```
+
+* `x, y, z`: pie de la planta en metros del juego (y arriba, z sur). `giro`: radianes alrededor de la vertical, como `yaw` en
+  `props`. `escala`: 1 = tamaño del modelo; para un alto medido, `alto / plantas[id].tam[1]` de `impostores.json`. Mejor sin pasar de 1,6: de cerca
+  las hojas se ven grandes y la copa, maciza y oscura.
+* Dos decimales bastan: 20.000 plantas ocupan unos 0,55 MB de JSON. También se admite una lista de listas (`[[x,y,z,giro,escala], …]`).
+* **La cota se ajusta sola al terreno** que haya debajo: hasta 4 m sobre las mallas de suelo y hasta 30 m sobre las de fondo
+  (`backdrop`), que están muy simplificadas. Fuera de todo suelo se respeta la `y` dada.
+* **Sin colisión.** Un árbol que deba parar balas o personas va en `props`, como siempre; no hay que ponerlo en los dos sitios.
+* Las que están a menos de 45 m de la zona de juego cargan además su modelo para cuando uno se acerca (`ALCANCE_MODELO`). Más allá
+  solo hay impostor: no se plantan ahí árboles a los que se pueda llegar a menos de 45 m.
+* Para adaptar un generador: escribir la lista en el JSON y quitar del GLB la geometría a la que sustituye (en Albanchez, las
+  tarjetas del material `foliage` y sus troncos, que son aparte, del material `flat`).
+* Ids admitidos: los de la tabla, que son los de `plantas` en `public/assets/env/impostors/impostores.json`. Solo se dibujan de lejos los de la página
+  que más use el mapa; uno de otra página que quede cerca de la zona de juego se ve siempre con su modelo.
+
+| id | página | alto del modelo, `tam[1]` (m) | px por m | cambio a impostor (m) |
+|---|---|---|---|---|
+| `olive_tree_01` | campo | 4.55 | 34 | 34–41 |
+| `olive_tree_02` | campo | 4.08 | 36 | 30–37 |
+| `almond_tree_01` | campo | 4.47 | 34 | 33–40 |
+| `almond_tree_02` | campo | 4.09 | 36 | 30–37 |
+| `fig_tree_01` | campo | 4.42 | 31 | 36–44 |
+| `mulberry_tree_01` | campo | 5.88 | 28 | 47–57 |
+| `pine_tree_01` | campo | 10.19 | 23 | 72–88 |
+| `pine_tree_02` | campo | 7.97 | 26 | 59–72 |
+| `plaza_tree_01` | campo | 5.30 | 34 | 39–48 |
+| `plaza_tree_02` | campo | 4.61 | 34 | 34–42 |
+| `prickly_pear_01` | campo | 1.79 | 56 | 17–21 |
+| `agave_01` | campo | 0.98 | 44 | 17–21 |
+| `agave_02` | campo | 5.46 | 26 | 40–49 |
+| `dry_shrub_01` | campo | 0.98 | 90 | 17–21 |
+| `dry_shrub_02` | campo | 0.66 | 100 | 17–21 |
+| `esparto_01` | campo | 0.92 | 80 | 17–21 |
+| `orange_tree_01` | citricos | 4.57 | 38 | 34–41 |
+| `orange_tree_02` | citricos | 5.02 | 38 | 37–45 |
+| `orange_tree_03` | citricos | 3.69 | 42 | 27–33 |
+
 ## 5. Known limitations
 
 * **Cars**: LOD0 is 23–29 k tris (above the level's 15 k guideline) — use `_LOD1` (8–10 k) as the default and LOD0
@@ -565,7 +647,7 @@ Datos reales del manifiesto (LOD0, glTF x·y·z en m: ancho × alto × fondo). C
 * **Tint** multiplies the whole `_paint` material (dirt and decals on it get tinted too).
 * **Vegetación**: el cambio de LOD es seco (sin fundido): queda una diferencia pequeña de densidad en la copa a la
   distancia de cambio. Las agujas del pino son procedurales (no hay escaneo CC0 de pino), finas de 2,4 mm.
-  Copas de tarjetas con alfa (sin impostores: el LOD1 ya es barato); las dos caras de una hoja usan la
+  Copas de tarjetas con alfa (de lejos, impostores: §4d); las dos caras de una hoja usan la
   misma textura (el envés plateado del olivo no se distingue). La pita no tiene dientes en el margen (solo la espina
   terminal). COL = solo troncos (copas y arbustos no bloquean); chumberas y pitas llevan un casco grueso.
   `garden` y `tuft` aún no tienen fila propia en `SPECIES` de `src/world/foliage.js` (usan `default`). Los rincones

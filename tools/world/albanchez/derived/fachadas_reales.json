@@ -11250,8 +11250,8 @@
    "confianza": "alta",
    "error": "±0,05 m; camaras 041 y 042 rehechas juntas (residuo mediano 1,6 px; limites del Catastro a 0,2 m)",
    "plantas": 3,
-   "alero": 9.91,
-   "alero_y": 23.45,
+   "alero": 11.41,
+   "alero_y": 24.95,
    "muro": {
     "material": "alb_cal",
     "color": "#e6e2d9",
@@ -11349,7 +11349,7 @@
      "n": 4
     }
    ],
-   "nota": "trasera del ayuntamiento; jardinera con plumeros delante",
+   "nota": "trasera del ayuntamiento; jardinera con plumeros delante; alero corregido: la primera medida (23,45) era la banda moldurada de la galería; la teja apoya en y 24,95, como en plaza_ayto.py",
    "galeria": {
     "y": [
      22.15,
@@ -11381,8 +11381,8 @@
    "confianza": "alta",
    "error": "±0,05 m; camaras 041 y 042 rehechas juntas (residuo mediano 1,6 px; limites del Catastro a 0,2 m)",
    "plantas": 3,
-   "alero": 9.57,
-   "alero_y": 23.45,
+   "alero": 11.07,
+   "alero_y": 24.95,
    "muro": {
     "material": "alb_cal",
     "color": "#e6e2d9",
@@ -11472,7 +11472,8 @@
     "ancho_pilar": 0.25,
     "descripcion": "galeria alta de huecos entre pilares blancos sobre cornisa corrida moldurada de y 21,75 a 22,15; bandas molduradas de 23,05 a 23,45 y teja"
    },
-   "revisada": "23-dic"
+   "revisada": "23-dic",
+   "nota": "alero corregido: la primera medida (23,45) era la banda moldurada de la galería; la teja apoya en y 24,95, como en plaza_ayto.py"
   },
   {
    "parte": "2672407WG7227S_part2",
@@ -11494,8 +11495,8 @@
    "confianza": "alta",
    "error": "±0,05 m; camaras 041 y 042 rehechas juntas (residuo mediano 1,6 px; limites del Catastro a 0,2 m)",
    "plantas": 3,
-   "alero": 9.78,
-   "alero_y": 23.45,
+   "alero": 11.28,
+   "alero_y": 24.95,
    "muro": {
     "material": "alb_cal",
     "color": "#e6e2d9",
@@ -11588,7 +11589,7 @@
      "y": 22.7
     }
    ],
-   "nota": "los tres aparatos de aire tapan el borde izquierdo de la ventana; parche de enfoscado al pie",
+   "nota": "los tres aparatos de aire tapan el borde izquierdo de la ventana; parche de enfoscado al pie; alero corregido: la primera medida (23,45) era la banda moldurada de la galería; la teja apoya en y 24,95, como en plaza_ayto.py",
    "galeria": {
     "y": [
      22.15,
@@ -15161,7 +15162,7 @@
    "2672407WG7227S_part3": [
     {
      "i": 5,
-     "medido": 23.45,
+     "medido": 24.95,
      "datos": 25.11,
      "confianza": "alta",
      "foto": [
@@ -15173,7 +15174,7 @@
    "2672407WG7227S_part1": [
     {
      "i": 1,
-     "medido": 23.45,
+     "medido": 24.95,
      "datos": 25.14,
      "confianza": "alta",
      "foto": [
@@ -15185,7 +15186,7 @@
    "2672407WG7227S_part2": [
     {
      "i": 2,
-     "medido": 23.45,
+     "medido": 24.95,
      "datos": 25.1,
      "confianza": "alta",
      "foto": [

@@ -27,15 +27,15 @@ SALIDAS_A = [(-17.0, -53.0), (10.0, -36.0), (-31.0, -76.0), (-35.0, -42.0), (-1.
              (40.0, -7.0), (3.0, -108.0), (-9.0, -43.0)]
 SALIDAS_B = [(-48.0, 67.0), (-14.4, 91.0), (12.0, 91.8), (-62.0, 84.0), (-4.0, 112.5), (-31.0, 119.0), (-50.0, 101.0), (-30.0, 65.5), (10.5, 102.0),
              (-79.0, 109.5), (-66.0, 119.0), (21.5, 121.4)]
-SALIDAS_T = [(47.0, 2.0), (14.0, 26.0), (30.0, 41.0), (42.0, 60.0), (78.5, 62.0), (77.0, 104.0), (-39.0, 27.0), (-25.0, -14.0), (0.5, 30.0), (-33.0, -41.0),
-             (-52.0, 76.0), (-71.0, 0.0), (13.0, -39.0), (22.0, 13.0), (-31.0, -76.0), (-49.0, 116.6), (45.0, 92.0), (-7.0, 6.0), (62.0, 34.0), (-14.0, -47.0)]
+SALIDAS_T = [(47.0, 2.0), (14.0, 26.0), (30.0, 41.0), (42.0, 60.0), (78.5, 62.0), (77.0, 104.0), (-39.0, 27.0), (-25.0, -14.0), (-9.5, 37.0), (-33.0, -41.0),
+             (-52.0, 76.0), (-71.0, 0.0), (33.0, -4.0), (22.0, 13.0), (-31.0, -76.0), (-49.0, 116.6), (45.0, 92.0), (-7.0, 6.0), (62.0, 34.0), (-14.0, -47.0)]
 
-CAMARAS = [  # (desde, hasta, mira): x, z, metros sobre el suelo
-    ((-6.8, 27.0, 2.0), (-3.6, 16.0, 2.0), (1.6, -17.0, 0.6)),                  # la Cuesta de los Caños hacia abajo
-    ((-73.0, 68.5, 2.2), (-61.0, 66.2, 2.8), (-46.0, 95.0, 6.0)),            # la plaza con la iglesia al fondo
+CAMARAS = [  # (desde, hasta, mira): x, z, metros sobre el suelo. El menú empieza por la primera
+    ((-73.0, 68.5, 2.2), (-61.0, 65.4, 2.8), (-46.0, 95.0, 6.0)),            # la plaza con la torre al fondo
+    ((-26.0, -70.0, 1.8), (-22.8, -66.4, 2.1), (-7.0, -38.0, 5.5)),          # la Cuesta de los Caños vista desde la carretera
+    ((-6.8, 27.0, 2.0), (-3.6, 16.0, 2.0), (1.6, -17.0, 0.6)),                  # la Cuesta hacia abajo
     ((2.9, -23.0, 1.7), (1.2, -22.1, 1.8), (-12.1, -14.7, 1.9)),             # la escalinata desde abajo
-    ((-32.0, -81.0, 1.6), (-27.0, -76.5, 1.7), (-13.0, -49.0, 4.6)),          # llegando de la fuente: el pueblo trepando por la Cuesta
-    ((-66.0, -61.0, 1.6), (-61.0, -63.5, 1.7), (-45.0, -31.0, 5.6)),          # la glorieta, el muro de la carretera y las casas encima
+    ((-44.3, 91.8, 1.7), (-45.0, 93.6, 1.8), (-41.0, 101.0, 2.6)),           # la portada y el jardín de la iglesia
 ]
 
 
@@ -79,8 +79,9 @@ class Sitio:
             else:
                 if q['kind'] == 'box':
                     c, s, y = [(m + n) / 2 for m, n in zip(q['min'], q['max'])], [n - m for m, n in zip(q['min'], q['max'])], 0.0
-                else:
-                    c, s, y = q['center'], q['size'], q.get('yaw', 0.0)
+                else:                                  # la caja girada lleva la cota de su base, no la del centro
+                    s, y = q['size'], q.get('yaw', 0.0)
+                    c = (q['center'][0], q['center'][1] + s[1] / 2, q['center'][2])
                 self._caja(seg, c[0], c[2], s[0], s[2], y, c[1] - s[1] / 2, c[1] + s[1] / 2)
         kit = getattr(B, 'kit', None) or {}
         for p in ctx.props:
@@ -373,14 +374,19 @@ def coberturas(S, ctx):
     n2 = len(puestos)
     # objetos grandes: coches, contenedores, obra
     kit = getattr(ctx, 'kit', None) or {}
+    cosas = [(x, z, y, s, 1.0) for x, z, y, s in getattr(S, 'bultos', ())]
     for p in list(ctx.props):
         s = (kit.get(p.get('id')) or {}).get('size')
-        if not s or s[1] * p.get('scale', 1) < .75 or max(s[0], s[2]) < 1.1 or 'tree' in p['id'] or 'shrub' in p['id'] or p['id'].startswith(('agave', 'prickly', 'esparto', 'bougain', 'grapevine')):
+        if not s or s[1] * p.get('scale', 1) < .75 or max(s[0], s[2]) < 1.1 or 'tree' in p['id'] or 'shrub' in p['id'] or p['id'].startswith(('agave', 'prickly', 'esparto', 'bougain', 'grapevine', 'parasol')):
             continue
-        k, y = p.get('scale', 1.0), p.get('yaw', 0.0)
-        for ux, uz, w in ((math.cos(y), -math.sin(y), s[0]), (math.sin(y), math.cos(y), s[2])):
+        cosas.append((p['pos'][0], p['pos'][2], p.get('yaw', 0.0), s, p.get('scale', 1.0)))
+    for x, z, y, s, k in cosas:
+        ejes = ((math.cos(y), -math.sin(y), s[0]), (math.sin(y), math.cos(y), s[2]))
+        for (ux, uz, w), (vx, vz, _) in (ejes, ejes[::-1]):
             for g in (1, -1):
-                pon(p['pos'][0] + ux * g * (w * k / 2 + .52), p['pos'][2] + uz * g * (w * k / 2 + .52), ux * g, uz * g, s[1] * k, 1.6)
+                for l in (0, .14, -.14, .28, -.28):   # detrás de lo que va pegado a la pared hay que ponerse un poco hacia fuera
+                    if pon(x + ux * g * (w * k / 2 + .52) + vx * l, z + uz * g * (w * k / 2 + .52) + vz * l, ux * g, uz * g, s[1] * k, 1.6):
+                        break
     print(f'[juego] {len(puestos)} coberturas: {n1} esquinas, {n2 - n1} muretes, {len(puestos) - n2} objetos')
 
 
@@ -443,11 +449,13 @@ def sonidos(S, ctx):
     if 'amb.pigeons' not in ya:
         son('amb.pigeons', -52.0, y(-52, 74) + 3.0, 74.0, .6, 24.0)
         son('amb.pigeons', -29.5, y(-38, 92) + 11.0, 103.0, .5, 26.0)
-    if 'amb.swifts' not in ya:
-        son('amb.swifts', -30.0, y(-38, 92) + 15.0, 101.0, .55, 45.0)
-        son('amb.swifts', 6.0, y(0, 30) + 14.0, 34.0, .4, 45.0)
+    if 'amb.alb.swallows' not in ya:                  # bucles de verdad: «amb.swifts» es una pasada suelta y repetida suena a disco rayado
+        son('amb.alb.swallows', -30.0, y(-38, 92) + 15.0, 101.0, .55, 45.0)
+        son('amb.alb.swallows', 6.0, y(0, 30) + 14.0, 34.0, .4, 45.0)
+        for x, z in ((-52.0, 69.0), (-33.0, -66.0), (30.0, 20.0)):          # pájaros en los árboles
+            son('amb.birds', x, y(x, z) + 4.5, z, .45, 24.0)
     if 'amb.tv' not in ya:                            # televisores tras las persianas
-        for x, z in ((-3.4, 24.0), (24.0, 60.5), (-41.5, 33.0), (22.0, 89.0), (52.0, 32.5)):
+        for x, z in ((-3.4, 24.0), (24.0, 60.5), (-41.5, 33.0), (22.0, 89.0), (52.0, 32.5), (-9.0, -9.0), (-55.0, 97.0)):
             son('amb.tv', x, y(x, z) + 1.6, z, .35, 9.0)
     if 'amb.ac_unit' not in ya:
         n = 0
@@ -557,12 +565,12 @@ def _corta(S, B, ctx, tid, a, c, fuera):
     for i in range(m):
         s = largo / 2 + (i - (m - 1) / 2) * paso * esc
         x, z = en(s, 0)
-        ctx.prop(pieza, x, z, yaw + r.uniform(-.03, .03), y=S.y(x, z) - .03, escala=round(esc, 3))
+        ctx.prop(pieza, x, z, yaw + (0 if ancho else math.pi) + r.uniform(-.03, .03), y=S.y(x, z) - .03, escala=round(esc, 3))      # el letrero, hacia quien llega
     if ancho:                                        # y detrás, valla de obra
         m2 = max(1, int(math.ceil((largo - .3) / 3.72)))
         for i in range(m2):
             x, z = en(largo / 2 + (i - (m2 - 1) / 2) * 3.72, 1.0)
-            ctx.prop('fence_panel_01', x, z, yaw, y=S.y(x, z) - .03)
+            ctx.prop('fence_panel_01', x, z, yaw + math.pi, y=S.y(x, z) - .03)
     # plano invisible: nadie se cuela por los lados
     n = max(1, int(largo / 2.5))
     pts, tr = [], []
@@ -583,35 +591,46 @@ def _corta(S, B, ctx, tid, a, c, fuera):
 
 
 def _cerca(S, B, a, c, n):
-    """Cerca ganadera: postes de madera y tres alambres, medio metro dentro del límite."""
+    """Cerca ganadera: postes de madera y dos alambres, medio metro dentro del límite."""
     L = math.dist(a, c)
-    k = max(1, int(L / 3.0 + .5))
+    k = max(1, int(L / 3.8 + .5))
     P = [(a[0] + (c[0] - a[0]) * i / k + n[0] * .35, a[1] + (c[1] - a[1]) * i / k + n[1] * .35) for i in range(k + 1)]
     Y = [S.y(*p) for p in P]
     r = b.azar('cerca', round(a[0]), round(a[1]))
     for (x, z), y in zip(P, Y):
         h = r.uniform(1.05, 1.25)
         B.obox('alb_madera', (x, y - .3, z), (.08, h + .3, .08), r.uniform(0, 1.5), (.62, .52, .44, 1), 'vc', 'frlkt')
-    for h in (.35, .68, 1.0):
+    for h in (.52, 1.0):
         B.tube('steel', [(x, y + h, z) for (x, z), y in zip(P, Y)], .006, seg=3, color=(.30, .27, .24, 1), smooth=False)
 
 
 # (tramo, s, lado (1 izquierda, -1 derecha), objeto, giro sobre la calle, separación de la pared, apoyo)
-COCHE, FURGO = (2.5, 1.45), (3.1, 1.6)
+COCHE = (2.5, 1.45)                                    # solo dos modelos de coche en todo el pueblo: cada uno son 70 MB de texturas en la gráfica
 TRASTOS = [
     ('cuesta', 74, 1, 'scooter_01', 0.12, .55, None), ('cuesta', 118, -1, 'bin_container_green', 1.57, .78, None), ('cuesta', 138, 1, 'planter_concrete_01', 0, .72, None),
     ('cuesta', 172, 1, 'cement_sacks_01', 0.1, .60, None), ('cuesta', 48, -1, 'car_hatch_01', 0, 1.12, COCHE), ('garcia', 22, 1, 'pallet_wood_01', 0.05, .55, None),
     ('garcia', 44, -1, 'scooter_01', 0.1, .5, None), ('parba', 46, -1, 'planter_concrete_01', 0, .7, None),
     ('parba', 68, 1, 'scooter_01', -0.1, .52, None), ('virgen', 22, -1, 'planter_concrete_01', 0, .7, None), ('virgen', 50, 1, 'planter_concrete_01', 0, .7, None),
     ('san_fernando', 34, 1, 'scooter_01', 0.1, .52, None), ('san_fernando', 60, -1, 'cement_sacks_01', 0, .62, None), ('san_gil', 28, -1, 'planter_concrete_01', 0, .7, None),
-    ('andalucia', 40, 1, 'car_sedan_01', 0, 1.14, COCHE), ('andalucia', 44, -1, 'scooter_01', 0.1, .5, None), ('puerta_vera', 20, 1, 'van_delivery_01', 0, 1.35, FURGO),
+    ('andalucia', 40, 1, 'car_sedan_01', 0, 1.14, COCHE), ('andalucia', 44, -1, 'scooter_01', 0.1, .5, None), ('puerta_vera', 20, 1, 'car_hatch_01', 0, 1.1, COCHE),
     ('puerta_vera', 44, -1, 'bin_container_yellow', 1.57, .78, None), ('puerta_vera', 70, 1, 'car_hatch_01', 0, 1.1, COCHE), ('real', 12, 1, 'scooter_01', 0, .5, None),
-    ('huerta', 40, -1, 'car_hatch_01', 0, 1.2, COCHE), ('huerta', 78, -1, 'van_delivery_01', 0, 1.4, FURGO), ('huerta', 105, 1, 'car_sedan_01', 0, 1.3, COCHE),
+    ('huerta', 40, -1, 'car_hatch_01', 0, 1.2, COCHE), ('huerta', 78, -1, 'car_sedan_01', 0, 1.2, COCHE), ('huerta', 105, 1, 'car_sedan_01', 0, 1.3, COCHE),
     ('huerta', 58, -1, 'car_sedan_01', 0.02, 1.2, COCHE), ('huerta', 20, -1, 'car_hatch_01', -.02, 1.2, COCHE), ('carretera', 30, 1, 'car_sedan_01', 0, 1.2, COCHE),
-    ('carretera', 62, -1, 'van_delivery_01', 0.02, 1.4, FURGO),
+    ('carretera', 62, -1, 'car_hatch_01', 0.02, 1.2, COCHE),
     ('aparcamiento', 10, 1, 'car_sedan_01', 1.35, 3.0, COCHE), ('aparcamiento', 13, 1, 'car_hatch_01', 1.4, 2.8, COCHE), ('aparcamiento', 19, 1, 'car_hatch_01', 1.38, 2.8, COCHE),
-    ('aparcamiento', 34, -1, 'van_delivery_01', 0.05, 1.6, FURGO), ('rambla', 34, 1, 'bin_container_blue', 1.57, .8, None), ('era_norte', 5, 1, 'car_hatch_01', 0.1, 1.3, COCHE),
+    ('aparcamiento', 34, -1, 'car_sedan_01', 0.05, 1.4, COCHE), ('rambla', 34, 1, 'bin_container_blue', 1.57, .8, None), ('era_norte', 5, 1, 'car_hatch_01', 0.1, 1.3, COCHE),
     ('explanada', 10, 1, 'car_sedan_01', 0.2, 1.4, COCHE), ('explanada', 24, -1, 'cement_sacks_01', 0.3, .8, None), ('mirador', 5, 1, 'planter_concrete_01', 0, 1.0, None),
+    # calles estrechas: bultos arrimados a la pared (vida.BULTOS), uno cada 15-20 m por aceras alternas
+    ('cuesta', 31, 1, 'maceton', 0, .38, None), ('cuesta', 84, -1, 'cajas', 0, .24, None), ('cuesta', 168, -1, 'maceton', 0, .38, None),
+    ('garcia', 52, 1, 'lena', 0, .27, None), ('garcia', 64, -1, 'cajas', 0, .24, None), ('garcia', 30, 1, 'maceton', 0, .38, None),
+    ('san_fernando', 42, 1, 'cajas', 0, .24, None), ('san_fernando', 53, -1, 'maceton', 0, .38, None), ('san_fernando', 68, 1, 'lena', 0, .27, None),
+    ('parba', 10, 1, 'cajas', 0, .24, None), ('parba', 33, -1, 'maceton', 0, .38, None), ('parba', 78, -1, 'lena', 0, .27, None),
+    ('virgen', 10, 1, 'maceton', 0, .38, None), ('virgen', 38, -1, 'cajas', 0, .24, None), ('virgen', 62, 1, 'maceton', 0, .38, None),
+    ('san_gil', 24, 1, 'maceton', 0, .38, None), ('san_gil', 41, -1, 'cajas', 0, .24, None), ('san_juan', 15, 1, 'maceton', 0, .38, None),
+    ('centro', 14, 1, 'maceton', 0, .38, None), ('centro', 36, -1, 'cajas', 0, .24, None),
+    ('molina', 14, -1, 'cajas', 0, .24, None), ('sin_salida', 17, 1, 'maceton', 0, .38, None), ('juan_franco', 32, 1, 'maceton', 0, .38, None),
+    ('carretera', 80, 1, 'car_hatch_01', 0, 1.2, COCHE),
+    ('carretera', 122, -1, 'car_sedan_01', 0, 1.2, COCHE), ('rampa_este', 20, 1, 'pallet_wood_01', 0, .8, None), ('fuente', 32, 1, 'bidones', 0, .6, None),
 ]
 
 
@@ -621,16 +640,20 @@ def trastos(S, B, ctx):
         return
     T, kit = S.D.tramos(), getattr(B, 'kit', None) or {}
     from . import terreno_piezas as pz
+    from . import vida
+    S.bultos = []
     try:
         puertas = [(p['x'], p['z'], p['ancho']) for p in pz.puertas(ctx)]
     except Exception:                                 # noqa: BLE001
         puertas = []
     n, faltan = 0, []
+    zx0, zz0, zx1, zz1 = (q + k for q, k in zip(S.D.ZONA, (2.5, 2.5, -2.5, -2.5)))
     for tid, s0, lado, pid, giro, sep, apoyo in TRASTOS:
-        if tid not in T or tid in S.terreno.reservadas or pid not in kit:
+        if tid not in T or tid in S.terreno.reservadas or pid not in kit and pid not in vida.BULTOS:
             continue
-        t, tam, por = T[tid], kit[pid]['size'], []
-        for ds, sep in ((q, sep + g) for q in (0, 1.5, -1.5, 3, -3, 4.5, -4.5, 6, -6, 8, -8) for g in (0, .16, .34)):
+        t, tam, por, sep0 = T[tid], vida.BULTOS.get(pid) or kit[pid]['size'], [], sep
+        # primero donde se pidió y alrededor; si no, en la acera de enfrente, y así cada vez más lejos
+        for ds, sep, lado in ((q, sep0 + g, l) for d in range(0, 14) for l in (lado, -lado) for q in ((d * 1.5, -d * 1.5) if d else (0,)) for g in (0, .16, .34)):
             i = int(np.argmin(np.abs(np.asarray(t.s) - s0 - ds)))
             i = min(max(i, 1), len(t.eje) - 2)
             d = (t.eje[i + 1][0] - t.eje[i - 1][0], t.eje[i + 1][1] - t.eje[i - 1][1])
@@ -642,6 +665,9 @@ def trastos(S, B, ctx):
             yaw = math.atan2(d[0], d[1]) + giro
             ex, ez = abs(math.cos(giro)) * tam[0] / 2 + abs(math.sin(giro)) * tam[2] / 2, abs(math.cos(giro)) * tam[2] / 2 + abs(math.sin(giro)) * tam[0] / 2
             esq = [(x + m[0] * u * ex + d[0] * v * ez, z + m[1] * u * ex + d[1] * v * ez) for u in (-1, 0, 1) for v in (-1, 0, 1)]
+            if not (zx0 < x < zx1 and zz0 < z < zz1):
+                por.append('fuera')
+                continue
             if not all(S.pisable(*p) for p in esq) or min(S.holgura(*p, None, 1.0) for p in esq) < .03:
                 por.append('choca')
                 continue
@@ -658,7 +684,11 @@ def trastos(S, B, ctx):
                     min(S.libre(x - m[0] * (ex + .1) + d[0] * v, z - m[1] * (ex + .1) + d[1] * v, -m[0], -m[1], 4.0, (.3, 1.7)) for v in np.linspace(-ez - 1, ez + 1, 9)) < 1.85:
                 por.append('estrecha')
                 continue
-            ctx.prop(pid, x, z, yaw, y=S.y(x, z), apoyo=apoyo, suelo=S.y)
+            if pid in vida.BULTOS:
+                vida.bulto(B, ctx, pid, x, z, m, S.y, b.azar('bulto', tid, s0))
+                S.bultos.append((x, z, yaw, tam))
+            else:
+                ctx.prop(pid, x, z, yaw, y=S.y(x, z), apoyo=apoyo, suelo=S.y)
             S.caja(x, z, tam[0], tam[2], yaw, S.y(x, z), S.y(x, z) + tam[1])
             n += 1
             break
@@ -813,8 +843,12 @@ def construir(B, ctx):
     S.en_paso = lambda x, z: any(math.dist((x, z), (m['x'], m['z'])) < 1.4 + m['largo'] / 2 for m in getattr(S.terreno, 'mesetas', ()))
     trastos(S, B, ctx)
     cierres(S, B, ctx)
-    S2 = Sitio(B, ctx)                                # con lo que se acaba de poner
-    S2.cierres = getattr(S, 'cierres', [])
+    from . import vida
+    S1 = Sitio(B, ctx)                                # con lo que se acaba de poner
+    S1.en_paso = S.en_paso
+    vida.construir(B, ctx, S1)
+    S2 = Sitio(B, ctx)
+    S2.cierres, S2.bultos = getattr(S, 'cierres', []), getattr(S, 'bultos', [])
     S2.alcance(*CENTRO_CALLE)
     print(f'[juego] se llega andando a {S2.V.sum() * S2.RASTER ** 2:.0f} m2 de suelo')
     ctx.salidas = salidas(S2, ctx)

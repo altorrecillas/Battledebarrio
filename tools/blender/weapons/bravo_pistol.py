@@ -99,8 +99,9 @@ def slide():
     rs = extrude('rsight', fillet([(RS_Y0, 0.0160), (RS_Y1, 0.0160), (RS_Y1, 0.0230), (RS_Y0 + 0.0012, 0.0230),
                                    (RS_Y0, 0.0218)], [0, 0, 0.0005, 0.0008, 0.0004], 2),
                  -0.0082, 0.0082, 'X', mat=F('steel_park'))
-    boolean(rs, [box('notch', (0.0046, 0.030, 0.0060), (0, -0.075, 0.0222 + 0.0030)),
-                 cyl('notch_b', 0.0023, 0.030, (0, -0.075, 0.0222), 'Y', segs=16)], solver='MANIFOLD')
+    # one cutter at a time: overlapping cutters in a single boolean left the notch closed at the top and at the front
+    boolean(rs, box('notch', (0.0046, 0.030, 0.0060), (0, -0.075, 0.0222 + 0.0030)), solver='MANIFOLD')
+    boolean(rs, cyl('notch_b', 0.0023, 0.030, (0, -0.075, 0.0222), 'Y', segs=24), solver='MANIFOLD')
     ch = []
     for sx in (-1, 1):       # chamfered outer top edges
         c = box('rs_ch', (0.004, 0.03, 0.004), (sx * 0.0090, -0.075, 0.0236))
@@ -166,7 +167,8 @@ def frame():
     side = [(-0.0920, -0.0108), (SL_STEP_Y, -0.0108), (SL_STEP_Y + 0.004, SL_ZB_F - 0.0003),
             (0.1022, SL_ZB_F - 0.0003), (0.1030, -0.0185), (0.1030, -0.0300), (0.1000, -0.0312), (0.0560, -0.0312),
             (0.0500, -0.0262), (0.0040, -0.0242), (-0.0090, -0.0262), (-0.0200, -0.0340), (-0.0480, -0.0260),
-            (-0.0575, -0.0168), (-0.0700, -0.0170), (-0.0830, -0.0162), (-0.0920, -0.0128)]
+            (-0.0575, -0.0160), (-0.0690, -0.0140), (-0.0830, -0.0136), (-0.0920, -0.0124)]
+    # (thin tail: the web of the shooting hand sits right under it and a deeper one came out through the glove)
     side = fillet(side, [0.0008, 0.0010, 0.0010, 0.0008, 0.0010, 0.0010, 0.0010, 0.0015, 0.0020, 0.0015, 0.0010,
                          0.0, 0.0, 0.0030, 0.0030, 0.0030, 0.0012], 3)
     f = extrude('frame', side, -FR_HW, FR_HW, 'X', mat=pb)

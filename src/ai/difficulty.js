@@ -1,5 +1,9 @@
 // Niveles de dificultad de los bots (DEFAULT_SETTINGS.difficulty).
 // Ángulos en grados, tiempos en segundos, distancias en metros.
+
+/** Velocidades de una persona cargada con equipo (m/s). Son las mismas en todas las dificultades. */
+export const MARCHA = { andar: 1.4, alerta: 2, agachado: 1.5, trote: 3.2, carrera: 5.2, esprint: 6.3 };
+
 export const DIFFICULTIES = {
   recluta: {
     id: 'recluta',

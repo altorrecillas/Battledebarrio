@@ -1,4 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
+
+// Versión del juego: se cambia solo en package.json («0.39.0» se enseña como «0.39»). index.html la pone en la esquina.
+process.env.VITE_VERSION = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version.replace(/\.0$/, '');
 
 // Varios agentes ejecutan su propio servidor de desarrollo a la vez (puertos distintos):
 // cada uno usa su propia caché de dependencias para no pisarse.

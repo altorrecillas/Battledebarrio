@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Muros, zócalos, ladrillo, teja y madera de Albanchez: texturas propias, hechas por cálculo (numpy + Pillow).
+"""Muros, zócalos, ladrillo, teja, madera, chapa y gunita de Albanchez: texturas propias, hechas por cálculo (numpy + Pillow).
 
-    nice -n 10 python3 -P tools/world/albanchez/texturas/muros.py                 las nueve
+    nice -n 10 python3 -P tools/world/albanchez/texturas/muros.py                 todas
     nice -n 10 python3 -P tools/world/albanchez/texturas/muros.py cal,teja        solo esas
       --ver carpeta     además, una vista rápida iluminada con el sol del mapa sobre un muro al sur
       --n 2048          resolución de trabajo (4096 por defecto; se guarda siempre a 2048)
@@ -279,13 +279,14 @@ def oclusion(h, px, dirs=16, lejos=0.16):
     return ac / dirs
 
 
-def guarda(nombre, L, h, col, rug, ver=None, disp=None, liso=0.0):
+def guarda(nombre, L, h, col, rug, ver=None, disp=None, liso=0.0, suave=0.0):
     """h en metros, col lineal, rug 0..1 → los cuatro mapas a 2048 y, si se pide, la vista rápida.
     disp: altura para el parallax si no conviene la completa (la onda grande va en la normal; en el parallax solo gasta profundidad).
+    suave: desenfoque (metros) del relieve para la normal: el grano que no cabe en la resolución final lo pone la textura de detalle.
     liso: desenfoque (metros) de esa altura: sin grano y con el canto en rampa, el parallax no deshilacha los bordes vistos de lado."""
     n = min(RES, L.n)
-    h2, col2, r2 = reduce(h, n), reduce(col, n), reduce(rug, n)
     disp = h if disp is None else disp
+    h2, col2, r2 = reduce(L.difumina(h, suave) if suave else h, n), reduce(col, n), reduce(rug, n)
     d2 = reduce(L.difumina(disp, liso) if liso else disp, n)
     px = L.lado / n
     gx = (np.roll(h2, -1, 1) - np.roll(h2, 1, 1)) / (2 * px)
@@ -357,17 +358,17 @@ def llana(L, n, sesgo, largo, ancho, alto):
 def cal(n, ver):
     """Enlucido encalado a mano (fotos 028, 030, 032 y L2-002): paños casi lisos que ondulan sin rumbo, corros de grano, bordes de capas
     viejas repintadas, golpes sueltos y fisuras largas. Lo liso manda: el muro se lee por la onda y por lo poco que lo interrumpe."""
-    L = Lienzo(3.7, n, 41)
+    L = Lienzo(3.0, n, 41)                                         # 1,5 mm por píxel: a medio metro aún se lee el canto de cada costra
     az = L.az
     # 1. el muro no es plano: mampostería debajo y enlucido echado a ojo
     calma = tramo(-0.5, 1.6, L.ruido(0.5, 1.9, 0.6))                                                      # 0 paño bien tendido … 1 mano gruesa
     h = L.pend(L.ruido(0.45, 1.8, 1.0), 0.046) + L.pend(L.ruido(0.10, 0.45, 1.3) * (0.30 + 1.0 * calma), 0.030)
     # 2. llana en todas direcciones: planos grandes, apenas ladeados
-    h += llana(L, 170, -0.5, (0.30, 0.85), (0.09, 0.24), (0.0004, 0.0013)) + llana(L, 170, 1.1, (0.18, 0.6), (0.06, 0.16), (0.0003, 0.0009))
+    h += llana(L, 112, -0.5, (0.30, 0.85), (0.09, 0.24), (0.0004, 0.0013)) + llana(L, 112, 1.1, (0.18, 0.6), (0.06, 0.16), (0.0003, 0.0009))
     # 3. costras: capas viejas que saltaron y se volvieron a encalar; el borde queda como un escalón redondeado
     zona = L.ruido(0.4, 1.5, 0.5)
     capas = 0
-    for lam, q, e, anc in ((0.42, 0.66, 0.0013, 0.007), (0.22, 0.74, 0.0008, 0.005), (0.13, 0.80, 0.0005, 0.0045)):
+    for lam, q, e, anc in ((0.42, 0.66, 0.0013, 0.0045), (0.22, 0.74, 0.0009, 0.0032), (0.13, 0.80, 0.0006, 0.0028), (0.07, 0.90, 0.0006, 0.0022)):
         c = L.ruido(0.014, lam, 1.75)
         c = L.corte(c, L.cuantil(c, q), anc)
         c = c * tramo(-0.4, 0.9, zona if lam > 0.15 else -zona)
@@ -381,17 +382,17 @@ def cal(n, ver):
     # 5. grano: arena que asoma bajo la cal, a corros, y grumos sueltos
     corro = tramo(-0.1, 1.7, L.ruido(0.14, 1.3, 0.8) + 0.35 * L.ruido(0.02, 0.12, 0.6))
     g = L.siembra(26000, 0.0023, 1.0, 0.04 + 0.96 * corro)
-    h += 0.0007 * g + L.pend(L.ruido(0.004, 0.02, 0.8), 0.045) * (0.22 + 0.95 * corro) + L.pend(L.ruido(0.016, 0.07, 0.9), 0.055) * (0.10 + 0.95 * corro)
-    h += 0.0015 * L.siembra(120, 0.0040, 0.8)
+    h += 0.0007 * g + L.pend(L.ruido(0.003, 0.016, 0.7), 0.060) * (0.22 + 0.95 * corro) + L.pend(L.ruido(0.016, 0.07, 0.9), 0.055) * (0.10 + 0.95 * corro)
+    h += 0.0015 * L.siembra(120, 0.0040, 0.8) + 0.0009 * L.siembra(420, 0.0021, 0.7, corro)
     # 6. fisuras finas, golpes y desconchones pequeños (el mayor, de tres dedos)
     tr, an = [], []
-    for k in range(17):
-        q = L.grieta(*az.uniform(0, L.lado, 2), az.normal(np.pi / 2, 0.6), az.uniform(0.35, 1.5) if k < 7 else az.uniform(0.06, 0.25), vaiven=0.62, ramas=0.022)
+    for k in range(13):
+        q = L.grieta(*az.uniform(0, L.lado, 2), az.normal(np.pi / 2, 0.6), az.uniform(0.35, 1.3) if k < 5 else az.uniform(0.06, 0.25), vaiven=0.62, ramas=0.022)
         tr += q
         an += [az.choice([0.0009, 0.0012, 0.0018])] * len(q)
     fis = np.clip(L.lineas(tr, an), 0, 1)
     cerca = np.minimum(L.difumina(fis, 0.010) * 7, 1)
-    fis = np.minimum(L.difumina(fis, 0.0007) * 1.5, 1) * tramo(-1.3, 0.3, L.ruido(0.05, 0.6, 0.4))
+    fis = np.minimum(L.difumina(fis, 0.0005) * 1.5, 1) * tramo(-1.3, 0.3, L.ruido(0.05, 0.6, 0.4))
     pic = L.ruido(0.006, 0.055, 0.75) + 0.45 * zona
     pic = L.corte(pic, L.cuantil(pic, 0.9990), 0.0016)
     h += 0.0007 * cerca * tramo(-0.8, 0.8, zona)                                                           # la cal se abomba a los lados de la grieta
@@ -658,8 +659,13 @@ def zocalo(n, ver):
     c = mezcla(c, lin('#978f84'), 0.35 * tramo(-0.2, 1.6, L.ruido(0.15, 0.9, 0.7)))
     c = mezcla(c, lin('#858584'), 0.35 * tramo(-0.2, 1.6, L.ruido(0.15, 0.9, 0.7)))
     c *= (1 + 0.30 * np.clip(rel, 0, 1) + 0.50 * np.clip(rel, -1, 0))[..., None]
-    g = L.siembra(120, 0.0028, 0.6)
-    c = mezcla(c, (0.66, 0.65, 0.62), 0.70 * tramo(0.1, 0.5, g))   # gotas de cal del encalado de arriba
+    _, gy = L.grad(L.difumina(h, 0.0016))
+    repisa = np.clip(gy / (float(gy.std()) * 2.2), 0, 1) * tramo(-1.2, 1.2, L.ruido(0.06, 0.8, 0.8))      # lo que mira arriba junta el polvo de la calle
+    c = mezcla(c, lin('#a89a84'), 0.42 * repisa)
+    c = mezcla(c, lin('#5f5342'), 0.40 * np.clip(-rel, 0, 1) * tramo(-0.4, 1.4, L.ruido(0.10, 0.9, 0.8)))   # y lo hondo, barro
+    corros = tramo(0.2, 1.8, L.ruido(0.15, 0.9, 0.7))
+    g = np.maximum(L.siembra(170, 0.0028, 0.6), L.siembra(110, 0.0062, 0.45, corros))
+    c = mezcla(c, (0.68, 0.67, 0.64), 0.80 * tramo(0.12, 0.45, g + 0.10 * finas) * (0.55 + 0.45 * tramo(-1, 0.4, rel)))   # gotas de cal del encalado de arriba
     c = c * np.array((0.96, 1.0, 1.05), F)                        # gris neutro: el azulado y el ocre los pone el tinte
     h = L.difumina(h, 0.0011) * 0.72
     guarda('zocalo', L, h + onda, c, (0.95 - 0.05 * np.clip(rel, 0, 1)).astype(F), ver, disp=h, liso=0.0014)
@@ -963,7 +969,116 @@ def madera(n, ver):
     guarda('madera', L, h, c, np.clip(r, 0.35, 0.95).astype(F), ver)
 
 
-HACE = dict(cal=cal, cal_vieja=cal_vieja, mamposteria_cal=mamposteria_cal, zocalo=zocalo, laja=laja, esquisto=esquisto,
+# ------------------------------------------------------------------------------------------------ chapa pintada y gunita
+def escurre(L, m, largo, freno=1.0):
+    """Arrastra una máscara hacia abajo (la V crece hacia abajo), perdiendo fuerza en `largo` metros: el óxido que baja de un desconchón."""
+    out, k, q = m.copy(), 1, F(np.exp(-L.px / largo * freno))
+    while k * L.px < largo * 3:                                    # duplicando el paso: log2 vueltas en vez de miles
+        out = np.maximum(out, np.roll(out, k, 0) * q ** k)
+        k *= 2
+    return out
+
+
+def chapa(n, ver):
+    """Chapa de portón pintada a brocha y repasada más de una vez: velos verticales de la pintura, roces, polvo pegado y unos pocos saltados con el
+    óxido escurrido. Clara y sin color: el tinte es la pintura (los portones salían casi negros con la chapa verde de Calle del Sol)."""
+    L = Lienzo(1.9, n, 77)
+    az = L.az
+    abolla = L.pend(L.ruido(0.18, 0.9, 1.4), 0.010)
+    piel = L.pend(L.ruido(0.0028, 0.009, 0.5), 0.030)
+    brocha = L.pend(L.ruido(0.003, 0.016, 0.5, ang=np.pi / 2, est=30), 0.030) * tramo(-1.0, 1.0, L.ruido(0.2, 1.0, 0.6))
+    # capas: la última mano no llegó a todas partes y su borde es un escalón de décimas
+    a = L.ruido(0.010, 0.55, 1.6, ang=np.pi / 2, est=1.6)
+    capa = L.corte(a, L.cuantil(a, 0.72), 0.004)
+    # saltados: pocos, a corros y con el contorno anguloso; alrededor, la pintura levantada
+    zona = L.ruido(0.3, 1.2, 0.6)
+    s = L.ruido(0.005, 0.10, 1.25) + 0.75 * zona
+    salta = L.corte(s, L.cuantil(s, 0.9965), 0.0013)
+    impr = L.corte(s + 0.20 * L.ruido(0.004, 0.03, 0.8), L.cuantil(s, 0.9925), 0.0016)       # donde aún queda la imprimación
+    cerca = np.minimum(L.difumina(salta, 0.004) * 2, 1) * (1 - salta)
+    # roces y arañazos, casi todos tumbados: a la altura de las manos y de los parachoques
+    tr, an = [], []
+    for _ in range(46):
+        x, y, g, l = *az.uniform(0, L.lado, 2), az.normal(0, 0.35) if az.random() < 0.7 else az.uniform(-1.5, 1.5), az.uniform(0.03, 0.30)
+        tr.append([(x + np.cos(g + 0.05 * k) * l * k / 4, y + np.sin(g + 0.05 * k) * l * k / 4) for k in range(5)])
+        an.append(az.choice([0.0010, 0.0010, 0.0020]))
+    roce = L.lineas(tr, an) * tramo(-0.6, 0.9, L.ruido(0.01, 0.08, 0.5))
+    ox = np.clip(salta * tramo(-1.4, 0.4, L.ruido(0.004, 0.05, 0.8)) + 0.5 * cerca, 0, 1)
+    baja = escurre(L, L.difumina(ox, 0.0016), 0.11) * tramo(-0.8, 1.2, L.ruido(0.003, 0.03, 0.6, ang=np.pi / 2, est=14))
+    baja = np.clip(L.difumina(baja, 0.0012), 0, 1) * (1 - salta)
+    h = abolla + piel + brocha + 0.00012 * capa - 0.00030 * salta + 0.00016 * cerca - 0.00006 * roce
+    h = h + L.pend(L.ruido(0.0022, 0.012, 0.6), 0.16) * salta
+    c = tono((0.800, 0.800, 0.790), L.n)
+    c *= (1 + 0.045 * L.ruido(0.25, 1.3, 0.8) + 0.018 * L.ruido(0.003, 0.03, 0.6, ang=np.pi / 2, est=20) + 0.012 * L.ruido(0.003, 0.02, 0.4))[..., None]
+    c = mezcla(c, (0.88, 0.88, 0.87), 0.55 * capa)
+    c = mezcla(c, (0.62, 0.585, 0.53), 0.30 * tramo(0.0, 2.2, L.ruido(0.02, 0.35, 0.9, ang=np.pi / 2, est=5) + 0.6 * zona))      # polvo que la lluvia reparte en vertical
+    mota = L.siembra(700, 0.0022, 0.6)
+    c = mezcla(c, (0.52, 0.46, 0.39), 0.35 * tramo(0.35, 0.9, mota))
+    c = mezcla(c, (0.93, 0.92, 0.90), 0.55 * roce)
+    c = mezcla(c, (0.60, 0.42, 0.28), 0.62 * baja)
+    c = mezcla(c, (0.50, 0.27, 0.19), 0.85 * impr)
+    orin = tono((0.215, 0.105, 0.055), L.n) * (1 + 0.32 * L.ruido(0.003, 0.03, 0.7))[..., None]
+    c = mezcla(c, orin, salta)
+    r = 0.50 + 0.09 * tramo(-1, 1.5, L.ruido(0.1, 0.9, 0.7)) + 0.03 * L.ruido(0.004, 0.03, 0.5) + 0.36 * salta + 0.22 * baja + 0.10 * tramo(0, 2.2, zona) - 0.05 * capa
+    guarda('chapa', L, h, c, np.clip(r, 0.32, 0.97).astype(F), ver)
+
+
+def gunita(n, ver):
+    """Hormigón proyectado del muro de la carretera (fotos 040 y 055): pardo y áspero, con el árido asomando y coqueras, y encima lenguas claras
+    de la última pasada, tendidas en diagonal, que se han ido cayendo a escamas y dejan un canto que da sombra."""
+    L = Lienzo(3.3, n, 93)
+    az = L.az
+    onda = L.pend(L.ruido(0.5, 1.6, 1.0), 0.085)
+    bulto = L.pend(L.ruido(0.06, 0.40, 1.1), 0.12)
+    aspero = L.pend(L.ruido(0.010, 0.05, 0.8), 0.17) + L.pend(L.ruido(0.0045, 0.014, 0.7), 0.09)
+    ar1, ar2 = L.siembra(3600, 0.0065, 0.7), L.siembra(900, 0.0110, 0.7)
+    carga = tramo(-1.2, 1.4, L.ruido(0.10, 0.9, 0.7))
+    # el rebote: pellas montadas unas sobre otras, con el canto hacia abajo
+    d = int(0.006 / L.px)
+    pella = np.clip(ar2 - 0.5 * np.roll(ar2, (-d, d), (0, 1)), 0, 1)
+    h = 0.0042 * ar1 * (0.35 + 0.8 * carga) + 0.0080 * pella + bulto + aspero * (0.6 + 0.6 * carga)
+    coq = L.ruido(0.010, 0.055, 0.9) + 0.5 * L.ruido(0.3, 1.2, 0.6)
+    coq = L.corte(coq, L.cuantil(coq, 0.9945), 0.0045)
+    h -= 0.009 * coq
+    # lenguas: un campo estirado en diagonal cortado a dos alturas; el borde de abajo, vivo, y el de arriba, tendido
+    u = L.ruido(0.022, 0.55, 1.25, ang=-0.42, est=4.0)
+    vx, vy = 0.05 * L.ruido(0.7, 1.7, 1.2) + 0.006 * L.ruido(0.03, 0.2, 1.0), 0.05 * L.ruido(0.7, 1.7, 1.2) + 0.006 * L.ruido(0.03, 0.2, 1.0)
+    u = L.toma(u, L.x + vx, L.y + vy)                              # sin esto iban todas al mismo hilo, como peinadas
+    u = u + 0.55 * L.ruido(0.25, 1.3, 0.6) + 0.12 * L.ruido(0.006, 0.05, 0.8)
+    t1 = L.cuantil(u, 0.80)
+    len1 = L.corte(u, t1, 0.0035)
+    len2 = L.corte(u, L.cuantil(u, 0.925), 0.004)
+    sube = tramo(0, 1.1, (u - t1) / max(1e-3, float(u.std())))
+    liso = L.pend(L.ruido(0.010, 0.09, 1.0), 0.055) + 0.0010 * ar1
+    h = h * (1 - 0.72 * len1) + len1 * (0.0055 + 0.0050 * sube + liso) + 0.0020 * len2
+    tr, an = [], []
+    for k in range(9):
+        q = L.grieta(*az.uniform(0, L.lado, 2), az.normal(1.2, 0.5), az.uniform(0.4, 1.6) if k < 4 else az.uniform(0.1, 0.4), vaiven=0.6, ramas=0.03)
+        tr += q
+        an += [az.choice([0.0016, 0.0026])] * len(q)
+    fis = np.minimum(L.difumina(np.clip(L.lineas(tr, an), 0, 1), 0.0009) * 1.5, 1)
+    h -= 0.005 * fis
+    borde = np.clip(L.difumina(len1, 0.006) - len1, 0, 1) * 2                               # al pie del canto se junta polvo y sombra
+    fino = L.difumina(h, 0.014)
+    rel = np.clip((h - fino) / 0.0035, -1, 1)
+    c = tono((0.430, 0.350, 0.262), L.n)
+    c *= (1 + 0.10 * L.ruido(0.25, 1.6, 0.8) + 0.05 * L.ruido(0.004, 0.03, 0.5))[..., None]
+    c = mezcla(c, (0.385, 0.352, 0.312), 0.55 * tramo(-0.2, 1.7, L.ruido(0.15, 1.2, 0.9)))      # corros grises, del cemento limpio
+    c = mezcla(c, (0.560, 0.400, 0.245), 0.45 * tramo(0.1, 2.0, L.ruido(0.12, 1.2, 0.9)))       # y anaranjados, de la tierra que escurre
+    pal = lin_pal(('#8a7a66', 3), ('#6d6358', 3), ('#a39480', 2), ('#5a5049', 2))
+    gr = L.siembra(3600, 0.0052, 0.8)
+    pz = pal[(np.floor(hash1((L.x // 0.011) * 131 + (L.y // 0.011)) * len(pal))).astype(int) % len(pal)]
+    c = mezcla(c, pz, 0.40 * tramo(0.45, 0.8, gr))
+    cl = tono((0.755, 0.655, 0.515), L.n) * (1 + 0.05 * L.ruido(0.03, 0.4, 0.8) + 0.03 * L.ruido(0.004, 0.02, 0.4))[..., None]
+    c = mezcla(c, cl, len1 * (0.55 + 0.45 * tramo(0, 0.7, sube)) * tramo(-1.6, 0.2, L.ruido(0.05, 0.5, 0.7)))
+    c *= (1 + 0.16 * np.clip(rel, 0, 1) + 0.42 * np.clip(rel, -1, 0))[..., None]
+    c = mezcla(c, (0.235, 0.180, 0.130), np.clip(0.55 * borde * (1 - len1) + 0.75 * coq + 0.8 * fis, 0, 0.9))
+    chor = L.ruido(0.02, 0.16, 0.8, ang=np.pi / 2, est=9)
+    c = mezcla(c, (0.26, 0.225, 0.185), 0.28 * tramo(0.8, 2.6, chor))
+    guarda('gunita', L, h + onda, c, (0.95 - 0.04 * len1).astype(F), ver, disp=h, liso=0.0022, suave=0.0026)
+
+
+HACE = dict(chapa=chapa, gunita=gunita, cal=cal, cal_vieja=cal_vieja, mamposteria_cal=mamposteria_cal, zocalo=zocalo, laja=laja, esquisto=esquisto,
             ladrillo=ladrillo, teja=teja, madera=madera)
 
 

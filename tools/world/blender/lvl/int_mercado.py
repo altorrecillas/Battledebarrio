@@ -1,6 +1,6 @@
 """Mercado cubierto y los dos zaguanes. Lo llama structures.vestir; piezas comunes en int_comun.py.
 
-Mercado: seis puestos fijos de obra contra el muro norte, con su pasillo de servicio detrás del mostrador (1,35 m, corrido de
+Mercado: seis puestos fijos de obra contra el muro norte, con su pasillo de servicio detrás del mostrador (1,40 m, corrido de
 punta a punta: es una ruta de flanqueo, sin callejones), cuatro puestos sueltos en el centro (uno volcado), canaleta, techo y
 trastos. El género es geometría: piezas de torno de 18-60 triángulos con el color por vértice (material 'flat': COLOR_0.rgb es
 el albedo y COLOR_0.a la rugosidad). La obra del edificio está en structures.market() y structures.zaguan().
@@ -12,13 +12,14 @@ import math
 from . import palette as PAL
 from . import props as PR
 from .geo import Frame, corner_normals, v_cross, v_dot, v_norm, v_sub
+from . import int_comun as IC
 from .int_comun import cuadro, lamina, marco
 
 PUESTOS_LUZ = (-24.95, -19.55, -14.25, -7.55, -2.25, 4.10)
 REBOTES = tuple(((x, 2.1, -67.7), (0.94, 0.97, 1.0), 3.5 if x < -24 else 5.0) for x in PUESTOS_LUZ)     # luces solo de rebote (structures.rebotes)
 ZW = -69.18                         # cara del muro norte (structures.market)
 ZF = -66.58                         # frente de los mostradores
-FONDO, PASO, POYO = 0.80, 1.35, 0.45     # mostrador, pasillo de servicio y poyo del fondo: suman ZF - ZW
+FONDO, PASO, POYO = 0.80, 1.40, 0.40     # mostrador, pasillo de servicio y poyo del fondo: suman ZF - ZW
 ACERO = (0.56, 0.57, 0.58, 0.30)
 CROMO = (0.66, 0.66, 0.68, 0.12)
 GALVA = (0.42, 0.44, 0.45, 0.48)
@@ -47,7 +48,12 @@ def sub(F, u=0.0, v=0.0, w=0.0, yaw=0.0, cab=0.0, lad=0.0):
 
 
 def caja(B, F, x0, x1, y0, y1, z0, z1, col, caras='frlt', mat='flat', mode='vc'):
-    B.box_frame(mat, F, x0, x1, y0, y1, z0, z1, col, mode, faces=caras)
+    """Bloque en el marco F. Lo que pasa de 2 m se parte a lo largo: la luz va por vértice y con cuatro muestras sale a manchas."""
+    V = IC.veta(F, abs(x1 - x0), abs(y1 - y0), abs(z1 - z0)) if mat in ('wood', 'varnish') else None
+    n = max(1, round((x1 - x0) / 0.9)) if mode == 'vc' and x1 - x0 > 2.0 and y1 - y0 >= 0.03 else 1
+    for i in range(n):
+        q = ''.join(k for k in caras if (k != 'l' or i == 0) and (k != 'r' or i == n - 1))
+        B.box_frame(mat, F, x0 + (x1 - x0) * i / n, x0 + (x1 - x0) * (i + 1) / n, y0, y1, z0, z1, col, mode, faces=q, uvframe=V)
 
 
 def tubo(B, F, pts, r, col=GALVA, seg=6, mat='steel'):
@@ -129,6 +135,7 @@ def cuerpo(B, cam, radios, seg, col, rug=0.5, ex=1.0, ey=1.0, arriba=(0.0, 1.0, 
 
 
 ENTERA = ((-1.0, 0.0), (-0.45, 0.89), (0.45, 0.89), (1.0, 0.0))
+REDONDA = ((-1.0, 0.0), (-0.88, 0.48), (-0.48, 0.88), (0.0, 1.0), (0.48, 0.88), (0.88, 0.48), (1.0, 0.0))
 CUPULA = ((-0.35, 0.94), (0.30, 0.95), (0.80, 0.60), (1.0, 0.0))
 CUPULA_L = ((-0.22, 0.97), (0.55, 0.84), (1.0, 0.0))
 CUPULA_F = ((-0.60, 0.80), (0.0, 1.0), (0.60, 0.80), (0.90, 0.44), (1.0, 0.0))      # primer término: redonda a un palmo
@@ -218,7 +225,7 @@ def suelta(B, F, u, w, tipo, rng, k=1.0):
     r, c1, c2, rab, rug, ach = FRUTAS[tipo]
     r *= k * rng.uniform(0.92, 1.06)
     eje = v_norm((rng.uniform(-1, 1), rng.uniform(-0.6, 0.8), rng.uniform(-1, 1)))
-    bola(B, F.p(u, r * 0.96, w), r, moteado(mezcla(c1, c2, rng.random()), c2, rng), 6, eje, ENTERA, rab, rug, ach, umbra=0.35)
+    bola(B, F.p(u, r * 0.96, w), r, moteado(mezcla(c1, c2, rng.random()), c2, rng), 10, eje, REDONDA, rab, rug, ach, umbra=0.35)
 
 
 # tipo: largo, radio, perfil (t, radio), color, color de mezcla, color del cabo, desde qué t es cabo, rugosidad
@@ -315,30 +322,22 @@ def cajon(B, F, w=0.5, d=0.33, h=0.15, col=TABLA, plast=None, abierta=True, vist
         B.poly('flat', [F.p(-w / 2, 0.02, d / 2), F.p(w / 2, 0.02, d / 2), F.p(w / 2, 0.02, -d / 2), F.p(-w / 2, 0.02, -d / 2)], o, 'vc')
 
 
-def precio(B, F, u, v, w, rng, s=0.105, palo=0.10, gira=None, dorso=False, cual=None):
-    """Cartelito de precio pinchado (celda 'precios', una de las 16; cual = (columna, fila desde abajo); (2, 0) es el de «€/ud»)."""
+def precio(B, F, u, v, w, rng, s=0.105, palo=0.10, gira=None, dorso=True, cual=None):
+    """Cartelito de precio pinchado (celda 'precios', una de las 16; cual = (columna, fila desde abajo); (2, 0) es el de «€/ud»). Por detrás,
+    cartulina en blanco: el material se ve por las dos caras y las letras salían del revés."""
     i, j = cual or (rng.randrange(4), rng.randrange(4))
     S = sub(F, u, v, w, yaw=rng.uniform(-0.2, 0.2) if gira is None else gira, cab=-0.12)
     lamina(B, 'precios', S, 0.0, palo + s / 2, 0.0, s, s, rug=0.55, parte=(i / 4, j / 4, (i + 1) / 4, (j + 1) / 4))
     if dorso:
-        caja(B, S, -s / 2, s / 2, palo, palo + s, -0.003, 0.0, (0.70, 0.68, 0.62, 0.7), 'k')
+        caja(B, S, -s / 2, s / 2, palo, palo + s, -0.002, 0.0, (0.70, 0.68, 0.62, 0.7), 'k')
     if palo > 0.02:
         caja(B, S, -0.004, 0.004, -0.04, palo + 0.01, -0.006, -0.002, (0.62, 0.55, 0.40, 0.7), 'f')
 
 
 def carton(B, F, w=0.5, h=0.37, d=0.37, rng=None, abierta=False):
-    """Caja de cartón impresa (celdas 'carton_*')."""
-    for (nom, S, a) in (('carton_a', sub(F, 0, h / 2, d / 2), w), ('carton_a', sub(F, 0, h / 2, -d / 2, yaw=math.pi), w),
-                        ('carton_b', sub(F, w / 2, h / 2, 0, yaw=math.pi / 2), d), ('carton_b', sub(F, -w / 2, h / 2, 0, yaw=-math.pi / 2), d)):
-        lamina(B, nom, S, 0.0, 0.0, 0.0, a, h, rug=0.85)
-    if not abierta:
-        lamina(B, 'carton_tapa', sub(F, 0, h, 0, cab=-math.pi / 2), 0.0, 0.0, 0.0, w, d, rug=0.85)
-        return
-    B.poly('flat', [F.p(-w / 2, 0.03, d / 2), F.p(w / 2, 0.03, d / 2), F.p(w / 2, 0.03, -d / 2), F.p(-w / 2, 0.03, -d / 2)], (0.14, 0.09, 0.05, 0.9), 'vc')
-    r = rng or PAL.rng_for('carton')
-    for (u, z, yaw, a) in ((0, d / 2, 0.0, w), (0, -d / 2, math.pi, w), (w / 2, 0, math.pi / 2, d), (-w / 2, 0, -math.pi / 2, d)):
-        S = sub(F, u, h, z, yaw=yaw, cab=r.uniform(1.9, 2.6))
-        lamina(B, 'carton_tapa', S, 0.0, 0.09, 0.0, a * 0.96, 0.18, rug=0.85, parte=(0, 0, 1, 0.4))
+    """Caja de cartón (int_comun.carton): tono, lado del rótulo y cinta según su sitio."""
+    r = PAL.rng_for('mercado_carton', round(F.O[0], 2), round(F.O[1], 2), round(F.O[2], 2))
+    IC.carton(B, F, w, h, d, r.choice(('carton_a', 'carton_b')), r.random() < 0.6, IC.tinte_carton(r), r.random() < 0.8, [r.uniform(1.7, 2.5) for _ in range(4)] if abierta else None)
 
 
 def grano(B, F, r, h, c1, c2, rng, seg=10, rug=0.9, fino=3.0):
@@ -447,8 +446,8 @@ def puesto(B, x0, x1, nombre, color, dibujo, encimera=None, mostrador=True, poyo
     if mostrador:
         ye = 0.93
         if zocalo:                                                      # azulejo liso y, arriba, una cenefa con dibujo
-            B.box_frame('glazed', F, -W + 0.07, W - 0.07, 0.09, 0.59, -FONDO + 0.05, -0.06, (*zocalo, 1.0), 'lm', faces='f')
-            B.box_frame('glazed', F, -W + 0.07, W - 0.07, 0.59, ye - 0.04, -FONDO + 0.05, -0.06, (*dibujo, 0.5), 'lm', faces='f')
+            B.box_frame('glazed', F, -W + 0.07, W - 0.07, 0.09, 0.74, -FONDO + 0.05, -0.06, (*zocalo, 1.0), 'lm', faces='f')
+            B.box_frame('glazed', F, -W + 0.07, W - 0.07, 0.74, ye - 0.04, -FONDO + 0.05, -0.06, (*dibujo, 0.5), 'lm', faces='f')
         else:
             B.box_frame('glazed', F, -W + 0.07, W - 0.07, 0.09, ye - 0.04, -FONDO + 0.05, -0.06, (*dibujo, 0.5), 'lm', faces='f')
         caja(B, F, -W + 0.07, W - 0.07, 0.0, 0.09, -FONDO + 0.05, -0.10, (0.05, 0.05, 0.05, 0.6), 'f')
@@ -457,7 +456,8 @@ def puesto(B, x0, x1, nombre, color, dibujo, encimera=None, mostrador=True, poyo
         for i in range(n):
             a = -W + 0.09 + i * (2 * W - 0.18) / n
             b = a + (2 * W - 0.18) / n - 0.02
-            caja(B, F, a, b, 0.08, ye - 0.07, -FONDO + 0.035, -FONDO + 0.05, (0.70, 0.70, 0.67, 0.35), 'k')
+            for q in (0, 1):
+                caja(B, F, a, b, 0.08 + (ye - 0.15) * q / 2, 0.08 + (ye - 0.15) * (q + 1) / 2, -FONDO + 0.035, -FONDO + 0.05, (0.70, 0.70, 0.67, 0.35), 'k')
             caja(B, F, b - 0.06, b - 0.045, 0.45, 0.60, -FONDO + 0.015, -FONDO + 0.035, ACERO, 'k', 'steel')
         if encimera:
             caja(B, F, -W + 0.07, W - 0.07, ye - 0.04, ye, -FONDO, 0.0, encimera[0], 'fktb', encimera[1])
@@ -473,7 +473,7 @@ def puesto(B, x0, x1, nombre, color, dibujo, encimera=None, mostrador=True, poyo
         caja(B, F, p0 - 0.01, p1 + 0.01, 0.86, 0.90, atras, w1, MARMOL, 'f')
         B.box_frame('glazed', F, p0 - 0.01, p1 + 0.01, 0.86, 0.90, atras, w1, LOSA, 'lm', faces='t')
         for y in (1.34, 1.80):
-            B.box_frame('wood', F, p0, p1, y, y + 0.03, atras, atras + 0.27, (1.35, 1.15, 0.9, 1), 'lm', faces='ftb')
+            B.box_frame('wood', F, p0, p1, y, y + 0.03, atras, atras + 0.27, (1.0, 0.86, 0.68, 1), 'lm', faces='ftb', uvframe=Frame(F.p(0.37 * y, 0, 0), F.V, F.U, F.W))
             n = max(2, int((p1 - p0) / 1.7))
             for i in range(n + 1):
                 u = p0 + 0.08 + (p1 - p0 - 0.16) * i / n
@@ -596,28 +596,36 @@ def barra(B, F, u0, u1, v, w):
 
 
 # ------------------------------------------------------------------------------------------ pescadería
-def pez(B, F, u, y, w, L, rng, ang=0.0, lomo=(0.07, 0.10, 0.13), panza=(0.66, 0.68, 0.68), alto=0.30, det=True):
-    """Pescado echado de costado sobre el hielo: cuerpo aplastado, cola, aleta y ojo."""
-    S = sub(F, u, y, w, yaw=ang, cab=rng.uniform(-0.06, 0.06))
+def pez(B, F, u, y, w, L, rng, ang=0.0, lomo=(0.07, 0.10, 0.13), panza=(0.66, 0.68, 0.68), alto=0.30, det=True, ladeo=0.0, medio=None):
+    """Pescado echado de costado sobre el hielo: lomo oscuro, costado y panza claros, raya de la agalla, cola, aletas y ojo.
+    ladeo = cuánto se apoya en el de al lado; medio = color del costado, si no es el de la panza."""
+    S = sub(F, u, y, w, yaw=ang, cab=rng.uniform(-0.05, 0.05), lad=ladeo)
     h = L * alto / 2
-    ts = (0.0, 0.10, 0.27, 0.48, 0.70, 0.86) if det else (0.0, 0.16, 0.45, 0.84)
-    rs = (0.0, 0.62, 1.0, 0.95, 0.52, 0.22) if det else (0.0, 0.85, 1.0, 0.24)
+    ts = (0.0, 0.05, 0.15, 0.245, 0.255, 0.42, 0.62, 0.80, 0.88) if det else (0.0, 0.10, 0.30, 0.62, 0.88)
+    rs = (0.0, 0.42, 0.82, 1.0, 0.98, 1.0, 0.76, 0.34, 0.20) if det else (0.0, 0.62, 1.0, 0.80, 0.22)
     com = rng.uniform(-0.05, 0.05) * L
+    tono, md = rng.uniform(0.88, 1.10), medio or mezcla(panza, lomo, 0.25)
 
-    def f(t, c, s):
-        k = min(1.0, max(0.0, (c + 0.15) / 0.75))                     # c > 0: lomo
-        q = mezcla(panza, lomo, k)
-        return tuple(x * rng.uniform(0.88, 1.08) for x in q)
-    cam = [S.p(0.0 + com * math.sin(math.pi * t), h * 0.25, (0.5 - t) * L) for t in ts]
-    cuerpo(B, cam, [h * r for r in rs], 5 if det else 4, f, 0.17, ex=1.0, ey=0.42, arriba=S.V, media=True, umbra=0.75)
-    # cola en horquilla y aleta del lomo
-    ct, zz = com * math.sin(math.pi * 0.86), (0.5 - 0.84) * L
-    lc = (*mezcla(lomo, panza, 0.25), 0.3)
-    P = [S.p(ct, h * 0.32, zz), S.p(ct + h * 0.95, h * 0.2, zz - 0.17 * L), S.p(ct + h * 0.05, h * 0.25, zz - 0.10 * L), S.p(ct - h * 0.95, h * 0.2, zz - 0.17 * L)]
+    def f(t, c, s):                                                        # c: de la panza (-1) al lomo (1)
+        q = mezcla(panza, md, min(1.0, max(0.0, (c + 0.75) / 0.5))) if c < -0.05 else mezcla(md, lomo, min(1.0, max(0.0, (c - 0.05) / 0.45)))
+        k = tono * rng.uniform(0.94, 1.05)
+        if det and 0.40 < t < 0.55 and c < 0.65:                            # agalla: el anillo de delante, en sombra
+            q, k = mezcla(q, (0.16, 0.05, 0.05), 0.72 if t < 0.45 else 0.0), k
+        return tuple(x * k for x in q)
+    cam = [S.p(com * math.sin(math.pi * t), h * 0.25, (0.5 - t) * L) for t in ts]
+    cuerpo(B, cam, [h * r for r in rs], 6 if det else 5, f, 0.17, ex=1.0, ey=0.40, arriba=S.V, media=True, umbra=0.72)
+    ct, zz = com * math.sin(math.pi * 0.86), (0.5 - 0.86) * L
+    lc, lo = (*mezcla(lomo, panza, 0.25), 0.3), (*(x * 0.8 for x in lomo), 0.3)
+    P = [S.p(ct, h * 0.32, zz), S.p(ct + h * 0.95, h * 0.2, zz - 0.16 * L), S.p(ct + h * 0.05, h * 0.25, zz - 0.09 * L), S.p(ct - h * 0.95, h * 0.2, zz - 0.16 * L)]
     malla(B, P, [(0, 1, 2), (0, 2, 3)] if v_dot(v_cross(v_sub(P[1], P[0]), v_sub(P[2], P[0])), S.V) > 0 else [(0, 2, 1), (0, 3, 2)], [lc] * 4, False)
     if det:
-        for (r, y, c) in ((h * 0.13, 0.60, (0.75, 0.70, 0.45, 0.1)), (h * 0.07, 0.63, (0.01, 0.01, 0.01, 0.05))):
-            B.poly('flat', [S.p(h * 0.22 + math.cos(k * 1.0472) * r, h * y, 0.385 * L - math.sin(k * 1.0472) * r) for k in range(6)], c, 'vc')
+        sg = 1 if v_dot(v_cross(S.U, S.W), S.V) > 0 else -1
+        for pts in (((0.96, 0.14), (1.22, -0.02), (0.80, -0.22)), ((0.10, 0.20), (-0.16, 0.02), (-0.20, 0.17))):      # aleta del lomo y la del pecho
+            q = [S.p(ct + h * a, h * (0.10 if a > 0.5 else 0.68), L * b) for a, b in pts]
+            n = v_dot(v_cross(v_sub(q[1], q[0]), v_sub(q[2], q[0])), S.V)
+            B.poly('flat', q if n > 0 else q[::-1], lo if pts[0][0] > 0.5 else lc, 'vc')
+        for (r, yy, c) in ((h * 0.15, 0.545, (0.72, 0.66, 0.40, 0.1)), (h * 0.085, 0.565, (0.01, 0.01, 0.01, 0.05))):
+            B.poly('flat', [S.p(h * 0.20 + math.cos(k * 1.0472) * r, h * yy, 0.385 * L - math.sin(k * 1.0472) * r) for k in range(6)], c, 'vc')
 
 
 def pescaderia(B, F, W, atras, rng):
@@ -632,7 +640,8 @@ def pescaderia(B, F, W, atras, rng):
     nu = int(round((u1 - u0) / 0.6))
     paso = (u1 - u0) / nu
     M, N = 3, 4
-    alt = {(i, j): rng.uniform(-0.012, 0.018) for i in range(nu * M + 1) for j in range(N + 1)}
+    hr = PAL.rng_for('hielo')
+    alt = {(i, j): hr.uniform(-0.016, 0.030) * (0.4 if j in (0, N) else 1.0) + 0.022 * math.sin(i * 0.9) * math.sin(j * 1.3 + i * 0.35) for i in range(nu * M + 1) for j in range(N + 1)}
 
     def ph(i, j):
         t = j / N
@@ -645,18 +654,19 @@ def pescaderia(B, F, W, atras, rng):
             q0, v0, _, _ = AI.uv('hielo', i / M, j / N, 1, 1)
             uvs.append((q0, v0))
         malla(B, [ph(c * M + i, j) for i, j in ij], [(i * (N + 1) + j, (i + 1) * (N + 1) + j, (i + 1) * (N + 1) + j + 1, i * (N + 1) + j + 1) for i in range(M) for j in range(N)],
-              [(0.96, 0.97, 1.0, 0.14)] * len(ij), True, 'estancias', uvs)
+              [(*(x * k for x in (0.86, 0.96, 1.0)), 0.25) for k in (0.86 + 5.0 * max(-0.02, min(0.028, alt[(c * M + i, j)])) for i, j in ij)], True, 'estancias', uvs)
     I = sub(F, 0, y0, w1, cab=math.atan2(y1 - y0, w1 - w0))             # marco del plano del hielo (w negativo = hacia atrás)
     Z = lambda t: -t * math.hypot(y1 - y0, w1 - w0)
     y = 0.022
-    for i in range(11):                                                    # doradas y lubinas, delante
-        pez(B, I, u0 + 0.14 + i * 0.158, y, Z(0.27), 0.30, rng, 0.35 + rng.uniform(-0.1, 0.1), (0.10, 0.12, 0.13), (0.64, 0.65, 0.62), 0.42)
-    for i in range(9):
-        pez(B, I, u0 + 0.20 + i * 0.185, y, Z(0.72), 0.38, rng, -0.30 + rng.uniform(-0.08, 0.08), (0.06, 0.09, 0.11), (0.68, 0.70, 0.70), 0.27)
-    for i in range(4):                                                     # merluzas
-        pez(B, I, u0 + 1.86 + i * 0.13, y, Z(0.52), 0.56, rng, 0.12 + rng.uniform(-0.05, 0.05), (0.16, 0.16, 0.16), (0.72, 0.72, 0.70), 0.20)
-    for i in range(10):                                                    # salmonetes
-        pez(B, I, u0 + 2.52 + (i % 5) * 0.105, y + 0.004, Z(0.25 + 0.42 * (i // 5)), 0.19, rng, 0.25 + rng.uniform(-0.15, 0.15), (0.52, 0.08, 0.05), (0.75, 0.42, 0.34), 0.30, det=False)
+    y = 0.030
+    for i in range(17):                                                    # doradas delante y lubinas detrás, en abanico: cada una pisa a la anterior
+        pez(B, I, u0 + 0.12 + i * 0.100, y + 0.004 * (i % 2), Z(0.27 + 0.02 * (i % 2)), 0.29, rng, 0.42 + rng.uniform(-0.08, 0.08), (0.055, 0.065, 0.075), (0.66, 0.67, 0.65), 0.38, True, 0.20, (0.40, 0.42, 0.40))
+    for i in range(13):
+        pez(B, I, u0 + 0.17 + i * 0.128, y + 0.004 * (i % 2), Z(0.72 + 0.02 * (i % 2)), 0.37, rng, -0.34 + rng.uniform(-0.06, 0.06), (0.030, 0.050, 0.070), (0.72, 0.74, 0.74), 0.26, True, -0.18, (0.36, 0.41, 0.45))
+    for i in range(5):                                                     # merluzas
+        pez(B, I, u0 + 1.90 + i * 0.105, y, Z(0.52), 0.56, rng, 0.14 + rng.uniform(-0.04, 0.04), (0.085, 0.080, 0.080), (0.74, 0.74, 0.72), 0.20, True, 0.15, (0.38, 0.37, 0.36))
+    for i in range(16):                                                    # salmonetes
+        pez(B, I, u0 + 2.52 + (i % 8) * 0.066, y + 0.004, Z(0.25 + 0.42 * (i // 8)) + rng.uniform(-0.012, 0.012), 0.18, rng, 0.25 + rng.uniform(-0.15, 0.15), (0.40, 0.050, 0.032), (0.76, 0.46, 0.38), 0.27, False, 0.15, (0.62, 0.17, 0.12))
     for i in range(5):                                                     # rodajas de atún y emperador
         c = I.p(u0 + 3.22 + (i % 3) * 0.17, y + 0.01, Z(0.24 + 0.34 * (i // 3)) + rng.uniform(-0.01, 0.01))
         red = (0.42, 0.03, 0.03) if i % 2 else (0.70, 0.45, 0.36)
@@ -684,7 +694,7 @@ def pescaderia(B, F, W, atras, rng):
     c = (0.80, 0.82, 0.83, 0.75)
     for (u, n, yw) in ((-W + 0.45, 3, 0.03), (-W + 1.05, 2, -0.05), (-W + 1.62, 1, 0.12)):
         for k in range(n):
-            S = sub(F, u, 0.90 + k * 0.165, atras + 0.22, yaw=yw + rng.uniform(-0.05, 0.05))
+            S = sub(F, u, 0.90 + k * 0.165, atras + 0.205, yaw=yw + rng.uniform(-0.05, 0.05))
             caja(B, S, -0.27, 0.27, 0.0, 0.12, -0.17, 0.17, c, 'frl')
             caja(B, S, -0.28, 0.28, 0.12, 0.16, -0.18, 0.18, c, 'frltb')
     caja(B, F, 0.15, 0.85, 0.70, 0.902, atras + 0.02, atras + POYO + 0.02, ACERO, 'frl', 'steel')
@@ -740,22 +750,59 @@ def jamon(B, F, u, v, w, rng, cola=0.0):
 
 
 def tajada(B, F, u, y, w, a, d, rng, carne=(0.40, 0.040, 0.032), grasa=(0.76, 0.60, 0.50), h=0.02):
-    """Filete o chuleta: contorno irregular, magro veteado y ribete de grasa."""
-    S = sub(F, u, y, w, yaw=rng.uniform(-0.4, 0.4))
-    n = 14
-    f0 = rng.uniform(0, 6.28)
+    """Filete o chuleta: contorno irregular, magro veteado y ribete de grasa, más ancho por un lado."""
+    S = sub(F, u, y, w, yaw=rng.uniform(-0.5, 0.5))
+    n = 13
+    f0, f1, g0 = rng.uniform(0, 6.28), rng.uniform(0, 6.28), rng.uniform(0, 6.28)
     P, C = [S.p(0.0, h * 1.04, 0.0)], [(*carne, 0.30)]
-    for (hh, e, g) in ((1.05, 0.42, 0.0), (1.0, 0.76, 0.0), (0.95, 0.86, 1.0), (0.45, 1.0, 1.0)):
+    for (hh, e, g) in ((1.05, 0.42, 0.0), (1.0, 0.78, 0.0), (0.95, 0.88, 1.0), (0.35, 1.0, 1.0)):
         for i in range(n):
             t = 2 * math.pi * i / n
-            q = e * (1.0 + 0.13 * math.sin(2 * t + 0.7) + 0.07 * math.sin(3 * t + f0) + 0.03 * math.sin(7 * t + a * 90))
+            q = e * (1.0 + 0.15 * math.sin(2 * t + f1) + 0.09 * math.sin(3 * t + f0) + 0.03 * math.sin(7 * t + a * 90))
             P.append(S.p(a / 2 * q * math.cos(t), h * hh, d / 2 * q * math.sin(t)))
-            veta = 0.10 * rng.random()
-            k = 0.92 + 0.10 * math.sin(t + f0) + rng.uniform(-0.04, 0.04)
-            C.append((*mezcla(tuple(x * k for x in carne), grasa, max(g * rng.uniform(0.75, 1.0), veta)), 0.32))
+            veta = 0.16 * rng.random() ** 2
+            k = 0.88 + 0.12 * math.sin(t + f0) + rng.uniform(-0.05, 0.05)
+            C.append((*mezcla(tuple(x * k for x in carne), grasa, max(g * (0.45 + 0.55 * max(0.0, math.sin(t + g0))) * rng.uniform(0.8, 1.0), veta)), 0.30))
     pol = [(0, 1 + (i + 1) % n, 1 + i) for i in range(n)]
     pol += [(1 + j * n + i, 1 + j * n + (i + 1) % n, 1 + (j + 1) * n + (i + 1) % n, 1 + (j + 1) * n + i) for j in range(3) for i in range(n)]
     malla(B, P, pol, C)
+
+
+def perejil(B, F, u, y, w, rng, n=6, r=0.045):
+    """Ramito de adorno entre las bandejas."""
+    for i in range(n):
+        a = i * 2.4 + rng.uniform(-0.4, 0.4)
+        S = sub(F, u, y, w, yaw=a)
+        k = rng.uniform(0.7, 1.2)
+        g = mezcla((0.035, 0.11, 0.015), (0.11, 0.24, 0.04), rng.random())
+        P = [S.p(0, 0.0, 0.0), S.p(-0.016 * k, 0.022 * k, r * 0.6 * k), S.p(0.016 * k, 0.022 * k, r * 0.6 * k), S.p(0.0, 0.016 * k, r * k)]
+        malla(B, P, [(0, 1, 2), (2, 1, 3)], [(*(x * q for x in g), 0.6) for q in (0.5, 0.9, 1.0, 1.2)])
+        malla(B, P, [(0, 2, 1), (2, 3, 1)], [(*(x * q for x in g), 0.6) for q in (0.4, 0.7, 0.8, 1.0)])
+
+
+def costillar(B, F, u, v, w, rng, a=0.23, h=0.44):
+    """Costillar colgado del gancho: tabla combada con las costillas marcadas por las dos caras y la falda de magro por un canto."""
+    n, m = 9, 6
+    rojo, blan, magro = (0.33, 0.034, 0.028), (0.62, 0.45, 0.36), (0.42, 0.06, 0.045)
+    S = sub(F, u, v, w, yaw=rng.uniform(-0.5, 0.5))
+    f0, f1 = rng.uniform(0, 6.28), rng.uniform(0, 6.28)
+    borde = [[1.0 + 0.05 * math.sin(i * 0.9 + f) + rng.uniform(-0.03, 0.03) for i in range(2 * n + 1)] for f in (f0, f1)]
+    for sg in (1, -1):
+        P, K = [], []
+        for i in range(2 * n + 1):
+            t = i / (2 * n)
+            for j in range(m + 1):
+                s = j / m * 2 - 1
+                an = a / 2 * (0.60 + 0.40 * min(1.0, t * 2.2)) * (1.0 - 0.30 * max(0.0, t - 0.75) * 4 * (s < 0)) * borde[s > 0][i]
+                d = 0.012 * s * abs(s)                                       # las costillas caen en diagonal
+                P.append(S.p(s * an, -0.03 - h * t - d - 0.02 * t * s, sg * (0.013 + (0.006 if i % 2 else 0.0)) * (1 - 0.75 * s * s) + 0.04 * s * s))
+                hueso = (0.62 if i % 2 else 0.05) * max(0.0, 1.0 - (abs(s + 0.15) / 0.95) ** 3)
+                c = mezcla(mezcla(rojo, blan, hueso * rng.uniform(0.75, 1.1)), magro if s > 0.5 else blan, 0.55 if s > 0.5 else 0.10 + 0.35 * (abs(s) > 0.9))
+                k = rng.uniform(0.82, 1.08)
+                K.append((*(x * k for x in c), 0.30))
+        q = [(i * (m + 1) + j, (i + 1) * (m + 1) + j, (i + 1) * (m + 1) + j + 1, i * (m + 1) + j + 1) for i in range(2 * n) for j in range(m)]
+        malla(B, P, q if sg > 0 else [p[::-1] for p in q], K)
+    tubo(B, F, [(u, v + 0.02, w), (u + 0.02, v - 0.02, w + 0.02), (u, v - 0.05, w + 0.01)], 0.005, CROMO, 4)
 
 
 def pollo(B, F, u, y, w, rng, ang=0.0):
@@ -778,9 +825,10 @@ def carniceria(B, F, W, atras, rng):
         S = bandeja(B, F, u0 + 0.04 + a * (i + 0.5), y + 0.032, -0.36, a - 0.03, 0.56, cab=0.10)
         aw = a - 0.10
         if i in (0, 3, 6):                                                 # filetes y chuletas en escamas
-            for j in range(6):
-                tajada(B, sub(S, cab=0.16), -aw / 2 + 0.075 + (j % 2) * (aw - 0.15), 0.004 + 0.012 * (2 - j // 2), 0.17 - 0.155 * (j // 2), 0.22, 0.20, rng,
-                       (0.46, 0.05, 0.04) if i else (0.60, 0.22, 0.17), h=0.016)
+            for j in range(10):
+                k, q = rng.uniform(0.80, 1.22), 4 - j // 2
+                tajada(B, sub(S, -aw / 2 + 0.09 + (j % 2) * (aw - 0.18) + rng.uniform(-0.02, 0.02), 0.022 + 0.005 * (j % 2), -0.225 + 0.096 * q + rng.uniform(-0.010, 0.010), cab=0.17 + rng.uniform(-0.03, 0.03)), 0.0, 0.0, 0.0,
+                       0.225 * k, 0.185 * k, rng, {0: (0.56, 0.20, 0.15), 3: (0.34, 0.030, 0.026), 6: (0.44, 0.055, 0.042)}[i], h=0.018 if i else 0.024)
         elif i == 1:                                                       # picadillo
             grano(B, sub(S, -0.02, 0, 0.09), 0.15, 0.09, (0.42, 0.020, 0.018), (0.52, 0.07, 0.05), rng, 14, fino=11.0)
             grano(B, sub(S, 0.03, 0, -0.15), 0.12, 0.07, (0.48, 0.055, 0.045), (0.56, 0.13, 0.10), rng, 14, fino=11.0)
@@ -796,6 +844,8 @@ def carniceria(B, F, W, atras, rng):
                 z = 0.21 - 0.04 * j
                 cuerpo(B, [S.p(x * aw, 0.018, z + rng.uniform(-0.005, 0.005)) for x in (-0.42, -0.37, 0.0, 0.37, 0.42)], [0.0, 0.016, 0.018, 0.016, 0.0], 6, moteado(*c, rng), 0.25, media=True, umbra=0.6)
         precio(B, S, rng.uniform(-0.08, 0.08), 0.03, 0.25, rng, s=0.09, palo=0.05)
+        for z in (0.24, 0.0, -0.22):                                       # perejil entre bandeja y bandeja
+            perejil(B, S, -a / 2 + 0.012, 0.012, z + rng.uniform(-0.04, 0.04), rng)
     # tajo, cuchillas, báscula y papel en la parte libre
     ut = W - 1.02
     caja(B, F, ut - 0.30, ut + 0.28, 0.93, 1.03, -0.70, -0.14, (1.7, 1.35, 0.95, 1), 'fkrlt', 'wood')
@@ -806,7 +856,7 @@ def carniceria(B, F, W, atras, rng):
     # barra con ganchos: ristras, salchichones, jamones y un costillar
     barra(B, F, -W + 0.25, W - 0.25, 2.30, -0.42)
     u = -W + 0.48
-    for t in 'rsjrssrjssrsjrssr':
+    for t in 'rsjrscrsjsrsjrsr':
         if t == 'r':
             ristra(B, F, u, 2.30, -0.42, rng, rng.choice([2, 2, 3]))
             u += 0.17
@@ -816,6 +866,9 @@ def carniceria(B, F, W, atras, rng):
         elif t == 'j':
             jamon(B, F, u + 0.10, 2.30, -0.44, rng)
             u += 0.36
+        elif t == 'c':
+            costillar(B, F, u + 0.10, 2.27, -0.42, rng)
+            u += 0.38
         if u > W - 0.4:
             break
     # fondo: cortafiambres, garrafas, tabla y botes de especias
@@ -844,17 +897,13 @@ def estante(B, F, u0, u1, atras, y1, y2, rng, clases):
                     if u > u1 - 0.12:
                         break
                     r = 0.05
-                    cil(B, F, u + r, y, atras + 0.13, r, 0.135, (*mezcla(col, (0.4, 0.4, 0.35), 0.15 * rng.random()), 0.08), 6, caras=(False, False))
-                    cil(B, F, u + r, y + 0.135, atras + 0.13, r * 0.93, 0.022, tapa, 6)
+                    cil(B, F, u + r, y, atras + 0.13, r, 0.135, (*mezcla(col, (0.4, 0.4, 0.35), 0.15 * rng.random()), 0.08), 10, caras=(False, False))
+                    cil(B, F, u + r, y + 0.135, atras + 0.13, r * 0.93, 0.022, tapa, 10)
                     u += 2 * r + rng.uniform(0.004, 0.02)
             elif t == 'lata':
                 a = min(0.9, u1 - u - 0.05)
                 if a > 0.35:
-                    nom, q = rng.choice(['latas_a', 'latas_b', 'botes']), a / 0.9
-                    S = sub(F, u + a / 2, y, atras + 0.17)
-                    lamina(B, nom, S, 0.0, 0.07, 0.0, a, 0.14, rug=0.25, parte=(0, 0, q, 1))
-                    caja(B, S, -a / 2, a / 2, 0.138, 0.14, -0.12, 0.0, (0.48, 0.48, 0.47, 0.35), 't')
-                    caja(B, S, -a / 2, a / 2, 0.0, 0.14, -0.12, -0.001, (0.12, 0.10, 0.09, 0.6), 'lr')
+                    IC.fila_latas(B, F, rng.choice(['latas_a', 'latas_b', 'botes']), u, u + a, y, atras + 0.13, PAL.rng_for('estante', round(F.O[0], 1), round(u, 2), y))
                 u += a
             else:
                 S = sub(F, u + 0.09, y, atras + 0.13)
@@ -1028,7 +1077,7 @@ def encurtidos(B, F, W, atras, rng):
                      (rng.uniform(-1, 1), 0.5, rng.uniform(-1, 1)), CUPULA_L, None, 0.15, 1.2)
             precio(B, S, 0.0, 0.56, 0.17, rng, palo=0.08)
     x = F.O[0]
-    col_caja(B, x - W + 0.08, x - W + 1.14, 0.0, 0.58, ZF, ZF + 0.50, 'plastic')
+    col_caja(B, x - W + 0.08, x - W + 1.14, 0.0, 0.58, ZF, ZF + 0.50, 'plastic', True)
 
 
 # ------------------------------------------------------------------------------------------ frutería
@@ -1096,16 +1145,17 @@ def fruteria(B, F, W, atras, rng):
             for q in range(12 if t == 'a' else 16):
                 an = q * 2.1
                 r = 0.026 if t == 'a' else 0.019
-                c = F.p(u + math.cos(an) * 0.028, 2.18 - q * (0.042 if t == 'a' else 0.032), -0.42 + math.sin(an) * 0.028)
+                e = r * 0.80
+                c = F.p(u + math.cos(an) * e, 2.18 - q * (0.042 if t == 'a' else 0.032), -0.42 + math.sin(an) * e)
                 c1, c2 = ((0.74, 0.70, 0.62), (0.70, 0.58, 0.56)) if t == 'a' else ((0.22, 0.012, 0.010), (0.34, 0.03, 0.015))
-                bola(B, c, r, moteado(c1, c2, rng), 4, (math.cos(an), 0.35, math.sin(an)), CUPULA_L, None, 0.55 if t == 'a' else 0.3, 1.0, umbra=0.7)
+                bola(B, c, r, moteado(c1, c2, rng), 6, (math.cos(an), 0.55, math.sin(an)), ENTERA, (0.55, 0.47, 0.32) if t == 'a' else None, 0.55 if t == 'a' else 0.3, 1.12 if t == 'a' else 1.0, umbra=0.7)
     balanza(B, F, W - 0.62, 2.45, -0.30, 0.72)
     bolsas(B, F, 0.45, 2.28, -0.42, rng)
     bascula(B, F, 0.35, 1.08, -0.69, math.pi, (0.55, 0.05, 0.03))
     # fondo: cajas apiladas y manojos
     for (u, nn) in ((-W + 0.5, 3), (-W + 1.1, 2), (W - 0.6, 2)):
         for k in range(nn):
-            S = sub(F, u + rng.uniform(-0.02, 0.02), 0.90 + 0.155 * k if u < 0 else 0.90 + 0.155 * k, atras + 0.22, yaw=rng.uniform(-0.06, 0.06))
+            S = sub(F, u + rng.uniform(-0.02, 0.02), 0.90 + 0.155 * k if u < 0 else 0.90 + 0.155 * k, atras + 0.20, yaw=rng.uniform(-0.06, 0.06))
             cajon(B, S, 0.5, 0.33, 0.15, TABLA, None, k == nn - 1)
             if k == nn - 1 and u > 0:
                 monton(B, S, 0.46, 0.29, 0.11, 'mandarina', rng, 0.03, 5, k=1.25)
@@ -1150,16 +1200,40 @@ def calabaza(B, c, r, rng):
 
 
 def platanos(B, F, u, v, w, rng):
-    """Racimo colgado de un cordel."""
+    """Racimo colgado de un cordel: dos manos de plátanos con sus aristas y las puntas negras."""
     tubo(B, F, [(u, v + 0.12, w), (u, v, w)], 0.004, (0.6, 0.55, 0.42, 0.8), 3, 'flat')
+    cil(B, F, u, v - 0.10, w, 0.016, 0.11, (0.30, 0.30, 0.07, 0.7), 7)
     a0 = rng.uniform(0, 6)
-    for k in range(8):
-        a = a0 + k * 0.80
+    for k in range(9):
+        a = a0 + k * 0.72 + rng.uniform(-0.08, 0.08)
         d = (math.cos(a), math.sin(a))
-        z = v - 0.03 - 0.045 * (k // 4)
-        cam = [F.p(u + d[0] * q, z + h, w + d[1] * q) for q, h in ((0.012, 0.0), (0.06, -0.03), (0.088, -0.10), (0.062, -0.17))]
-        c = mezcla((0.80, 0.56, 0.035), (0.62, 0.56, 0.06), rng.random())
-        cuerpo(B, cam, [0.007, 0.018, 0.018, 0.0], 4, lambda t, a_, b_: (0.09, 0.06, 0.02) if t > 0.99 or t < 0.01 else c, 0.42, umbra=0.75)
+        z = v - 0.02 - 0.052 * (k // 5)
+        e = rng.uniform(0.92, 1.10)
+        cam = [F.p(u + d[0] * q * e, z + h * e, w + d[1] * q * e) for q, h in ((0.012, 0.0), (0.036, -0.008), (0.066, -0.040), (0.084, -0.090), (0.078, -0.145), (0.064, -0.176), (0.060, -0.186))]
+        c = mezcla((0.80, 0.56, 0.035), (0.60, 0.55, 0.07), rng.random())
+        cuerpo(B, cam, [0.007, 0.011, 0.0175, 0.0185, 0.0150, 0.006, 0.0], 6, lambda t, a_, b_: (0.09, 0.06, 0.02) if t > 0.80 else (0.34, 0.34, 0.08) if t < 0.1 else tuple(x * (1.0 if a_ * a_ < 0.4 else 0.90) for x in c), 0.42, umbra=0.72)
+
+
+def cesta(B, F, r=0.17, h=0.25):
+    """Cesto de esparto cosido en rollo: vueltas que abultan una a una, con las puntadas; por dentro, en sombra, y el borde doble."""
+    g = PAL.rng_for('mercado_cesta', round(F.O[0], 2), round(F.O[2], 2))
+    n, v = 20, 8
+    c1, c2 = (0.50, 0.31, 0.125), (0.17, 0.090, 0.032)
+    for (sg, filas, e) in ((1, 2 * v, 0.0), (-1, 3, -0.012)):
+        P, K = [], []
+        for j in range(filas + 1):
+            t = j / filas
+            q = r * (1.0 + 0.25 * math.sin(t * math.pi / 2)) + e + (0.0075 * (j % 2) if sg > 0 else 0.0)
+            for i in range(n):
+                a = 2 * math.pi * (i + 0.5 * (j // 2 % 2)) / n
+                P.append(F.p(math.sin(a) * q, 0.004 + h * t, math.cos(a) * q))
+                k = (0.30 + 0.45 * t) if sg < 0 else (0.62 + 0.38 * min(1.0, t * 2.5)) * g.uniform(0.82, 1.10)
+                K.append((*(x * k for x in (mezcla(c2, c1, 0.95 if j % 2 else 0.12) if sg > 0 else c1)), 0.88))
+        q = [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(filas) for i in range(n)]
+        malla(B, P, q if sg > 0 else [p[::-1] for p in q], K)
+    cil(B, F, 0, 0.004, 0, r * 0.95, 0.004, (0.10, 0.055, 0.02, 0.9), 14)
+    q = r * 1.25
+    tubo(B, F, [(math.sin(2 * math.pi * k / 20) * q, h + 0.006, math.cos(2 * math.pi * k / 20) * q) for k in range(21)], 0.012, (0.42, 0.25, 0.10, 0.88), 5, 'flat')
 
 
 # ------------------------------------------------------------------------------------------ panadería
@@ -1200,33 +1274,31 @@ def panaderia(B, F, W, atras, rng):
     lam_papel(B, F, -W + 0.12, -W + 1.72, 0.934, -0.74, -0.06)
     for (u, w) in ((-W + 0.42, -0.36), (-W + 0.92, -0.42)):
         S = sub(F, u, 0.93, w)
-        paso = [0]
-
-        def trenza(t, a, b):
-            paso[0] += 1
-            return (0.46, 0.27, 0.10) if (paso[0] + int(t * 5.01)) % 2 else (0.20, 0.10, 0.035)
-        cuerpo(B, [S.p(0, h, 0) for h in (0.0, 0.05, 0.10, 0.15, 0.20, 0.25)], [0.17, 0.178, 0.187, 0.195, 0.203, 0.212], 22, trenza, 0.85, umbra=0.8)
-        cil(B, S, 0, 0.245, 0, 0.217, 0.018, (0.40, 0.23, 0.09, 0.85), 22, 0.217, caras=(False, True), dentro=False)
-        cil(B, S, 0, 0.10, 0, 0.18, 0.166, (0.16, 0.09, 0.035, 0.9), 22, 0.205, caras=(False, True), dentro=False)
-        for k in range(7):
+        cesta(B, S)
+        for k in range(9):
             a = k * 2.4
-            q = 0.05 + 0.10 * (k % 3) / 2
+            q = 0.03 + 0.105 * math.sqrt((k + 0.5) / 9)
             e = (math.cos(a) * q, math.sin(a) * q)
             barra_pan(B, S, (e[0] * 0.8, 0.03, e[1] * 0.8), (e[0] * 1.7, 0.50 + rng.uniform(-0.04, 0.04), e[1] * 1.7), 0.031, rng, False, 8)
     for (i, u) in enumerate((-0.72, -0.18, 0.36)):
         S = bandeja(B, F, u, 0.955 + 0.0, -0.36, 0.50, 0.40, (0.16, 0.15, 0.14, 0.4), 0.14)
+        vendidas = rng.sample(range(15), 4)
         for k in range(15):
-            p = (-0.19 + 0.095 * (k % 5), 0.012, -0.12 + 0.12 * (k // 5))
+            if k in vendidas:
+                continue
+            p = (-0.19 + 0.095 * (k % 5) + rng.uniform(-0.006, 0.006), 0.012, -0.12 + 0.12 * (k // 5) + rng.uniform(-0.008, 0.008))
             if i == 0:                                                     # magdalenas en su papel
-                cil(B, S, p[0], 0, p[2], 0.022, 0.028, (0.76, 0.70, 0.56, 0.8), 6, 0.031, caras=(False, False))
-                bola(B, S.p(p[0], 0.030, p[2]), 0.034, moteado((0.66, 0.38, 0.12), (0.48, 0.22, 0.06), rng), 6, F.V, CUPULA_L, (0.42, 0.18, 0.05), 0.65, 0.75, umbra=0.7)
+                cil(B, S, p[0], 0, p[2], 0.022, 0.028, (0.76, 0.70, 0.56, 0.8), 10, 0.031, caras=(False, False))
+                bola(B, S.p(p[0], 0.030, p[2]), 0.034, moteado((0.66, 0.38, 0.12), (0.48, 0.22, 0.06), rng), 9, F.V, CUPULA, (0.42, 0.18, 0.05), 0.65, 0.75, umbra=0.7)
             elif i == 1 and k < 12:                                        # medias lunas
-                q = sub(S, -0.17 + 0.115 * (k % 4), 0.014, -0.12 + 0.12 * (k // 4), yaw=rng.uniform(-0.3, 0.3))
-                cuerpo(B, [q.p(0.042 * math.cos(t), 0, 0.042 * math.sin(t) - 0.02) for t in (-0.3, 0.6, 1.57, 2.5, 3.45)],
-                       [0.0, 0.014, 0.023, 0.014, 0.0], 4, moteado((0.60, 0.29, 0.07), (0.40, 0.15, 0.03), rng), 0.35, media=True, umbra=0.6)
+                q = sub(S, -0.17 + 0.115 * (k % 4), 0.012, -0.12 + 0.12 * (k // 4), yaw=rng.gauss(0.0, 0.17))
+                tb, T = rng.uniform(0.88, 1.10), (-0.45, -0.10, 0.45, 0.62, 1.05, 1.22, 1.57, 1.92, 2.09, 2.52, 2.69, 3.24, 3.59)
+                cuerpo(B, [q.p(0.046 * math.cos(t), 0, 0.046 * math.sin(t) - 0.02) for t in T],         # siete gajos: el pliegue, más claro y más hondo
+                       [0.0, 0.011, 0.0185, 0.0155, 0.025, 0.021, 0.029, 0.021, 0.025, 0.0155, 0.0185, 0.011, 0.0], 6,
+                       lambda t, a, b, tb=tb: tuple(x * tb for x in mezcla((0.33, 0.115, 0.022), (0.66, 0.38, 0.12), 0.75 if round(t * 12) in (3, 5, 7, 9) else 0.55 if b < 0.3 else 0.12)), 0.33, media=True, umbra=0.6)
             elif i == 2 and k < 10:                                        # ensaimadas
                 q = S.p(-0.17 + 0.085 * (k % 5) + 0.0, 0.0, -0.09 + 0.17 * (k // 5))
-                cuerpo(B, [tuple(q[m] + F.V[m] * h for m in range(3)) for h in (0.0, 0.020, 0.030)], [0.041, 0.038, 0.0], 8,
+                cuerpo(B, [tuple(q[m] + F.V[m] * h for m in range(3)) for h in (0.0, 0.012, 0.024, 0.030, 0.027, 0.034)], [0.038, 0.043, 0.034, 0.022, 0.016, 0.0], 11,
                        moteado((0.66, 0.40, 0.14), (0.82, 0.74, 0.62), rng), 0.7, umbra=0.6)
         precio(B, S, -0.2, 0.0, -0.17, rng, s=0.09, palo=0.09)
     for (u, w, r) in ((0.92, -0.22, 0.14), (1.22, -0.30, 0.15), (1.02, -0.56, 0.15), (1.36, -0.60, 0.13)):
@@ -1247,7 +1319,7 @@ def panaderia(B, F, W, atras, rng):
                     barra_pan(B, F, (u, yb + 0.02 + 0.042 * (k // 3), atras + 0.05 + 0.065 * (k % 3) + 0.03 * (k // 3)), (u + 0.46, yb + 0.02 + 0.042 * (k // 3), atras + 0.05 + 0.065 * (k % 3) + 0.03 * (k // 3)), 0.032, rng)
                 u += 0.50
     for (u, yy, g) in ((-W + 0.45, 0.90, 0.0), (-W + 0.95, 0.90, 0.1), (-W + 0.70, 1.05, -0.05)):
-        saco_tumbado(B, sub(F, u, yy, atras + 0.23, yaw=g), rng)
+        saco_tumbado(B, sub(F, u, yy, atras + 0.20, yaw=g), rng)
     delantal(B, F, W - 0.4, 1.32, atras + 0.03, rng, (0.70, 0.70, 0.66))
 
 
@@ -1388,7 +1460,7 @@ def isla_flores(B, F, yaw, rng):
             B.kitprop(ks[0], F.p(u, 0.0, w), rng.uniform(0, 6.28), 0.85)
     for (u, w, s) in ((-0.5, 0.60, 1), (0.6, 0.60, 1), (0.3, -0.60, -1)):
         precio(B, sub(F, u, 0.17, w * 1.0, yaw=0.0 if s > 0 else math.pi), 0, 0, 0, rng, palo=0.0, s=0.12, cual=(2, 0))
-    PR.col_local(B, F, yaw, -1.27, 1.27, 0.0, 0.64, -0.60, 0.60, 'wood', shoot=False)
+    PR.col_local(B, F, yaw, -1.27, 1.27, 0.0, 0.64, -0.60, 0.60, 'wood', shoot=True)
     PR.col_local(B, F, yaw, -1.27, 1.27, 0.64, 1.25, -0.38, 0.38, 'wood', shoot=False)
     B.wear.append(dict(t='wet', p=(F.O[0], F.O[2]), y=0.0, r=(1.9, 1.15), yaw=0.0, k=0.72, s=7021))
 
@@ -1421,8 +1493,8 @@ def isla_secos(B, F, yaw, rng):
         precio(B, sub(T, yaw=0.0 if w > 0 else math.pi), 0.0, 0.02, 0.08, rng, palo=0.10, dorso=True)
     balanza(B, F, 0.85, 2.14, 0.45, 0.66)
     PR.col_local(B, F, yaw, -1.22, 1.22, 0.0, 0.92, -0.48, 0.48, 'wood', shoot=False)
-    PR.col_local(B, F, yaw, -1.14, 1.16, 0.0, 0.48, 0.48, 0.86, 'fabric', shoot=False)
-    PR.col_local(B, F, yaw, -0.90, 0.92, 0.0, 0.48, -0.86, -0.48, 'fabric', shoot=False)
+    PR.col_local(B, F, yaw, -1.14, 1.16, 0.0, 0.48, 0.48, 0.86, 'fabric', shoot=True)
+    PR.col_local(B, F, yaw, -0.90, 0.92, 0.0, 0.48, -0.86, -0.48, 'fabric', shoot=True)
 
 
 def isla_melones(B, F, yaw, rng):
@@ -1517,19 +1589,31 @@ def isla_volcada(B, F, yaw, rng):
     for (u, w) in ((-0.95, -1.35), (0.38, -1.02), (-1.75, -0.95), (0.9, -1.4)):
         aplastado(B, F, u, w, rng)
     PR.col_local(B, F, yaw, -1.12, 1.12, 0.0, 0.96, -0.16, 0.10, 'wood', shoot=False)
+    for u in (-0.75, 0.75):                                                  # las patas, tendidas hacia atrás
+        PR.col_local(B, F, yaw, u - 0.05, u + 0.11, 0.0, 0.92, -0.82, -0.16, 'wood', shoot=False)
 
 
-def aplastado(B, F, u, w, rng, col=(0.24, 0.018, 0.008)):
-    """Tomate pisado: pulpa y jugo pegados al suelo."""
-    n = 9
-    P, C = [F.p(u, 0.018, w)], [(*col, 0.12)]
-    for (q, h, c) in ((0.030, 0.012, col), (0.065, 0.0045, tuple(x * 0.45 for x in col))):
+def aplastado(B, F, u, w, rng, col=(0.26, 0.022, 0.008)):
+    """Tomate pisado: pellejo y pulpa pegados al suelo, con el jugo corrido hacia un lado y alguna pepita."""
+    n, g = 18, rng.uniform(0, 6.28)
+    f0, f1 = rng.uniform(0, 6.28), rng.uniform(0, 6.28)
+    P, K = [F.p(u, 0.013, w)], [(*(x * 1.25 for x in col), 0.10)]
+    for (q, h, c) in ((0.024, 0.011, col), (0.043, 0.0065, tuple(x * 0.75 for x in col)), (0.062, 0.003, tuple(x * 0.48 for x in col))):
         for i in range(n):
             t = -2 * math.pi * i / n
-            r = q * rng.uniform(0.6, 1.5)
-            P.append(F.p(u + math.cos(t) * r, h, w + math.sin(t) * r))
-            C.append((*c, 0.10))
-    malla(B, P, [(0, 1 + i, 1 + (i + 1) % n) for i in range(n)] + [(1 + i, 1 + n + i, 1 + n + (i + 1) % n, 1 + (i + 1) % n) for i in range(n)], C)
+            r = q * (1 + 0.13 * math.sin(3 * t + f0) + 0.08 * math.sin(5 * t + f1) + rng.uniform(-0.05, 0.05)) * (1.0 + (0.55 if q > 0.04 else 0.15) * max(0.0, math.cos(t - g)) ** 2)
+            P.append(F.p(u + math.cos(t) * r, h * rng.uniform(0.85, 1.2), w + math.sin(t) * r))
+            K.append((*c, 0.08 if q < 0.05 else 0.05))
+    malla(B, P, [(0, 1 + i, 1 + (i + 1) % n) for i in range(n)] + [(1 + j * n + i, 1 + (j + 1) * n + i, 1 + (j + 1) * n + (i + 1) % n, 1 + j * n + (i + 1) % n) for j in range(2) for i in range(n)], K)
+    for i in range(9):                                                      # pepitas y salpicaduras
+        a, d = g + rng.uniform(-0.9, 0.9), rng.uniform(0.09, 0.19)
+        r = rng.uniform(0.004, 0.011)
+        c = F.p(u + math.cos(a) * d, 0.0025, w + math.sin(a) * d)
+        B.poly('flat', [(c[0] + math.cos(k * 1.0472) * r, c[1], c[2] - math.sin(k * 1.0472) * r) for k in range(6)], (*(x * 0.6 for x in col), 0.06), 'vc')
+    for i in range(6):
+        a, d = rng.uniform(0, 6.28), rng.uniform(0.008, 0.045)
+        c = F.p(u + math.cos(a) * d, 0.0135, w + math.sin(a) * d)
+        B.poly('flat', [(c[0] + x, c[1], c[2] + z) for x, z in ((-0.003, 0.0), (0.0, 0.0045), (0.003, 0.0), (0.0, -0.0045))], (0.60, 0.42, 0.14, 0.3), 'vc')
 
 
 # ------------------------------------------------------------------------------------------ trastos y suelo
@@ -1689,7 +1773,7 @@ def paredes(B, rng):
         F = marco((x, 0.0, -62.9), yaw)                                     # u: hacia el norte en poniente, hacia el sur en levante
         L0, L1 = -6.2, 6.2
         w = 0.03
-        for (a, b, c) in ((0.0, 1.35, BLANCO), (1.35, 1.50, (0.05, 0.20, 0.14, 0.5))):
+        for (a, b, c) in ((0.0, 1.35, BLANCO), (1.35, 1.50, (0.05, 0.16, 0.11, 1.0))):
             for k in range(3):
                 q0, q1 = L0 + (L1 - L0) * k / 3, L0 + (L1 - L0) * (k + 1) / 3
                 B.poly('glazed', [F.p(q0, a, w), F.p(q1, a, w), F.p(q1, b, w), F.p(q0, b, w)], c, 'lm', frame=F)
@@ -1745,7 +1829,7 @@ def trastos(B, rng):
                     if k == top and i == 0 and j == 1:
                         monton(B, T, 0.46, 0.29, 0.10, r.choice(('naranja', 'limon', 'tomate', 'manzana_v')), r, 0.0, k=1.1)
         PR.col_local(B, S, yaw, -0.6, 0.6, 0.0, y + 0.158 * n, -0.4, 0.4, 'wood', shoot=False)
-    pila(-26.6, -61.7, 0.12, 5)
+    pila(-26.6, -61.62, 0.12, 5)
     pila(6.7, -58.3, -0.2, 5)
     pila(-9.4, -63.9, 0.05, 4)
     pila(-14.9, -57.7, 0.3, 2)
@@ -1764,11 +1848,11 @@ def trastos(B, rng):
         S = marco((x, 0.40 if ab else 0.0, z), a)
         carton(B, S, w, h, 0.38, rng, ab)
     B.collider_box((7.2, 0.0, -61.9), (7.72, 0.72, -60.7), surface='wood', solid=True, shoot=False)
-    for (x, z, a) in ((-27.55, -63.95, 1.6), (-27.58, -63.42, 1.5)):
+    for (x, z, a) in ((-27.55, -64.02, 1.6), (-27.58, -63.51, 1.5)):
         S = marco((x, 0.0, z), a)
         T = saco(B, S, 0, 0, 0.21, 0.55, (0.42, 0.30, 0.17), rng, 'saco_patatas')
         monton(B, T, 0.30, 0.28, 0.0, 'patata' if z > -63.6 else 'cebolla', rng, 0.05, k=1.15)
-    B.collider_box((-27.80, 0.0, -64.18), (-27.33, 0.60, -63.19), surface='fabric', solid=True, shoot=False)
+    B.collider_box((-27.80, 0.0, -64.24), (-27.33, 0.60, -63.28), surface='fabric', solid=True, shoot=True)
     # suelo: hojas, papeles, fruta rodada y manchas
     for (x, z) in ((-21.3, -65.7), (-15.6, -61.9), (-7.4, -65.9), (-3.4, -61.3), (0.9, -64.2), (-24.2, -60.4)):
         papel(B, G, x, z, rng, 'periodico' if rng.random() < 0.55 else 'papel_cuadros')
@@ -1823,7 +1907,8 @@ def mercado(B, ctx):
             ('fruteria', (0.045, 0.19, 0.07), (0.07, 0.26, 0.10), None, False, fruteria), ('panaderia', (0.24, 0.12, 0.045), (0.36, 0.19, 0.07), None, True, panaderia))
     for (nom, color, dib, enc, mos, genero) in obra:
         x0, x1 = PUESTOS[nom]
-        F, W, atras = puesto(B, x0, x1, nom, color, dib, enc, mos, zocalo=dict(carniceria=(0.72, 0.71, 0.67), pescaderia=(0.10, 0.27, 0.42), encurtidos=(0.10, 0.24, 0.12)).get(nom))
+        F, W, atras = puesto(B, x0, x1, nom, color, dib, enc, mos, zocalo=dict(carniceria=(0.72, 0.71, 0.67), pescaderia=(0.10, 0.27, 0.42), encurtidos=(0.10, 0.24, 0.12),
+                                                                                             quesos=(0.62, 0.42, 0.14), panaderia=(0.42, 0.20, 0.09)).get(nom))
         genero(B, F, W, atras, r(nom))
         if nom in ('encurtidos', 'fruteria'):
             toldo(B, sub(F, 0.0, 0.0, 0.60), 2 * W, 1.05, 2.18, 2.50, 0 if nom == 'encurtidos' else 1, r('toldo_' + nom), faldon=0.16)
@@ -1841,7 +1926,7 @@ def mercado(B, ctx):
 # ------------------------------------------------------------------------------------------ zaguanes
 HOJA = 2.30                          # alto del hueco de la puerta de la escalera
 PORTAL = {                           # lo que usa structures.zaguan(): zócalo (material, color, alto), hueco de la puerta (centro, ancho) y luz
-    'W1c': dict(zocalo=('glazed', (0.045, 0.15, 0.34, 0.5), 1.20), puerta=(3.0, 1.24), luz=(3.0, 2.28, 1.5, 4.2)),
+    'W1c': dict(zocalo=('glazed', (0.045, 0.15, 0.34, 1.0), 1.20), puerta=(3.0, 1.24), luz=(3.0, 2.28, 1.5, 4.2)),
     'W1e': dict(zocalo=('plaster', (0.20, 0.36, 0.29, 1.0), 1.30), puerta=(3.7, 0.96), luz=(2.2, 2.2, 0.75, 4.2)),
 }
 LATON = (0.62, 0.46, 0.20, 0.28)
@@ -1890,20 +1975,48 @@ def puerta_portal(B, F, a, h, hojas, madera=ROBLE):
 
 
 def felpudo(B, F, u, w, a=0.80, d=0.46):
-    S = sub(F, u, 0.0, w)
-    caja(B, S, -a / 2, a / 2, 0.0, 0.016, -d / 2, d / 2, (0.055, 0.035, 0.02, 0.95), 'fkrlt')
-    caja(B, S, -a / 2 + 0.05, a / 2 - 0.05, 0.016, 0.0185, -d / 2 + 0.05, d / 2 - 0.05, (0.21, 0.125, 0.055, 0.97), 't')
+    """Felpudo de coco, algo girado, con la cenefa más oscura y una punta levantada."""
+    r = PAL.rng_for('felpudo', round(F.O[0], 1), round(u, 1))
+    S = sub(F, u, 0.0, w, yaw=r.choice((-1, 1)) * r.uniform(0.07, 0.095))
+    nx, nz, P, K = 10, 6, [], []
+    c1, c2 = (0.185, 0.125, 0.066), (0.115, 0.074, 0.040)
+    for i in range(nx + 1):
+        for j in range(nz + 1):
+            s, t = i / nx * 2 - 1, j / nz * 2 - 1
+            e = max(0.0, s * 0.8 + t * 0.7 - 1.12)
+            P.append(S.p(s * a / 2 * (1 - 0.15 * e), 0.017 + 0.22 * e * e + r.uniform(-0.001, 0.001), t * d / 2 * (1 - 0.2 * e)))
+            K.append((*(x * r.uniform(0.86, 1.1) for x in (c2 if i in (1, nx - 1) or j in (1, nz - 1) else c1)), 0.97))
+    malla(B, P, [(i * (nz + 1) + j, i * (nz + 1) + j + 1, (i + 1) * (nz + 1) + j + 1, (i + 1) * (nz + 1) + j) for i in range(nx) for j in range(nz)], K)
+    borde = [(i, nz) for i in range(nx + 1)], [(nx, j) for j in range(nz, -1, -1)], [(i, 0) for i in range(nx, -1, -1)], [(0, j) for j in range(nz + 1)]
+    for L in borde:
+        for (p, q) in zip(L, L[1:]):
+            A, C_ = P[p[0] * (nz + 1) + p[1]], P[q[0] * (nz + 1) + q[1]]
+            B.poly('flat', [(A[0], max(0.0, A[1] - 0.017), A[2]), (C_[0], max(0.0, C_[1] - 0.017), C_[2]), C_, A], (0.06, 0.04, 0.022, 0.97), 'vc')
 
 
-def buzones(B, F, u, v):
-    """Bloque de buzones del portal (celda 'buzones') en su mueble, con publicidad asomando."""
+def buzones(B, F, u, v, nx=4, ny=3, tinte=(1, 1, 1), semilla=0):
+    """Bloque de buzones del portal en su mueble: cada puerta es una de las doce de la celda 'buzones', barajadas en cada portal, con
+    alguna carta que asoma por la ranura."""
+    r = PAL.rng_for('buzones', semilla)
     S = sub(F, u, v, 0.0)
-    caja(B, S, -0.52, 0.52, -0.32, 0.32, 0.0, 0.13, (0.16, 0.075, 0.03, 1), 'rltb', 'varnish')
-    lamina(B, 'buzones', S, 0.0, 0.0, 0.132, 1.04, 0.64, rug=0.30)
-    for (x, y, c) in ((-0.31, 0.12, (0.72, 0.66, 0.30)), (0.12, -0.14, (0.74, 0.73, 0.70)), (0.33, 0.12, (0.60, 0.20, 0.14))):
-        T = sub(S, x, y, 0.13, cab=0.5, lad=0.12)
-        B.poly('flat', [T.p(-0.07, 0.0, 0.0), T.p(0.07, 0.0, 0.0), T.p(0.07, 0.012, 0.085), T.p(-0.07, 0.012, 0.085)][::-1], (*c, 0.6), 'vc')
-        B.poly('flat', [T.p(-0.07, 0.0, 0.0), T.p(0.07, 0.0, 0.0), T.p(0.07, 0.012, 0.085), T.p(-0.07, 0.012, 0.085)], (*(x * 0.8 for x in c), 0.6), 'vc')
+    a, h = 0.26, 0.64 / 3
+    W, H = nx * a / 2, ny * h / 2
+    caja(B, S, -W, W, -H, H, 0.0, 0.13, (0.16, 0.075, 0.03, 1), 'rltb', 'varnish')
+    caja(B, S, -W - 0.02, W + 0.02, H, H + 0.025, 0.0, 0.15, (0.13, 0.06, 0.025, 1), 'frltb', 'varnish')
+    q = [(i, j) for i in range(4) for j in range(3) if (i, j) != (3, 1)]
+    r.shuffle(q)
+    q = q[:nx * ny - 1]
+    q.insert(r.randrange(nx * ny), (3, 1))                                   # uno, sin puerta
+    for k, (i, j) in enumerate((q * 2)[:nx * ny]):
+        x, y = -W + a * (k % nx + 0.5), -H + h * (k // nx + 0.5)
+        g = r.uniform(0.9, 1.0)
+        lamina(B, 'buzones', S, x, y, 0.132, a, h, tuple(t * g for t in tinte), 0.42, parte=(i / 4, j / 3, (i + 1) / 4, (j + 1) / 3))
+        if (i, j) != (3, 1) and r.random() < 0.32:                             # la ranura, a cuatro quintos de la puerta
+            c = r.choice(((0.72, 0.66, 0.30), (0.74, 0.73, 0.70), (0.74, 0.73, 0.70), (0.55, 0.20, 0.14)))
+            T = sub(S, x + r.uniform(-0.02, 0.02), y + h * 0.265, 0.128, cab=-0.35, lad=r.uniform(-0.06, 0.06))
+            p = [T.p(-0.062, 0.0, 0.0), T.p(0.062, 0.0, 0.0), T.p(0.062, -0.006, 0.055), T.p(-0.062, -0.006, 0.055)]
+            B.poly('flat', p[::-1], (*c, 0.6), 'vc')
+            B.poly('flat', p, (*(x_ * 0.75 for x_ in c), 0.6), 'vc')
 
 
 def contadores(B, F, u, v, rng, n=3):
@@ -1961,7 +2074,7 @@ def bici(B, F, rng, col=(0.03, 0.13, 0.10, 0.3)):
     R = 0.335
     goma = (0.022, 0.022, 0.022, 0.8)
     for x in (-0.53, 0.53):
-        n = 16
+        n = 22
         tubo(B, S, [(x + R * math.cos(6.2832 * k / n), R + 0.016 + R * math.sin(6.2832 * k / n), 0.0) for k in range(n + 1)], 0.018, goma, 4, 'flat')
         tubo(B, S, [(x + (R - 0.025) * math.cos(6.2832 * k / n), R + 0.016 + (R - 0.025) * math.sin(6.2832 * k / n), 0.0) for k in range(n + 1)], 0.009, CROMO, 3)
         for k in range(8):
@@ -2062,7 +2175,8 @@ def enlosado(B, x0, x1, z0, z1, liso, dib, cinta):
         for r in ((x0 + e0, x1 - e0, z0 + e0, z0 + e1), (x0 + e0, x1 - e0, z1 - e1, z1 - e0), (x0 + e0, x0 + e1, z0 + e1, z1 - e1), (x1 - e1, x1 - e0, z0 + e1, z1 - e1)):
             q(*r, col)
     marcos(0.0, 0.30, (*cinta, 1.0))
-    marcos(0.30, 0.60, (*dib, 0.5))
+    marcos(0.30, 0.45, (*dib, 0.5))
+    marcos(0.45, 0.60, (*cinta, 1.0))
     q(x0 + 0.60, x1 - 0.60, z0 + 0.60, z1 - 0.60, (*liso, 1.0))
     for x in (x0, x1):                                                      # canto de los umbrales
         a = [(x, 0.0, z1), (x, 0.0, z0), (x, y, z0), (x, y, z1)]
@@ -2076,13 +2190,17 @@ def zaguan_poniente(B, lot, z0, z1):
     for (F, corte) in ((A, (2.38 - 0.09, 3.62 + 0.09)), (C, None)):         # remate del zócalo y rodapié
         for (a, b) in (((0.24, corte[0]), (corte[1], 5.76)) if corte else ((0.24, 5.76),)):
             caja(B, F, a, b, 1.20, 1.235, 0.0, 0.022, (0.035, 0.09, 0.20, 0.25), 'ftrl')
+            n = max(1, round((b - a) / 0.6))                                  # una sola fila con dibujo, entre dos cintas
+            for i in range(n):
+                p, q = a + (b - a) * i / n, a + (b - a) * (i + 1) / n
+                B.poly('glazed', [F.p(p, 0.90, 0.003), F.p(q, 0.90, 0.003), F.p(q, 1.05, 0.003), F.p(p, 1.05, 0.003)], (0.045, 0.15, 0.34, 0.5), 'vc', frame=F)
             caja(B, F, a, b, 0.0, 0.10, 0.0, 0.012, (0.035, 0.05, 0.08, 0.35), 'ftrl')
     puerta_portal(B, sub(A, 3.0, 0.0, -0.22), 1.24, HOJA, 2)
     felpudo(B, A, 3.0, 0.42, 0.95, 0.50)
     aparato(B, A, 'telefonillo', 0.42, 1.48, 0.14, 0.29, 0.035, (0.45, 0.45, 0.44, 0.3))
     aparato(B, A, 'interruptor', 2.05, 1.38, 0.085, 0.085)
     cuadro(B, 'tablon', A, 1.28, 1.72, 0.04, 0.03, (0.20, 0.10, 0.04, 1), cristal=False)
-    buzones(B, A, 4.55, 1.46)
+    buzones(B, A, 4.55, 1.46, semilla=1)
     caja(B, A, 3.85, 3.99, 2.56, 2.66, 0.0, 0.05, PVC, 'frltb')               # caja de empalmes y tubo visto
     pvc(B, A, [(0.0, 2.86, 0.02), (6.0, 2.86, 0.02)])
     pvc(B, A, [(0.42, 2.86, 0.02), (0.42, 1.62, 0.02)])
@@ -2116,7 +2234,7 @@ def zaguan_levante(B, lot, z0, z1):
     felpudo(B, A, 3.7, 0.40, 0.78, 0.44)
     aparato(B, A, 'telefonillo', 5.62, 1.48, 0.14, 0.29, 0.035, (0.45, 0.45, 0.44, 0.3))
     aparato(B, A, 'interruptor', 4.48, 1.45, 0.085, 0.085)
-    buzones(B, A, 1.05, 1.52)
+    buzones(B, A, 1.05, 1.52, 3, 3, (0.62, 0.86, 0.70), 2)
     cuadro(B, 'cuadro_pueblo', A, 2.35, 1.62, 0.04, 0.03, (0.20, 0.10, 0.04, 1))
     lamina(B, 'aviso_portal', A, 5.05, 1.62, 0.006, rug=0.6)
     pvc(B, A, [(0.0, 2.86, 0.02), (6.0, 2.86, 0.02)])
@@ -2144,6 +2262,7 @@ def zaguan_levante(B, lot, z0, z1):
 
 
 def construir(B, ctx, lot=None):
+    desde = len(B.colliders)
     mercado(B, ctx)
     por = {l.id: l for l in ctx.lots}
     if 'W1c' in por:
@@ -2151,3 +2270,9 @@ def construir(B, ctx, lot=None):
         zaguan_poniente(B, por['W1c'], -29.0, -26.0)
     if 'W1e' in por:
         zaguan_levante(B, por['W1e'], -29.0, -26.0)
+    todos = B.colliders
+    for (y, r) in ((0.0, (-28.0, ZW, 8.0, -56.0)), (0.012, (-37.0, -29.0, -31.0, -26.0)), (0.0, (-18.0, -29.0, -12.0, -26.0))):      # sombra de contacto
+        B.colliders = [q for q in todos[desde:] if q.get('center') is None and r[0] - 0.01 <= q['min'][0] and q['max'][0] <= r[2] + 0.01 and r[1] - 0.01 <= q['min'][2] and q['max'][2] <= r[3] + 0.01
+                       or q.get('center') and r[0] <= q['center'][0] <= r[2] and r[1] <= q['center'][2] <= r[3]]
+        IC.sombras_de(B, 0, r, 0.5, y)
+    B.colliders = todos

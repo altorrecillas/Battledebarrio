@@ -17,7 +17,7 @@
 // Solo TSL. Texturas: color (BC7), normal y oclusión + fondo (BC5): tres por sombreador.
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, float, int, vec2, vec3, vec4, attribute, uniform, uniformArray, varyingProperty, property, texture, positionPrevious, positionWorld,
+  Fn, If, float, int, vec2, vec3, vec4, attribute, uniform, uniformArray, varyingProperty, property, texture, positionPrevious,
   positionView, cameraPosition, cameraViewMatrix, screenCoordinate, interleavedGradientNoise, dFdx, dFdy, max, min, mix, clamp, floor, fract, round,
   smoothstep, step, select, dot, cross, sqrt, exp, log2, sin, cos, atan, asin, length, normalize, mx_noise_float,
 } from 'three/tsl';
@@ -107,7 +107,11 @@ export function asienta(lista, mallas) {
       }
     }
   }
-  for (const p of lista) { if (p.dy < Infinity) p.y += p.dy; delete p.dy; }
+  for (const p of lista) {
+    // en cuesta se hunde un poco: el pie del modelo es plano y asomaría por el lado de abajo
+    if (p.dy < Infinity) p.y += p.dy - Math.min(0.35, Math.hypot(p.gx, p.gz) * 0.25 * p.escala);
+    delete p.dy;
+  }
 }
 
 /** Luz de las hojas (foliage.js) con la sombra que la copa se hace a sí misma. */
@@ -167,7 +171,7 @@ export async function creaImpostores(engine, grupo, { lista, ficha, pagina, foli
       new THREE.Vector4(hi.x / W, hi.y / H, hi.h / H, hi.col),
       new THREE.Vector4(p.w / W, p.w * m, lo.cv, hi.cv),
       new THREE.Vector4(lo.h * m, hi.h * m, p.fondo, Math.min(1, Math.max(0.4, p.rug * (sp.rough ?? 1) + 0.12))),
-      new THREE.Vector4(...p.centro, p.especie ? 1 : 0),
+      new THREE.Vector4(...p.centro, p.especie ? p.pie : -p.pie), // w: radio del pie; negativo, planta sin hojas
       new THREE.Vector4(p.especie ? sp.wrap : 0, p.especie ? sp.transK : 0, sp.trans[1], sp.trans[2]),
       new THREE.Vector4(d0, d1, Math.max(p.tam[0], p.tam[2]) / 2, p.tam[1]),
       new THREE.Vector4(p.especie ? sp.tone ?? 1 : 0.3, (y1 * s4 - y2 * s3) / det, (y2 * s2 - y1 * s3) / det, /scrub|esparto/.test(p.especie) ? 1 : 0),
@@ -182,9 +186,10 @@ export async function creaImpostores(engine, grupo, { lista, ficha, pagina, foli
     margen: uniform(0.12), // m: ruido del fondo guardado
     frente: uniform(0.32), // con el sol a la espalda, lo que en la copa de verdad se llevan las sombras de hoja a hoja
     detalle: uniform(0.75), // escala de las derivadas: < 1, mipmap más fino (lo limpia el TRAA)
-    nitidez: uniform(2), // 1 = cobertura tal cual (blanda); más = copa más recortada
-    fundido: uniform(0.18), // media anchura de la franja en que se mezclan dos vistas (0,5 = siempre)
+    nitidez: uniform(3), // 1 = cobertura tal cual (blanda); más = copa más recortada
+    fundido: uniform(0.09), // media anchura de la franja en que se mezclan dos vistas (0,5 = siempre)
     paralaje: uniform(1),
+    suave: uniform(3), // cuánto se difumina el fondo con que se recoloca cada píxel: con poco, las hojas se arremolinan
     tono: uniform(1),
     sombraK: uniform(0.62), // fuerza de las sombras tendidas
     ver: uniform(0), // depuración: 1 = impostores desde 0 m, 2 = tinte
@@ -220,6 +225,7 @@ export async function creaImpostores(engine, grupo, { lista, ficha, pagina, foli
   // ---------------- vértices, pase de cámara
   const vST = varyingProperty('vec4', 'vImpST'); // s, t (m), planta, escala
   const vD = varyingProperty('vec4', 'vImpD'); // hacia la cámara (mundo), con modelo de cerca (1/0)
+  const vP = varyingProperty('vec4', 'vImpP'); // sitio en el mundo, en el plano central de la planta, por k; y k (abajo)
   const vG = varyingProperty('vec4', 'vImpG'); // coseno y seno del giro, brillo, tono
   const posCamara = Fn((builder) => {
     const esp = round(aDat.y).toVar();
@@ -235,12 +241,20 @@ export async function creaImpostores(engine, grupo, { lista, ficha, pagina, foli
     const oculta = deCerca.greaterThan(0.5).and(cerca.add(t3.z.mul(escala)).lessThan(t6.x)).and(u.ver.lessThan(0.5));
     const px = t6.w.mul(escala).mul(640).div(max(length(hacia).mul(F.uZoom), 0.1));
     const sale = oculta.or(px.lessThan(1.3));
-    vST.assign(vec4(q.st, esp, escala));
     vD.assign(vec4(D, deCerca));
     vG.assign(vec4(giro, aDat.z, aDat.w));
     const fuera = vec3(0, -1e5, 0);
-    if (builder.needsPreviousData?.()) positionPrevious.assign(select(sale, fuera, P.add(balanceo(P, F.uTimePrev))));
-    return select(sale, fuera, P.add(balanceo(P, F.uTime)));
+    const ahora = balanceo(P, F.uTime).toVar(), Q = P.add(ahora).toVar();
+    // lo que la planta apoya por delante del tronco quedaría bajo el suelo: el borde de abajo se adelanta por su mismo rayo de
+    // vista. Para que la imagen no se deforme, lo que se interpola va multiplicado por k y en el píxel se divide
+    const adelanta = t4.w.abs().mul(escala).mul(esq.y.mul(-0.5).add(0.5));
+    const k = max(float(0.2), float(1).sub(adelanta.div(max(length(cameraPosition.sub(Q)), 0.1)))).toVar();
+    const R = mix(cameraPosition, Q, k).toVar();
+    vST.assign(vec4(q.st.mul(k), esp, escala));
+    vP.assign(vec4(Q.mul(k), k));
+    // el mismo sitio del mundo un fotograma antes (solo se mueve el balanceo): que la tarjeta gire no cuenta como movimiento
+    if (builder.needsPreviousData?.()) positionPrevious.assign(select(sale, fuera, R.add(balanceo(P, F.uTimePrev).sub(ahora))));
+    return select(sale, fuera, R);
   })();
 
   // ---------------- píxel
@@ -264,7 +278,7 @@ export async function creaImpostores(engine, grupo, { lista, ficha, pagina, foli
   };
 
   const pinta = () => {
-    const esp = round(vST.z).toVar(), st = vST.xy, esc = vST.w, cs = vG.xy;
+    const esp = round(vST.z).toVar(), st = vST.xy.div(vP.w).toVar(), sitio = vP.xyz.div(vP.w).toVar(), esc = vST.w, cs = vG.xy;
     const t = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => fila(esp, k).toVar());
     const D = gira(normalize(vD.xyz), cs, true).toVar(); // hacia la cámara, en los ejes de la planta
     const { r, u: up } = ejes(D);
@@ -296,7 +310,8 @@ export async function creaImpostores(engine, grupo, { lista, ficha, pagina, foli
     const tope = min(float(1), float(20).div(max(pie, 1e-3))); // más allá del quinto mipmap se mezclarían vistas vecinas
     const fino = tope.mul(mix(float(1), u.detalle, F.uDither)).toVar();
     dUx.mulAssign(fino); dUy.mulAssign(fino);
-    const fondo0 = texture(tAux, q0.uv).grad(dUx.mul(3), dUy.mul(3)).y.mul(2).sub(1).mul(t[3].z);
+    const difum = max(float(1), min(u.suave, float(24).div(max(pie, 1e-3)))).toVar();
+    const fondo0 = texture(tAux, q0.uv).grad(dUx.mul(difum), dUy.mul(difum)).y.mul(2).sub(1).mul(t[3].z);
     const ab = ab0.add(vec2(dot(D, Rj), dot(D, Uj)).mul(fondo0).mul(u.paralaje)).toVar();
     const q1 = enAtlas(ab, ia, ie, t[0], t[1], t[2], t[3]);
     const uv = q1.uv.toVar();
@@ -308,20 +323,22 @@ export async function creaImpostores(engine, grupo, { lista, ficha, pagina, foli
     // --- alfa: con TRAA, la cobertura del texel contra el azar; sin él, umbral con la cobertura de cada mipmap compensada
     const mip = clamp(log2(max(pie, 1)), 0, 4.3);
     const cob = mip.mul(mip.mul(t[7].z).add(t[7].y)).add(1);
-    // (el azar ya conserva la cobertura media: solo se compensa lo que quita afilar)
+    // (el azar ya conserva la cobertura media: solo se compensa lo que quita afilar; las matas, ralas, se afilan menos)
     const a = c.a.mul(mix(cob, sqrt(cob), F.uDither)).mul(q1.dentro);
-    pAlfa.assign(mix(a, a.sub(0.5).mul(u.nitidez).add(0.5), F.uDither));
+    pAlfa.assign(mix(a, a.sub(0.5).mul(mix(u.nitidez, min(u.nitidez, float(1.5)), t[7].w)).add(0.5), F.uDither));
     pUmb.assign(mix(float(0.5), n.mul(0.98).add(0.01), F.uDither));
 
     // --- posición en el mundo y fundido con la planta de verdad (mismo tramado que foliage.js, al revés)
     const local = R.mul(st.x).add(U.mul(st.y)).add(D.mul(d)).toVar(); // desde el centro, sin escalar
-    pP.assign(positionWorld.add(vD.xyz.mul(d.mul(esc))));
+    pP.assign(sitio.add(vD.xyz.mul(d.mul(esc))));
     const lejos = smoothstep(t[6].x, t[6].y, length(pP.xz.sub(F.uCam.xz)).mul(F.uZoom));
     const ve = max(lejos, max(vD.w.oneMinus(), step(0.5, u.ver)));
     pUmb.assign(select(n0.greaterThanEqual(ve.oneMinus()), pUmb, float(9)));
 
     // --- superficie
-    const hoja = max(smoothstep(1.0, 1.07, c.g.div(max(c.r, 1e-3))), t[7].w).mul(t[4].w).toVar(); // corteza u hoja, por el tono (las matas, todo hoja)
+    // corteza u hoja, por el tono (las matas, todo hoja; la fruta, muy saturada, lleva la luz de la hoja como en la planta de verdad)
+    const cr = max(c.r, 1e-3), fruta = smoothstep(0.75, 0.9, c.b.div(cr).oneMinus());
+    const hoja = max(max(smoothstep(1.0, 1.07, c.g.div(cr)), fruta), t[7].w).mul(step(0, t[4].w)).toVar();
     pHoja.assign(hoja);
     const nz = sqrt(max(float(1).sub(dot(nt, nt)), 0));
     pNor.assign(gira(normalize(Rj.mul(nt.x).add(Uj.mul(nt.y)).add(Dj.mul(nz))), cs));
@@ -438,6 +455,8 @@ export async function creaImpostores(engine, grupo, { lista, ficha, pagina, foli
     for (const p of l) s[Math.min(n - 1, Math.floor(((Math.atan2(p.x - cx, p.z - cz) + Math.PI) / TAU) * n))].push(p);
     s.forEach((q, i) => {
       if (!q.length) return;
+      // de dentro a fuera: jugando se miran desde la zona, así que lo cercano tapa antes a lo lejano
+      q.sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz));
       const m = new THREE.Mesh(geometria(q), mat);
       m.name = `impostores:${nombre}${i}`;
       m.castShadow = sombra;

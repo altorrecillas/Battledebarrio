@@ -274,16 +274,25 @@ class Muro:
             t = [t[1], t[0], t[3], t[2]]
         z.quads(s.B, 'alb_calcas', [[s.p(u0, y0, w), s.p(u1, y0, w), s.p(u1, y1, w), s.p(u0, y1, w)]], [t], s.fr.W, color, 'vc', celda=s.C)
 
-    def calca_corrida(s, nombres, u0, u1, y0, y1, ancho, color=(1, 1, 1, 1), w=0.004, clave=0):
-        """Calcas periódicas una tras otra. y0/y1: número o función de u."""
+    def calca_corrida(s, nombres, u0, u1, y0, y1, ancho, color=(1, 1, 1, 1), w=0.004, clave=0, fundido=0.45):
+        """Calcas periódicas una tras otra. y0/y1: número o función de u. fundido: metros en que se desvanecen por cada punta (una mancha de
+        humedad no se corta a plomo donde acaba el paño)."""
         r = b.azar('corrida', clave)
         f0, f1 = (y if callable(y) else (lambda u, y=y: y) for y in (y0, y1))
         n = max(1, int((u1 - u0) / ancho + 0.5))
         for i in range(n):
             a, c = u0 + (u1 - u0) * i / n, u0 + (u1 - u0) * (i + 1) / n
             q = calcas.rect_uv(r.choice(nombres))
-            z.quads(s.B, 'alb_calcas', [[s.p(a, f0(a), w), s.p(c, f0(c), w), s.p(c, f1(c), w), s.p(a, f1(a), w)]],
-                    [[(q[0], q[1]), (q[2], q[1]), (q[2], q[3]), (q[0], q[3])]], s.fr.W, color, 'vc', celda=s.C)
+            d = min(fundido, (u1 - u0) / 2.5)
+            cor = sorted({a, c} | {k for k in (u0 + d, u1 - d) if d > 0 and a + .02 < k < c - .02})
+            P, T, C = [], [], []
+            for e, g in zip(cor, cor[1:]):
+                te, tg = (q[0] + (q[2] - q[0]) * (k - a) / (c - a) for k in (e, g))
+                P.append([s.p(e, f0(e), w), s.p(g, f0(g), w), s.p(g, f1(g), w), s.p(e, f1(e), w)])
+                T.append([(te, q[1]), (tg, q[1]), (tg, q[3]), (te, q[3])])
+                ae, ag = (color[3] * (min(1.0, (k - u0) / d, (u1 - k) / d) if d > 0 else 1.0) for k in (e, g))
+                C.append([(*color[:3], max(0.0, k)) for k in (ae, ag, ag, ae)])
+            z.quads(s.B, 'alb_calcas', P, T, s.fr.W, np.array(C), 'vc', celda=s.C)
 
 
 def _ladrillo(B, fr, u0, u1, y0, y1, w0, w1, fila, x, color, caras, celda):
@@ -337,7 +346,12 @@ def esquina(B, a, c, d, y0, y1, clave, tinte=LAD, largos=(0.14, 0.28), bulto=(0.
     N = [n3(na), n3(nb), arr, arr, aba, aba, n3(da), n3(db)]
     k = R.uniform(0.84, 1.04, n)
     col = np.minimum(1.0, np.stack([k * tinte[0], k * tinte[1], k * tinte[2], o + 1], 1))
-    z.quads(B, 'alb_ladrillo', np.concatenate(Q), np.concatenate(T), np.concatenate(N), np.concatenate([col] * 8), 'vc', celda=geo.cell_of(c[0], c[1]))
+    # la cara de arriba no se ve por encima de los ojos, y a más de ocho metros un canto de un centímetro no llega al píxel
+    alto, lejos = lo > 17.9, lo > 25.0
+    canto = lo < 23.0
+    ve = [o == 0, o == 0, ~alto, ~alto, ~lejos, ~lejos, canto, canto]
+    Q, T, N, K = (np.concatenate([q[m] for q, m in zip(L, ve)]) for L in (Q, T, N, [col] * 8))
+    z.quads(B, 'alb_ladrillo', Q, T, N, K, 'vc', celda=geo.cell_of(c[0], c[1]))
 
 
 def moldura(B, linea, perfil, cerrado=False, tapas=(False, False), largo=2.6, u0=0.0, solo=None):

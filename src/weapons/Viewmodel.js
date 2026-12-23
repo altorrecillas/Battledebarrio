@@ -438,19 +438,20 @@ export class Viewmodel {
     const lift = track([[0.2 * s, 0], [0.3 * s, 1], [0.7 * s, 1], [0.8 * s, 0]], t);
     const pull = track([[0.3 * s, 0], [0.45 * s, 1], [0.55 * s, 1], [0.68 * s, 0]], t);
     const P = this.def.vm.parts || {};
-    o.boltRot = lift * (P.boltLift ?? 62) * DEG;
+    o.boltRot = lift * ((P.boltLift ?? 62) - (P.boltClear?.lift ?? 0) * (1 - pull)) * DEG;
     o.boltPos.set(0, 0, pull * (P.boltTravel ?? 0.075));
     const reach = track([[0, 0], [0.18 * s, 1], [0.88 * s, 1], [d, 0]], t);
-    this._handToKnob(reach, lift);
+    this._handToKnob(reach, lift, pull);
   }
 
   /** Mano derecha al pomo del cerrojo, siguiendo su giro y recorrido (o una aproximación sin GLB). */
   /**
    * Mano derecha al pomo del cerrojo. Con `Arm_R_Bolt` (puño cerrado, WEAPONS.md §4.1) el agarre pasa del de la
    * mano abierta (`knobGripOpen`) al del puño (`knobGrip`) mientras sube la palanca, y el puño sustituye a la mano
-   * abierta solo con la palanca casi arriba (lift ≥ 0,7) y la mano en el pomo.
+   * abierta solo con la palanca casi arriba (lift ≥ 0,7) y la mano en el pomo. Con el cerrojo delante (pull 0) el puño
+   * pasaría por dentro del ocular: `parts.boltClear` lo baja y lo separa mientras no está atrás.
    */
-  _handToKnob(reach, lift = 0) {
+  _handToKnob(reach, lift = 0, pull = 1) {
     const o = this.out;
     const c = this.model.cache;
     const kb = this.model.boltKnob;
@@ -460,7 +461,8 @@ export class Viewmodel {
       const fist = !!this.model.nodes.Arm_R_Bolt && !!P.knobGripOpen;
       const go = fist ? P.knobGripOpen : gf;
       const k = fist ? smooth01(clamp(lift / 0.7, 0, 1)) : 1;
-      const gx = lerp(go[0], gf[0], k), gy = lerp(go[1], gf[1], k), gz = lerp(go[2], gf[2], k);
+      const cl = P.boltClear?.hand, away = cl ? k * (1 - pull) : 0;
+      const gx = lerp(go[0], gf[0], k) + (cl ? cl[0] * away : 0), gy = lerp(go[1], gf[1], k) + (cl ? cl[1] * away : 0), gz = lerp(go[2], gf[2], k);
       _v.copy(kb).applyAxisAngle(_zAxis, o.boltRot).add(c.boltRest).add(o.boltPos).sub(c.handRRest);
       o.handR.set((_v.x + gx) * reach, (_v.y + gy) * reach, (_v.z + gz) * reach);
       if (fist && lift >= 0.7 && reach > 0.9) o.boltFist = true;
@@ -485,10 +487,10 @@ export class Viewmodel {
     const lift = track([[S.bolt - 0.15, 0], [S.bolt - 0.05, 1], [bc - 0.05, 1], [bc + 0.05, 0]], t);
     const pull = track([[S.bolt - 0.05, 0], [S.bolt + 0.08, 1], [bc - 0.18, 1], [bc - 0.05, 0]], t);
     const P = this.def.vm.parts || {};
-    o.boltRot = lift * (P.boltLift ?? 62) * DEG;
+    o.boltRot = lift * ((P.boltLift ?? 62) - (P.boltClear?.lift ?? 0) * (1 - pull)) * DEG;
     o.boltPos.set(0, 0, pull * (P.boltTravel ?? 0.075));
     const reachR = track([[0, 0], [S.bolt - 0.2, 1], [S.bolt + 0.15, 1], [S.bolt + 0.35, 0], [bc - 0.3, 0], [bc - 0.12, 1], [bc + 0.12, 1], [S.end - 0.1, 0]], t);
-    this._handToKnob(reachR, lift);
+    this._handToKnob(reachR, lift, pull);
     // mano izquierda al cargador (la pose del arma la fija este método, no la de recarga de fusil)
     const gx = o.gunRot.x, gy = o.gunRot.y, gz = o.gunRot.z;
     const qx = o.gunPos.x, qy = o.gunPos.y, qz = o.gunPos.z;

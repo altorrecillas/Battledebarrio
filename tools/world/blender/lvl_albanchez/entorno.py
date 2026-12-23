@@ -23,6 +23,7 @@ from . import casas as C
 from . import casas_piezas as z
 from . import casas_plan as cp
 from . import casas_tejados as ct
+from . import entorno_casas as ec
 
 CAJA = (-112.0, -142.0, 112.0, 142.0)                    # dentro, el campo es de terreno.py
 BORDE = (-160.0, -185.0, 150.0, 185.0)                   # y hasta aquí llegan sus calles, patios y barranco
@@ -131,11 +132,21 @@ def casas_de_fuera(B, ctx):
     casas = cp.plan(ctx.datos, ctx.reservada, zona=False)
     S = _Sencillo(B)
     n = 0
+    Tj = json.load(open(os.path.join(b.DERIVADOS, 'tejados_lejanos.json')))
+    M = ec.Malla(B, _celda)
+    antes = {k: len(q.polys) for k, q in B.buckets.items()}
     for c in casas.values():
         p = c.parte
         celda = _celda(*p.centro)
         d = float(_fuera_de(ctx.datos.ZONA, *p.centro))
         vec = C._Vecinas(p)
+        if p.id == ec.INGLESES:
+            ec.ingleses(B, c, celda)
+            C._medianeras(S, c, vec, T, ctx.reservada, celda)
+            continue
+        if d > 40 and p.ref.startswith('04004A'):                            # cortijos y villas: casas sueltas, con su tejado y sus huecos a los cuatro vientos
+            ec.villa(M, p, Tj.get(p.id))
+            continue
         ct.dibuja(S, c.techo, c.estilo, celda, 'vc', 1 if d < CERCANAS else 0)
         if d < CERCANAS:
             n += 1
@@ -147,66 +158,42 @@ def casas_de_fuera(B, ctx):
         C._medianeras(S, c, vec, T, ctx.reservada, celda)
         if d < 60:
             C._encima(S, ctx, c, celda)
+    M.cierra()
+    if not getattr(ctx, 'solo_desgaste', False):
+        poda_espaldas(B, antes)
     return len(casas), n
 
 
-def casas_lejanas(B, ctx):
-    """Cortijos y barrios de más allá de AMBITO: planta del Catastro, plantas × 2,8 m, tejado a un agua o azotea."""
-    D = ctx.datos
-    A = D.AMBITO
-    F = json.load(open(os.path.join(b.DERIVADOS, 'catastro_partes.geojson'), encoding='utf-8'))['features']
-    n = 0
-    for f in F:
-        g = f['geometry']
-        for pol in (g['coordinates'] if g['type'] == 'MultiPolygon' else [g['coordinates']]):
-            r = [tuple(map(float, D.a_juego(*c[:2]))) for c in pol[0]]
-            r = r[:-1] if r[0] == r[-1] else r
-            r = _simple(r, 0.4)
-            if len(r) < 3:
-                continue
-            if b.area(r) < 0:
-                r = r[::-1]
-            ar = b.area(r)
-            c = np.array(r).mean(0)
-            d = float(_fuera_de(A, *c))
-            if ar < 14 or any(float(_fuera_de(A, *q)) < 0 for q in r) or d > 700:
-                continue
-            rnd = b.azar('lejana', f['properties']['id'])
-            X = np.array(r)
-            y = D.altura_horizonte(X[:, 0], X[:, 1])
-            y0, y1 = float(y.min()) - 1.0, float(np.mean(y)) + 2.8 * max(1, int(f['properties'].get('plantas') or 1)) + 0.4
-            celda = _celda(*c)
-            blanco = rnd.random() < 0.8
-            col = (*(k * rnd.uniform(0.85, 1.0) for k in ((0.72, 0.71, 0.68) if blanco else (0.55, 0.46, 0.34))), 0.92)
-            teja = rnd.random() < 0.45 and ar < 260
-            suelo = cp.pesa(rnd, cp.AZOTEAS)
-            k = max(range(len(r)), key=lambda i: math.dist(r[i], r[i - 1]))
-            e = (r[k][0] - r[k - 1][0], r[k][1] - r[k - 1][1])
-            L = math.hypot(*e)
-            nx, nz = e[1] / L, -e[0] / L
-            h0 = max(q[0] * nx + q[1] * nz for q in r)
-            alto = (lambda q: y1 + 0.28 * (h0 - q[0] * nx - q[1] * nz)) if teja else (lambda q: y1)
-            P, H = [], []
-            for a, q in zip(r, r[1:] + r[:1]):
-                P.append([(q[0], y0, q[1]), (a[0], y0, a[1]), (a[0], alto(a), a[1]), (q[0], alto(q), q[1])])
-                H.append((q[1] - a[1], 0, a[0] - q[0]))
-            z.quads(B, 'flat', P, None, H, col, 'nb', celda=celda)
-            pts, tris = b.triangula([r])
-            b.malla(B, 'alb_teja' if teja else suelo[0], [(x, alto((x, w)), w) for x, w in pts], [t[::-1] for t in tris],
-                    [(x * nz - w * nx, -(x * nx + w * nz)) for x, w in pts], (0.9, 0.85, 0.8, 1) if teja else suelo[1], 'nb', celda=celda)
-            for a, q in zip(r, r[1:] + r[:1]):                              # huecos oscuros
-                L = math.dist(a, q)
-                if L < 4:
-                    continue
-                fr, _ = b.marco(a, q, 0.0)
-                m = int(L / 3.4)
-                for i in range(m):
-                    if rnd.random() < 0.55:
-                        u, v = L * (i + 0.5) / m, y1 - 1.9
-                        z.quads(B, 'flat', [[fr.p(u - 0.5, v, 0.04), fr.p(u + 0.5, v, 0.04), fr.p(u + 0.5, v + 1.1, 0.04), fr.p(u - 0.5, v + 1.1, 0.04)]], None, fr.W,
-                                rnd.choice([(0.05, 0.055, 0.06, 0.3), (0.14, 0.09, 0.05, 0.7), (0.4, 0.39, 0.36, 0.7)]), 'nb', celda=celda)
-            n += 1
-    return n
+def poda_espaldas(B, antes, lejos=35.0):
+    """Quita de las casas de fuera las caras que dan la espalda a toda la zona de juego: nadie puede verlas."""
+    for k, q in B.buckets.items():
+        i0 = antes.get(k, 0)
+        m = len(q.polys) - i0
+        if m <= 0:
+            continue
+        V = np.array(q.verts).reshape(-1, 3)
+        n = np.array([len(p) for p in q.polys])
+        fin = np.cumsum(n)
+        P3 = np.array([p[:3] for p in q.polys[i0:]])
+        c = V[P3].mean(1)
+        g = np.cross(V[P3[:, 1]] - V[P3[:, 0]], V[P3[:, 2]] - V[P3[:, 0]])
+        fuera = (_fuera_de(ZONA, c[:, 0], c[:, 2]) > lejos) & ~ec.se_ve(c, g)
+        if not fuera.any():
+            continue
+        vale = np.ones(len(n), bool)
+        vale[i0:] = ~fuera
+        esq = np.repeat(vale, n)
+        for campo, w in (('uv', 2), ('col', 4), ('nrm', 3)):
+            a = getattr(q, campo)
+            if a is not None and len(a):
+                setattr(q, campo, np.array(a).reshape(-1, w)[esq].ravel().tolist())
+        if len(q.smooth) == len(q.polys):
+            q.smooth = [s for s, v in zip(q.smooth, vale) if v]
+        if q.isl is not None:
+            q.isl = [s for s, v in zip(q.isl, vale) if v]
+        B.tri_count -= int((n[i0:][fuera] - 2).sum())
+        q.polys = [p for p, v in zip(q.polys, vale) if v]
+        q.npoly = len(q.polys)
 
 
 def _simple(r, tol):
@@ -259,7 +246,7 @@ def _color(x, zz, y, pend, tipo=None):
     return q
 
 
-def _funde_borde(V, tinte):
+def _funde_borde(V, tinte, S=None):
     """Con la imagen de la sierra puesta, el tinte por vértice lleva el color de la ortofoto al del campo de terreno.py (alb_tierra con su
     ruido) según se acerca a CAJA, para que en la línea no haya raya. Lejos vale 1."""
     K = np.ones((len(V), 3))
@@ -285,8 +272,12 @@ def _funde_borde(V, tinte):
     ox, oz = q['origen']
     i = np.clip(((V[c, 0] - ox) / q['tile'] * n).astype(int), 0, n - 1)
     j = np.clip(((V[c, 2] - oz) / q['tile'] * n).astype(int), 0, n - 1)
-    w = np.clip(1.08 - f[c] / 40.0, 0, 1)[:, None]
-    meta = tinte[c] * np.array(tierra)
+    w = np.clip(1.08 - f[c] / 40.0, 0, 1)
+    if S is not None:                                                       # lejos de las calles la caja ya acaba en este mismo material
+        w = w * np.clip((48.0 - S.a_calle(V[c, 0], V[c, 2])) / 16.0, 0, 1)
+    w = w[:, None]
+    from .entorno_suelo import tono
+    meta = tono(V[c, 0], V[c, 2]) * np.array(tierra)
     K[c] = np.clip(1 + (meta / np.maximum(A[j, i], 0.02) - 1) * w, 0.2, 1.0)
     return K
 
@@ -297,7 +288,7 @@ def _emite(B, ctx, nombre, V, T, N, tinte):
     ox, oz = _marco_uv(nombre)
     blanco = mat == nombre                                                  # la imagen ya trae el color
     if blanco:
-        tinte = _funde_borde(np.asarray(V, float), tinte)
+        tinte = _funde_borde(np.asarray(V, float), tinte, getattr(ctx, 'sitio', None))
     V, T = np.asarray(V, float), np.asarray(T, int)
     c = V[T].mean(1)
     lado = geo.CELL * (4 if nombre == 'alb_sierra_cerca' else 200)
@@ -367,6 +358,8 @@ def laderas(B, ctx, borde):
     linea(rect(CAJA, 2.0))
     linea(rect(BORDE, 4.0))
     linea(borde)
+    for r in ec.PISTAS:
+        linea(r)
     lim = np.array([(*pts[a], *pts[c]) for a, c in seg])
     from .terreno import dist_segmentos
     for paso, d0, d1 in ((3.4, 0.0, 14.0), (6.0, 14.0, 60.0), (12.0, 60.0, 400.0)):
@@ -522,7 +515,7 @@ def sierra(B, ctx, cero):
     q = np.concatenate([P[0], P[0] - (0, 1.5, 0)])
     T = [t for i in range(m) for t in ((i, (i + 1) % m, m + i), ((i + 1) % m, m + (i + 1) % m, m + i))]
     _emite(B, ctx, 'alb_sierra_cerca', q, np.array(T + [t[::-1] for t in T]), np.concatenate([n[:m], n[:m]]), np.concatenate([col[:m], col[:m]]))
-    return out, float(vis.mean())
+    return out, float(vis.mean()), P
 
 
 # ------------------------------------------------------------------------------------------------ arbolado
@@ -603,45 +596,6 @@ def _tarjetas(B, x, y, zz, alto, radio, r, n, tono=None, tronco=True, mata=None)
         z.tubo(B, 'flat', [(x, y - 0.2, zz), (x + r.uniform(-0.1, 0.1), y + alto * 0.5, zz)], 0.05 + 0.016 * alto, 5, (0.09, 0.07, 0.05, 0.95), 'nb', _celda(x, zz))
 
 
-def arbolado(B, ctx):
-    D = ctx.datos
-    A = D.arboles()
-    ajenas = [q['anillo'] for q in ctx.zonas_suelo if q.get('modulo') not in ('terreno', 'entorno')]
-    calles = np.array([(p[0], p[1]) for t in D.tramos().values() for p in t.eje])
-    partes = [(p, np.array(p.anillos[0])) for p in D.partes()]
-    caj = np.array([(*q.min(0), *q.max(0)) for _, q in partes])
-    n = kit = 0
-    # los del kit (con tronco y hojas de verdad) se gastan en los que quedan más cerca de la calle
-    A = sorted(A, key=lambda a: float(np.hypot(calles[:, 0] - a['x'], calles[:, 1] - a['z']).min()))
-    for a in A:
-        x, zz, y, h, R = a['x'], a['z'], a['y'], a['alto'], a['radio']
-        d = float(_fuera_de(D.ZONA, x, zz))
-        k = np.flatnonzero((caj[:, 0] - 0.6 < x) & (x < caj[:, 2] + 0.6) & (caj[:, 1] - 0.6 < zz) & (zz < caj[:, 3] + 0.6))
-        if any(b.dentro_anillos(partes[i][0].anillos, x, zz) for i in k) or any(b.dentro_anillos([q], x, zz) for q in ajenas):
-            continue
-        cerca = float(np.hypot(calles[:, 0] - x, calles[:, 1] - zz).min())
-        if cerca < 4.2 and d < 14 and h > 3:                                  # la copa no puede quedar a la altura de los ojos de quien pasa: se aparta
-            c_ = calles[int(np.hypot(calles[:, 0] - x, calles[:, 1] - zz).argmin())]
-            g_ = 4.2 / max(cerca, 0.3)
-            q = (float(c_[0] + (x - c_[0]) * g_), float(c_[1] + (zz - c_[1]) * g_))
-            if cerca < 0.3 or any(_seg(w, *q) < 1.8 or b.dentro_anillos(p.anillos, *q) for p, w in partes if min(math.dist(q, v) for v in w) < 14):
-                continue
-            (x, zz), cerca = q, 4.2
-        if cerca < 1.6 and d < 40:                                           # en medio de la calle: un toldo, un cable o un coche
-            continue
-        r = b.azar('arbol', round(x, 1), round(zz, 1))
-        R = max(R, 0.28 * h)
-        if d < 14 and cerca < 24 and h > 1.8 and kit < 80 and min((_seg(partes[i][1], x, zz) for i in k), default=9) > (1.3 if h < 5 else 2.0):
-            pid, H = r.choice(ALTOS) if h > 7.5 and cerca > 5 else r.choice(KIT)
-            if ctx.prop(pid, x, zz, r.uniform(0, 6.28), escala=min(1.35, max(0.55, h / H))) is not False:
-                kit += 1
-                continue
-        y = float(D.altura(x, zz))
-        _tarjetas(B, x, y, zz, h, R, r, (44 if h > 9 and cerca < 40 else 26 if h > 3 else 16) if d < 12 else 14 if d < 30 else 3 if d < 50 else 2)
-        n += 1
-    return n, kit
-
-
 def adelfas(B, ctx):
     for x, zz, h in ADELFAS:
         r = b.azar('adelfa', x)
@@ -649,59 +603,62 @@ def adelfas(B, ctx):
             _tarjetas(B, x + r.uniform(-.35, .35), float(ctx.suelo(x, zz)), zz + r.uniform(-.35, .35), h * r.uniform(.85, 1.05), h * .46, r, 12, mata=((2, 2), (1.0, 1.0, 1.0)), tronco=False)
 
 
-def matorral(B, ctx):
-    """Esparto, bolinas y matas bajas en las laderas de alrededor, por manchas (el LiDAR solo trae copas de más de 2 m)."""
-    D = ctx.datos
-    Z = [q for q in D.zonas_suelo(campo=True) if q.tipo in ('campo', 'talud')]
-    B0 = (-165.0, -195.0, 165.0, 195.0)
-    n = 0
-    for q in Z:
-        r = np.array([p[:2] for p in q.anillos[0]])
-        x0, z0, x1, z1 = max(r[:, 0].min(), B0[0]), max(r[:, 1].min(), B0[1]), min(r[:, 0].max(), B0[2]), min(r[:, 1].max(), B0[3])
-        if x1 <= x0 or z1 <= z0:
-            continue
-        rnd = np.random.default_rng(b.azar('matorral', q.id).randrange(1 << 30))
-        k = int((x1 - x0) * (z1 - z0) / 27.0)
-        X, Y = rnd.uniform(x0, x1, k), rnd.uniform(z0, z1, k)
-        m = b.dentro_anillos(q.anillos, X, Y) if k else np.zeros(0, bool)
-        X, Y = X[m], Y[m]
-        if not len(X):
-            continue
-        d = _fuera_de(D.ZONA, X, Y)
-        p = np.clip((_ruido(X, Y, 14.0, 21) * 0.6 + _ruido(X, Y, 45.0, 22) * 0.6 - 0.36) * 1.9, 0, 1) * np.clip(1.15 - d / 75.0, 0.12, 1)
-        s = np.array([(*a[:2], *c[:2]) for an in q.anillos for a, c in zip(an, an[1:] + an[:1])])
-        from .terreno import dist_segmentos
-        m = (rnd.random(len(X)) < p) & (dist_segmentos(X, Y, s) > 0.8)
-        X, Y = X[m], Y[m]
-        y = D.altura(X, Y)
-        for x, h, zz in zip(X.tolist(), y.tolist(), Y.tolist()):
-            t = b.azar('mata', round(x, 1), round(zz, 1))
-            seco = t.random() < 0.55
-            _tarjetas(B, x, h - 0.12, zz, t.uniform(0.45, 1.1), t.uniform(0.35, 0.8), t, 2, (1.0, 0.82, 0.42) if seco else (0.72, 0.75, 0.52), False)
-            n += 1
-    return n
+def altura_de_malla(D, P):
+    """cota de la malla de sierra() en un punto. Es más basta que el MDT (de 10 a 70 m de lado): lo que se posa en ella tiene que usar esta."""
+    t = np.arctan2(P[0, :, 0], -P[0, :, 2]) % (2 * math.pi)
+    o = np.argsort(t)
+    t, Q = t[o], P[:, o]
+    t, Q = np.r_[t, t[:1] + 2 * math.pi], np.concatenate([Q, Q[:, :1]], 1)
+    R, Y = np.hypot(Q[..., 0], Q[..., 2]), Q[..., 1]
 
-
-def _seg(q, x, zz):
-    return min(C._dist((x, zz), a, c) for a, c in zip(q, np.roll(q, -1, 0)))
+    def f(x, zz):
+        x, zz = np.asarray(x, float), np.asarray(zz, float)
+        a = np.arctan2(x, -zz) % (2 * math.pi)
+        a = np.where(a < t[0], a + 2 * math.pi, a)
+        j = np.clip(np.searchsorted(t, a) - 1, 0, len(t) - 2)
+        w = (a - t[j]) / (t[j + 1] - t[j])
+        r = np.hypot(x, zz)
+        out = np.empty(len(r))
+        for i, (jj, ww, rr) in enumerate(zip(j, w, r)):
+            c = R[:, jj] * (1 - ww) + R[:, jj + 1] * ww
+            out[i] = np.interp(rr, c, Y[:, jj] * (1 - ww) + Y[:, jj + 1] * ww)
+        return out
+    return f
 
 
 def construir(B, ctx):
     D = ctx.datos
     t0 = B.tri_count
+    from . import entorno_suelo as su
+    print(f'[albanchez] entorno: {su.picos(B, D)} vértices disparados devueltos al relieve')
     n, c = casas_de_fuera(B, ctx)
     if getattr(ctx, 'solo_desgaste', False):         # make_wear.py: ni laderas ni sierra llevan desgaste, y piden Blender
         return
+    from . import entorno_arboles as ar
+    S = ctx.sitio = ar.Sitio(ctx)
     t1 = B.tri_count
-    m = casas_lejanas(B, ctx)
-    t2 = B.tri_count
     cero = anillo_cero(D.AMBITO)
     laderas(B, ctx, cero)
+    t2 = B.tri_count
+    _, ve, P = sierra(B, ctx, cero)
     t3 = B.tri_count
-    _, ve = sierra(B, ctx, cero)
+    m, _ = ec.lejanas(B, ctx, altura_de_malla(D, P), _celda, _simple)
+    ec.deportes(B, ctx, _celda)
     t4 = B.tri_count
-    a, k = arbolado(B, ctx)
-    ma = matorral(B, ctx)
+    si = ar.Siembra(ctx, S)
+    a, k = ar.arboles(ctx, S, si)
+    es = ar.espesura(ctx, S, si)
+    ma = ar.matorral(ctx, S, si)
+    t5 = B.tri_count
+    su.huertos(B, S)
+    mb, pi, junta = su.bordes(B, ctx, S, si, _celda)
+    su.grietas(B, ctx, S)
+    su.tinte(B, ctx, S, junta, si)
+    print(f'[albanchez] entorno: pie del muro de la Huerta, {su.ribazo(B, ctx)} vértices')
+    su.a_sierra(B, S, _marco_uv('alb_sierra_cerca'))
+    print(f'[albanchez] entorno: bordes de tierra: {mb} matas y {pi} piedras, {B.tri_count - t5} tri')
+    t4 += B.tri_count - t5
+    ar.escribe_campo(ctx, si.out)
     adelfas(B, ctx)
-    print(f'[albanchez] entorno: {n} partes de fuera ({c} con detalle) {t1 - t0} tri; {m} casas lejanas {t2 - t1}; laderas {t3 - t2}; '
-          f'sierra {t4 - t3} ({ve:.0%} a la vista); {a} copas y {ma} matas {B.tri_count - t4} y {k} árboles del kit')
+    print(f'[albanchez] entorno: {n} partes de fuera ({c} con detalle) {t1 - t0} tri; {m} casas lejanas {t4 - t3}; laderas {t2 - t1}; '
+          f'sierra {t3 - t2} ({ve:.0%} a la vista); {a} árboles, {es} de espesura y {ma} matas en `arboles`, {k} árboles como objeto; adelfas {B.tri_count - t4}')

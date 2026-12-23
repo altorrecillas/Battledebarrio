@@ -175,6 +175,21 @@ def corrige():
     return len(M)
 
 
+TORRE, TORRE_ANEXA = '2772118WG7227S_part1', '2772117WG7227S_part4'
+
+
+def _torre(T):
+    """Casa grande de la Punta de la Era (fotos 025 y 026): en la esquina se juntan dos faldones con su limatesa, el de la calle, seguido con el de la
+    parte de al lado, y el que cae sobre la casa n.º 1. El Catastro la parte por la mitad y las reglas solo le daban uno."""
+    t, o = T.get(TORRE), T.get(TORRE_ANEXA)
+    if not t or not o or t.tipo != 'teja' or len(t.planos) != 1:
+        return
+    k, s = t.planos[0], o.planos[0]
+    x, w = t.parte.aristas[4].b                                            # la esquina de la calle: los dos aleros, a la misma cota
+    y = s[0] * x + s[1] * w + s[2]
+    t.planos = [(k[0], k[1], y - k[0] * x - k[1] * w, k[3]), s]
+
+
 @functools.lru_cache(None)
 def techos():
     """{id de parte: Techo} de todo el ámbito. Las partes de una misma casa con la misma caída y casi la misma altura comparten planos."""
@@ -200,6 +215,7 @@ def techos():
                         break
                 hechos.append((p, tipo, pl))
             out[p.id] = Techo(p, tipo, pl)
+    _torre(out)
     _pretiles(D, out)
     return out
 
@@ -348,7 +364,7 @@ def dibuja(B, t, est, celda, modo='lm', detalle=2):
         b.col_tris(B, pts, T3, 'tile' if t.tipo == 'teja' else 'metal')
     if detalle >= 1 and t.tipo == 'teja':
         for A, C, _ in cumbreras(t):
-            z.media_cana(B, A, C, (0, 1, 0), r, celda, 0.11, est.cumbrera_blanca, tin, seg=3 if detalle > 1 else 2, paso=0.40 if detalle > 1 else 1.5)
+            z.media_cana(B, A, C, (0, 1, 0), r, celda, 0.11, est.cumbrera_blanca, tin, seg=3 if detalle > 1 else 2, paso=0.47 if detalle > 1 else 1.5)
 
 
 def fase(t, k):
@@ -380,10 +396,8 @@ def chimenea(B, x, y0, zz, est, r, celda):
     if r.random() < 0.6:
         h, q = r.uniform(0.9, 1.7), r.uniform(0.07, 0.10)
         c = r.choice([(0.42, 0.43, 0.44, 1), (0.30, 0.30, 0.31, 1), (0.12, 0.11, 0.10, 1)])
-        z.tubo(B, 'paint', [(x, y0 - 0.3, zz), (x, y0 + h, zz)], q, 7, c, celda=celda)
-        z.tubo(B, 'paint', [(x, y0 + h - 0.02, zz), (x, y0 + h + 0.10, zz)], q * 0.62, 6, _color(c, 0.6), celda=celda)
-        B.cylinder('paint', (x, y0 + h + 0.10, zz), q * 1.75, 0.05, 6, c, 'vc', (True, True), q * 1.2, cellpt=(x, 0, zz))
-        B.cylinder('paint', (x, y0 + h + 0.15, zz), q * 1.5, 0.09, 6, c, 'vc', (False, True), q * 0.3, cellpt=(x, 0, zz))
+        z.tubo(B, 'paint', [(x, y0 - 0.3, zz), (x, y0 + h + 0.10, zz)], q, 6, c, celda=celda)
+        B.cylinder('paint', (x, y0 + h + 0.10, zz), q * 1.75, 0.13, 6, c, 'vc', (True, True), q * 0.5, cellpt=(x, 0, zz))
         return
     h, a = r.uniform(0.7, 1.2), r.uniform(0.38, 0.55)
     g = r.uniform(0, 1.5)

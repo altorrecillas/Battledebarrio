@@ -1,4 +1,6 @@
 // BotManager: sistema del motor que crea, actualiza y gestiona los bots.
+//   BotManager.prepara(engine, world)     → con el menú en pantalla: navmesh, soldados y armas listos antes de desplegar
+//   BotManager.suelta(world)              → al cambiar de mapa
 //   new BotManager({ engine, world, combat, collision, bus, match, difficulty })
 //   await bm.init()                       → navmesh + recursos de personajes
 //   await bm.spawn({ team, name, position, yaw, loadout }) → Bot (entidad dañable registrada en combat)
@@ -8,7 +10,7 @@
 // Rendimiento: percepción (~7 Hz) y decisiones (~4 Hz) escalonadas entre bots, presupuesto de
 // rayos de visión por frame y animación con LOD por distancia/visibilidad.
 import * as THREE from 'three/webgpu';
-import { NavSystem } from './nav/NavSystem.js';
+import { NavSystem, preparaNav, sueltaNav } from './nav/NavSystem.js';
 import { SoldierAssets } from './character/SoldierAssets.js';
 import { SoldierAvatar } from './character/SoldierAvatar.js';
 import { Bot } from './Bot.js';
@@ -32,8 +34,49 @@ const LOADOUTS = [
 ];
 
 let _sharedAssets = null;
+function recursos(engine) {
+  if (!_sharedAssets || _sharedAssets.engine !== engine) _sharedAssets = new SoldierAssets(engine);
+  return _sharedAssets;
+}
+
+const muestras = new WeakMap(); // mundo → soldados de muestra (prepara)
 
 export class BotManager {
+  /**
+   * Adelanta lo que no depende de la partida: malla de navegación, y un soldado de cada aspecto con todas las armas repartidas, para
+   * tener hechas sus geometrías, sus texturas y sus materiales. Devuelve el grupo con esos soldados, que no está en la escena:
+   * main.js compila con él los sombreadores. Se guarda mientras dure el mapa (sin él se soltarían los programas entre partidas).
+   * paso(): deja respirar al navegador entre dos trozos; avance(0..1).
+   */
+  static async prepara(engine, world, { paso = async () => {}, avance = () => {} } = {}) {
+    const nav = preparaNav(world).catch((e) => console.warn('[ai] navmesh sin preparar:', e.message));
+    const assets = recursos(engine);
+    await assets.load();
+    avance(0.3);
+    const grupo = new THREE.Group();
+    const armas = [...LOADOUTS.map((l) => l.primary), 'bravo_pistol'];
+    const lista = ['A', 'B'].flatMap((team) => assets.variantsFor(team).map((variant) => ({ team, variant })));
+    for (const [i, { team, variant }] of lista.entries()) {
+      await paso();
+      const av = new SoldierAvatar({ engine, assets });
+      await av.build({ team, variant });
+      await paso();
+      await av.setWeapon(armas[i % armas.length]);
+      av.addedTo(grupo);
+      avance(0.3 + 0.6 * (i + 1) / lista.length);
+    }
+    await nav;
+    muestras.set(world, grupo);
+    return grupo;
+  }
+
+  /** El mapa se va: su malla de navegación también. */
+  static suelta(world) {
+    if (!world) return;
+    sueltaNav(world);
+    muestras.delete(world);
+  }
+
   constructor({ engine, world, combat, collision, bus, match, difficulty } = {}) {
     this.engine = engine;
     this.world = world;
@@ -61,8 +104,7 @@ export class BotManager {
 
   async init() {
     const t0 = performance.now();
-    if (!_sharedAssets || _sharedAssets.engine !== this.engine) _sharedAssets = new SoldierAssets(this.engine);
-    this.assets = _sharedAssets;
+    this.assets = recursos(this.engine);
     const seeds = [];
     const sp = this.world?.spawnPoints || {};
     for (const k of ['A', 'B', 'FFA']) for (const s of sp[k] || []) seeds.push(s.position);

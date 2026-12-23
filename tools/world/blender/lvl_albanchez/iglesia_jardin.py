@@ -158,12 +158,12 @@ def _fuente(B, ctx, r, C):
         _canto(B, (x + .615 * math.cos(a), y + .10, w + .615 * math.sin(a)), r.uniform(.050, .085), r.uniform(.045, .065), r.uniform(.030, .05), a + r.uniform(-.5, 2), (*p.var(q, r.uniform(.42, .62))[:3], .75), C)
     m = MARMOL
     B_ = lambda pf, n=16, col=m, g=0, d=0.0: p.torno(B, 'flat', c, [(q, y + h) for q, h in pf], n, col, gallones=g, prof=d, celda=C)  # noqa: E731
-    B_([(.20, -.06), (.20, .10), (.175, .115), (.175, .13), (.13, .15)], 8)
+    B_([(.20, -.06), (.20, .10), (.175, .115), (.175, .13), (.13, .15)], 8, (.47, .42, .34, .5))
     B_([(.13, .13), (.10, .17), (.062, .20), (.060, .22), (.085, .26), (.095, .33), (.085, .42), (.058, .52), (.050, .56), (.066, .585), (.066, .60), (.052, .62), (.072, .72), (.070, .78), (.05, .83)], 14)
-    B_([(.05, .80), (.12, .82), (.24, .865), (.325, .915), (.368, .965), (.375, .985), (.352, .985), (.30, .935), (.16, .905), (.04, .90)], 48, m, 16, .10)
+    B_([(.05, .80), (.12, .82), (.24, .865), (.325, .915), (.368, .965), (.375, .985), (.352, .985), (.30, .935), (.16, .905), (.04, .90)], 48, (.50, .42, .325, .45), 16, .14)       # la cal y el óxido amarillean los platos
     B.poly('water', [(x + .325 * math.cos(a), y + .955, w + .325 * math.sin(a)) for a in np.linspace(2 * math.pi, 0, 21)[:-1]], (1, 1, 1, 1), 'nb')
     B_([(.05, .90), (.056, .98), (.040, 1.02), (.052, 1.05), (.056, 1.12), (.046, 1.20), (.034, 1.27), (.046, 1.30), (.046, 1.315), (.030, 1.34), (.03, 1.40)], 12)
-    B_([(.03, 1.385), (.08, 1.40), (.155, 1.44), (.205, 1.49), (.22, 1.52), (.205, 1.52), (.15, 1.475), (.03, 1.46)], 42, m, 14, .10)
+    B_([(.03, 1.385), (.08, 1.40), (.155, 1.44), (.205, 1.49), (.22, 1.52), (.205, 1.52), (.15, 1.475), (.03, 1.46)], 42, (.54, .47, .385, .42), 14, .14)
     B_([(.045, 1.45), (.05, 1.52), (.026, 1.55), (.05, 1.585), (.058, 1.62), (.044, 1.665), (.018, 1.70), (.004, 1.725)], 12)
     # manchas de cal y óxido por donde rebosa
     for a0 in (.4, 1.9, 3.3, 5.0):
@@ -188,119 +188,88 @@ def _canto(B, o, a, c, h, giro, col, C):
     b.malla(B, 'flat', top, [tuple(range(n))[::-1]], [(0, 0)] * n, col, 'vc', True, celda=C)
 
 
-def _hojas(B, Q, N, K, C):
-    """Hojas por las dos caras, con la normal hacia arriba para que las de sombra no queden negras."""
-    Q, N, K = np.array(Q), np.array(N, float), np.array(K)
-    M = N + (0, .9, 0)
-    M /= np.linalg.norm(M, axis=1, keepdims=True)
-    M = np.repeat(M[:, None], 4, 1)
-    z.quads(B, 'flat', np.concatenate([Q, Q]), None, np.concatenate([N, -N]), np.concatenate([K, K * (.8, .85, .8, 1)]), 'nb', np.concatenate([M, M]), C)
-
-
 def _maceta(B, x, y, w, R, h, col, C, n=14):
     p.torno(B, 'flat', (x, w), [(R * .72, y), (R * .93, y + h * .84), (R, y + h * .84), (R * 1.02, y + h), (R * .92, y + h), (R * .90, y + h * .86)], n, col, celda=C)
     p.disco(B, 'flat', (x, w), R * .92, y + h * .88, (.045, .03, .02, .95), n, celda=C)
 
 
+def _macizo(B, ctx, u, v, R, h, col, pid, escala, r, C, dentro=True, hundido=.03):
+    """Macetón torneado con una mata del kit (de las que vienen sin tiesto)."""
+    x, w = P(u, v)
+    y = float(ctx.suelo(x, w)) + (.075 if dentro else -.01)
+    _maceta(B, x, y, w, R, h, col, C, 12)
+    ctx.prop(pid, x, w, r.uniform(0, 6.28), y=y + h - hundido, escala=escala)
+    if R > .17:
+        B.collider_obox((x, y, w), (R * 1.7, h + .25, R * 1.7), 0.0, 'brick')
+
+
+def _reja_con_tiestos(B, ctx, r, C):
+    """Lo que hay en la ventana baja de la casa del fondo (058): tiestos chicos de colores en la reja y una maceta en la pared (el azulejo y el indalo los pone casas.py)."""
+    from . import casas, vida
+    f = next((f for k, c in casas.casas_del_pueblo(ctx).items() if k == '2672503WG7227S_part2' for f in c.fachadas if abs(f.W - 4.62) < .05 and f.huecos), None)
+    if f is None:
+        return
+    fr, W = b.marco(f.arista.a, f.arista.b, 0.0)
+    h = min(f.huecos, key=lambda q: q.v0)
+    yaw = math.atan2(fr.W[0], fr.W[2])
+    n = 8
+    for i in range(n):
+        u = h.u0 + .10 + (h.u1 - h.u0 - .20) * i / (n - 1) + r.uniform(-.02, .02)
+        pid = r.choice(('pot_geraniums_01', 'pot_basil_01', 'pot_basil_01'))
+        k = r.uniform(.36, .46)
+        q = fr.p(u, h.v0 + .012, .060)
+        vida.planta(B, pid, q, r.uniform(0, 6.28), k, C, r.choice(((vida.ANIL, None), (vida.VERDE, None), (vida.ALMAGRA, None), ((.42, .05, .03), None))) if i % 3 != 1 else None)
+    B.kitprop('pot_gitanilla_01', fr.p(3.22, 17.05, .17), yaw, .72)
+    vida.aro_pared(B, fr, 3.22, 17.18, .17, .095, C)
+
+
 def _plantas(B, ctx, r, C):
+    """Jardín apretado, como en 057 y 058: palmera y cañas contra la torre, matas grandes en el rincón de la casa y tiestos por todas partes."""
+    from . import vida
     sue = lambda x, w: float(ctx.suelo(x, w))  # noqa: E731
-    # palmera joven en su macetón
-    x, w = P(-1.45, 10.30)
-    y = sue(x, w) + .075
-    _maceta(B, x, y, w, .24, .36, BARRO, C)
-    p.torno(B, 'flat', (x, w), [(.07, y + .3), (.085, y + .42), (.07, y + .55), (.03, y + .62)], 8, (.11, .075, .045, .95), celda=C)
-    Q, N, K = [], [], []
-    tor = np.array(P(-.35, 10.3)) - (x, w)
-    cas = np.array(P(-1.45, 11.55)) - (x, w)
-    tor, cas = tor / np.linalg.norm(tor), cas / np.linalg.norm(cas)
-    for i in range(15):
-        a = i * 2.39996 + r.uniform(-.2, .2)
-        d = np.array((math.cos(a), math.sin(a)))
-        L = r.uniform(1.35, 1.95)
-        ab = r.uniform(.45, 1.0) if i > 4 else r.uniform(.15, .4)               # las de dentro, más tiesas
-        ab = min(ab, 1.15 / L if max(d @ tor, d @ cas) > .35 else 2)
-        t = np.linspace(0, 1, 13)
-        rx = L * (t * ab * .85 + .10 * t * t)
-        ry = L * (t * math.sqrt(max(.1, 1 - (ab * .8) ** 2)) - .62 * ab * t ** 2.4)
-        R = np.stack([x + d[0] * rx, y + .55 + ry, w + d[1] * rx], 1)
-        z.tubo(B, 'flat', R[::3], .009, 3, (.10, .13, .04, .6), 'nb', C)
-        lat = np.array((-d[1], 0, d[0]))
-        tg = np.gradient(R, axis=0)
-        tg /= np.linalg.norm(tg, axis=1, keepdims=True)
-        for j in np.linspace(1.6, 11.8, 17):
-            k = int(j)
-            o = R[k] + (R[min(12, k + 1)] - R[k]) * (j - k)
-            u = j / 12
-            l = L * .24 * math.sin(math.pi * min(1, .18 + .80 * u)) + .05
-            up = np.cross(lat, tg[k])
-            up = up if up[1] > 0 else -up
-            for s in (1, -1):
-                e = lat * s * .80 + tg[k] * .62 + up * .20
-                e = e / np.linalg.norm(e) * l * r.uniform(.9, 1.1) + (0, -.05 * l, 0)
-                g = tg[k] * .011
-                Q.append([o - g, o + g, o + e * .55 + g * .9, o + e])
-                n = np.cross(e, g)
-                N.append((n if n[1] > 0 else -n) / np.linalg.norm(n))
-                f = r.uniform(.75, 1.2)
-                K.append((.065 * f, .125 * f, .030 * f, .55))
-    _hojas(B, Q, N, K, C)
-    # cañas de Indias contra la torre: hojas anchas y flor roja
-    Q, N, K = [], [], []
-    for i in range(11):
-        x, w = P(-.95 + r.uniform(-.30, .30), 8.95 + r.uniform(-.38, .38))
-        y, h = sue(x, w) + .06, r.uniform(1.0, 1.55)
-        z.tubo(B, 'flat', [(x, y, w), (x + r.uniform(-.05, .05), y + h, w + r.uniform(-.05, .05))], .012, 4, (.05, .09, .025, .6), 'nb', C)
-        for j in range(5):
-            a = r.uniform(0, 6.28)
-            d = np.array((math.cos(a), 0, math.sin(a)))
-            if d @ np.array((*[(P(1, 0)[0] - P(0, 0)[0])], 0, P(1, 0)[1] - P(0, 0)[1])) > .5:
-                d = -d
-            lat = np.array((-d[2], 0, d[0]))
-            l, an = r.uniform(.34, .52), r.uniform(.055, .085)
-            o = np.array((x, y + h * (.12 + .17 * j), w))
-            e0, e1, e2, e3 = o + d * .02, o + d * l * .38 + (0, l * .42, 0), o + d * l * .78 + (0, l * .58, 0), o + d * l * 1.05 + (0, l * .45, 0)
-            f = r.uniform(.7, 1.25)
-            col = (.050 * f, .13 * f, .028 * f, .42)
-            for s in (1, -1):
-                q = [(e0, e0 + lat * s * an * .3, e1 + lat * s * an + (0, .025, 0), e1), (e1, e1 + lat * s * an + (0, .025, 0), e2 + lat * s * an * .8 + (0, .02, 0), e2), (e2, e2 + lat * s * an * .8 + (0, .02, 0), e3 + lat * s * .003, e3)]
-                for k in q:
-                    n = np.cross(k[1] - k[0], k[2] - k[1])
-                    Q.append(list(k)); N.append((n if n[1] > 0 else -n) / max(1e-9, np.linalg.norm(n))); K.append(col)
-        if i % 3 != 2:                                          # espiga de flor
-            for j in range(5):
-                a = j * 2.4
-                d = np.array((math.cos(a), 0, math.sin(a)))
-                o = np.array((x, y + h + .02 + .035 * j, w))
-                lat = np.array((-d[2], 0, d[0])) * .032
-                Q.append([o - lat * .3, o + lat * .3, o + d * .075 + lat + (0, .05, 0), o + d * .075 - lat + (0, .05, 0)])
-                N.append(d * .4 + (0, 1.0, 0)); K.append((.50, .010, .008, .8))
-    _hojas(B, Q, N, K, C)
-    # macetas de la calle y de dentro (situadas en 005)
-    def kit(pid, u, v, e, dy=0.0, dentro=False):
+
+    def kit(pid, u, v, e, dy=0.0, dentro=False, giro=None, **kw):
         x, w = P(u, v)
-        ctx.prop(pid, x, w, r.uniform(0, 6.28), dy=dy + (.075 if dentro else 0), escala=e)
+        ctx.prop(pid, x, w, r.uniform(0, 6.28) if giro is None else giro, dy=dy + (.075 if dentro else 0), escala=e, **kw)
+    kit('palm_pot_01', -1.40, 10.35, 1.62, dentro=True, giro=1.1)
+    for u, v, e in ((-.95, 8.62, 1.28), (-.82, 9.22, 1.42), (-1.18, 9.02, 1.10), (-.86, 9.80, 1.25)):               # cañas de Indias contra la torre
+        kit('canna_01', u, v, e, -.02, True)
+    kit('aspidistra_pot_01', -2.18, 10.92, .95, dentro=True)
+    kit('aspidistra_pot_01', -3.02, 8.02, .92, dentro=True)
+    kit('aspidistra_pot_01', -2.52, 7.86, .78, dentro=True)
+    kit('agave_pot_01', -1.62, 7.86, .62, dentro=True)
+    TEJA_, PLAST, NEG = (.30, .085, .045, .6), (.23, .055, .035, .45), (.030, .030, .032, .5)
+    _macizo(B, ctx, -3.05, 10.92, .20, .40, PLAST, 'shrub_planter_08x08', .78, r, C)
+    _macizo(B, ctx, -3.62, 10.78, .21, .44, PLAST, 'shrub_planter_10x10', .74, r, C)
+    _macizo(B, ctx, -3.88, 10.15, .19, .36, TEJA_, 'shrub_planter_10x10', .62, r, C)
+    _macizo(B, ctx, -3.72, 9.45, .17, .30, TEJA_, 'shrub_planter_08x08', .55, r, C)
+    # jardinera de barro, larga, bajo la ventana, y la garrafa al lado
+    x, w = P(-2.62, 11.12)
+    y = sue(x, w) + .075
+    fr, _ = b.marco(P(-2.10, 11.38), P(-3.10, 11.30), 0.0)
+    if fr.W[0] * (P(0, 0)[0] - P(0, 1)[0]) + fr.W[2] * (P(0, 0)[1] - P(0, 1)[1]) < 0:
+        fr, _ = b.marco(P(-3.10, 11.30), P(-2.10, 11.38), 0.0)
+    z.caja(B, 'flat', fr, .25, .97, y, y + .26, .02, .25, (.40, .19, .115, .85), 'frlt', celda=C)
+    z.caja(B, 'flat', fr, .23, .99, y + .225, y + .27, .00, .27, (.43, .21, .13, .85), 'frltb', celda=C)
+    z.caja(B, 'flat', fr, .27, .95, y + .24, y + .272, .03, .24, (.05, .035, .024, .95), 't', celda=C)
+    for u in (.42, .78):
+        B.kitprop('shrub_pot_045', fr.p(u, y + .25, .135), r.uniform(0, 6.28), .72)
+    vida.garrafa(B, fr.p(1.16, y, .14), r, C)
+    # por fuera de la verja, en el bordillo
     kit('shrub_pot_045', -.66, 7.10, 1.25)
-    kit('shrub_pot_045', -3.62, 7.35, 1.30)
-    kit('pot_basil_01', -4.02, 7.98, 1.25)
-    kit('pot_geraniums_01', -4.40, 8.70, 1.15)
-    kit('shrub_pot_045', -4.62, 9.55, 1.45)
-    kit('pot_basil_01', -4.66, 10.35, 1.35)
-    kit('shrub_pot_045', -4.72, 11.05, 1.2)
-    kit('pot_geraniums_01', -1.95, 7.98, .62, dentro=True)
-    kit('pot_basil_01', -2.45, 7.92, .60, dentro=True)
-    kit('pot_geraniums_01', -3.35, 10.85, 1.0, dentro=True)
-    kit('shrub_pot_045', -3.85, 10.55, 1.1, dentro=True)
-    x, w = P(-2.35, 11.05)
-    a, c = P(-4.33, 11.27), P(-.52, 11.6)
-    ctx.prop('shrub_planter_05x15', x, w, math.atan2(-(c[1] - a[1]), c[0] - a[0]) + math.pi / 2, dy=.075, escala=.60)
-    # pita en su tiesto, fuera, junto a las piedras
-    x, w = P(-3.02, 7.18)
-    y = sue(x, w)
-    _maceta(B, x, y - .01, w, .15, .26, BARRO, C)
-    ctx.prop('agave_01', x, w, .7, y=y + .22, escala=.27)
-    for q in ((-3.25, 7.02), (-3.40, 7.08), (-3.75, 7.06), (-.42, 6.95), (-.90, 6.94)):
+    kit('pot_basil_01', -1.05, 6.98, 1.0)
+    kit('agave_pot_01', -3.02, 7.12, 1.12, giro=.7)
+    kit('pot_basil_01', -4.08, 7.92, 1.20)
+    _macizo(B, ctx, -4.52, 8.62, .25, .34, NEG, 'shrub_planter_10x10', .80, r, C, False)
+    kit('agave_pot_01', -4.62, 9.25, .98, giro=2.4)
+    _macizo(B, ctx, -4.72, 9.95, .20, .34, TEJA_, 'shrub_planter_08x08', .80, r, C, False)
+    _macizo(B, ctx, -4.78, 10.62, .22, .36, PLAST, 'shrub_planter_10x10', .72, r, C, False)
+    kit('pot_geraniums_01', -4.62, 11.12, 1.1)
+    kit('pot_geraniums_01', -1.98, 7.92, .62, dentro=True)
+    for q in ((-3.42, 6.98), (-3.55, 7.06), (-.42, 6.95), (-.90, 6.72), (-4.22, 8.34)):
         x, w = P(*q)
         _canto(B, (x, sue(x, w) + .03, w), r.uniform(.09, .14), r.uniform(.07, .10), .055, r.uniform(0, 3), (.27 * r.uniform(.8, 1.1), .245, .21, .85), C)
+    _reja_con_tiestos(B, ctx, r, C)
     # manguera verde enroscada
     x, w = P(-1.35, 8.28)
     y = sue(x, w) + .09
@@ -315,7 +284,7 @@ def cables(B, ctx):
     """Haz grueso trenzado, cable de reparto y acometida: de la casa de enfrente (2672405) a la de la avenida (2672604)."""
     for (u0, v0, h0), (u1, v1, h1), f, rr, n in (((.80, -7.1, 4.84), (-7.56, 2.40, 7.33), .41, .021, 4), ((.86, -7.7, 3.05), (-7.59, 2.61, 5.29), .21, .010, 1), ((.96, -8.7, 3.38), (-7.84, 4.51, 8.18), 1.20, .007, 1)):
         A, D = np.array(p.P3(u0, v0, h0)), np.array(p.P3(u1, v1, h1))
-        m = max(8, int(np.linalg.norm(D - A) / .28)) if n > 1 else 14
+        m = max(8, int(np.linalg.norm(D - A) / .50)) if n > 1 else 12
         t = np.linspace(0, 1, m + 1)
         X = A + (D - A) * t[:, None]
         X[:, 1] -= 4 * f * t * (1 - t)
@@ -327,9 +296,9 @@ def cables(B, ctx):
         for i in range(n):
             fa = 2 * math.pi * i / n + t * 9.0
             k = X + (np.cos(fa)[:, None] * e1 + np.sin(fa)[:, None] * e2) * (rr * 1.15 if n > 1 else 0)
-            z.tubo(B, 'plastic', k, rr, 5 if n > 1 else 4, (.016, .016, .018, .55), celda=C)
+            z.tubo(B, 'plastic', k, rr, 4, (.016, .016, .018, .55), celda=C)
         if n > 1:                                               # bridas
-            for j in range(2, m, 3):
-                z.tubo(B, 'plastic', [X[j] - d * .012, X[j] + d * .012], rr * 2.6, 6, (.012, .012, .013, .5), celda=C)
+            for j in range(1, m, 2):
+                z.tubo(B, 'plastic', [X[j] - d * .012, X[j] + d * .012], rr * 2.6, 5, (.012, .012, .013, .5), celda=C)
         for q, s in ((A, -1), (D, 1)):                          # argolla en la fachada
             z.tubo(B, 'iron', [q, q + d * .16 * s], .012, 4, (.10, .10, .10, .6), celda=C)

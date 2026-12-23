@@ -1,0 +1,2358 @@
+{
+ "nota": "Selección de ACCAD para el motor de movimiento. «fuentes» = lo que lee construye_base.py (BVH ya preparados: 60 Hz, reposo en T, planta calibrada, suelo en 0). «preparacion» = cómo se sacan esos BVH de los zip originales con prepara_accad.py. «ruta» apunta a una carpeta temporal: copiar accad_preparado.zip junto a los originales y cambiarla. calibra_pies=false pide al constructor que no vuelva a calibrar la planta. solo_lado=true: rodilla derecha en tierra o guardia de diestro; no conviene reflejarlo. REVISIÓN 11:55: la clavícula va en el reposo del soldado (antes hundía o subía los hombros); la cadera acompaña al pie clavado para que la rodilla no se estire de golpe; Male1 usa alto 0.065 y holgura 1.3; cambia el apoyo en los esprints de Male1, el ancho de paso en los de Female1 y tope_cadera en tumbado; los giros de Male1 llevan alto 0.085, holgura 1.5 y entra 0.05. Hace falta el prepara_accad.py de esta misma revisión.",
+ "cita": "Open Motion Project by ACCAD/The Ohio State University · https://accad.osu.edu/research/motion-lab/mocap-system-and-data · CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/) · adaptado: recortado, redirigido, pies clavados, cambios de velocidad",
+ "fuentes": [
+  {
+   "id": "accad",
+   "ruta": "tools/characters/_cache/accad/preparado/accad_preparado.zip",
+   "escala": 0.01,
+   "suelo": 0.025,
+   "calibra_pies": false,
+   "contacto_h": 0.04,
+   "licencia": "CC BY 3.0 · Open Motion Project, ACCAD / The Ohio State University",
+   "patron": "recto_M2_33.bvh|recto_M2_39.bvh|recto_M1_46.bvh|recto_M1_56.bvh|esprint_M1_63.bvh|esprint_M1_68.bvh|esprint_M1_acelera.bvh|esprint_M1_afloja.bvh|curva_M1_46_suave_izq.bvh|curva_M1_63_suave_izq.bvh|curva_M1_46_cerrada_izq.bvh|curva_M1_63_cerrada_izq.bvh",
+   "peso": 1.0,
+   "obligado": true
+  },
+  {
+   "id": "accad",
+   "ruta": "tools/characters/_cache/accad/preparado/accad_preparado.zip",
+   "escala": 0.01,
+   "suelo": 0.025,
+   "calibra_pies": false,
+   "contacto_h": 0.04,
+   "licencia": "CC BY 3.0 · Open Motion Project, ACCAD / The Ohio State University",
+   "patron": "recto_F1_51.bvh",
+   "peso": 0.8,
+   "obligado": true
+  },
+  {
+   "id": "accad",
+   "ruta": "tools/characters/_cache/accad/preparado/accad_preparado.zip",
+   "escala": 0.01,
+   "suelo": 0.025,
+   "calibra_pies": false,
+   "contacto_h": 0.04,
+   "licencia": "CC BY 3.0 · Open Motion Project, ACCAD / The Ohio State University",
+   "patron": "esprint_F1_63.bvh",
+   "peso": 0.7,
+   "obligado": true
+  },
+  {
+   "id": "accad",
+   "ruta": "tools/characters/_cache/accad/preparado/accad_preparado.zip",
+   "escala": 0.01,
+   "suelo": 0.025,
+   "calibra_pies": false,
+   "contacto_h": 0.04,
+   "licencia": "CC BY 3.0 · Open Motion Project, ACCAD / The Ohio State University",
+   "patron": "arranca_M1.bvh|arranca_M2.bvh|arranca_eric_esprint.bvh|andar_correr_M1.bvh|andar_correr_M2.bvh|andar_correr_F1.bvh|frena_M1.bvh|frena_M2.bvh|frena_F1.bvh|correr_andar_M1.bvh|correr_andar_M2.bvh|correr_andar_F1.bvh|giro_M1_izq90.bvh|giro_M1_izq45.bvh|giro_M1_izq135.bvh|giro_M1_der90.bvh|giro_M1_der45.bvh|giro_M1_der135.bvh|giro_M1_vuelta.bvh|giro_M1_cambio.bvh|giro_M2_izq90.bvh|giro_M2_izq45.bvh|giro_M2_izq135.bvh|giro_M2_der90.bvh|giro_M2_der45.bvh|giro_M2_der135.bvh|giro_M2_vuelta.bvh|giro_M2_cambio.bvh|espaldas_M1_32.bvh|espaldas_M2_32.bvh|espaldas_M1_toma.bvh|arranca_espaldas_M1.bvh|arranca_espaldas_M2.bvh|frena_espaldas_M1.bvh|frena_espaldas_M2.bvh|se_vuelve_M1.bvh|se_vuelve_M2.bvh|se_vuelve_F1.bvh|espaldas_adelante_M1.bvh|espaldas_adelante_M2.bvh|espaldas_adelante_F1.bvh|lateral_M1_izq.bvh|lateral_M1_der.bvh|lateral_M2_izq.bvh|lateral_M2_der.bvh|lateral_F1_izq.bvh|lateral_F1_der.bvh|correr_cuclillas_M1.bvh|cuclillas_correr_M1.bvh",
+   "peso": 1.0
+  },
+  {
+   "id": "accad",
+   "ruta": "tools/characters/_cache/accad/preparado/accad_preparado.zip",
+   "escala": 0.01,
+   "suelo": 0.025,
+   "calibra_pies": false,
+   "contacto_h": 0.04,
+   "licencia": "CC BY 3.0 · Open Motion Project, ACCAD / The Ohio State University",
+   "patron": "giro_F1_izq90.bvh|giro_F1_izq45.bvh|giro_F1_izq135.bvh|giro_F1_der90.bvh|giro_F1_der45.bvh|giro_F1_der135.bvh|giro_F1_cambio.bvh|espaldas_F1_toma.bvh|arranca_espaldas_F1.bvh|frena_espaldas_F1.bvh|acelera_F1.bvh",
+   "peso": 0.8
+  },
+  {
+   "id": "accad",
+   "ruta": "tools/characters/_cache/accad/preparado/accad_preparado.zip",
+   "escala": 0.01,
+   "suelo": 0.025,
+   "calibra_pies": false,
+   "contacto_h": 0.04,
+   "licencia": "CC BY 3.0 · Open Motion Project, ACCAD / The Ohio State University",
+   "patron": "correr_rodilla_M2.bvh|rodilla_correr_M2.bvh|andar_rodilla_M2.bvh|rodilla_andar_M2.bvh|de_pie_rodilla_M2.bvh|guardia_rodilla_M2.bvh|rodilla_guardia_M2.bvh|guardia_avanza_M2.bvh|guardia_paso_izq_M2.bvh|guardia_paso_der_M2.bvh|agacha_cabeza_der_M2.bvh|agacha_cabeza_izq_M2.bvh",
+   "peso": 1.0,
+   "solo_lado": true
+  },
+  {
+   "id": "accad",
+   "ruta": "tools/characters/_cache/accad/preparado/accad_preparado.zip",
+   "escala": 0.01,
+   "suelo": 0.025,
+   "calibra_pies": false,
+   "contacto_h": 0.04,
+   "licencia": "CC BY 3.0 · Open Motion Project, ACCAD / The Ohio State University",
+   "patron": "rodilla_tumbado_M2.bvh|tumbado_rodilla_M2.bvh",
+   "peso": 0.3,
+   "etiquetas": [
+    "solo_seguir"
+   ],
+   "solo_lado": true
+  },
+  {
+   "id": "accad",
+   "ruta": "tools/characters/_cache/accad/preparado/accad_preparado.zip",
+   "escala": 0.01,
+   "suelo": 0.025,
+   "calibra_pies": false,
+   "contacto_h": 0.04,
+   "licencia": "CC BY 3.0 · Open Motion Project, ACCAD / The Ohio State University",
+   "patron": "cuclillas_tumbado_M1.bvh|tumbado_cuclillas_M1.bvh",
+   "peso": 0.3,
+   "etiquetas": [
+    "solo_seguir"
+   ]
+  },
+  {
+   "id": "accad",
+   "ruta": "tools/characters/_cache/accad/preparado/accad_preparado.zip",
+   "escala": 0.01,
+   "suelo": 0.025,
+   "calibra_pies": false,
+   "contacto_h": 0.04,
+   "licencia": "CC BY 3.0 · Open Motion Project, ACCAD / The Ohio State University",
+   "patron": "andando_M2_arranca.bvh|andando_M2_para.bvh|andando_M2_espaldas_arranca.bvh|andando_M2_espaldas_para.bvh|andando_M2_se_vuelve.bvh|andando_M2_espaldas_adelante.bvh|andando_M2_izq90.bvh|andando_M2_izq45.bvh|andando_M2_izq135.bvh|andando_M2_der90.bvh|andando_M2_der135.bvh|andando_M2_der45.bvh|andando_M2_vuelta.bvh",
+   "peso": 0.7
+  }
+ ],
+ "brazos": "Sin arma: el constructor debe dejarlos fuera. El vaivén de hombros sirve de guía en: recto_*, esprint_*, curva_*, arranca_*, andar_correr_*, correr_andar_*, andando_*. En el resto, no.",
+ "preparacion": {
+  "guion": "prepara_accad.py",
+  "unidades": "corte: fotogramas del archivo a 30 Hz [de, a) · bucle: a 120 Hz · v en m/s del soldado · curva en rad/s (+ izquierda) · ángulos en grados · distancias en m del actor",
+  "referencia": {
+   "Male1": {
+    "zip": "Male1_bvh.zip",
+    "salida_de": "Male1_A1_Stand 20-120",
+    "giro_local": {
+     "Hips": [
+      -0.4142,
+      -0.56191,
+      0.41556,
+      -0.5831
+     ],
+     "Spine": [
+      -0.39568,
+      -0.43711,
+      -0.49341,
+      0.63947
+     ],
+     "Spine1": [
+      -0.49639,
+      -0.53694,
+      -0.46889,
+      0.49542
+     ],
+     "Neck": [
+      -0.45828,
+      -0.67339,
+      0.28804,
+      -0.50355
+     ],
+     "Head": [
+      -0.08573,
+      -0.0385,
+      -0.69519,
+      0.71266
+     ],
+     "LeftShoulder": [
+      -0.61695,
+      -0.3582,
+      -0.32992,
+      0.61824
+     ],
+     "LeftArm": [
+      -0.11688,
+      0.05851,
+      0.02757,
+      0.99104
+     ],
+     "LeftForeArm": [
+      -0.05526,
+      -0.00596,
+      7e-05,
+      0.99845
+     ],
+     "LeftHand": [
+      -0.05526,
+      -0.00596,
+      7e-05,
+      0.99845
+     ],
+     "RightShoulder": [
+      -0.2703,
+      -0.67702,
+      -0.63163,
+      0.26386
+     ],
+     "RightArm": [
+      -0.03715,
+      0.99296,
+      0.1042,
+      0.04223
+     ],
+     "RightForeArm": [
+      -0.00509,
+      0.99554,
+      0.0942,
+      -0.00234
+     ],
+     "RightHand": [
+      -0.00509,
+      0.99554,
+      0.0942,
+      -0.00234
+     ],
+     "LeftUpLeg": [
+      0.08594,
+      0.05089,
+      0.03276,
+      0.99446
+     ],
+     "LeftLeg": [
+      0.0405,
+      0.05413,
+      0.03613,
+      0.99706
+     ],
+     "LeftFoot": [
+      -0.00877,
+      0.02869,
+      -0.0315,
+      0.99905
+     ],
+     "LeftToeBase": [
+      -0.03323,
+      -0.0033,
+      0.01109,
+      -0.99938
+     ],
+     "RightUpLeg": [
+      0.08494,
+      -0.05696,
+      -0.03331,
+      0.9942
+     ],
+     "RightLeg": [
+      0.04102,
+      -0.06029,
+      -0.03568,
+      0.9967
+     ],
+     "RightFoot": [
+      -0.01364,
+      -0.00392,
+      0.00135,
+      0.9999
+     ],
+     "RightToeBase": [
+      -0.00651,
+      0.007,
+      0.00133,
+      0.99995
+     ]
+    },
+    "reposo_m": {
+     "Hips": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "Spine": [
+      0.0,
+      0.10442,
+      0.0
+     ],
+     "Spine1": [
+      0.0,
+      0.10442,
+      0.0
+     ],
+     "Spine2": [
+      0.0,
+      0.10442,
+      0.0
+     ],
+     "Neck": [
+      -0.00072,
+      0.26387,
+      0.05288
+     ],
+     "Head": [
+      0.00258,
+      0.087,
+      0.03991
+     ],
+     "LeftShoulder": [
+      0.11756,
+      0.18134,
+      0.02321
+     ],
+     "LeftArm": [
+      0.09788,
+      -0.01656,
+      -0.00268
+     ],
+     "LeftForeArm": [
+      0.28854,
+      -0.0,
+      0.0
+     ],
+     "LeftHand": [
+      0.27511,
+      -0.0,
+      0.0
+     ],
+     "RightShoulder": [
+      -0.12283,
+      0.17113,
+      0.02594
+     ],
+     "RightArm": [
+      -0.10163,
+      -0.0172,
+      -0.00279
+     ],
+     "RightForeArm": [
+      -0.28916,
+      0.0,
+      -0.0
+     ],
+     "RightHand": [
+      -0.27461,
+      -0.0,
+      -0.0
+     ],
+     "LeftUpLeg": [
+      0.10143,
+      -0.06189,
+      0.00106
+     ],
+     "LeftLeg": [
+      0.0,
+      -0.45512,
+      -0.0
+     ],
+     "LeftFoot": [
+      -0.0,
+      -0.4684,
+      0.0
+     ],
+     "LeftToeBase": [
+      0.0,
+      -0.06235,
+      0.12706
+     ],
+     "RightUpLeg": [
+      -0.10741,
+      -0.0587,
+      0.00106
+     ],
+     "RightLeg": [
+      -0.0,
+      -0.45475,
+      -0.0
+     ],
+     "RightFoot": [
+      0.0,
+      -0.46871,
+      0.0
+     ],
+     "RightToeBase": [
+      0.0,
+      -0.06483,
+      0.12632
+     ]
+    },
+    "suelo_inclinado": [
+     0.0065,
+     -0.004
+    ],
+    "medidas": {
+     "cadera-hombros (grados)": -3.5,
+     "Left bisagra": [
+      0.99,
+      -0.03,
+      -0.11
+     ],
+     "Left pie abierto": 10.9,
+     "Right bisagra": [
+      0.99,
+      0.03,
+      0.13
+     ],
+     "Right pie abierto": -1.0
+    }
+   },
+   "Male2": {
+    "zip": "Male2_bvh.zip",
+    "salida_de": "Male2_A1_Stand 10-110",
+    "giro_local": {
+     "Hips": [
+      -0.39873,
+      -0.57298,
+      0.41063,
+      -0.58659
+     ],
+     "Spine": [
+      -0.37902,
+      -0.45144,
+      -0.52934,
+      0.6102
+     ],
+     "Spine1": [
+      -0.49707,
+      -0.53739,
+      -0.47205,
+      0.49123
+     ],
+     "Neck": [
+      -0.49082,
+      -0.63605,
+      0.33956,
+      -0.48911
+     ],
+     "Head": [
+      -0.05235,
+      -0.11544,
+      -0.68181,
+      0.72046
+     ],
+     "LeftShoulder": [
+      -0.57052,
+      -0.28623,
+      -0.38391,
+      0.66723
+     ],
+     "LeftArm": [
+      -0.07657,
+      0.00298,
+      -0.00078,
+      0.99706
+     ],
+     "LeftForeArm": [
+      -0.07445,
+      -0.00598,
+      -0.00045,
+      0.99721
+     ],
+     "LeftHand": [
+      -0.07445,
+      -0.00598,
+      -0.00045,
+      0.99721
+     ],
+     "RightShoulder": [
+      -0.31169,
+      -0.70733,
+      -0.59581,
+      0.21804
+     ],
+     "RightArm": [
+      -0.00116,
+      0.99486,
+      0.09902,
+      0.02121
+     ],
+     "RightForeArm": [
+      0.00018,
+      0.9957,
+      0.09266,
+      -0.00191
+     ],
+     "RightHand": [
+      0.00018,
+      0.9957,
+      0.09266,
+      -0.00191
+     ],
+     "LeftUpLeg": [
+      0.09198,
+      0.0604,
+      0.03563,
+      0.99329
+     ],
+     "LeftLeg": [
+      0.04357,
+      0.06927,
+      0.04012,
+      0.99584
+     ],
+     "LeftFoot": [
+      -0.01479,
+      -0.01954,
+      0.01355,
+      -0.99961
+     ],
+     "LeftToeBase": [
+      -0.02311,
+      -0.01869,
+      0.01688,
+      -0.99942
+     ],
+     "RightUpLeg": [
+      0.09304,
+      -0.00264,
+      -0.03029,
+      0.9952
+     ],
+     "RightLeg": [
+      0.04692,
+      -0.00254,
+      -0.03629,
+      0.99824
+     ],
+     "RightFoot": [
+      -0.00441,
+      0.02759,
+      -0.05139,
+      -0.99829
+     ],
+     "RightToeBase": [
+      -0.07113,
+      -0.05831,
+      -0.02694,
+      -0.9954
+     ]
+    },
+    "reposo_m": {
+     "Hips": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "Spine": [
+      0.0,
+      0.08225,
+      0.0
+     ],
+     "Spine1": [
+      0.0,
+      0.08225,
+      0.0
+     ],
+     "Spine2": [
+      0.0,
+      0.08225,
+      0.0
+     ],
+     "Neck": [
+      -0.00273,
+      0.30279,
+      0.06049
+     ],
+     "Head": [
+      0.00575,
+      0.09155,
+      0.02747
+     ],
+     "LeftShoulder": [
+      0.02174,
+      0.27848,
+      0.0314
+     ],
+     "LeftArm": [
+      0.19895,
+      -0.03366,
+      -0.00546
+     ],
+     "LeftForeArm": [
+      0.26805,
+      -0.0,
+      -0.0
+     ],
+     "LeftHand": [
+      0.26684,
+      0.0,
+      -0.0
+     ],
+     "RightShoulder": [
+      -0.02954,
+      0.27771,
+      0.03265
+     ],
+     "RightArm": [
+      -0.18733,
+      -0.0317,
+      -0.00514
+     ],
+     "RightForeArm": [
+      -0.28865,
+      -0.0,
+      0.0
+     ],
+     "RightHand": [
+      -0.26512,
+      0.0,
+      -0.0
+     ],
+     "LeftUpLeg": [
+      0.1025,
+      -0.05102,
+      -0.00103
+     ],
+     "LeftLeg": [
+      0.0,
+      -0.42893,
+      -0.0
+     ],
+     "LeftFoot": [
+      0.0,
+      -0.42829,
+      -0.0
+     ],
+     "LeftToeBase": [
+      -0.0,
+      -0.05635,
+      0.12983
+     ],
+     "RightUpLeg": [
+      -0.10636,
+      -0.05157,
+      -0.00103
+     ],
+     "RightLeg": [
+      0.0,
+      -0.42857,
+      0.0
+     ],
+     "RightFoot": [
+      0.0,
+      -0.42857,
+      0.0
+     ],
+     "RightToeBase": [
+      1e-05,
+      -0.06018,
+      0.12859
+     ]
+    },
+    "suelo_inclinado": [
+     0.0065,
+     -0.004
+    ],
+    "medidas": {
+     "cadera-hombros (grados)": -2.1,
+     "Left bisagra": [
+      0.98,
+      -0.13,
+      -0.15
+     ],
+     "Left pie abierto": 6.4,
+     "Right bisagra": [
+      1.0,
+      -0.03,
+      0.01
+     ],
+     "Right pie abierto": 1.5
+    }
+   },
+   "Female1": {
+    "zip": "Female1_bvh.zip",
+    "salida_de": "Female1_A01_Stand 10-80",
+    "giro_local": {
+     "Hips": [
+      -0.03178,
+      -0.00019,
+      0.00605,
+      -0.99948
+     ],
+     "Spine": [
+      -0.03678,
+      -0.00602,
+      0.02841,
+      -0.9989
+     ],
+     "Spine1": [
+      -0.0119,
+      0.02216,
+      0.00265,
+      0.99968
+     ],
+     "Neck": [
+      -0.02337,
+      0.01422,
+      -0.05666,
+      0.99802
+     ],
+     "Head": [
+      -0.01683,
+      -0.00281,
+      -0.01605,
+      0.99973
+     ],
+     "LeftShoulder": [
+      -0.03384,
+      0.07305,
+      0.29644,
+      0.95165
+     ],
+     "LeftArm": [
+      -0.12886,
+      0.03973,
+      0.00517,
+      0.99085
+     ],
+     "LeftForeArm": [
+      -0.12283,
+      -0.0,
+      0.0,
+      0.99243
+     ],
+     "LeftHand": [
+      -0.12283,
+      -0.0,
+      0.0,
+      0.99243
+     ],
+     "RightShoulder": [
+      -0.0266,
+      -0.09877,
+      -0.22523,
+      0.96892
+     ],
+     "RightArm": [
+      -0.06178,
+      -0.03999,
+      -0.00248,
+      0.99729
+     ],
+     "RightForeArm": [
+      -0.05793,
+      -0.0,
+      -0.0,
+      0.99832
+     ],
+     "RightHand": [
+      -0.05793,
+      -0.0,
+      -0.0,
+      0.99832
+     ],
+     "LeftUpLeg": [
+      -0.0,
+      0.04173,
+      -0.0,
+      0.99913
+     ],
+     "LeftLeg": [
+      -0.0,
+      0.04173,
+      0.0,
+      0.99913
+     ],
+     "LeftFoot": [
+      -0.01266,
+      -0.00918,
+      0.02563,
+      -0.99955
+     ],
+     "LeftToeBase": [
+      -0.00758,
+      -0.0168,
+      0.02731,
+      -0.99946
+     ],
+     "RightUpLeg": [
+      -0.0,
+      0.0177,
+      -0.0,
+      0.99984
+     ],
+     "RightLeg": [
+      -0.0,
+      0.0177,
+      -0.0,
+      0.99984
+     ],
+     "RightFoot": [
+      -0.00835,
+      -0.03145,
+      0.08099,
+      0.99618
+     ],
+     "RightToeBase": [
+      -0.0595,
+      0.02598,
+      -0.05954,
+      -0.99611
+     ]
+    },
+    "reposo_m": {
+     "Hips": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "Spine": [
+      0.0,
+      0.07953,
+      0.0
+     ],
+     "Spine1": [
+      0.0,
+      0.07953,
+      0.0
+     ],
+     "Spine2": [
+      0.0,
+      0.07953,
+      0.0
+     ],
+     "Neck": [
+      0.00028,
+      0.26938,
+      0.02909
+     ],
+     "Head": [
+      -0.01079,
+      0.0883,
+      0.02529
+     ],
+     "LeftShoulder": [
+      0.07959,
+      0.19491,
+      0.03684
+     ],
+     "LeftArm": [
+      0.11887,
+      -0.02012,
+      -0.00326
+     ],
+     "LeftForeArm": [
+      0.19061,
+      0.0,
+      0.0
+     ],
+     "LeftHand": [
+      0.23,
+      -0.0,
+      0.0
+     ],
+     "RightShoulder": [
+      -0.08025,
+      0.19584,
+      0.02976
+     ],
+     "RightArm": [
+      -0.11887,
+      -0.02012,
+      -0.00326
+     ],
+     "RightForeArm": [
+      -0.19061,
+      0.0,
+      0.0
+     ],
+     "RightHand": [
+      -0.23,
+      0.0,
+      0.0
+     ],
+     "LeftUpLeg": [
+      0.09086,
+      -0.07048,
+      0.00456
+     ],
+     "LeftLeg": [
+      -0.0,
+      -0.44111,
+      -0.0
+     ],
+     "LeftFoot": [
+      0.0,
+      -0.36183,
+      0.0
+     ],
+     "LeftToeBase": [
+      -0.0,
+      -0.04511,
+      0.13118
+     ],
+     "RightUpLeg": [
+      -0.08913,
+      -0.07266,
+      0.00456
+     ],
+     "RightLeg": [
+      0.0,
+      -0.44055,
+      -0.0
+     ],
+     "RightFoot": [
+      0.0,
+      -0.36147,
+      -0.0
+     ],
+     "RightToeBase": [
+      -0.0,
+      -0.0514,
+      0.12916
+     ]
+    },
+    "suelo_inclinado": [
+     0.0065,
+     -0.004
+    ],
+    "medidas": {
+     "cadera-hombros (grados)": 4.4,
+     "Left bisagra": [
+      0.98,
+      -0.16,
+      -0.08
+     ],
+     "Left pie abierto": -2.7,
+     "Right bisagra": [
+      1.0,
+      -0.01,
+      -0.04
+     ],
+     "Right pie abierto": 20.2
+    }
+   },
+   "ericrun": {
+    "zip": "sprint_BVH.ZIP",
+    "salida_de": "reposo del archivo (T con las piernas 10° abiertas) + bisagra de la rodilla",
+    "giro_local": {
+     "root": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ],
+     "lowerback": [
+      0.0,
+      -0.00212,
+      0.0,
+      1.0
+     ],
+     "thorax": [
+      0.0,
+      -0.00637,
+      0.0,
+      0.99998
+     ],
+     "neck": [
+      0.0,
+      -0.00319,
+      0.0,
+      0.99999
+     ],
+     "head": [
+      0.0,
+      -0.00319,
+      0.0,
+      0.99999
+     ],
+     "lshoulderjoint": [
+      0.0,
+      -0.00637,
+      0.0,
+      0.99998
+     ],
+     "lhumerus": [
+      -0.0,
+      -0.0,
+      0.0,
+      1.0
+     ],
+     "lradius": [
+      -0.0,
+      -0.0,
+      0.0,
+      1.0
+     ],
+     "lhand": [
+      -0.0,
+      -0.0,
+      0.0,
+      1.0
+     ],
+     "rshoulderjoint": [
+      0.0,
+      -0.00637,
+      0.0,
+      0.99998
+     ],
+     "rhumerus": [
+      0.0,
+      0.0,
+      -0.0,
+      1.0
+     ],
+     "rradius": [
+      0.0,
+      0.0,
+      -0.0,
+      1.0
+     ],
+     "rhand": [
+      0.0,
+      0.0,
+      -0.0,
+      1.0
+     ],
+     "lfemur": [
+      0.0,
+      -0.0,
+      0.08716,
+      0.99619
+     ],
+     "ltibia": [
+      0.0,
+      -0.0,
+      0.08716,
+      0.99619
+     ],
+     "lfoot": [
+      0.0,
+      0.14995,
+      0.0,
+      0.98869
+     ],
+     "ltoes": [
+      0.0,
+      0.14995,
+      0.0,
+      0.98869
+     ],
+     "rfemur": [
+      -0.0,
+      -0.0,
+      -0.08716,
+      0.99619
+     ],
+     "rtibia": [
+      -0.0,
+      -0.0,
+      -0.08716,
+      0.99619
+     ],
+     "rfoot": [
+      0.0,
+      -0.13947,
+      0.0,
+      0.99023
+     ],
+     "rtoes": [
+      0.0,
+      -0.13947,
+      0.0,
+      0.99023
+     ]
+    },
+    "reposo_m": {
+     "Hips": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "Spine": [
+      0.0,
+      0.07368,
+      0.0
+     ],
+     "Spine1": [
+      0.0,
+      0.07368,
+      0.0
+     ],
+     "Spine2": [
+      0.0,
+      0.07368,
+      0.0
+     ],
+     "Neck": [
+      0.00195,
+      0.11164,
+      0.00082
+     ],
+     "Head": [
+      0.01624,
+      0.15553,
+      -0.00619
+     ],
+     "LeftShoulder": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "LeftArm": [
+      0.23137,
+      -0.03915,
+      -0.00634
+     ],
+     "LeftForeArm": [
+      0.29519,
+      0.0,
+      0.0
+     ],
+     "LeftHand": [
+      0.23935,
+      -0.0,
+      0.0
+     ],
+     "RightShoulder": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "RightArm": [
+      -0.22769,
+      -0.03853,
+      -0.00624
+     ],
+     "RightForeArm": [
+      -0.29762,
+      0.0,
+      -0.0
+     ],
+     "RightHand": [
+      -0.25166,
+      0.0,
+      -0.0
+     ],
+     "LeftUpLeg": [
+      0.08559,
+      -0.09855,
+      0.02151
+     ],
+     "LeftLeg": [
+      -0.0,
+      -0.41896,
+      -0.0
+     ],
+     "LeftFoot": [
+      0.0,
+      -0.37827,
+      0.0
+     ],
+     "LeftToeBase": [
+      0.0,
+      -0.04186,
+      0.10902
+     ],
+     "RightUpLeg": [
+      -0.07703,
+      -0.09855,
+      0.02151
+     ],
+     "RightLeg": [
+      -0.0,
+      -0.41091,
+      -0.0
+     ],
+     "RightFoot": [
+      -0.0,
+      -0.38379,
+      0.0
+     ],
+     "RightToeBase": [
+      -0.0,
+      -0.06651,
+      0.12358
+     ]
+    },
+    "suelo_inclinado": null,
+    "medidas": {
+     "cadera-hombros (grados)": -0.7,
+     "Left bisagra": [
+      0.98,
+      0.17,
+      0.0
+     ],
+     "Left pie abierto": 17.6,
+     "Right bisagra": [
+      0.98,
+      -0.17,
+      0.0
+     ],
+     "Right pie abierto": 15.7
+    }
+   }
+  },
+  "por_actor": {
+   "Male1": {
+    "alto": 0.065,
+    "holgura": 1.3
+   },
+   "Male2": {},
+   "Female1": {},
+   "ericrun": {}
+  },
+  "tramos": [
+   {
+    "nombre": "recto_M2_33",
+    "clip": "Male2_C3_Run",
+    "bucle": {
+     "inicio": [
+      2,
+      90
+     ],
+     "largo": [
+      86,
+      100
+     ],
+     "fundido": 36,
+     "vueltas": 4
+    },
+    "v": 3.3,
+    "cadencia": 2.52,
+    "apoyo": 1.0,
+    "tronco": -2
+   },
+   {
+    "nombre": "recto_M2_39",
+    "clip": "Male2_C3_Run",
+    "bucle": {
+     "inicio": [
+      2,
+      90
+     ],
+     "largo": [
+      86,
+      100
+     ],
+     "fundido": 36,
+     "vueltas": 4
+    }
+   },
+   {
+    "nombre": "recto_M1_46",
+    "clip": "Male1_C03_Run",
+    "bucle": {
+     "inicio": [
+      2,
+      40
+     ],
+     "largo": [
+      74,
+      88
+     ],
+     "fundido": 36,
+     "vueltas": 5
+    },
+    "v": 4.63,
+    "cadencia": 3.12,
+    "apoyo": 1.06,
+    "baja": 0.0,
+    "bote": 0.9
+   },
+   {
+    "nombre": "recto_F1_51",
+    "clip": "Female1_C03_Run",
+    "bucle": {
+     "inicio": [
+      2,
+      20
+     ],
+     "largo": [
+      84,
+      96
+     ],
+     "fundido": 30,
+     "vueltas": 4
+    },
+    "ancho": 0.035,
+    "v": 5.1,
+    "cadencia": 2.8,
+    "apoyo": 1.0,
+    "atras": 0.02,
+    "peso": 0.8
+   },
+   {
+    "nombre": "recto_M1_56",
+    "clip": "Male1_C03_Run",
+    "bucle": {
+     "inicio": [
+      2,
+      40
+     ],
+     "largo": [
+      74,
+      88
+     ],
+     "fundido": 36,
+     "vueltas": 5
+    },
+    "v": 5.6,
+    "cadencia": 3.12,
+    "apoyo": 1.22,
+    "tronco": 2,
+    "baja": 0.0,
+    "bote": 0.82,
+    "atras": -0.01
+   },
+   {
+    "nombre": "esprint_M1_63",
+    "clip": "Male1_C03_Run",
+    "bucle": {
+     "inicio": [
+      2,
+      40
+     ],
+     "largo": [
+      74,
+      88
+     ],
+     "fundido": 36,
+     "vueltas": 6
+    },
+    "v": 6.3,
+    "cadencia": 3.2,
+    "apoyo": 1.4,
+    "tronco": 4,
+    "atras": -0.015,
+    "baja": 0.0,
+    "bote": 0.78
+   },
+   {
+    "nombre": "esprint_F1_63",
+    "clip": "Female1_C03_Run",
+    "bucle": {
+     "inicio": [
+      2,
+      20
+     ],
+     "largo": [
+      84,
+      96
+     ],
+     "fundido": 30,
+     "vueltas": 4
+    },
+    "v": 6.3,
+    "cadencia": 3.1,
+    "apoyo": 1.0,
+    "tronco": 5,
+    "atras": 0.05,
+    "baja": 0.02,
+    "ancho": 0.035,
+    "peso": 0.7
+   },
+   {
+    "nombre": "esprint_M1_68",
+    "clip": "Male1_C03_Run",
+    "bucle": {
+     "inicio": [
+      2,
+      40
+     ],
+     "largo": [
+      74,
+      88
+     ],
+     "fundido": 36,
+     "vueltas": 5
+    },
+    "v": 6.8,
+    "cadencia": 3.3,
+    "apoyo": 1.25,
+    "tronco": 5,
+    "atras": -0.015,
+    "baja": 0.0,
+    "bote": 0.75
+   },
+   {
+    "nombre": "esprint_M1_acelera",
+    "clip": "Male1_C03_Run",
+    "bucle": {
+     "inicio": [
+      2,
+      40
+     ],
+     "largo": [
+      74,
+      88
+     ],
+     "fundido": 36,
+     "vueltas": 7
+    },
+    "v": [
+     4.6,
+     6.3
+    ],
+    "cadencia": [
+     3.12,
+     3.2
+    ],
+    "apoyo": 1.12,
+    "tronco": [
+     3,
+     5
+    ],
+    "atras": -0.01,
+    "baja": 0.0,
+    "bote": 0.82
+   },
+   {
+    "nombre": "esprint_M1_afloja",
+    "clip": "Male1_C03_Run",
+    "bucle": {
+     "inicio": [
+      2,
+      40
+     ],
+     "largo": [
+      74,
+      88
+     ],
+     "fundido": 36,
+     "vueltas": 7
+    },
+    "v": [
+     6.3,
+     4.6
+    ],
+    "cadencia": [
+     3.2,
+     3.12
+    ],
+    "apoyo": 1.12,
+    "tronco": [
+     3,
+     -2
+    ],
+    "atras": -0.01,
+    "baja": 0.0,
+    "bote": 0.82
+   },
+   {
+    "nombre": "curva_M1_46_suave_izq",
+    "clip": "Male1_C03_Run",
+    "bucle": {
+     "inicio": [
+      2,
+      40
+     ],
+     "largo": [
+      74,
+      88
+     ],
+     "fundido": 36,
+     "vueltas": 5
+    },
+    "v": 4.63,
+    "cadencia": 3.12,
+    "apoyo": 1.06,
+    "baja": 0.0,
+    "bote": 0.9,
+    "curva": 0.35
+   },
+   {
+    "nombre": "curva_M1_63_suave_izq",
+    "clip": "Male1_C03_Run",
+    "bucle": {
+     "inicio": [
+      2,
+      40
+     ],
+     "largo": [
+      74,
+      88
+     ],
+     "fundido": 36,
+     "vueltas": 5
+    },
+    "v": 6.3,
+    "curva": 0.35,
+    "cadencia": 3.2,
+    "apoyo": 1.4,
+    "tronco": 4,
+    "atras": -0.015,
+    "baja": 0.0,
+    "bote": 0.78
+   },
+   {
+    "nombre": "curva_M1_46_cerrada_izq",
+    "clip": "Male1_C03_Run",
+    "bucle": {
+     "inicio": [
+      2,
+      40
+     ],
+     "largo": [
+      74,
+      88
+     ],
+     "fundido": 36,
+     "vueltas": 5
+    },
+    "v": 4.63,
+    "cadencia": 3.12,
+    "apoyo": 1.06,
+    "baja": 0.0,
+    "bote": 0.9,
+    "curva": 0.75
+   },
+   {
+    "nombre": "curva_M1_63_cerrada_izq",
+    "clip": "Male1_C03_Run",
+    "bucle": {
+     "inicio": [
+      2,
+      40
+     ],
+     "largo": [
+      74,
+      88
+     ],
+     "fundido": 36,
+     "vueltas": 5
+    },
+    "v": 6.3,
+    "curva": 0.75,
+    "cadencia": 3.2,
+    "apoyo": 1.4,
+    "tronco": 4,
+    "atras": -0.015,
+    "baja": 0.0,
+    "bote": 0.78
+   },
+   {
+    "nombre": "arranca_M1",
+    "clip": "Male1_C01_StandToRun",
+    "corte": [
+     22,
+     104
+    ],
+    "tope_tronco": 38
+   },
+   {
+    "nombre": "arranca_M2",
+    "clip": "Male2_C1_StandToRun",
+    "corte": [
+     38,
+     110
+    ]
+   },
+   {
+    "nombre": "arranca_eric_esprint",
+    "clip": "ericrun",
+    "corte": [
+     3,
+     53
+    ],
+    "claviculas": 0,
+    "tope_tronco": 38
+   },
+   {
+    "nombre": "andar_correr_M1",
+    "clip": "Male1_C05_WalkToRun",
+    "corte": [
+     5,
+     79
+    ],
+    "tope_tronco": 38,
+    "alto": 0.085,
+    "holgura": 1.5,
+    "entra": 0.05
+   },
+   {
+    "nombre": "andar_correr_M2",
+    "clip": "Male2_C5_WalkToRun",
+    "corte": [
+     2,
+     86
+    ]
+   },
+   {
+    "nombre": "andar_correr_F1",
+    "clip": "Female1_C05_WalkToRun",
+    "corte": [
+     24,
+     153
+    ]
+   },
+   {
+    "nombre": "frena_M1",
+    "clip": "Male1_C02_RunToStand",
+    "corte": [
+     2,
+     86
+    ]
+   },
+   {
+    "nombre": "frena_M2",
+    "clip": "Male2_C2_RunToStand",
+    "corte": [
+     2,
+     65
+    ]
+   },
+   {
+    "nombre": "frena_F1",
+    "clip": "Female1_C02_RunToStand",
+    "corte": [
+     3,
+     72
+    ]
+   },
+   {
+    "nombre": "correr_andar_M1",
+    "clip": "Male1_C04_RunToWalk",
+    "corte": [
+     2,
+     118
+    ]
+   },
+   {
+    "nombre": "correr_andar_M2",
+    "clip": "Male2_C4_RunToWalk",
+    "corte": [
+     2,
+     98
+    ]
+   },
+   {
+    "nombre": "correr_andar_F1",
+    "clip": "Female1_C04_RunToWalk1",
+    "corte": [
+     2,
+     96
+    ]
+   },
+   {
+    "nombre": "giro_M1_izq90",
+    "clip": "Male1_C11_RunTurnLeft90",
+    "corte": [
+     2,
+     65
+    ],
+    "tope_tronco": 40,
+    "alto": 0.085,
+    "holgura": 1.5,
+    "entra": 0.05
+   },
+   {
+    "nombre": "giro_M1_izq45",
+    "clip": "Male1_C12_RunTurnLeft45",
+    "corte": [
+     3,
+     60
+    ],
+    "tope_tronco": 40,
+    "alto": 0.085,
+    "holgura": 1.5,
+    "entra": 0.05
+   },
+   {
+    "nombre": "giro_M1_izq135",
+    "clip": "Male1_C13_RunTurnLeft135",
+    "corte": [
+     2,
+     73
+    ],
+    "tope_tronco": 40,
+    "alto": 0.085,
+    "holgura": 1.5,
+    "entra": 0.05
+   },
+   {
+    "nombre": "giro_M1_der90",
+    "clip": "Male1_C14_RunTurnRight90",
+    "corte": [
+     2,
+     68
+    ],
+    "tope_tronco": 40,
+    "alto": 0.085,
+    "holgura": 1.5,
+    "entra": 0.05
+   },
+   {
+    "nombre": "giro_M1_der45",
+    "clip": "Male1_C15_RunTurnRight45",
+    "corte": [
+     2,
+     50
+    ],
+    "tope_tronco": 40,
+    "alto": 0.085,
+    "holgura": 1.5,
+    "entra": 0.05
+   },
+   {
+    "nombre": "giro_M1_der135",
+    "clip": "Male1_C16_RunTurnRight135",
+    "corte": [
+     2,
+     70
+    ],
+    "tope_tronco": 40,
+    "alto": 0.085,
+    "holgura": 1.5,
+    "entra": 0.05
+   },
+   {
+    "nombre": "giro_M1_vuelta",
+    "clip": "Male1_C17_RunTurnAround",
+    "corte": [
+     3,
+     99
+    ],
+    "tope_tronco": 40,
+    "alto": 0.085,
+    "holgura": 1.5,
+    "entra": 0.05
+   },
+   {
+    "nombre": "giro_M1_cambio",
+    "clip": "Male1_C18_RunTurnChangeDirection",
+    "corte": [
+     2,
+     61
+    ],
+    "tope_tronco": 40,
+    "alto": 0.085,
+    "holgura": 1.5,
+    "entra": 0.05
+   },
+   {
+    "nombre": "giro_M2_izq90",
+    "clip": "Male2_C11_RunTurnLeft90",
+    "corte": [
+     2,
+     62
+    ]
+   },
+   {
+    "nombre": "giro_M2_izq45",
+    "clip": "Male2_C12_RunTurnLeft45",
+    "corte": [
+     2,
+     51
+    ]
+   },
+   {
+    "nombre": "giro_M2_izq135",
+    "clip": "Male2_C13_RunTurnLeft135",
+    "corte": [
+     9,
+     76
+    ]
+   },
+   {
+    "nombre": "giro_M2_der90",
+    "clip": "Male2_C14_RunTurnRight90",
+    "corte": [
+     2,
+     73
+    ]
+   },
+   {
+    "nombre": "giro_M2_der45",
+    "clip": "Male2_C15_RunTurnRight45",
+    "corte": [
+     2,
+     74
+    ]
+   },
+   {
+    "nombre": "giro_M2_der135",
+    "clip": "Male2_C16_RunTurnRight135",
+    "corte": [
+     2,
+     77
+    ]
+   },
+   {
+    "nombre": "giro_M2_vuelta",
+    "clip": "Male2_C16_RunTurnAround",
+    "corte": [
+     2,
+     103
+    ]
+   },
+   {
+    "nombre": "giro_M2_cambio",
+    "clip": "Male2_C17_RunChangeDirection",
+    "corte": [
+     2,
+     75
+    ]
+   },
+   {
+    "nombre": "giro_F1_izq90",
+    "clip": "Female1_C11_RunTurnLeft90",
+    "corte": [
+     2,
+     62
+    ],
+    "peso": 0.8
+   },
+   {
+    "nombre": "giro_F1_izq45",
+    "clip": "Female1_C12_RunTurnLeft45",
+    "corte": [
+     18,
+     71
+    ],
+    "peso": 0.8
+   },
+   {
+    "nombre": "giro_F1_izq135",
+    "clip": "Female1_C13_RunTurnLeft135",
+    "corte": [
+     2,
+     77
+    ],
+    "peso": 0.8
+   },
+   {
+    "nombre": "giro_F1_der90",
+    "clip": "Female1_C14_RunTurnRight90",
+    "corte": [
+     30,
+     125
+    ],
+    "peso": 0.8
+   },
+   {
+    "nombre": "giro_F1_der45",
+    "clip": "Female1_C15_RunTurnRight45",
+    "corte": [
+     3,
+     60
+    ],
+    "peso": 0.8
+   },
+   {
+    "nombre": "giro_F1_der135",
+    "clip": "Female1_C16_RunTurnRight135",
+    "corte": [
+     2,
+     66
+    ],
+    "peso": 0.8
+   },
+   {
+    "nombre": "giro_F1_cambio",
+    "clip": "Female1_C18_RunChangeDirection",
+    "corte": [
+     2,
+     123
+    ],
+    "peso": 0.8
+   },
+   {
+    "nombre": "espaldas_M1_32",
+    "clip": "Male1_C07_RunBack",
+    "bucle": {
+     "inicio": [
+      2,
+      120
+     ],
+     "largo": [
+      60,
+      110
+     ],
+     "fundido": 36,
+     "vueltas": 5
+    }
+   },
+   {
+    "nombre": "espaldas_M2_32",
+    "clip": "Male2_C7_RunBackwards",
+    "bucle": {
+     "inicio": [
+      40,
+      150
+     ],
+     "largo": [
+      60,
+      110
+     ],
+     "fundido": 36,
+     "vueltas": 4
+    }
+   },
+   {
+    "nombre": "espaldas_M1_toma",
+    "clip": "Male1_C07_RunBack",
+    "corte": [
+     3,
+     74
+    ]
+   },
+   {
+    "nombre": "espaldas_F1_toma",
+    "clip": "Female1_C07_RunBackwards",
+    "corte": [
+     2,
+     89
+    ],
+    "peso": 0.8
+   },
+   {
+    "nombre": "arranca_espaldas_M1",
+    "clip": "Male1_C06_StandToRunBack",
+    "corte": [
+     116,
+     208
+    ]
+   },
+   {
+    "nombre": "arranca_espaldas_M2",
+    "clip": "Male2_C6_StandToRunBackwards",
+    "corte": [
+     84,
+     162
+    ]
+   },
+   {
+    "nombre": "arranca_espaldas_F1",
+    "clip": "Female1_C06_StandToRunBackwards",
+    "corte": [
+     118,
+     217
+    ],
+    "peso": 0.8
+   },
+   {
+    "nombre": "frena_espaldas_M1",
+    "clip": "Male1_C08_RunBackToStand",
+    "corte": [
+     2,
+     102
+    ]
+   },
+   {
+    "nombre": "frena_espaldas_M2",
+    "clip": "Male2_C8_RunBackwardsToStand",
+    "corte": [
+     2,
+     90
+    ]
+   },
+   {
+    "nombre": "frena_espaldas_F1",
+    "clip": "Female1_C08_RunBackwardsToStand",
+    "corte": [
+     2,
+     96
+    ],
+    "peso": 0.8
+   },
+   {
+    "nombre": "se_vuelve_M1",
+    "clip": "Male1_C09_RunBackTurnRunForward",
+    "corte": [
+     2,
+     50
+    ],
+    "alto": 0.085,
+    "holgura": 1.5,
+    "entra": 0.05
+   },
+   {
+    "nombre": "se_vuelve_M2",
+    "clip": "Male2_C9_RunBackwardsTurnRunForward",
+    "corte": [
+     2,
+     86
+    ]
+   },
+   {
+    "nombre": "se_vuelve_F1",
+    "clip": "Female1_C09_RunBackwardsTurnRunForward",
+    "corte": [
+     2,
+     58
+    ],
+    "claviculas": 0.2
+   },
+   {
+    "nombre": "espaldas_adelante_M1",
+    "clip": "Male1_C10_RunBackStopRunForward",
+    "corte": [
+     2,
+     142
+    ],
+    "tope_tronco": 40
+   },
+   {
+    "nombre": "espaldas_adelante_M2",
+    "clip": "Male2_C10_RunBackwardsStopRunForward",
+    "corte": [
+     2,
+     114
+    ],
+    "tope_tronco": 40
+   },
+   {
+    "nombre": "espaldas_adelante_F1",
+    "clip": "Female1_C10_RunBackwardsStopRunForward",
+    "corte": [
+     2,
+     149
+    ]
+   },
+   {
+    "nombre": "lateral_M1_izq",
+    "clip": "Male1_C24_QuickSideStepLeft",
+    "corte": [
+     14,
+     74
+    ],
+    "tope_tronco": 38
+   },
+   {
+    "nombre": "lateral_M1_der",
+    "clip": "Male1_C25_QuickSideStepRight",
+    "corte": [
+     16,
+     84
+    ],
+    "tope_tronco": 38
+   },
+   {
+    "nombre": "lateral_M2_izq",
+    "clip": "Male2_C24_QuickSidestepLeft",
+    "corte": [
+     2,
+     46
+    ]
+   },
+   {
+    "nombre": "lateral_M2_der",
+    "clip": "Male2_C25_QuickSidestepRight",
+    "corte": [
+     2,
+     46
+    ]
+   },
+   {
+    "nombre": "lateral_F1_izq",
+    "clip": "Female1_C24_SideStepLeft",
+    "corte": [
+     6,
+     116
+    ]
+   },
+   {
+    "nombre": "lateral_F1_der",
+    "clip": "Female1_C25_SideStepRight",
+    "corte": [
+     14,
+     126
+    ]
+   },
+   {
+    "nombre": "correr_rodilla_M2",
+    "clip": "Male2_C26_RunToCrouch",
+    "corte": [
+     2,
+     59
+    ],
+    "rodilla_suelo": 0.03,
+    "espejo": true,
+    "solo_lado": true
+   },
+   {
+    "nombre": "rodilla_correr_M2",
+    "clip": "Male2_C27_CrouchToRun",
+    "corte": [
+     2,
+     57
+    ],
+    "rodilla_suelo": 0.027,
+    "espejo": true,
+    "solo_lado": true
+   },
+   {
+    "nombre": "andar_rodilla_M2",
+    "clip": "Male2_B24_WalkToCrouch",
+    "corte": [
+     30,
+     118
+    ],
+    "rodilla_suelo": 0.027,
+    "espejo": true,
+    "solo_lado": true
+   },
+   {
+    "nombre": "rodilla_andar_M2",
+    "clip": "Male2_B25_CrouchToWalk",
+    "corte": [
+     12,
+     128
+    ],
+    "rodilla_suelo": 0.027,
+    "espejo": true,
+    "solo_lado": true
+   },
+   {
+    "nombre": "de_pie_rodilla_M2",
+    "clip": "Male2_A7_Crouch",
+    "corte": [
+     28,
+     116
+    ],
+    "rodilla_suelo": 0.03,
+    "espejo": true,
+    "solo_lado": true
+   },
+   {
+    "nombre": "guardia_rodilla_M2",
+    "clip": "Male2_D14_ReadyToCrouch",
+    "corte": [
+     14,
+     90
+    ],
+    "rodilla_suelo": 0.027,
+    "espejo": true,
+    "solo_lado": true
+   },
+   {
+    "nombre": "rodilla_guardia_M2",
+    "clip": "Male2_D13_CrouchToReady",
+    "corte": [
+     10,
+     92
+    ],
+    "rodilla_suelo": 0.027,
+    "espejo": true,
+    "solo_lado": true
+   },
+   {
+    "nombre": "correr_cuclillas_M1",
+    "clip": "Male1_C26_RunToCrouch",
+    "corte": [
+     3,
+     96
+    ],
+    "tope_tronco": 45
+   },
+   {
+    "nombre": "cuclillas_correr_M1",
+    "clip": "Male1_C27_CrouchToRun",
+    "corte": [
+     14,
+     84
+    ],
+    "tope_tronco": 40
+   },
+   {
+    "nombre": "acelera_F1",
+    "clip": "Female1_C27_CrouchToRun1",
+    "corte": [
+     38,
+     86
+    ],
+    "peso": 0.8
+   },
+   {
+    "nombre": "guardia_avanza_M2",
+    "clip": "Male2_E7_SuperFastAdvance",
+    "corte": [
+     4,
+     108
+    ],
+    "espejo": true,
+    "solo_lado": true
+   },
+   {
+    "nombre": "guardia_paso_izq_M2",
+    "clip": "Male2_E10_SideStepRight",
+    "corte": [
+     4,
+     56
+    ],
+    "espejo": true,
+    "solo_lado": true
+   },
+   {
+    "nombre": "guardia_paso_der_M2",
+    "clip": "Male2_E9_SideStepLeft",
+    "corte": [
+     4,
+     66
+    ],
+    "espejo": true,
+    "solo_lado": true
+   },
+   {
+    "nombre": "agacha_cabeza_der_M2",
+    "clip": "Male2_E21_DuckLeft",
+    "corte": [
+     14,
+     66
+    ],
+    "espejo": true,
+    "solo_lado": true
+   },
+   {
+    "nombre": "agacha_cabeza_izq_M2",
+    "clip": "Male2_E22_DuckRight",
+    "corte": [
+     4,
+     56
+    ],
+    "espejo": true,
+    "solo_lado": true
+   },
+   {
+    "nombre": "rodilla_tumbado_M2",
+    "clip": "Male2_A8_CrouchToLie",
+    "corte": [
+     34,
+     140
+    ],
+    "tumbado": true,
+    "rodilla_suelo": 0.12,
+    "espejo": true,
+    "solo_lado": true,
+    "tope_cadera": 0.03
+   },
+   {
+    "nombre": "tumbado_rodilla_M2",
+    "clip": "Male2_A10_LieToCrouch",
+    "corte": [
+     14,
+     112
+    ],
+    "tumbado": true,
+    "rodilla_suelo": 0.12,
+    "solo_lado": true,
+    "tope_cadera": 0.03
+   },
+   {
+    "nombre": "cuclillas_tumbado_M1",
+    "clip": "Male1_A8_CrouchToLie",
+    "corte": [
+     62,
+     150
+    ],
+    "tumbado": true,
+    "rodilla_suelo": 0.11,
+    "tope_cadera": 0.03
+   },
+   {
+    "nombre": "tumbado_cuclillas_M1",
+    "clip": "Male1_A10_LieToCrouch",
+    "corte": [
+     66,
+     165
+    ],
+    "tumbado": true,
+    "rodilla_suelo": 0.11,
+    "tope_cadera": 0.03
+   },
+   {
+    "nombre": "andando_M2_arranca",
+    "clip": "Male2_B1_StandToWalk",
+    "corte": [
+     14,
+     107
+    ],
+    "peso": 0.7
+   },
+   {
+    "nombre": "andando_M2_para",
+    "clip": "Male2_B2_WalkToStand",
+    "corte": [
+     2,
+     100
+    ],
+    "peso": 0.7
+   },
+   {
+    "nombre": "andando_M2_espaldas_arranca",
+    "clip": "Male2_B4_StandToWalkBackwards",
+    "corte": [
+     6,
+     130
+    ],
+    "peso": 0.7
+   },
+   {
+    "nombre": "andando_M2_espaldas_para",
+    "clip": "Male2_B6_WalkBackwardsToStand",
+    "corte": [
+     50,
+     168
+    ],
+    "peso": 0.7
+   },
+   {
+    "nombre": "andando_M2_se_vuelve",
+    "clip": "Male2_B7_WalkBackwardsTurnForward",
+    "corte": [
+     40,
+     160
+    ],
+    "peso": 0.7
+   },
+   {
+    "nombre": "andando_M2_espaldas_adelante",
+    "clip": "Male2_B8_WalkBackwardsStopForward",
+    "corte": [
+     50,
+     165
+    ],
+    "peso": 0.7
+   },
+   {
+    "nombre": "andando_M2_izq90",
+    "clip": "Male2_B9_WalkTurnLeft90",
+    "corte": [
+     30,
+     130
+    ],
+    "peso": 0.7
+   },
+   {
+    "nombre": "andando_M2_izq45",
+    "clip": "Male2_B10_WalkTurnLeft45",
+    "corte": [
+     40,
+     130
+    ],
+    "peso": 0.7
+   },
+   {
+    "nombre": "andando_M2_izq135",
+    "clip": "Male2_B11_WalkTurnLeft135",
+    "corte": [
+     38,
+     130
+    ],
+    "peso": 0.7
+   },
+   {
+    "nombre": "andando_M2_der90",
+    "clip": "Male2_B12_WalkTurnRight90",
+    "corte": [
+     34,
+     130
+    ],
+    "peso": 0.7
+   },
+   {
+    "nombre": "andando_M2_der135",
+    "clip": "Male2_B13_WalkTurnRight135",
+    "corte": [
+     44,
+     150
+    ],
+    "peso": 0.7
+   },
+   {
+    "nombre": "andando_M2_der45",
+    "clip": "Male2_B14_WalkTurnRight45",
+    "corte": [
+     40,
+     130
+    ],
+    "peso": 0.7
+   },
+   {
+    "nombre": "andando_M2_vuelta",
+    "clip": "Male2_B15_WalkTurnAround",
+    "corte": [
+     60,
+     178
+    ],
+    "peso": 0.7
+   }
+  ]
+ }
+}

@@ -537,12 +537,13 @@ def optic():
     # its top is the floor of the hood's tunnel: sawtooth steps. The eye only sees their steep side, which faces backwards
     # and is in shadow when the sun is ahead, instead of a smooth deck that mirrors it right under the reticle
     top, saw, y = z0 + 0.0205, [], -0.0326
-    while y < 0.0285:
-        saw += [(y, top + 0.00002), (y + 0.00152, top - 0.00095)]
+    while y < 0.0350:                         # past the front glass, until the housing slopes down
+        saw += [(y, top - 0.00006), (y + 0.00152, top - 0.00095)]     # under the deck: no sliver of it is left on the crests
         y += 0.0016
-    boolean(hous, extrude('opt_saw', saw + [(y, top + 0.00002), (y, top + 0.002), (-0.0326, top + 0.002)],
-                          -0.0149, 0.0149, 'X'), solver='MANIFOLD')
-    L.face_mat(hous, F('antiglare'), lambda c, n: c.z > top - 0.0012 and abs(c.x) < 0.0151 and -0.0335 < c.y < 0.0290)
+    boolean(hous, extrude('opt_saw', saw + [(y, top - 0.00006), (y, top + 0.002), (-0.0326, top + 0.002)],
+                          -0.0165, 0.0165, 'X'), solver='MANIFOLD')
+    L.face_mat(hous, F('antiglare'), lambda c, n: abs(c.x) < 0.0167 and ((c.z > top - 0.0012 and -0.0335 < c.y < 0.0290)
+                                                              or (c.z > top - 0.0036 and 0.0290 <= c.y)))
     parts.append(hous)
     # hood with window tunnel; side "ears" swept forward
     wz0, wz1 = SIGHT_Z - 0.0110, SIGHT_Z + 0.0110
@@ -583,15 +584,15 @@ def optic():
                     and wz0 - 0.0008 < c.z < wz1 + 0.0008)
     L.log('HX-1 baffles: %d matt faces' % n)
     parts.append(hood)
-    # battery tube (transverse, front-lower) with knurled cap on the left
-    bt = cyl('opt_batt', 0.0088, 0.0400, (0.0, yb1 - 0.0010, z0 + 0.0120), 'X', segs=32, mat=O)
+    # battery tube (transverse, front-lower) with knurled cap on the left; its top stays under the floor of the tunnel
+    bt = cyl('opt_batt', 0.0088, 0.0400, (0.0, yb1 - 0.0010, z0 + 0.0109), 'X', segs=32, mat=O)
     bevel(bt, 0.0006, 2)
     parts.append(bt)
-    capk = L.knurl_cyl('opt_cap', 0.0093, 0.0050, (-0.0225, yb1 - 0.0010, z0 + 0.0120), 'X', segs=48, mat=O,
+    capk = L.knurl_cyl('opt_cap', 0.0093, 0.0050, (-0.0225, yb1 - 0.0010, z0 + 0.0109), 'X', segs=48, mat=O,
                        depth=0.00045)
     bevel(capk, 0.0003, 1)
     parts.append(capk)
-    capr = cyl('opt_capr', 0.0070, 0.0024, (0.0210, yb1 - 0.0010, z0 + 0.0120), 'X', segs=24, mat=O)
+    capr = cyl('opt_capr', 0.0070, 0.0024, (0.0210, yb1 - 0.0010, z0 + 0.0109), 'X', segs=24, mat=O)
     bevel(capr, 0.0004, 1)
     parts.append(capr)
     # rear buttons + left side button

@@ -45,6 +45,8 @@ APARTA = [((-18.3, -8.0), (-13.2, -2.9), 0.65)]
 # borrones del LiDAR (restos de edificios): se rellenan con la media del borde
 LIMPIA = [(37.0, -61.2, 9.5), (94.0, 29.0, 9.0), (62.0, -104.0, 6.0)]
 ADOQUIN = ('alb_adoquin_rojo', 'alb_adoquin_gris')
+# borde del pico de la calle de la Huerta que queda sobre la glorieta, y metros que tarda en bajar hasta ella
+EMPALME = (((-67.64, -32.55), (-67.3, -33.9), (-65.4, -31.6)), 3.0)
 # zonas con aparejo recto (placetas y explanadas): tramo que da la dirección
 RECTAS = {'era_norte': 'era_norte', 'era_norte_baja': 'era_norte_baja', 'plaza': 'plaza_n', 'explanada': 'explanada', 'mirador': 'mirador',
           'cuesta_baja': 'cuesta_baja', 'juan_franco_rampa': 'juan_franco_rampa', 'paso_ayuntamiento': 'paso', 'era_baja': 'era_baja'}
@@ -313,6 +315,24 @@ def aparta(x, z):
     return x, z
 
 
+def empalme(D, zid, x, z, y=None):
+    """altura_zona con el pico de la calle de la Huerta ya bajado en rampa hasta el asfalto de la glorieta."""
+    y = np.asarray(D.altura_zona(zid, x, z), float).copy() if y is None else y
+    if zid == 'huerta':
+        x, z = np.asarray(x, float), np.asarray(z, float)
+        linea, m = EMPALME
+        d = np.full(np.shape(x), 1e9)
+        for (ax, az), (bx, bz) in zip(linea, linea[1:]):
+            k = np.clip(((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2), 0, 1)
+            d = np.minimum(d, np.hypot(x - ax - (bx - ax) * k, z - az - (bz - az) * k))
+        k = d < m
+        if k.any():
+            w = 1 - d[k] / m
+            w = w * w * (3 - 2 * w)
+            y[k] = np.minimum(y[k], y[k] * (1 - w) + np.asarray(D.altura_zona('carretera', x[k], z[k]), float) * w)
+    return y
+
+
 class Suelo:
     def __init__(self, B, ctx):
         self.B, self.ctx, self.D = B, ctx, ctx.datos
@@ -410,6 +430,7 @@ class Suelo:
         """altura_zona de datos.py sin los borrones del LiDAR."""
         y = np.asarray(self.D.altura_zona(zid, x, z), float).copy()
         x, z = np.asarray(x, float), np.asarray(z, float)
+        y = empalme(self.D, zid, x, z, y)
         if self.por_id[zid].tipo not in ('campo', 'patio', 'barranco'):
             return y
         for i, (cx, cz, r) in enumerate(LIMPIA):
@@ -731,6 +752,9 @@ class Suelo:
             else:                                    # lo que no lleva aparejo, en planta: sin costuras ni estirones
                 uv, mat, cc = np.stack([A[us, 0], A[us, 1]], 1), q.mat, col[us]
             emite(B, mat, modo, V[us], inv.reshape(t.shape), uv, cc, n[us])
+            if mat == 'alb_adoquin_rojo':
+                self.trama = getattr(self, 'trama', [])
+                self.trama.append((q.id, V[us], inv.reshape(t.shape), uv))
         q.borde_y = yb
 
     @staticmethod
@@ -789,21 +813,30 @@ class Suelo:
         n1, n2, n3 = ruido(x, z, 5.5, 1), ruido(x, z, 1.7, 2), ruido(x, z, 14.0, 3)
         if q.mat in ADOQUIN:
             pared = dist_segmentos(x, z, self.partes_seg[self._cerca(q)]) if len(self.partes_seg) else np.full(len(x), 9.0)
-            m = (0.80 + 0.13 * n1 + 0.10 * (n2 - 0.5))[:, None]
-            c = m * np.array([1.14, 0.90, 0.78])             # en las fotos es rojo de barro; la sombra del juego es azul y lo volvía morado
-            coches = 0.35 if q.id in SIN_COCHES or not con_eje else 1.0
-            a = np.abs(d + 0.25 * (n3 - 0.5))
-            centro = np.exp(-(a / 0.40) ** 2) * (0.55 + 0.45 * n1) * (1.0 if con_eje else 0.0)
-            c = c + (np.array([0.97, 0.95, 0.87]) - c) * (0.72 * centro)[:, None]
+            m = (0.83 + 0.12 * n1 + 0.12 * (n2 - 0.5))[:, None]
+            c = m * np.array([1.10, 0.90, 0.80])             # en las fotos es rojo de barro; la sombra del juego es azul y lo volvía morado
+            coches = 0.4 if q.id in SIN_COCHES or not con_eje else 1.0
+            eje_ = 1.0 if con_eje else 0.0
+            a = np.abs(d + 0.30 * (n3 - 0.5))
+            # rodadas: gris oscuro de goma y polvo, más cargadas donde se frena
+            rod = (np.exp(-((a - 0.92) / 0.40) ** 2) * (0.55 + 0.6 * n2) * coches * eje_)[:, None]
+            c = c * (1 - rod * np.array([0.42, 0.30, 0.24]))
+            # franja central: el color se lava y la arena clara llena las juntas (fotos 016, 039, 047 y 048). El tinte solo oscurece, así
+            # que se quita rojo hasta dejarlo en beis y se sube a tope
+            centro = (np.clip(1.25 * np.exp(-(a / 0.43) ** 2), 0, 1) * (0.62 + 0.38 * n1) * (0.80 + 0.20 * n2) * eje_)[:, None]
+            c = c + (np.array([0.86, 1.0, 1.0]) - c) * 0.86 * centro
             if q.id == 'andalucia':                  # ondas claras y oscuras de lado a lado
                 c = c * (0.93 + 0.09 * np.sin(s * 1.55 + 2.2 * n3 + 0.5 * n1))[:, None]
-            rod = (np.exp(-((a - 0.95) / 0.42) ** 2) * (0.65 + 0.5 * n2) * coches * (1.0 if con_eje else 0.0))[:, None]
-            c = c * (1 - rod * np.array([0.36, 0.25, 0.20]))
-            # junto a las paredes: rojo menos gastado, con suciedad y verdín al pie
+            # remiendos: paños de varios metros repuestos con otra hornada, más pardos o más grises (022, 047)
+            otra = np.clip(ruido(x, z, 4.3, 17) * 3.4 - 2.2, 0, 1)[:, None]
+            c = c * (1 - otra * np.array([0.16, 0.05, 0.02]))
+            # junto a las paredes: rojo menos gastado; al pie, lechada gris de las obras de las fachadas (028, 032) y verdín
             bor = np.clip(1 - pared / 1.3, 0, 1)[:, None]
-            c = c * (1 - bor * np.array([0.02, 0.13, 0.15]))
-            pie = (np.clip(1 - pared / 0.5, 0, 1) * np.clip(n1 * 1.6 - 0.35, 0, 1))[:, None]
-            c = c * (1 - pie * np.array([0.38, 0.30, 0.34]))
+            c = c * (1 - bor * np.array([0.02, 0.10, 0.12]))
+            lech = (np.clip(1.15 - pared / 0.75, 0, 1) * np.clip(ruido(x, z, 3.4, 23) * 2.6 - 1.2, 0, 1))[:, None]
+            c = c + (np.array([0.74, 0.93, 0.96]) - c) * 0.72 * lech
+            pie = (np.clip(1 - pared / 0.55, 0, 1) * np.clip(n1 * 1.7 - 0.35, 0, 1))[:, None] * (1 - lech)
+            c = c * (1 - pie * np.array([0.46, 0.36, 0.42]))
             return c
         if q.mat == 'asphalt':
             m = (0.82 + 0.16 * n1 + 0.08 * (n2 - 0.5))[:, None]
@@ -898,6 +931,8 @@ def construir(B, ctx):
     S.faldones()
     pz.escalinata(S)
     pz.mesetas(S)
+    pz.arena(S)
+    pz.sueltas(S)
     pz.rejillas(S)
     pz.tapas(S)
     pz.mortero(S, CAJA)

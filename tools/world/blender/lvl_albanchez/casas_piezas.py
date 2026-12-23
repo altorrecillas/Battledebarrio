@@ -12,6 +12,8 @@ import numpy as np
 
 from lvl import geo
 
+import atlas_interiores as AI
+
 from . import base as b
 
 T_TEJA = 0.235                      # paso de las calles de teja y
@@ -94,8 +96,66 @@ def caja(B, mat, fr, u0, u1, v0, v1, w0, w1, color, caras='frltb', modo='vc', ce
     quads(B, mat, P, T, H, color, modo, celda=celda)
 
 
-def tubo(B, mat, linea, radio, seg=5, color=NEGRO, modo='vc', celda=None):
-    """Tubo por una polilínea 3D (cables, barrotes curvos, bajantes), con normales suaves."""
+def bloque(B, mat, fr, u0, u1, v0, v1, w0, w1, color, celda=None, bisel=0.006, caras='frltb', modo='vc'):
+    """Como caja() pero con los cantos de delante matados: los costados se cierran hacia el frente. Los mismos triángulos y ninguna arista viva."""
+    e, P, H, T = bisel, [], [], []
+    p, U, V, W = fr.p, np.array(fr.U), np.array(fr.V), np.array(fr.W)
+    f = [(u0 + e, v0 + e), (u1 - e, v0 + e), (u1 - e, v1 - e), (u0 + e, v1 - e)]
+    a = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
+    if 'f' in caras:
+        P.append([p(*q, w1) for q in f])
+        H.append(W)
+        T.append(f)
+    for i, (k, h) in enumerate((('b', -V), ('r', U), ('t', V), ('l', -U))):
+        if k in caras:
+            j = (i + 1) % 4
+            P.append([p(*a[i], w0), p(*a[j], w0), p(*f[j], w1), p(*f[i], w1)])
+            H.append(h + W * 0.2)
+            L = math.dist(a[i], a[j])
+            T.append([(0, w0), (L, w0), (L, w1), (0, w1)])
+    quads(B, mat, P, T, H, color, modo, celda=celda)
+
+
+def aro(B, mat, fr, u0, u1, v0, v1, g, w, color, celda, bisel=0.0, hondo=0.0, lados='brtl', modo='vc', canto=0.0):
+    """Marco plano a inglete de ancho g en el plano w; con bisel, el junquillo cae `hondo` hacia el cristal; con canto, también el lomo de fuera."""
+    p, U, V, W = fr.p, np.array(fr.U), np.array(fr.V), np.array(fr.W)
+    k = {q: g if q in lados else 0.0 for q in 'brtl'}
+    j_ = {q: bisel if q in lados else 0.0 for q in 'brtl'}
+    e = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
+    i_ = [(u0 + k['l'], v0 + k['b']), (u1 - k['r'], v0 + k['b']), (u1 - k['r'], v1 - k['t']), (u0 + k['l'], v1 - k['t'])]
+    c = [(i_[0][0] + j_['l'], i_[0][1] + j_['b']), (i_[1][0] - j_['r'], i_[1][1] + j_['b']), (i_[2][0] - j_['r'], i_[2][1] - j_['t']), (i_[3][0] + j_['l'], i_[3][1] - j_['t'])]
+    P, H = [], []
+    for i, (q, n) in enumerate((('b', V), ('r', -U), ('t', -V), ('l', U))):
+        if q not in lados:
+            continue
+        j = (i + 1) % 4
+        P.append([p(*e[i], w), p(*e[j], w), p(*i_[j], w), p(*i_[i], w)])
+        H.append(W)
+        if hondo:
+            P.append([p(*i_[i], w), p(*i_[j], w), p(*c[j], w - hondo), p(*c[i], w - hondo)])
+            H.append(n + W * bisel / max(hondo, 1e-4))
+        if canto:
+            P.append([p(*e[i], w - canto), p(*e[j], w - canto), p(*e[j], w), p(*e[i], w)])
+            H.append(-n)
+    quads(B, mat, P, None, H, color, modo, celda=celda)
+
+
+def curva(q, r=0.08, n=2):
+    """Polilínea con los codos en arco: cada vértice se cambia por n + 1 puntos de una curva que empieza a r metros de él."""
+    q = [np.asarray(k, float) for k in q]
+    out = [q[0]]
+    for a, c, e in zip(q, q[1:], q[2:]):
+        la, le = np.linalg.norm(a - c), np.linalg.norm(e - c)
+        i, f = c + (a - c) * min(0.45, r / max(la, 1e-6)), c + (e - c) * min(0.45, r / max(le, 1e-6))
+        for k in range(n + 1):
+            t = k / n
+            out.append((1 - t) ** 2 * i + 2 * t * (1 - t) * c + t * t * f)
+    return np.array(out + [q[-1]])
+
+
+def tubo(B, mat, linea, radio, seg=5, color=NEGRO, modo='vc', celda=None, oculto=None):
+    """Tubo por una polilínea 3D (cables, barrotes curvos, bajantes), con normales suaves. oculto: dirección hacia la que no se ve (pegado al muro);
+    las caras que miran del todo hacia ahí no se dibujan."""
     L = np.asarray(linea, float)
     t = np.gradient(L, axis=0) if len(L) > 2 else np.repeat((L[1] - L[0])[None], 2, 0)
     t = _norm(t)
@@ -114,8 +174,11 @@ def tubo(B, mat, linea, radio, seg=5, color=NEGRO, modo='vc', celda=None):
     s = np.concatenate(([0], np.cumsum(np.linalg.norm(np.diff(L, axis=0), axis=1))))
     q = lambda X: np.stack([X[:-1, :-1], X[:-1, 1:], X[1:, 1:], X[1:, :-1]], 2).reshape(-1, 4, X.shape[-1])  # noqa: E731
     uv = np.stack(np.broadcast_arrays(a[None] * radio, s[:, None]), -1)
-    N = q(D)
-    quads(B, mat, q(P), q(uv), N.mean(1), color, modo, N, celda)
+    N, P, uv = q(D), q(P), q(uv)
+    if oculto is not None:
+        ve = N.mean(1) @ np.asarray(oculto, float) < 0.55
+        N, P, uv = N[ve], P[ve], uv[ve]
+    quads(B, mat, P, uv, N.mean(1), color, modo, N, celda)
 
 
 # ------------------------------------------------------------------------------------------------ paños
@@ -170,7 +233,7 @@ def derrame(B, mat, fr, o, fondo, tinte, celda, c=0.0, abajo=True, arriba=True, 
               [[(o.u0, w), (o.u1, w), (o.u1, d), (o.u0, d)]], (0, 1, 0), tinte, 'vc', celda=celda)
 
 
-def esquina_viva(B, mat, c, na, nb, y0, y1, r, tinte, rnd, celda, vuelo=0.0, bulto=0.012):
+def esquina_viva(B, mat, c, na, nb, y0, y1, r, tinte, rnd, celda, vuelo=0.0, bulto=0.012, simple=False):
     """Canto de esquina redondeado e irregular: el lomo se mueve 1-2 cm cada metro, como el enlucido hecho a mano."""
     k = 1.0 + na[0] * nb[0] + na[1] * nb[1]
     if y1 - y0 < 0.05 or k < 0.05:
@@ -180,9 +243,9 @@ def esquina_viva(B, mat, c, na, nb, y0, y1, r, tinte, rnd, celda, vuelo=0.0, bul
     d = (t1 - t0 + math.pi) % (2 * math.pi) - math.pi
     if d < 0:
         t0, d = t1, -d
-    m = max(1, int((y1 - y0) / 1.3 + 0.5))
+    m = 1 if simple else max(1, int((y1 - y0) / 1.3 + 0.5))
     ys = [y0 + (y1 - y0) * i / m for i in range(m + 1)]
-    seg = 3
+    seg = 2 if simple else 3
     a = [t0 + d * i / seg for i in range(seg + 1)]
     P = np.zeros((m + 1, seg + 1, 3))
     N = np.zeros_like(P)
@@ -282,6 +345,142 @@ def _afina(q, tol):
     return np.concatenate([_afina(q[:i + 1], tol)[:-1], _afina(q[i:], tol)])
 
 
+def cadena(B, fr, u0, u1, v0, v1, lado, color, celda, rnd, hilada=0.066, w=0.016, diente=0.24, grupo=4, mat='alb_cal'):
+    """Esquina o pilastra de ladrillo encalado: hiladas en diente de sierra, con su sombra en cada junta. `lado`: qué extremo es recto (0 u0, 1 u1, None los
+    dos); por el otro engarza en el muro a dientes, unas hiladas más largas que otras."""
+    n = max(1, int((v1 - v0) / hilada + 0.5))
+    g = (v1 - v0) / n
+    P, H, C = [], [], []
+    U, V, W = np.array(fr.U), np.array(fr.V), np.array(fr.W)
+    for j in range(n):
+        a, c, y = u0, u1, v0 + g * j
+        q = (diente if (j // grupo) % 2 else 0.0) + (rnd.uniform(-0.02, 0.035) if lado is not None else 0.0)
+        if lado == 0:
+            c -= q
+        elif lado == 1:
+            a += q
+        d, k = rnd.uniform(-0.003, 0.004), rnd.uniform(0.90, 1.0)
+        P += [[fr.p(a, y, w + d), fr.p(c, y, w + d), fr.p(c, y + g, w * 0.3), fr.p(a, y + g, w * 0.3)], [fr.p(a, y, 0.0), fr.p(c, y, 0.0), fr.p(c, y, w + d), fr.p(a, y, w + d)]]
+        H += [W + V * 0.35, -V]
+        t = tuple(min(1.0, x * k) for x in color[:3]) + (1.0,)
+        C += [t, tuple(x * 0.72 for x in t[:3]) + (1.0,)]
+    for c in sorted(set(C)):
+        i = [k for k, x in enumerate(C) if x == c]
+        quads(B, mat, [P[k] for k in i], None, [H[k] for k in i], c, 'vc', celda=celda)
+
+
+def arco(B, mat, fr, o, fondo, tinte, celda, rebajado=False, seg=10):
+    """Vuelve de arco un hueco rectangular: las enjutas en el plano del muro y el intradós. Lo de dentro sigue siendo recto y queda detrás."""
+    R = o.w / 2
+    f = min(o.h * 0.45, R if not rebajado else o.w * 0.17)
+    r = (R * R + f * f) / (2 * f)
+    t = math.asin(min(1.0, R / r))
+    q = [(o.uc + r * math.sin(-t + 2 * t * i / seg), o.v1 - r + r * math.cos(-t + 2 * t * i / seg)) for i in range(seg + 1)]
+    p, W = fr.p, np.array(fr.W)
+    P = []
+    for i in range(seg):
+        a, c = q[i], q[i + 1]
+        P.append([p(*a), p(*c), p(c[0], o.v1), p(a[0], o.v1)])
+    quads(B, mat, P, [[(fr.u0 + u, v) for u, v in (q[i], q[i + 1], (q[i + 1][0], o.v1), (q[i][0], o.v1))] for i in range(seg)], W, tinte, 'vc', celda=celda)
+    I = [[p(*q[i], -fondo), p(*q[i + 1], -fondo), p(*q[i + 1]), p(*q[i])] for i in range(seg)]
+    quads(B, mat, I, None, [(np.array(fr.U) * (o.uc - (q[i][0] + q[i + 1][0]) / 2) + np.array(fr.V) * (o.v1 - r - (q[i][1] + q[i + 1][1]) / 2)) for i in range(seg)], tinte, 'vc', celda=celda)
+    return q
+
+
+def mancha(B, fr, u0, u1, v0, v1, mat, tinte, celda, rnd, w=0.008, ondas=(0, 0, 1, 0), huecos=(), bloques=False):
+    """Parche de otro material sobre el paño (cemento donde se cayó la cal, bloque visto): polígono de borde irregular por los lados que digan `ondas` (b, r, t, l)."""
+    e = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
+    A = []
+    for i in range(4):
+        a, c = np.array(e[i]), np.array(e[(i + 1) % 4])
+        L = float(np.hypot(*(c - a)))
+        n = max(1, int(L / 0.17)) if ondas[i] else 1
+        fa, fb = rnd.uniform(0, 6.28), rnd.uniform(0, 6.28)
+        N = np.array((-(c - a)[1], (c - a)[0])) / max(L, 1e-6)
+        for k in range(n):
+            q = a + (c - a) * k / n
+            t = L * k / n
+            A.append(tuple(float(x) for x in (q + N * (0.06 + 0.055 * math.sin(t * 1.9 + fa) + 0.028 * math.sin(t * 5.3 + fb) + rnd.uniform(-0.022, 0.022) if ondas[i] and k else 0.0))))
+    pts, tris = b.triangula([A] + [[(o.u0, o.v0), (o.u1, o.v0), (o.u1, o.v1), (o.u0, o.v1)] for o in huecos])
+    b.malla(B, mat, [fr.p(q[0], q[1], w) for q in pts], tris, [(fr.u0 + q[0], q[1]) for q in pts], tinte, 'vc', celda=celda)
+    if bloques:                                                                # llagas y tendeles del bloque de 40 x 20
+        P, c = [], tuple(x * 0.62 for x in tinte[:3]) + (1.0,)
+        v, j = v0 + 0.2, 0
+        fuera = lambda u, y: any(o.u0 - 0.02 < u < o.u1 + 0.02 and o.v0 - 0.02 < y < o.v1 + 0.02 for o in huecos)  # noqa: E731
+        while v < v1 + 0.19:
+            u, y = u0 + (0.2 if j % 2 else 0.4), v - 0.2
+            if v < v1 - 0.05:
+                x = u0 + 0.03
+                for h in sorted([(o.u0, o.u1) for o in huecos if o.v0 < v < o.v1] + [(u1 - 0.03, u1)]):
+                    if h[0] - x > 0.05:
+                        P.append([fr.p(x, v - 0.006, w + 0.003), fr.p(h[0], v - 0.006, w + 0.003), fr.p(h[0], v + 0.006, w + 0.003), fr.p(x, v + 0.006, w + 0.003)])
+                    x = h[1]
+            while u < u1 - 0.05:
+                if not fuera(u, y + 0.1) and y + 0.2 < v1:
+                    P.append([fr.p(u - 0.006, y, w + 0.003), fr.p(u + 0.006, y, w + 0.003), fr.p(u + 0.006, y + 0.2, w + 0.003), fr.p(u - 0.006, y + 0.2, w + 0.003)])
+                u += 0.4
+            v, j = v + 0.2, j + 1
+        quads(B, 'paint', P, None, fr.W, c, 'vc', celda=celda)
+
+
+def baranda_real(B, fr, u0, u1, v0, v1, w, tipo, color, celda, paso=0.12):
+    """Cierre medido en una foto sobre un pretil bajo: barrotes | rombo | pasamanos | friso | malla | tubo | tablas."""
+    if tipo == 'tablas':
+        n = max(2, int((v1 - v0) / 0.17 + 0.5))
+        for i in range(n):
+            y = v0 + 0.05 + (v1 - v0 - 0.05) * i / n
+            caja(B, 'paint', fr, u0, u1, y, y + (v1 - v0) / n - 0.045, w - 0.012, w + 0.012, color, 'fktb', celda=celda)
+        for u in np.linspace(u0 + 0.05, u1 - 0.05, max(2, int((u1 - u0) / 1.5 + 1.5))):
+            caja(B, 'paint', fr, u - 0.025, u + 0.025, v0, v1 - 0.02, w - 0.05, w - 0.012, color, 'lrk', celda=celda)
+        return
+    g = 0.022
+    vs = {'pasamanos': (v0 + 0.09, v1 - 0.17, v1), 'friso': (v0 + 0.08, v1 - 0.16, v1), 'malla': (v0 + 0.05, v1), 'tubo': (v0 + (v1 - v0) * 0.45, v1)}.get(tipo, (v0 + 0.08, v1))
+    for v in vs:
+        caja(B, 'iron', fr, u0, u1, v - 0.02 if v == v1 else v - 0.010, v if v == v1 else v + 0.010, w - 0.018, w + 0.018, color, 'fktb', celda=celda)
+    m = max(1, int((u1 - u0) / 1.6 + 0.5))
+    for i in range(m + 1):
+        u = min(max(u0 + (u1 - u0) * i / m, u0 + g), u1 - g)
+        caja(B, 'iron', fr, u - 0.016, u + 0.016, v0, v1 - 0.02, w - 0.016, w + 0.016, color, 'fklr', celda=celda)
+    if tipo == 'tubo':
+        return
+    if tipo == 'malla':
+        P, h, p = [], vs[1] - vs[0], 0.13
+        for s in (1, -1):
+            u = u0 - h
+            while u < u1:
+                a, c = max(u0, u), min(u1, u + h)
+                if c - a > 0.03:
+                    ya, yc = vs[0] + (a - u), vs[0] + (c - u)
+                    if s < 0:
+                        ya, yc = vs[1] - (a - u), vs[1] - (c - u)
+                    d = 0.003
+                    P.append([fr.p(a, ya - d, w), fr.p(c, yc - d, w), fr.p(c, yc + d, w), fr.p(a, ya + d, w)])
+                u += p
+        quads(B, 'iron', P, None, fr.W, (0.32, 0.33, 0.33, 1), 'vc', celda=celda)
+        quads(B, 'iron', [q[::-1] for q in P], None, [-x for x in fr.W], (0.32, 0.33, 0.33, 1), 'vc', celda=celda)
+        return
+    top = vs[-2] if len(vs) > 2 else v1 - 0.02
+    n = max(2, int((u1 - u0) / paso + 0.5))
+    U, W = np.array(fr.U), np.array(fr.W)
+    P, H = [], []
+    for i in range(1, n):
+        u = u0 + (u1 - u0) * i / n
+        a, c, d = (u, w + 0.008), (u + 0.0075, w - 0.006), (u - 0.0075, w - 0.006)
+        for (p, q, h) in ((a, c, W + U), (d, a, W - U), (c, d, -W)):
+            P.append([fr.p(p[0], v0 + 0.08, p[1]), fr.p(q[0], v0 + 0.08, q[1]), fr.p(q[0], top, q[1]), fr.p(p[0], top, p[1])])
+            H.append(h)
+        if tipo == 'friso' and i % 2:                                          # aspas del friso
+            for s in (1, -1):
+                P.append([fr.p(u - paso, (top if s > 0 else v1 - 0.03) - 0.005, w), fr.p(u + paso, (v1 - 0.03 if s > 0 else top) - 0.005, w), fr.p(u + paso, (v1 - 0.03 if s > 0 else top) + 0.005, w), fr.p(u - paso, (top if s > 0 else v1 - 0.03) + 0.005, w)])
+                H.append(W)
+    quads(B, 'iron', P, None, H, color, 'vc', celda=celda)
+    if tipo == 'rombo':
+        c, y, k = (u0 + u1) / 2, (v0 + v1) / 2 + 0.03, min(0.21, (v1 - v0) * 0.32)
+        q = [(c, y - k), (c + k * 0.8, y), (c, y + k), (c - k * 0.8, y), (c, y - k)]
+        for a, d in zip(q, q[1:]):
+            _barra(B, fr, *a, *d, w + 0.012, 0.012, color, celda)
+
+
 def trazos(B, fr, dib, u0, u1, v0, v1, w, color, celda, tol=0.007, solo=None):
     """Dibuja un croquis de herrería estirado al rectángulo u0..u1 × v0..v1 (los adornos no cambian de tamaño más de lo que cambia el hueco)."""
     ku, kv = (u1 - u0) / float(dib['ancho']), (v1 - v0) / float(dib['alto'])
@@ -315,7 +514,20 @@ def _mas_parecido(ds, W, H):
     return min(ds, key=lambda d: abs(math.log(max(0.1, W) / float(d['ancho']))) + abs(math.log(max(0.1, H) / float(d['alto']))))
 
 
-def reja(B, fr, o, tipo, rnd, celda, color=NEGRO, vuelo=0.11):
+def _patillas(B, fr, u0, u1, v0, v1, w, color, celda, cerca=False):
+    """Las cuatro garras de la reja: barra hasta el muro, su pletina atornillada y, arriba, el remate de los montantes."""
+    for u, s in ((u0, -1), (u1, 1)):
+        for v in (v0 + 0.13, v1 - 0.13):
+            caja(B, 'iron', fr, u - 0.008, u + 0.008, v - 0.012, v + 0.012, -0.01, w, color, 'lrt' if cerca else 'lr', celda=celda)
+            if cerca:
+                caja(B, 'iron', fr, u - 0.026, u + 0.026, v - 0.034, v + 0.034, 0.0, 0.006, color, 'f' if s < 0 else 'fl', celda=celda)
+        if cerca and w > 0.05:                                            # remate: punta de lanza sobre el montante
+            quads(B, 'iron', [[fr.p(u - 0.016, v1 + 0.034, w - 0.008), fr.p(u, v1 + 0.008, w + 0.006), fr.p(u, v1 + 0.085, w - 0.006), fr.p(u - 0.004, v1 + 0.080, w - 0.010)],
+                              [fr.p(u, v1 + 0.008, w + 0.006), fr.p(u + 0.016, v1 + 0.034, w - 0.008), fr.p(u + 0.004, v1 + 0.080, w - 0.010), fr.p(u, v1 + 0.085, w - 0.006)]], None,
+                  [np.array(fr.W) - np.array(fr.U), np.array(fr.W) + np.array(fr.U)], color, celda=celda)
+
+
+def reja(B, fr, o, tipo, rnd, celda, color=NEGRO, vuelo=0.11, cerca=False):
     """Rejas del pueblo (fotos 025, 026, 028, 032, 036, 045, 047 y L2-002). Vuelan `vuelo` y se agarran al muro en cuatro puntos."""
     m = 0.07 if tipo != 'dentro' else 0.0
     u0, u1, v0, v1 = o.u0 - m, o.u1 + m, o.v0 - m, o.v1 + m
@@ -324,12 +536,26 @@ def reja(B, fr, o, tipo, rnd, celda, color=NEGRO, vuelo=0.11):
         q = _mas_parecido(DIBUJOS['rejas'][tipo], W, H)
         w = {'panza': 0.20, 'vertical_volada': 0.16, 'recta_embutida': -0.03}.get(tipo, vuelo)
         if tipo == 'recta_embutida':
-            trazos(B, fr, q, o.u0, o.u1, o.v0, o.v1, w, color, celda)
+            trazos(B, fr, q, o.u0, o.u1, o.v0, o.v1, w, color, celda, 0.007 if cerca else 0.014)
             return
-        trazos(B, fr, q, u0, u1, v0, v1, w, color, celda)
-        for u in (u0, u1):
-            for v in (v0 + 0.13, v1 - 0.13):
-                caja(B, 'iron', fr, u - 0.008, u + 0.008, v - 0.012, v + 0.012, -0.01, w, color, 'lrtb', celda=celda)
+        if q.get('panza_v'):
+            p0, kv = float(q['panza_v'][0]), H / float(q['alto'])
+            baja = [t for t in q['trazos'] if t[0] == 'v' and t[3] <= p0 + 1e-6 or t[0] == 'n' and t[2] < p0]
+            trazos(B, fr, dict(q, trazos=baja), u0, u1, v0, v1, -0.05, color, celda, 0.014)
+            trazos(B, fr, dict(q, trazos=[t for t in q['trazos'] if t not in baja]), u0, u1, v0, v1, w, color, celda, 0.007 if cerca else 0.014)
+            y, ku = v0 + p0 * kv, W / float(q['ancho'])
+            for t in q['trazos']:                                         # el suelo de la jaula y sus costados vuelven al muro
+                if t[0] == 'v' and t not in baja:
+                    x = u0 + t[1] * ku
+                    quads(B, 'iron', [[fr.p(x - 0.007, y, -0.05), fr.p(x + 0.007, y, -0.05), fr.p(x + 0.007, y, w), fr.p(x - 0.007, y, w)]] * 2, None, [(0, 1, 0), (0, -1, 0)], color, 'vc', celda=celda)
+            for x in (u0, u1):
+                for i in range(1, 5):
+                    yy = y + (v1 - y) * i / 5
+                    quads(B, 'iron', [[fr.p(x, yy - 0.007, 0.0), fr.p(x, yy - 0.007, w), fr.p(x, yy + 0.007, w), fr.p(x, yy + 0.007, 0.0)]] * 2, None, [np.array(fr.U), -np.array(fr.U)], color, 'vc', celda=celda)
+            _patillas(B, fr, u0, u1, y, v1, w, color, celda, cerca)
+            return
+        trazos(B, fr, q, u0, u1, v0, v1, w, color, celda, 0.007 if cerca else 0.014)
+        _patillas(B, fr, u0, u1, v0, v1, w, color, celda, cerca)
         return
     B_ = lambda *a, g=0.014, ww=w: _barra(B, fr, *a, ww, g, color, celda)  # noqa: E731
     if tipo == 'dentro':                                              # a haces, dentro del hueco
@@ -432,9 +658,7 @@ def reja(B, fr, o, tipo, rnd, celda, color=NEGRO, vuelo=0.11):
             for s in (-1, 1):
                 cinta_plana(B, fr, voluta((u0 + u1) / 2 + s * (r + 0.004), v1 + r * 0.78, r, 1.25, math.pi if s > 0 else 0.0, -s), 0.012, w, color, celda)
             B_((u0 + u1) / 2, v1, (u0 + u1) / 2, v1 + r * 1.5, g=0.014)
-    for u in (u0, u1):                                                  # patillas al muro
-        for v in (v0 + 0.13, v1 - 0.13):
-            caja(B, 'iron', fr, u - 0.008, u + 0.008, v - 0.012, v + 0.012, -0.01, w, color, 'lrtb', celda=celda)
+    _patillas(B, fr, u0, u1, v0, v1, w, color, celda, cerca)
 
 
 def balaustrada(B, fr, u0, u1, w0, w1, v, t, color, celda):
@@ -464,22 +688,23 @@ def balaustrada(B, fr, u0, u1, w0, w1, v, t, color, celda):
     quads(B, 'paint', P, None, D, color, 'vc', N, celda)
 
 
-def baranda_balcon(B, fr, u0, u1, w1, v, alto, tipo, rnd, celda, color=NEGRO, w0=0.0, paso=0.135):
-    """Barandilla de balcón: frente en w1 y costados hasta el muro. tipo: barrotes | nudos | volutas | panzuda | corazones."""
+def baranda_balcon(B, fr, u0, u1, w1, v, alto, tipo, rnd, celda, color=NEGRO, w0=0.0, paso=0.135, alta=False):
+    """Barandilla de balcón: frente en w1 y costados hasta el muro (alta: se mira desde la calle, sin las caras de arriba). tipo: barrotes | nudos | volutas | panzuda | corazones."""
     t = v + alto
     if tipo == 'balaustrada_de_marmol':
         balaustrada(B, fr, u0, u1, w0, w1, v, t, MARMOL, celda)
         return
     if tipo in DIBUJOS['balcones']:                                      # medida en una foto: frente exacto y costados con sus barrotes
         q = _mas_parecido(DIBUJOS['balcones'][tipo], u1 - u0, alto)
-        trazos(B, fr, q, u0, u1, v, t, w1 - 0.006, color, celda, 0.010)
+        trazos(B, fr, q, u0, u1, v, t, w1 - 0.006, color, celda, 0.015 if paso < 0.15 else 0.021)
         tipo = {'panzudo': 'panzuda'}.get(tipo, 'costados')
-    caja(B, 'iron', fr, u0 - 0.012, u1 + 0.012, t - 0.022, t, w1 - 0.03, w1 + 0.012, color, 'frltbk', celda=celda)
+    alta = alta or paso > 0.15
+    caja(B, 'iron', fr, u0 - 0.012, u1 + 0.012, t - 0.022, t, w1 - 0.03, w1 + 0.012, color, 'fbk' if alta else 'frltbk', celda=celda)
     ab = v + 0.08
-    caja(B, 'iron', fr, u0, u1, ab, ab + 0.02, w1 - 0.018, w1, color, 'ftbk', celda=celda)
+    caja(B, 'iron', fr, u0, u1, ab, ab + 0.02, w1 - 0.018, w1, color, 'fbk' if alta else 'ftbk', celda=celda)
     for u, s in ((u0, -1), (u1, 1)):
-        caja(B, 'iron', fr, u - 0.012, u + 0.012, t - 0.022, t, w0, w1, color, 'lrtb', celda=celda)
-        caja(B, 'iron', fr, u - 0.008, u + 0.008, ab, ab + 0.02, w0, w1, color, 'lrt', celda=celda)
+        caja(B, 'iron', fr, u - 0.012, u + 0.012, t - 0.022, t, w0, w1, color, 'lrb' if alta else 'lrtb', celda=celda)
+        caja(B, 'iron', fr, u - 0.008, u + 0.008, ab, ab + 0.02, w0, w1, color, 'lr' if alta else 'lrt', celda=celda)
         _barra(B, fr, u, v, u, t, w1, 0.026, color, celda)
     g = 0.013
     U, V, W = (np.array(k) for k in (fr.U, fr.V, fr.W))
@@ -504,7 +729,7 @@ def baranda_balcon(B, fr, u0, u1, w1, v, alto, tipo, rnd, celda, color=NEGRO, w0
             P += [[A + f, C + f, C + e - f, A + e - f], [C + f, A + f, A - e - f, C - e - f]]
             H += [n_ + lat, n_ - lat]
             M += [[n_, n_, lat, lat], [n_, n_, -lat, -lat]]
-            if q >= len(lisos):
+            if q >= len(lisos) and not alta:
                 P.append([A + e - f, A - e - f, C - e - f, C + e - f])
                 H.append(-n_)
                 M.append([-n_] * 4)
@@ -541,36 +766,224 @@ def baranda_azotea(B, fr, u0, u1, v0, v1, w, color, celda, paso=0.2):
     for i in range(n + 1):
         u = u0 + (u1 - u0) * i / n
         a, c, d = (u, w + 0.008), (u + 0.0075, w - 0.006), (u - 0.0075, w - 0.006)
-        for (p, q, h) in ((a, c, W + U), (d, a, W - U), (c, d, -W)):
+        for (p, q, h) in ((a, c, W + U), (d, a, W - U), (c, d, -W)) if paso < 0.19 else ((d, c, W), (c, d, -W)):
             P.append([fr.p(p[0], v0 + 0.08, p[1]), fr.p(q[0], v0 + 0.08, q[1]), fr.p(q[0], v1 - 0.02, q[1]), fr.p(p[0], v1 - 0.02, p[1])])
             H.append(h)
     quads(B, 'iron', P, None, H, color, 'vc', celda=celda)
 
 
-def alfeizar(B, fr, o, celda, tipo, fondo, caras='frltb'):
-    """Repisa: marmol (losa fina que vuela), teja (terracota) u obra (encalada, sin vuelo)."""
-    if tipo == 'marmol':
-        caja(B, 'paint', fr, o.u0 - 0.05, o.u1 + 0.05, o.v0 - 0.032, o.v0, -fondo, 0.045, MARMOL, caras, celda=celda)
-    elif tipo == 'teja':
-        caja(B, 'paint', fr, o.u0 - 0.05, o.u1 + 0.05, o.v0 - 0.03, o.v0, -fondo, 0.05, (0.42, 0.17, 0.09, 1), caras, celda=celda)
+def alfeizar(B, fr, o, celda, tipo, fondo, caras='frltb', cerca=False):
+    """Repisa: marmol (losa fina que vuela), teja (terracota) u obra (encalada, sin vuelo). De cerca cae hacia fuera y lleva su goterón por debajo."""
+    if tipo not in ('marmol', 'teja'):
+        return
+    g, vu, c = (0.032, 0.045, MARMOL) if tipo == 'marmol' else (0.030, 0.050, (0.42, 0.17, 0.09, 1))
+    a, e, v = o.u0 - 0.05, o.u1 + 0.05, o.v0
+    if not cerca:
+        caja(B, 'paint', fr, a, e, v - g, v, -fondo, vu, c, caras, celda=celda)
+        return
+    p, U, V, W = fr.p, np.array(fr.U), np.array(fr.V), np.array(fr.W)
+    q = [(-fondo, v + 0.008), (vu - 0.007, v - 0.002), (vu, v - 0.009), (vu, v - g), (vu - 0.014, v - g), (vu - 0.017, v - g + 0.009), (vu - 0.026, v - g + 0.009), (vu - 0.029, v - g), (0.0, v - g)]
+    n = [V, V + W, W, -V, W, -V, -W, -V]
+    P = [[p(a, s[1], s[0]), p(e, s[1], s[0]), p(e, t[1], t[0]), p(a, t[1], t[0])] for s, t in zip(q, q[1:])]
+    for u, s in ((a, -U), (e, U)):
+        P.append([p(u, v - g, 0.0), p(u, v - g, vu), p(u, v - 0.006, vu), p(u, v + 0.004, 0.0)])
+        n.append(s)
+    quads(B, 'paint', P, None, n, c, 'vc', celda=celda)
 
 
-def _visillo(B, fr, u0, u1, v0, v1, d, rnd, celda, color):
-    """Cortina pegada al cristal, con sus pliegues (material flat: el alfa es la rugosidad, y así conserva el reflejo del vidrio)."""
-    n = max(4, int((u1 - u0) / 0.08))
-    P, C = [], []
-    for i in range(n):
-        a, c = u0 + (u1 - u0) * i / n, u0 + (u1 - u0) * (i + 1) / n
-        k = 0.72 + 0.28 * abs(math.sin(i * 1.9 + rnd.random()))
-        P.append([fr.p(a, v0, d), fr.p(c, v0, d), fr.p(c, v1, d), fr.p(a, v1, d)])
-        C.append((color[0] * k, color[1] * k, color[2] * k, 0.10))
-    quads(B, 'flat', P, None, fr.W, np.array(C), 'vc', celda=celda)
+def id_vidrio(rnd, visillo=None, abierto=True):
+    """Alfa de «glass»: elige qué pinta el sombreador detrás del cristal (materials.js, windowNode): visillo corrido, a medio abrir o la habitación oscura."""
+    if not visillo:
+        return rnd.uniform(0.02, 0.38)
+    k = rnd.random()
+    return rnd.uniform(0.43, 0.52) if k < 0.35 else rnd.uniform(0.58, 0.66) if k < 0.6 or not abierto else rnd.uniform(0.69, 0.78)
 
 
-def carpinteria(B, fr, o, fondo, color, persiana, col_pers, rnd, celda, hojas=2, visillo=None, travesano=None, peana=0.0, mat='paint', simple=False):
-    """Marco, hojas, cristal, persiana enrollable (fracción echada) y visillo. peana: parte baja ciega (puertas de balcón)."""
+def vidrio(B, fr, u0, u1, v0, v1, w, celda, k, claro=False):
+    """Un cristal. k: ver id_vidrio; claro: transparente (material shopglass), para los que llevan habitación de verdad detrás."""
+    quads(B, 'shopglass' if claro else 'glass', [[fr.p(u0, v0, w), fr.p(u1, v0, w), fr.p(u1, v1, w), fr.p(u0, v1, w)]],
+          [[(0, 0), (1, 0), (1, 1), (0, 1)]], fr.W, (1, 1, 1, k), 'nb', celda=celda)
+
+
+PAREDES = [(0.66, 0.62, 0.53), (0.62, 0.60, 0.56), (0.60, 0.50, 0.36), (0.48, 0.54, 0.50), (0.60, 0.46, 0.38), (0.52, 0.56, 0.60)]
+MUEBLES = [(0.16, 0.075, 0.035), (0.10, 0.05, 0.028), (0.28, 0.16, 0.08), (0.40, 0.36, 0.30)]
+
+
+def lamina(B, nombre, fr, u, v, w, k, celda, ancho=None, rug=0.5, parte=(0, 0, 1, 1)):
+    """Una celda del atlas «estancias» (cuadros, libros, calendario… de tools/world/atlas_interiores.py) en el plano w de un interior, con su penumbra k."""
+    W, H = AI.medida(nombre)
+    W, H = W * (parte[2] - parte[0]), H * (parte[3] - parte[1])
+    a = (ancho or W) / 2
+    h = a * H / W
+    x0, y0, x1, y1 = AI.uv(nombre, *parte)
+    quads(B, 'estancias', [[fr.p(u - a, v - h, w), fr.p(u + a, v - h, w), fr.p(u + a, v + h, w), fr.p(u - a, v + h, w)]], [[(x0, y0), (x1, y0), (x1, y1), (x0, y1)]], fr.W, (k, k, k * 0.96, rug), 'nb', celda=celda)
+    return a, h
+
+
+CUADROS = ('cuadro_marina', 'cuadro_huerta', 'cuadro_bodegon', 'cuadro_pueblo', 'foto_boda', 'cuadro_retrato')
+
+
+def estancia(B, fr, o, w, fondo, margen, suelo, rnd, celda, clase='salon', tela=None, cinta=None):
+    """Lo que se ve por un cristal o por una puerta abierta: paredes, techo, suelo y los muebles justos, en penumbra. No cuesta mallas: va en «flat» sin
+    hornear (modo nb), con la luz pintada por vértices (más clara junto al hueco y casi nada al fondo).
+    w: plano del que arranca hacia dentro; margen: cuánto se ensancha a cada lado; clase: salon | cocina | alcoba | zaguan."""
+    p, U, V, W = fr.p, np.array(fr.U), np.array(fr.V), np.array(fr.W)
+    a, c, y0, y1, z0 = o.u0 - margen[0], o.u1 + margen[1], suelo, o.v1 + 0.16, w - fondo
+    zag = clase == 'zaguan'
+    kc, kf = (0.34, 0.12) if zag else (0.20, 0.060)                        # luz junto al hueco y al fondo
+    t = rnd.choice(PAREDES[:3] if zag else PAREDES)
+    tono = lambda q, *k: [(q[0] * s, q[1] * s, q[2] * s, 0.85) for s in k]  # noqa: E731
+    P = [[p(a, y0, z0), p(c, y0, z0), p(c, y1, z0), p(a, y1, z0)], [p(a, y0, w), p(a, y0, z0), p(a, y1, z0), p(a, y1, w)], [p(c, y0, z0), p(c, y0, w), p(c, y1, w), p(c, y1, z0)],
+         [p(a, y1, z0), p(c, y1, z0), p(c, y1, w), p(a, y1, w)]]
+    C = [tono(t, kf * 1.2, kf * 1.2, kf * 0.75, kf * 0.75), tono(t, kc, kf * 1.2, kf * 0.75, kc * 0.5), tono(t, kf * 1.2, kc, kc * 0.5, kf * 0.75), tono((0.7, 0.68, 0.64), kf * 0.7, kf * 0.7, kc * 0.6, kc * 0.6)]
+    H = [W, U, -U, -V]
+    s = rnd.choice([(0.42, 0.24, 0.16), (0.46, 0.42, 0.36), (0.36, 0.33, 0.30)])
+    if zag:                                                               # solería a cuadros
+        n, m = max(3, int((c - a) / 0.33 + 0.5)), max(3, int(fondo / 0.33 + 0.5))
+        s2 = rnd.choice([(0.55, 0.52, 0.46), (0.16, 0.10, 0.08), (0.50, 0.40, 0.26)])
+        for i in range(n):
+            for j in range(m):
+                x0, x1, r0, r1 = a + (c - a) * i / n, a + (c - a) * (i + 1) / n, w - fondo * j / m, w - fondo * (j + 1) / m
+                k0, k1 = kc * 1.5 + (kf - kc * 1.5) * j / m, kc * 1.5 + (kf - kc * 1.5) * (j + 1) / m
+                P.append([p(x0, y0, r0), p(x1, y0, r0), p(x1, y0, r1), p(x0, y0, r1)])
+                C.append([(*q[:3], 0.35) for q in tono(s if (i + j) % 2 else s2, k0, k0, k1, k1)])
+                H.append(V)
+    else:
+        P.append([p(a, y0, w), p(c, y0, w), p(c, y0, z0), p(a, y0, z0)])
+        C.append(tono(s, kc * 1.5, kc * 1.5, kf, kf))
+        H.append(V)
+    quads(B, 'flat', P, None, H, np.array(C), 'nb', celda=celda)
+
+    def caj(u0, u1, v0, v1, w0, w1, q, k, caras='frlt'):
+        caja(B, 'flat', fr, u0, u1, v0, v1, w0, w1, (q[0] * k, q[1] * k, q[2] * k, 0.5), caras, 'nb', celda)
+    L, mu, x = c - a, rnd.choice(MUEBLES), rnd.random()
+    k = kf + (kc - kf) * 0.25
+    if zag:                                                               # zócalo de azulejo, puerta interior con vidrio, cuadro
+        z1, az = y0 + 1.12, rnd.choice([(0.20, 0.30, 0.38), (0.42, 0.40, 0.33), (0.18, 0.32, 0.24), (0.45, 0.26, 0.14)])
+        e = 0.012
+        quads(B, 'flat', [[p(a, y0, z0 + e), p(c, y0, z0 + e), p(c, z1, z0 + e), p(a, z1, z0 + e)], [p(a + e, y0, w), p(a + e, y0, z0), p(a + e, z1, z0), p(a + e, z1, w)],
+                          [p(c - e, y0, z0), p(c - e, y0, w), p(c - e, z1, w), p(c - e, z1, z0)]], None, [W, U, -U],
+              np.array([[(*q[:3], 0.2) for q in r] for r in (tono(az, kf, kf, kf, kf), tono(az, kc, kf, kf, kc), tono(az, kf, kc, kc, kf))]), 'nb', celda=celda)
+        m, g = (a + c) / 2 + rnd.uniform(-0.1, 0.1) * L, min(0.42, L * 0.36)
+        caj(m - g, m + g, y0, y0 + 2.05, z0, z0 + 0.06, mu, k * 1.6)
+        for i in (0, 1):                                                  # sus vidrios: la luz del patio de detrás
+            caj(m - g + 0.07, m + g - 0.07, y0 + 0.95 + 0.52 * i, y0 + 1.40 + 0.52 * i, z0 + 0.06, z0 + 0.064, (0.75, 0.78, 0.72), 0.42, 'f')
+        caj(m - g + 0.07, m + g - 0.07, y0 + 0.16, y0 + 0.84, z0 + 0.06, z0 + 0.075, mu, k * 2.0, 'frltb')
+        s = a if m - g - a > c - m - g else c                             # un cuadro en la pared larga, a la altura de los ojos
+        fl = type(fr)(fr.p(s, 0.0, 0.0), tuple(W * (-1 if s == a else 1)), tuple(V), tuple(U * (1 if s == a else -1)))
+        q = rnd.choice(('cuadro_huerta', 'cuadro_pueblo', 'cuadro_marina', 'calendario', 'plato_b'))
+        x = (-1 if s == a else 1) * (w - fondo * rnd.uniform(0.45, 0.62))
+        e, h = AI.medida(q)[0] / 2, AI.medida(q)[1] / 2
+        if q.startswith('cuadro'):
+            caja(B, 'flat', fl, x - e - 0.035, x + e + 0.035, y0 + 1.62 - h - 0.035, y0 + 1.62 + h + 0.035, 0.0, 0.018, (0.12 * kc, 0.07 * kc, 0.04 * kc, 0.4), 'frlt', 'nb', celda)
+        lamina(B, q, fl, x, y0 + 1.62, 0.022 if q.startswith('cuadro') else 0.006, kc * 0.75, celda)
+        return
+    if clase == 'cocina':                                                 # muebles altos, campana y alicatado
+        quads(B, 'flat', [[p(a, y0 + 0.9, z0 + 0.01), p(c, y0 + 0.9, z0 + 0.01), p(c, y0 + 1.5, z0 + 0.01), p(a, y0 + 1.5, z0 + 0.01)]], None, W, (0.62 * k, 0.62 * k, 0.58 * k, 0.15), 'nb', celda=celda)
+        for i in range(3):
+            caj(a + L * i / 3 + 0.01, a + L * (i + 1) / 3 - 0.01, y0 + 1.5, y0 + 2.12, z0, z0 + 0.33, mu if x < 0.6 else (0.6, 0.58, 0.52), k * 1.3, 'fb')
+        caj(a, c, y0 + 0.84, y0 + 0.90, z0, z0 + 0.60, (0.5, 0.48, 0.44), k * 1.6, 'ft')
+        caj(a + L * 0.3, a + L * 0.3 + 0.14, y0 + 0.90, y0 + 1.16, z0 + 0.2, z0 + 0.34, (0.55, 0.10, 0.06), k * 1.5)
+        lamina(B, 'latas_b' if x < 0.5 else 'botes', fr, a + L * 0.62, y0 + 0.97, z0 + 0.3, k * 1.5, celda, min(0.9, L * 0.5))
+        lamina(B, 'calendario', fr, a + L * 0.12, y0 + 1.22, z0 + 0.02, k * 1.5, celda)
+    elif clase == 'alcoba':                                               # armario y cabecero
+        u = a if x < 0.5 else c - min(1.0, L * 0.45)
+        caj(u, u + min(1.0, L * 0.45), y0, y0 + 2.05, z0, z0 + 0.55, mu, k * 1.4)
+        caj(u + min(1.0, L * 0.45) / 2 - 0.006, u + min(1.0, L * 0.45) / 2 + 0.006, y0 + 0.1, y0 + 2.0, z0 + 0.55, z0 + 0.553, (0.02, 0.01, 0.01), k, 'f')
+    else:                                                                 # aparador con su espejo y estantería
+        caj(a + L * 0.15, a + L * 0.62, y0, y0 + 0.95, z0, z0 + 0.42, mu, k * 1.5)
+        caj(a + L * 0.68, a + L * 0.95, y0, y0 + 1.9, z0, z0 + 0.32, mu, k * 1.2)
+        q = min(0.5, L * 0.25 / 1.1)                                       # los libros de cada balda
+        for i in range(3):
+            lamina(B, 'libros_b' if (i + int(x * 9)) % 2 else 'libros_a', fr, a + L * 0.815, y0 + 0.86 + 0.36 * i, z0 + 0.324, k * 1.5, celda, L * 0.25, parte=(0.45 * (i % 2), 0, 0.45 * (i % 2) + q, 1))
+        if x > 0.6:
+            lamina(B, 'tele', fr, a + L * 0.385, y0 + 1.22, z0 + 0.25, k * 0.9, celda, 0.8, 0.15)
+            caj(a + L * 0.385 - 0.42, a + L * 0.385 + 0.42, y0 + 0.95, y0 + 1.47, z0 + 0.2, z0 + 0.248, (0.02, 0.02, 0.02), 1.0, 'frlt')
+    if clase != 'cocina' and not (clase == 'salon' and x > 0.6):
+        q = rnd.choice(CUADROS)
+        u, v = a + L * rnd.uniform(0.32, 0.45), y0 + 1.60
+        e, h = (d / 2 for d in AI.medida(q))
+        caj(u - e - 0.035, u + e + 0.035, v - h - 0.035, v + h + 0.035, z0, z0 + 0.03, (0.35, 0.22, 0.09), k * 1.8, 'frltb')
+        lamina(B, q, fr, u, v, z0 + 0.032, k * 2.0, celda)
+    if x > 0.45 and fondo > 0.9:                                          # lámpara de techo
+        u, z_ = (a + c) / 2 + rnd.uniform(-0.15, 0.15), w - fondo * 0.55
+        caj(u - 0.004, u + 0.004, y1 - 0.42, y1, z_ - 0.004, z_ + 0.004, (0.05, 0.05, 0.05), 0.4, 'f')
+        g = [i * math.pi / 3 for i in range(7)]                            # tulipa
+        quads(B, 'flat', [[p(u + 0.17 * math.cos(i), y1 - 0.58, z_ + 0.17 * math.sin(i)), p(u + 0.17 * math.cos(j), y1 - 0.58, z_ + 0.17 * math.sin(j)),
+                           p(u + 0.05 * math.cos(j), y1 - 0.42, z_ + 0.05 * math.sin(j)), p(u + 0.05 * math.cos(i), y1 - 0.42, z_ + 0.05 * math.sin(i))] for i, j in zip(g, g[1:])], None,
+              [U * math.cos(i + 0.5) + W * math.sin(i + 0.5) for i in g[:-1]], (0.62 * kc, 0.52 * kc, 0.34 * kc, 0.5), 'nb', celda=celda)
+    if tela:                                                              # cortinas recogidas a los lados, con sus pliegues
+        P, H, C = [], [], []
+        for s, m in ((-1, rnd.uniform(0.18, 0.30)), (1, rnd.uniform(0.18, 0.30))):
+            x0 = o.u0 - 0.05 if s < 0 else o.u1 + 0.05
+            an, n = (o.u1 - o.u0) * m + 0.05, 5
+            for i in range(n):
+                u0, u1 = x0 - s * an * i / n, x0 - s * an * (i + 1) / n
+                r0, r1 = (w - 0.10, w - 0.055) if i % 2 else (w - 0.055, w - 0.10)
+                ab = an * 0.16 * s                                        # por abajo se abre un poco
+                P.append([p(u0 + ab * i / n, o.v0 - 0.1, r0), p(u1 + ab * (i + 1) / n, o.v0 - 0.1, r1), p(u1, o.v1 + 0.02, r1), p(u0, o.v1 + 0.02, r0)])
+                H.append(W)
+                q = 0.36 if i % 2 else 0.27
+                C.append([(tela[0] * q * f, tela[1] * q * f, tela[2] * q * f, 0.8) for f in (1.0, 1.0, 0.62, 0.62)])
+        quads(B, 'flat', P, None, H, np.array(C), 'nb', celda=celda)
+    if cinta:                                                             # la cinta de la persiana, por dentro, junto a la jamba
+        u = o.u0 + 0.035 if cinta < 0 else o.u1 - 0.035
+        caj(u - 0.011, u + 0.011, o.v0 - 0.1, o.v1, w - 0.03, w - 0.028, (0.55, 0.52, 0.45), 0.35, 'f')
+
+
+def _ventana(B, fr, o, d, color, persiana, col_pers, rnd, celda, hojas, visillo, peana, mat, sala):
+    """La ventana que se ve a un palmo: cerco, hojas con su junquillo achaflanado y tapajuntas, guías de persiana y último listón con sus topes.
+    d: plano del fondo; sala: hay una habitación de verdad detrás (estancia), así que el cristal es transparente."""
+    u0, u1, v0, v1 = o.u0, o.u1, o.v0, o.v1
+    guias = persiana is not None
+    ec = persiana or 0.0
+    vp = v1 - (v1 - v0) * ec
+    if vp > v0 + 0.05:
+        lad = 'brl' if ec > 0.03 else 'brtl'
+        g, h = 0.040, 0.050
+        aro(B, mat, fr, u0, u1, v0, vp, g, d + 0.055, color, celda, 0.0, 0.013, lad)
+        a, c, y0, y1 = u0 + g, u1 - g, v0 + g, vp - (g if 't' in lad else 0.0)
+        k = id_vidrio(rnd, visillo)
+        for i in range(hojas):
+            x0, x1 = a + (c - a) * i / hojas, a + (c - a) * (i + 1) / hojas
+            aro(B, mat, fr, x0, x1, y0, y1, h, d + 0.042, color, celda, 0.011, 0.018, lad)
+            z0, z1 = y0 + h + 0.011, y1 - (h + 0.011 if 't' in lad else 0.0)
+            if peana and v0 + peana + 0.12 < z1:                          # tablero ciego de abajo, con su plafón
+                zp = v0 + peana
+                bloque(B, mat, fr, x0 + h, x1 - h, y0 + h, zp - 0.03, d + 0.024, d + 0.034, color, celda, 0.03)
+                caja(B, mat, fr, x0 + h, x1 - h, zp - 0.03, zp + 0.03, d + 0.024, d + 0.042, color, 'ftb', celda=celda)
+                z0 = zp + 0.03
+            if z1 - z0 > 0.04:
+                vidrio(B, fr, x0 + h + 0.011, x1 - h - 0.011, z0, z1, d + 0.024, celda, rnd.uniform(0.1, 0.5) if sala else k, sala)
+        for i in range(1, hojas):
+            x = a + (c - a) * i / hojas
+            caja(B, mat, fr, x - 0.018, x + 0.018, y0, y1, d + 0.042, d + 0.054, color, 'frl', celda=celda)
+    if not guias:
+        return
+    e = d + 0.078
+    if ec >= 0.02:
+        quads(B, 'louver', [[fr.p(u0 + 0.01, vp, e), fr.p(u1 - 0.01, vp, e), fr.p(u1 - 0.01, v1, e), fr.p(u0 + 0.01, v1, e)]],
+              [[(0, 0), (u1 - u0, 0), (u1 - u0, v1 - vp), (0, v1 - vp)]], fr.W, col_pers, 'vc', celda=celda)
+        osc = tuple(0.86 * q for q in col_pers[:3]) + (1,)
+        bloque(B, 'paint', fr, u0 + 0.012, u1 - 0.012, vp - 0.042, vp + 0.004, d + 0.062, e + 0.008, osc, celda, 0.004, 'ftb')
+        for u in (u0 + (u1 - u0) * 0.2, u1 - (u1 - u0) * 0.2):            # topes de goma
+            caja(B, 'plastic', fr, u - 0.013, u + 0.013, vp - 0.040, vp - 0.008, e + 0.008, e + 0.022, (0.05, 0.05, 0.05, 1), 'fb', celda=celda)
+    for a, c, k in ((u0, u0 + 0.032, 'fr'), (u1 - 0.032, u1, 'fl')):      # guías
+        caja(B, 'paint', fr, a, c, v0, v1, d + 0.055, e + 0.018, color, k, celda=celda)
+
+
+
+
+
+def carpinteria(B, fr, o, fondo, color, persiana, col_pers, rnd, celda, hojas=2, visillo=None, travesano=None, peana=0.0, mat='paint', simple=False,
+                cerca=False, guias=False, sala=False):
+    """Marco, hojas, cristal, persiana enrollable (fracción echada) y visillo. peana: parte baja ciega (puertas de balcón).
+    cerca: la ventana entera de _ventana(); guias: lleva persiana enrollable aunque esté subida; sala: tiene habitación detrás (estancia)."""
     u0, u1, v0, v1 = o.u0, o.u1, o.v0, o.v1
     d, g = -fondo, 0.05
+    if cerca:
+        _ventana(B, fr, o, d, color, persiana if guias or persiana >= 0.02 else None, col_pers, rnd, celda, hojas, visillo, peana, mat, sala)
+        return
     vp = v1 - (v1 - v0) * persiana                                        # borde de abajo de la persiana
     ver = vp > v0 + 0.03
     if simple:                                                            # patios y casas lejanas: cerco plano, hoja partida y cristal o cortina
@@ -579,10 +992,7 @@ def carpinteria(B, fr, o, fondo, color, persiana, col_pers, rnd, celda, hojas=2,
             a, c = u0 + (u1 - u0) * i / hojas + 0.05, u0 + (u1 - u0) * (i + 1) / hojas - 0.05
             if vp > v0 + 0.1:
                 q = [[fr.p(a, v0 + g, d + 0.004), fr.p(c, v0 + g, d + 0.004), fr.p(c, vp - 0.02, d + 0.004), fr.p(a, vp - 0.02, d + 0.004)]]
-                if visillo and i % 2 == 0:
-                    quads(B, 'flat', q, None, fr.W, (*visillo[:3], 0.10), 'vc', celda=celda)
-                else:
-                    quads(B, 'glass', q, [[(0, 0), (1, 0), (1, 1), (0, 1)]], fr.W, (1, 1, 1, rnd.random()), 'nb', celda=celda)
+                quads(B, 'glass', q, [[(0, 0), (1, 0), (1, 1), (0, 1)]], fr.W, (1, 1, 1, id_vidrio(rnd, visillo)), 'nb', celda=celda)
         if persiana >= 0.02:
             quads(B, 'louver', [[fr.p(u0, vp, d + 0.03), fr.p(u1, vp, d + 0.03), fr.p(u1, v1, d + 0.03), fr.p(u0, v1, d + 0.03)]],
                   [[(0, 0), (u1 - u0, 0), (u1 - u0, v1 - vp), (0, v1 - vp)]], fr.W, col_pers, 'vc', celda=celda)
@@ -603,21 +1013,12 @@ def carpinteria(B, fr, o, fondo, color, persiana, col_pers, rnd, celda, hojas=2,
         if peana:
             caja(B, mat, fr, u0 + g, u1 - g, v0 + g, min(vp, v0 + peana), d, d + 0.03, color, 'ft', celda=celda)
             a = min(vp, v0 + peana)
-        if c - a > 0.03:
-            k = rnd.random()
-            if visillo and rnd.random() < 0.6:                            # cortinas recogidas a los lados
-                m = (u1 - u0) * rnd.uniform(0.2, 0.34)
-                _visillo(B, fr, u0 + g, u0 + g + m, a, c, d + 0.014, rnd, celda, visillo)
-                _visillo(B, fr, u1 - g - m, u1 - g, a, c, d + 0.014, rnd, celda, visillo)
-                x0, x1 = u0 + g + m, u1 - g - m
-            elif visillo:
-                _visillo(B, fr, u0 + g, u1 - g, a, c, d + 0.014, rnd, celda, visillo)
-                x0 = x1 = 0.0
-            else:
-                x0, x1 = u0 + g, u1 - g
-            if x1 > x0:
-                quads(B, 'glass', [[fr.p(x0, a, d + 0.014), fr.p(x1, a, d + 0.014), fr.p(x1, c, d + 0.014), fr.p(x0, c, d + 0.014)]],
-                      [[(0, 0), (1, 0), (1, 1), (0, 1)]], fr.W, (1, 1, 1, k), 'nb', celda=celda)
+        if c - a > 0.03:                                                  # un cristal por hoja: el sombreador pone el visillo o la habitación
+            k = id_vidrio(rnd, visillo)
+            for i in range(hojas):
+                x0, x1 = u0 + (u1 - u0) * i / hojas + (g if i == 0 else 0.042), u0 + (u1 - u0) * (i + 1) / hojas - (g if i == hojas - 1 else 0.042)
+                if x1 - x0 > 0.03:
+                    vidrio(B, fr, x0, x1, a, c, d + 0.014, celda, k)
     if persiana >= 0.02:
         e = d + 0.075
         quads(B, 'louver', [[fr.p(u0, vp, e), fr.p(u1, vp, e), fr.p(u1, v1, e), fr.p(u0, v1, e)]],
@@ -628,12 +1029,56 @@ def carpinteria(B, fr, o, fondo, color, persiana, col_pers, rnd, celda, hojas=2,
             caja(B, 'paint', fr, a, c, v0, v1, d + 0.06, e + 0.016, color, k, celda=celda)
 
 
-def alicantina(B, fr, o, frac, color, rnd, celda, vuelo=0.0):
-    """Persiana de cordel colgada por fuera del hueco: se abomba al bajar y acaba en el rollo. vuelo: apoyada en la baranda de un balcón."""
+def paves(B, fr, o, fondo, celda):
+    """Hueco cerrado con bloques de vidrio de 19 cm: cada pieza con su reborde y el mortero entre ellas."""
+    d = -fondo
+    caja(B, 'paint', fr, o.u0, o.u1, o.v0, o.v1, d - 0.01, d, (0.52, 0.51, 0.48, 1), 'f', celda=celda)
+    n, m = max(1, int(o.w / 0.20 + 0.5)), max(1, int(o.h / 0.20 + 0.5))
+    a, h = o.w / n, o.h / m
+    for i in range(n):
+        for j in range(m):
+            u, v = o.u0 + a * i, o.v0 + h * j
+            aro(B, 'plastic', fr, u + 0.007, u + a - 0.007, v + 0.007, v + h - 0.007, 0.022, d + 0.012, (0.50, 0.58, 0.56, 0.35), celda, 0.012, 0.008)
+            caja(B, 'plastic', fr, u + 0.028, u + a - 0.028, v + 0.028, v + h - 0.028, d, d + 0.005, (0.30 + 0.05 * ((i * 3 + j * 5) % 3), 0.40, 0.39, 0.12), 'f', celda=celda)
+
+
+def contraventana(B, fr, u0, u1, v0, v1, color, celda):
+    """Hoja de contraventana abierta contra la pared: bastidor, dos tableros hundidos y sus pernios."""
+    bloque(B, 'alb_madera', fr, u0 + 0.004, u1 - 0.004, v0, v1, 0.008, 0.045, color, celda, 0.004)
+    osc = tuple(0.66 * c for c in color[:3]) + (1,)
+    for k0, k1 in ((0.06, 0.47), (0.53, 0.94)):
+        a, c, p, q = u0 + 0.06, u1 - 0.06, v0 + (v1 - v0) * k0, v0 + (v1 - v0) * k1
+        if c - a > 0.05:
+            caja(B, 'alb_madera', fr, a, c, p, q, 0.045, 0.0455, osc, 'f', celda=celda)
+            bloque(B, 'alb_madera', fr, a + 0.012, c - 0.012, p + 0.012, q - 0.012, 0.045, 0.054, color, celda, 0.02)
+
+
+def canaleta_aire(B, fr, u, v, suelo, celda, rnd, W, ops):
+    """Lo que le falta a un aparato de aire: la canaleta de los tubos hasta el muro y el desagüe que gotea."""
+    s = 1 if u + 0.95 < W and rnd.random() < 0.5 else -1
+    c = (0.62, 0.61, 0.57, 1)
+    a = u + s * 0.40
+    if 0.05 < a < W - 0.05:
+        bloque(B, 'plastic', fr, a - 0.035, a + 0.035, v - 0.02, v + 0.42, 0.0, 0.055, c, celda, 0.008, 'frl')
+        lib = max([q.v1 for q in ops if q.u0 - 0.06 < a < q.u1 + 0.06 and q.v1 < v] + [suelo + 0.25])
+        if v - lib > 0.5:
+            q = curva([fr.p(a, v - 0.01, 0.03), fr.p(a, lib + 0.10, 0.014), fr.p(a + s * 0.02, lib + 0.05, 0.05)], 0.05, 1)
+            tubo(B, 'plastic', q, 0.0085, 5, (0.55, 0.54, 0.50, 1), celda=celda, oculto=(-fr.W[0], 0, -fr.W[2]))
+
+
+def alicantina(B, fr, o, frac, color, rnd, celda, vuelo=0.0, cerca=False, hondo=0.0):
+    """Persiana de cordel colgada por fuera del hueco: se abomba al bajar y acaba en el rollo. vuelo: apoyada en la baranda de un balcón;
+    hondo: ventana con reja, la persiana cuelga entre las jambas (metros hasta la carpintería)."""
     H = (o.v1 - o.v0) * max(0.25, frac)
     a, c, v1 = o.u0 - 0.03, o.u1 + 0.03, o.v1 + 0.05
-    n = 5
+    n = 5 if cerca else 2
     f = lambda t: 0.035 + (0.045 + vuelo) * math.sin(t * math.pi * 0.62) ** 1.4  # noqa: E731
+    R = 0.035 + 0.05 * (1 - frac)
+    w0 = 0.0
+    if hondo:
+        R = min(R, 0.042)
+        a, c, v1, w0 = o.u0 + 0.012, o.u1 - 0.012, o.v1, -min(0.10, hondo - 0.06)
+        f = lambda t: w0 + 0.025 + (-w0 - 0.025 - R) * math.sin(t * math.pi * 0.62)  # noqa: E731
     pt = [(v1 - H * i / n, f(i / n)) for i in range(n + 1)]
     P, T, Hc, S = [], [], [], 0.0
     for (va, wa), (vb, wb) in zip(pt, pt[1:]):
@@ -644,15 +1089,43 @@ def alicantina(B, fr, o, frac, color, rnd, celda, vuelo=0.0):
     quads(B, 'louver', P, T, fr.W, color, 'vc', celda=celda)
     dark = tuple(0.55 * k for k in color[:3]) + (1,)
     for u, s in ((a, -1), (c, 1)):                                            # canto: tapa la rendija con el muro
-        quads(B, 'paint', [[fr.p(u, vb, 0.0), fr.p(u, vb, wb), fr.p(u, va, wa), fr.p(u, va, 0.0)] for (va, wa), (vb, wb) in zip(pt, pt[1:])], None, np.array(fr.U) * s, dark, 'vc', celda=celda)
+        quads(B, 'paint', [[fr.p(u, vb, w0), fr.p(u, vb, wb), fr.p(u, va, wa), fr.p(u, va, w0)] for (va, wa), (vb, wb) in zip(pt, pt[1:])], None, np.array(fr.U) * s, dark, 'vc', celda=celda)
+    vb, wb = pt[-1]
     if frac < 0.97:
-        vb, wb = pt[-1]
-        tubo(B, 'paint', [fr.p(a, vb, wb), fr.p(c, vb, wb)], 0.035 + 0.05 * (1 - frac), 6, tuple(0.8 * k for k in color[:3]) + (1,), celda=celda)
+        tubo(B, 'paint', [fr.p(a, vb, wb), fr.p(c, vb, wb)], R, 6 if cerca else 5, tuple(0.8 * k for k in color[:3]) + (1,), celda=celda, oculto=None if cerca else -np.array(fr.W))
+    if cerca:                                                                 # listón de arriba, los dos cordeles y el sobrante atado
+        bloque(B, 'paint', fr, a, c, v1 - 0.03, v1 + (0.0 if hondo else 0.015), w0, w0 + 0.05, tuple(0.75 * k for k in color[:3]) + (1,), celda, 0.006)
+        soga = (0.42, 0.36, 0.24, 1)
+        for u in (a + (c - a) * 0.2, c - (c - a) * 0.2):
+            quads(B, 'plastic', [[fr.p(u - 0.004, y1, x1 + 0.006), fr.p(u + 0.004, y1, x1 + 0.006), fr.p(u + 0.004, y0, x0 + 0.006), fr.p(u - 0.004, y0, x0 + 0.006)]
+                                 for (y0, x0), (y1, x1) in zip(pt, pt[1:])], None, fr.W, soga, celda=celda)
+            if frac < 0.97:
+                tubo(B, 'plastic', [fr.p(u, vb + 0.02, wb + R + 0.004), fr.p(u, vb - R - 0.02, wb + R * 0.6), fr.p(u + 0.004, vb - R - 0.15, wb + R * 0.5)], 0.004, 3, soga, celda=celda)
 
 
-def postigos(B, fr, o, fondo, color, celda, rnd, abiertos=False):
-    """Contraventanas de madera cerradas dentro del hueco (028, 032): dos hojas con cuarterones."""
+def postigos(B, fr, o, fondo, color, celda, rnd, abiertos=False, cerca=False):
+    """Contraventanas de madera cerradas dentro del hueco (028, 032): dos hojas con cuarterones. De cerca, con cerco, bisel, pernios y pasador."""
     d, m = -fondo, (o.u0 + o.u1) / 2
+    if cerca:
+        aro(B, 'alb_madera', fr, o.u0, o.u1, o.v0, o.v1, 0.035, d + 0.050, tuple(0.8 * c for c in color[:3]) + (1,), celda, 0.0, 0.05)
+        for a, c in ((o.u0 + 0.037, m - 0.002), (m + 0.002, o.u1 - 0.037)):
+            y0, y1 = o.v0 + 0.037, o.v1 - 0.037
+            bloque(B, 'alb_madera', fr, a, c, y0, y1, d, d + 0.036, color, celda, 0.003, 'frl')
+            for k0, k1 in ((0.06, 0.47), (0.53, 0.94)):
+                p, q = y0 + (y1 - y0) * k0, y0 + (y1 - y0) * k1
+                caja(B, 'alb_madera', fr, a + 0.055, c - 0.055, p, q, d, d + 0.0368, tuple(0.5 * k for k in color[:3]) + (1,), 'f', celda=celda)
+                bloque(B, 'alb_madera', fr, a + 0.063, c - 0.063, p + 0.008, q - 0.008, d + 0.036, d + 0.046, tuple(min(1, 1.1 * k) for k in color[:3]) + (1,), celda, 0.022)
+        caja(B, 'alb_madera', fr, m - 0.016, m + 0.016, o.v0 + 0.037, o.v1 - 0.037, d + 0.036, d + 0.046, color, 'frl', celda=celda)
+        v = (o.v0 + o.v1) / 2
+        bloque(B, 'iron', fr, m + 0.030, m + 0.046, v - 0.05, v + 0.05, d + 0.036, d + 0.052, NEGRO, celda, 0.004)
+        return
+    if fondo and rnd is not None and o.h < 0.95:                          # ventanuco: dos hojas y su raya
+        caja(B, 'alb_madera', fr, o.u0, o.u1, o.v0, o.v1, d, d + 0.03, color, 'f', celda=celda)
+        for a, c in ((o.u0 + 0.07, m - 0.05), (m + 0.05, o.u1 - 0.07)):
+            caja(B, 'alb_madera', fr, a, c, o.v0 + 0.08, o.v1 - 0.08, d, d + 0.031, tuple(0.62 * k for k in color[:3]) + (1,), 'f', celda=celda)
+            caja(B, 'alb_madera', fr, a + 0.02, c - 0.02, o.v0 + 0.10, o.v1 - 0.10, d, d + 0.033, color, 'f', celda=celda)
+        caja(B, 'paint', fr, m - 0.004, m + 0.004, o.v0, o.v1, d, d + 0.032, (0.02, 0.015, 0.01, 1), 'f', celda=celda)
+        return
     caja(B, 'alb_madera', fr, o.u0, o.u1, o.v0, o.v1, d, d + 0.03, tuple(0.55 * c for c in color[:3]) + (1,), 'f', celda=celda)
     for a, c in ((o.u0 + 0.03, m - 0.004), (m + 0.004, o.u1 - 0.03)):
         caja(B, 'alb_madera', fr, a, c, o.v0 + 0.03, o.v1 - 0.03, d, d + 0.055, color, 'frl', celda=celda)
@@ -662,12 +1135,12 @@ def postigos(B, fr, o, fondo, color, celda, rnd, abiertos=False):
                  'flt', celda=celda)
 
 
-def balcon(B, fr, o, vuelo, tipo, canto, rnd, celda, color=NEGRO, mensula='curva', col_losa=(0.72, 0.71, 0.67, 1), ext=0.28, mat='alb_cal', alto=0.98, paso=0.135, losa=None):
+def balcon(B, fr, o, vuelo, tipo, canto, rnd, celda, color=NEGRO, mensula='curva', col_losa=(0.72, 0.71, 0.67, 1), ext=0.28, mat='alb_cal', alto=0.98, paso=0.135, losa=None, alta=False):
     """Losa con canto moldurado, ménsulas y barandilla. losa: (u0, u1) medidos. Devuelve (u0, u1) de la losa."""
     a, c = losa or (o.u0 - ext, o.u1 + ext)
     v = o.v0 - 0.03
     g = 0.10
-    caja(B, mat, fr, a, c, v - g, v, 0.0, vuelo, col_losa, 'frltb', celda=celda)
+    caja(B, mat, fr, a, c, v - g, v, 0.0, vuelo, col_losa, 'frlb', celda=celda)
     caja(B, 'paint' if canto == 'marmol' else mat, fr, a - 0.025, c + 0.025, v - 0.03, v + 0.004, 0.0, vuelo + 0.025, MARMOL if canto == 'marmol' else col_losa, 'frltb', celda=celda)
     if canto == 'azulejo':
         caja(B, 'paint', fr, a, c, v - g, v - 0.03, vuelo, vuelo + 0.004, (0.50, 0.55, 0.52, 1), 'f', celda=celda)
@@ -686,30 +1159,92 @@ def balcon(B, fr, o, vuelo, tipo, canto, rnd, celda, color=NEGRO, mensula='curva
                 P.append([fr.p(u - 0.055, v0, w0), fr.p(u + 0.055, v0, w0), fr.p(u + 0.055, v1, w1), fr.p(u - 0.055, v1, w1)])
                 H.append(np.array(fr.W) * abs(v1 - v0) - np.array((0, 1.0, 0)) * abs(w1 - w0))
             quads(B, mat, P, None, H, col_losa, 'vc', celda=celda)
-    baranda_balcon(B, fr, a + 0.025, c - 0.025, vuelo - 0.02, v, alto, tipo, rnd, celda, color, paso=paso)
+    baranda_balcon(B, fr, a + 0.025, c - 0.025, vuelo - 0.02, v, alto, tipo, rnd, celda, color, paso=paso, alta=alta)
     return a, c
 
 
 # ------------------------------------------------------------------------------------------------ puertas
-def _herrajes(B, fr, u, v, w, celda, tono=(0.30, 0.24, 0.13, 1)):
-    caja(B, 'iron', fr, u - 0.018, u + 0.018, v - 0.09, v + 0.09, w, w + 0.008, tono, 'frltb', celda=celda)
-    caja(B, 'iron', fr, u - 0.09, u + 0.012, v - 0.009, v + 0.009, w + 0.03, w + 0.048, tono, 'frltb', celda=celda)
-    caja(B, 'iron', fr, u - 0.008, u + 0.008, v - 0.008, v + 0.008, w, w + 0.035, tono, 'lrtb', celda=celda)
+LATON, ACERO = (0.30, 0.24, 0.13, 1), (0.45, 0.45, 0.45, 1)
 
 
-def hoja_madera(B, fr, u0, u1, v0, v1, w, color, celda, dibujo, rnd):
-    """Una hoja: tablero y su dibujo. dibujo: cuarterones | tablas | plafones | lisa."""
+def _herrajes(B, fr, u, v, w, celda, tono=LATON, cerca=False, zurda=False):
+    """Manilla con su escudo. De cerca, manilla redonda con el codo hecho y bombín."""
+    if not cerca:
+        caja(B, 'iron', fr, u - 0.018, u + 0.018, v - 0.09, v + 0.09, w, w + 0.008, tono, 'frltb', celda=celda)
+        caja(B, 'iron', fr, u - 0.09, u + 0.012, v - 0.009, v + 0.009, w + 0.03, w + 0.048, tono, 'frltb', celda=celda)
+        caja(B, 'iron', fr, u - 0.008, u + 0.008, v - 0.008, v + 0.008, w, w + 0.035, tono, 'lrtb', celda=celda)
+        return
+    s = 1 if zurda else -1
+    bloque(B, 'iron', fr, u - 0.020, u + 0.020, v - 0.12, v + 0.10, w, w + 0.007, tono, celda, 0.004, 'frl')
+    tubo(B, 'iron', curva([fr.p(u, v + 0.035, w), fr.p(u, v + 0.035, w + 0.045), fr.p(u + s * 0.115, v + 0.030, w + 0.040)], 0.016, 1), 0.0085, 4, tono, celda=celda)
+    caja(B, 'iron', fr, u - 0.007, u + 0.007, v - 0.075, v - 0.045, w + 0.007, w + 0.010, (0.05, 0.045, 0.035, 1), 'f', celda=celda)
+
+
+def _pomo(B, fr, u, v, w, r, celda, tono=LATON):
+    """Pomo o tirador redondo: roseta y bola de ocho gajos."""
+    P, N, H, U, V, W = [], [], [], np.array(fr.U), np.array(fr.V), np.array(fr.W)
+    per = [(0.0, r * 1.1), (0.030, r), (0.052, r * 0.55)]
+    an = np.arange(9) * math.pi / 4
+    d = np.cos(an)[:, None] * U + np.sin(an)[:, None] * V
+    O = np.array(fr.p(u, v, w))
+    for i, ((h0, r0), (h1, r1)) in enumerate(zip(per, per[1:])):
+        for k in range(8):
+            P.append([O + W * h0 + d[k] * r0, O + W * h0 + d[k + 1] * r0, O + W * h1 + d[k + 1] * r1, O + W * h1 + d[k] * r1])
+            m = d[k] + d[k + 1] + W * (r0 - r1) / max(1e-4, h1 - h0) * 2
+            H.append(m)
+            f = W * (r0 - r1) / max(1e-4, h1 - h0)
+            N.append([_norm(d[k] + f), _norm(d[k + 1] + f), _norm(d[k + 1] + f), _norm(d[k] + f)])
+    T = [O + W * per[-1][0] + d[k] * per[-1][1] for k in range(8)]
+    P += [[T[0], T[k], T[k + 1], T[k + 2]] for k in (1, 3, 5)]
+    H += [W] * 3
+    N += [[_norm(d[q] * 0.8 + W) for q in (0, k, k + 1, k + 2)] for k in (1, 3, 5)]
+    quads(B, 'iron', P, None, H, tono, 'vc', N, celda)
+
+
+def bisagras(B, fr, u, v0, v1, w, celda, tono):
+    for v in (v0 + 0.24, v1 - 0.24):
+        tubo(B, 'iron', [fr.p(u, v - 0.05, w + 0.004), fr.p(u, v + 0.05, w + 0.004)], 0.008, 4, tono, celda=celda, oculto=(-fr.W[0], 0, -fr.W[2]))
+
+
+def timbre(B, fr, u, v, celda, rnd):
+    """Pulsador de la puerta: cajita, botón y a veces el interfono."""
+    c = rnd.choice([(0.62, 0.61, 0.57, 1), (0.45, 0.42, 0.34, 1), (0.10, 0.09, 0.08, 1)])
+    if rnd.random() < 0.3:                                                # portero automático
+        bloque(B, 'plastic', fr, u - 0.05, u + 0.05, v - 0.10, v + 0.09, 0.0, 0.028, (0.42, 0.42, 0.41, 1), celda, 0.005)
+        for i in range(4):
+            caja(B, 'plastic', fr, u - 0.03, u + 0.03, v + 0.025 + 0.012 * i, v + 0.030 + 0.012 * i, 0.028, 0.0285, (0.05, 0.05, 0.05, 1), 'f', celda=celda)
+        bloque(B, 'plastic', fr, u - 0.014, u + 0.014, v - 0.06, v - 0.032, 0.028, 0.034, (0.60, 0.60, 0.58, 1), celda, 0.003)
+        return
+    bloque(B, 'plastic', fr, u - 0.026, u + 0.026, v - 0.038, v + 0.038, 0.0, 0.018, c, celda, 0.006, 'frlt')
+    bloque(B, 'plastic', fr, u - 0.011, u + 0.011, v - 0.012, v + 0.010, 0.018, 0.024, (0.55, 0.50, 0.40, 1) if c[0] < 0.2 else (0.12, 0.05, 0.03, 1), celda, 0.003, 'ft')
+
+
+def hoja_madera(B, fr, u0, u1, v0, v1, w, color, celda, dibujo, rnd, cerca=False):
+    """Una hoja: tablero y su dibujo. dibujo: cuarterones | tablas | plafones | lisa. De cerca, los plafones llevan bisel y las tablas su junta hundida."""
     claro = tuple(min(1, 1.18 * c) for c in color[:3]) + (1,)
     osc = tuple(0.62 * c for c in color[:3]) + (1,)
     L, H = u1 - u0, v1 - v0
+    if cerca and dibujo == 'tablas':                                      # tablas sueltas, cada una con su veta y su tono, y sombra en la junta
+        n = max(3, int(L / 0.14 + 0.5))
+        caja(B, 'alb_madera', fr, u0, u1, v0, v1, w - 0.04, w - 0.007, tuple(0.35 * c for c in color[:3]) + (1,), 'frl', 'vc', celda)
+        for i in range(n):
+            a, c, k = u0 + L * i / n + 0.003, u0 + L * (i + 1) / n - 0.003, rnd.uniform(0.86, 1.10)
+            bloque(B, 'alb_madera', fr, a, c, v0, v1, w - 0.007, w + rnd.uniform(-0.001, 0.002), tuple(min(1, k * q) for q in color[:3]) + (1,), celda, 0.004, 'frl')
+        for v in (v0 + 0.22, v1 - 0.28):
+            bloque(B, 'alb_madera', fr, u0 + 0.02, u1 - 0.02, v - 0.05, v + 0.05, w, w + 0.022, color, celda, 0.007)
+            for i in range(n):                                            # clavos de forja
+                x = u0 + L * (i + 0.5) / n
+                quads(B, 'iron', [[fr.p(x - 0.009, v, w + 0.023), fr.p(x, v - 0.009, w + 0.023), fr.p(x + 0.009, v, w + 0.023), fr.p(x, v + 0.009, w + 0.023)]], None, fr.W, NEGRO, celda=celda)
+        return
     caja(B, 'alb_madera', fr, u0, u1, v0, v1, w - 0.04, w, color, 'frl', 'vc', celda)
+    pieza = (lambda *a, k=0.012: bloque(B, 'alb_madera', fr, *a, celda, k)) if cerca else (lambda *a, k=0.0: caja(B, 'alb_madera', fr, *a, 'frltb', celda=celda))  # noqa: E731
     if dibujo == 'tablas':
         n = max(3, int(L / 0.14 + 0.5))
         for i in range(1, n):
             u = u0 + L * i / n
             caja(B, 'alb_madera', fr, u - 0.005, u + 0.005, v0, v1, w, w + 0.002, osc, 'f', celda=celda)
         for v in (v0 + 0.22, v1 - 0.28):                                       # traviesas
-            caja(B, 'alb_madera', fr, u0 + 0.02, u1 - 0.02, v - 0.05, v + 0.05, w, w + 0.02, color, 'frltb', celda=celda)
+            pieza(u0 + 0.02, u1 - 0.02, v - 0.05, v + 0.05, w, w + 0.02, color)
     elif dibujo == 'cuarterones':
         nu = 2 if L > 0.5 else 1
         filas = [(0.03, 0.17), (0.19, 0.37), (0.39, 0.57), (0.59, 0.77), (0.79, 0.97)] if H > 1.9 else [(0.05, 0.33), (0.37, 0.63), (0.67, 0.95)]
@@ -718,80 +1253,138 @@ def hoja_madera(B, fr, u0, u1, v0, v1, w, color, celda, dibujo, rnd):
             for k0, k1 in filas:
                 p, q = v0 + H * k0, v0 + H * k1
                 caja(B, 'alb_madera', fr, a - 0.012, c + 0.012, p - 0.012, q + 0.012, w, w + 0.001, osc, 'f', celda=celda)
-                caja(B, 'alb_madera', fr, a + 0.012, c - 0.012, p + 0.012, q - 0.012, w, w + 0.02, claro, 'frltb', celda=celda)
+                pieza(a + 0.008, c - 0.008, p + 0.008, q - 0.008, w, w + 0.02, claro, k=0.030)
     elif dibujo == 'plafones':
         a, c = u0 + 0.13, u1 - 0.13
         for k0, k1 in ((0.07, 0.40), (0.47, 0.90)):
             p, q = v0 + H * k0, v0 + H * k1
-            caja(B, 'alb_madera', fr, a - 0.03, c + 0.03, p - 0.03, q + 0.03, w, w + 0.012, claro, 'frltb', celda=celda)
+            pieza(a - 0.03, c + 0.03, p - 0.03, q + 0.03, w, w + 0.012, claro)
             caja(B, 'alb_madera', fr, a, c, p, q, w, w + 0.0125, osc, 'f', celda=celda)
-            caja(B, 'alb_madera', fr, a + 0.03, c - 0.03, p + 0.03, q - 0.03, w, w + 0.022, color, 'frltb', celda=celda)
+            pieza(a + 0.02, c - 0.02, p + 0.02, q - 0.02, w, w + 0.022, color, k=0.045)
 
 
-def cortina(B, fr, u0, u1, v0, v1, w, color, celda, rnd, paso=0.045, brillo=0.38):
-    """Cortina de cadenilla, de tiras o de tela: pliegues verticales finos."""
+CORTINAS = [(0.30, 0.27, 0.24, 1), (0.42, 0.40, 0.37, 1), (0.20, 0.14, 0.10, 1), (0.06, 0.16, 0.10, 1)]
+
+
+def cortina(B, fr, u0, u1, v0, v1, w, color, celda, rnd, paso=0.045, brillo=0.38, hilos=False):
+    """Cortina de cadenilla, de tiras o de tela: pliegues verticales finos. hilos: la de canutillo vista de cerca, tiras de centímetro y medio con su hueco oscuro."""
+    if hilos:
+        paso = 0.0155
+        otro, ancho = tuple(0.62 * c for c in color[:3]), rnd.choice((4, 6, 10))
+        if tuple(color) in CORTINAS:                                      # sin color medido en foto: crema y otro tono
+            otro, color = rnd.choice([(0.30, 0.19, 0.11), (0.17, 0.25, 0.19), (0.22, 0.27, 0.36), (0.55, 0.50, 0.41)]), (0.60, 0.55, 0.45)
     n = max(6, int((u1 - u0) / paso))
     P, H, C = [], [], []
     for i in range(n):
         a, c = u0 + (u1 - u0) * i / n, u0 + (u1 - u0) * (i + 1) / n
         w0, w1 = (w, w + 0.022) if i % 2 else (w + 0.022, w)
-        P.append([fr.p(a, v0, w0), fr.p(c, v0, w1), fr.p(c, v1, w1), fr.p(a, v1, w0)])
         k = rnd.uniform(0.82, 1.08)
-        C.append((min(1, color[0] * k), min(1, color[1] * k), min(1, color[2] * k), brillo))
+        if hilos:
+            q = 0.012 + 0.010 * math.sin(i * 0.55 + a * 9.0)
+            w0, w1 = w + q, w + q + (0.004 if i % 2 else -0.004)
+            k = rnd.uniform(0.90, 1.06) * (1.0 if i % 2 else 0.62)
+        P.append([fr.p(a, v0, w0), fr.p(c, v0, w1), fr.p(c, v1, w1), fr.p(a, v1, w0)])
+        q = otro if hilos and i // 2 % ancho < ancho // 2 else color
+        C.append((min(1, q[0] * k), min(1, q[1] * k), min(1, q[2] * k), brillo))
         H.append(fr.W)
     quads(B, 'flat', P, None, H, np.array(C), 'vc', celda=celda)
 
 
-def puerta(B, fr, o, clase, color, celda, rnd, fondo=0.28, dibujo='cuarterones', hojas=1, montante=False, cortina_=None, tablon=False, marco=None):
-    """Puerta de calle en su hueco (sin derrame). clase: madera | aluminio | chapa."""
+def puerta(B, fr, o, clase, color, celda, rnd, fondo=0.28, dibujo='cuarterones', hojas=1, montante=False, cortina_=None, tablon=False, marco=None,
+           cerca=False, abierta=False, colgada=False):
+    """Puerta de calle en su hueco (sin derrame). clase: madera | aluminio | chapa. cerca: cerco moldurado, bisagras, mirilla, tirador y bocallave;
+    abierta: la hoja se abre hacia dentro (el zaguán lo pone estancia); colgada: la cortina es un objeto del kit y aquí solo se deja su sitio."""
     d = -fondo
     vt = o.v1 - 0.42 if montante and o.h > 2.25 else o.v1
     m = marco or tuple(0.8 * c for c in color[:3]) + (1,)
     g = 0.055
     mat = 'alb_madera' if clase == 'madera' else 'paint'
-    caja(B, mat, fr, o.u0, o.u0 + g, o.v0, o.v1, d - 0.02, d + 0.03, m, 'fr', celda=celda)
-    caja(B, mat, fr, o.u1 - g, o.u1, o.v0, o.v1, d - 0.02, d + 0.03, m, 'fl', celda=celda)
-    caja(B, mat, fr, o.u0 + g, o.u1 - g, vt - g, vt, d - 0.02, d + 0.03, m, 'fb' + ('t' if vt < o.v1 else ''), celda=celda)
-    a0, a1, va, vb = o.u0 + g, o.u1 - g, o.v0 + 0.012, vt - g
-    for i in range(hojas):
-        p, q = a0 + (a1 - a0) * i / hojas, a0 + (a1 - a0) * (i + 1) / hojas
-        if clase == 'madera':
-            hoja_madera(B, fr, p + 0.003, q - 0.003, va, vb, d + 0.012, color, celda, dibujo, rnd)
-        elif clase == 'chapa':                                            # hojas de chapa plegada, pintadas
-            caja(B, 'metal_paint' if rnd.random() < 0.4 else 'paint', fr, p + 0.003, q - 0.003, va, vb, d - 0.03, d + 0.006, color, 'frl', celda=celda)
-            n = max(2, int((q - p) / 0.16))
-            for k in range(1, n):
-                u = p + (q - p) * k / n
-                caja(B, 'paint', fr, u - 0.012, u + 0.012, va + 0.04, vb - 0.04, d, d + 0.02, color, 'frl', celda=celda)
-        else:                                                             # aluminio con vidrio partido
-            caja(B, 'paint', fr, p + 0.003, q - 0.003, va, vb, d - 0.03, d + 0.006, color, 'frl', celda=celda)
-            H = vb - va
-            for k0, k1, v in ((0.05, 0.36, 0), (0.42, 0.95, 1)):
-                x0, x1, y0, y1 = p + 0.09, q - 0.09, va + H * k0, va + H * k1
-                if x1 - x0 < 0.08:
-                    x0, x1 = p + 0.05, q - 0.05
-                if v:
-                    quads(B, 'glass', [[fr.p(x0, y0, d + 0.009), fr.p(x1, y0, d + 0.009), fr.p(x1, y1, d + 0.009), fr.p(x0, y1, d + 0.009)]],
-                          [[(0, 0), (1, 0), (1, 1), (0, 1)]], fr.W, (1, 1, 1, 0.8), 'nb', celda=celda)
-                    for k in (0.33, 0.66):
-                        caja(B, 'paint', fr, x0, x1, y0 + (y1 - y0) * k - 0.012, y0 + (y1 - y0) * k + 0.012, d, d + 0.02, color, 'ftb', celda=celda)
-                else:
-                    caja(B, 'paint', fr, x0, x1, y0, y1, d, d + 0.018, color, 'frltb', celda=celda)
-    _herrajes(B, fr, (a1 - 0.06) if hojas == 1 else (a0 + a1) / 2 + 0.07, o.v0 + 1.02, d + 0.012, celda,
-              (0.30, 0.24, 0.13, 1) if clase == 'madera' else (0.45, 0.45, 0.45, 1))
+    if cerca:
+        aro(B, mat, fr, o.u0, o.u1, o.v0, vt, g, d + 0.045, m, celda, 0.014, 0.040, 'rtl')
+        if vt < o.v1:
+            caja(B, mat, fr, o.u0, o.u1, vt - 0.01, vt + 0.05, d, d + 0.055, m, 'ftb', celda=celda)
+    else:
+        caja(B, mat, fr, o.u0, o.u0 + g, o.v0, o.v1, d - 0.02, d + 0.03, m, 'fr', celda=celda)
+        caja(B, mat, fr, o.u1 - g, o.u1, o.v0, o.v1, d - 0.02, d + 0.03, m, 'fl', celda=celda)
+        caja(B, mat, fr, o.u0 + g, o.u1 - g, vt - g, vt, d - 0.02, d + 0.03, m, 'fb' + ('t' if vt < o.v1 else ''), celda=celda)
+    a0, a1, va, vb = o.u0 + g, o.u1 - g, o.v0 + (0.004 if cerca and not abierta else 0.012), vt - g
+    metal = LATON if clase == 'madera' else ACERO
+    fb = fr
+    if abierta:                                                           # la hoja gira sobre su jamba 78-86 grados hacia dentro
+        an = math.radians(rnd.uniform(76, 86))
+        zurda = rnd.random() < 0.5
+        L = (a1 - a0) / hojas
+        U, W = np.array(fr.U), np.array(fr.W)
+        giro = lambda s: ((U[0] * math.cos(an) - s * W[0] * math.sin(an)), 0.0, (U[2] * math.cos(an) - s * W[2] * math.sin(an)))  # noqa: E731
+        nor = lambda s: (s * U * math.sin(an) + W * math.cos(an))  # noqa: E731
+        lados = ((1, a0),) if hojas == 1 and zurda else ((-1, a1),) if hojas == 1 else ((1, a0), (-1, a1))
+        for s, u in lados:
+            V_, n_ = giro(s), nor(s)
+            O = np.array(fr.p(u, 0.0, d + 0.005)) - (np.array(V_) * L if s < 0 else 0.0)
+            fb = geo.Frame(tuple(O), V_, (0.0, 1.0, 0.0), tuple(n_), 0.0)
+            if clase == 'madera':
+                hoja_madera(B, fb, 0.0, L, va, vb, 0.0, color, celda, dibujo, rnd, True)
+            else:
+                caja(B, 'paint', fb, 0.0, L, va, vb, -0.035, 0.0, color, 'frl', celda=celda)
+                aro(B, 'paint', fb, 0.06, L - 0.06, va + 0.08, vb - 0.08, 0.02, 0.008, color, celda, 0.004, 0.008)
+            _pomo(B, fb, L - 0.07 if s > 0 else 0.07, o.v0 + 1.02, 0.0, 0.024, celda, metal)
+    else:
+        for i in range(hojas):
+            p, q = a0 + (a1 - a0) * i / hojas, a0 + (a1 - a0) * (i + 1) / hojas
+            if clase == 'madera':
+                hoja_madera(B, fr, p + 0.003, q - 0.003, va, vb, d + 0.012, color, celda, dibujo, rnd, cerca)
+            elif clase == 'chapa':                                        # hojas de chapa plegada, pintadas
+                m_ = 'alb_chapa' if cerca else 'paint'                    # de cerca, la pintura con sus desconchones; de lejos no se distingue
+                caja(B, m_, fr, p + 0.003, q - 0.003, va, vb, d - 0.03, d + 0.006, color, 'frl', celda=celda)
+                n = max(2, int((q - p) / 0.16))
+                for k in range(1, n):
+                    u = p + (q - p) * k / n
+                    (bloque(B, m_, fr, u - 0.014, u + 0.014, va + 0.04, vb - 0.04, d + 0.006, d + 0.020, color, celda, 0.006, 'frl') if cerca
+                     else caja(B, 'paint', fr, u - 0.012, u + 0.012, va + 0.04, vb - 0.04, d, d + 0.02, color, 'frl', celda=celda))
+            else:                                                         # aluminio con vidrio partido
+                caja(B, 'paint', fr, p + 0.003, q - 0.003, va, vb, d - 0.03, d + 0.006, color, 'frl', celda=celda)
+                H = vb - va
+                vis = id_vidrio(rnd, (1, 1, 1), False)
+                for k0, k1, v in ((0.05, 0.36, 0), (0.42, 0.95, 1)):
+                    x0, x1, y0, y1 = p + 0.09, q - 0.09, va + H * k0, va + H * k1
+                    if x1 - x0 < 0.08:
+                        x0, x1 = p + 0.05, q - 0.05
+                    if v:
+                        if cerca:
+                            aro(B, 'paint', fr, x0 - 0.02, x1 + 0.02, y0 - 0.02, y1 + 0.02, 0.020, d + 0.020, color, celda, 0.005, 0.010, canto=0.014)
+                        for j in range(3):
+                            vidrio(B, fr, x0, x1, y0 + (y1 - y0) * j / 3, y0 + (y1 - y0) * (j + 1) / 3, d + 0.009, celda, vis)
+                        for k in (0.33, 0.66):
+                            caja(B, 'paint', fr, x0, x1, y0 + (y1 - y0) * k - 0.012, y0 + (y1 - y0) * k + 0.012, d, d + 0.02, color, 'ftb', celda=celda)
+                    elif cerca:
+                        bloque(B, 'paint', fr, x0, x1, y0, y1, d + 0.006, d + 0.020, color, celda, 0.022)
+                    else:
+                        caja(B, 'paint', fr, x0, x1, y0, y1, d, d + 0.018, color, 'frltb', celda=celda)
+        w = d + (0.012 if clase == 'madera' else 0.006)
+        u = (a1 - 0.06) if hojas == 1 else (a0 + a1) / 2 + 0.07
+        if cerca and clase == 'madera' and rnd.random() < 0.55:           # tirador en medio y cerradura, como en las puertas viejas
+            _pomo(B, fr, (a0 + a1) / 2 if hojas == 1 else (a0 + a1) / 2 + 0.16, o.v0 + 1.08, w + (0.02 if dibujo != 'lisa' else 0), 0.030, celda, metal)
+            bloque(B, 'iron', fr, u - 0.018, u + 0.018, o.v0 + 1.0, o.v0 + 1.07, w, w + 0.006, metal, celda, 0.004)
+            caja(B, 'iron', fr, u - 0.005, u + 0.005, o.v0 + 1.02, o.v0 + 1.05, w + 0.006, w + 0.0065, (0.02, 0.02, 0.02, 1), 'f', celda=celda)
+        else:
+            _herrajes(B, fr, u, o.v0 + 1.02, w, celda, metal, cerca)
+        if cerca:
+            if clase == 'madera' and hojas == 1:                          # mirilla y ranura del correo
+                x = (a0 + a1) / 2
+                bloque(B, 'iron', fr, x - 0.013, x + 0.013, o.v0 + 1.47, o.v0 + 1.496, w + 0.012, w + 0.020, metal, celda, 0.005)
+            bisagras(B, fr, a0 + 0.004, va, vb, d + 0.03, celda, tuple(0.8 * c for c in metal[:3]) + (1,))
     if vt < o.v1:
-        quads(B, 'glass', [[fr.p(a0, vt, d + 0.005), fr.p(a1, vt, d + 0.005), fr.p(a1, o.v1, d + 0.005), fr.p(a0, o.v1, d + 0.005)]],
-              [[(0, 0), (1, 0), (1, 1), (0, 1)]], fr.W, (1, 1, 1, 0.5), 'nb', celda=celda)
+        vidrio(B, fr, a0, a1, vt, o.v1, d + 0.005, celda, 0.5 if not abierta else 0.3, abierta)
         n = max(3, int((a1 - a0) / 0.11))
         for i in range(1, n):
             _barra(B, fr, a0 + (a1 - a0) * i / n, vt, a0 + (a1 - a0) * i / n, o.v1, d + 0.04, 0.012, NEGRO, celda)
-    if cortina_:
+    if cortina_ and not colgada:
         w = -0.07
         caja(B, 'paint', fr, o.u0, o.u1, o.v1 - 0.05, o.v1, w - 0.02, w + 0.03, (0.55, 0.55, 0.53, 1), 'fb', celda=celda)
-        cortina(B, fr, o.u0 + 0.01, o.u1 - 0.01, o.v0 + (0.62 if tablon else 0.02), o.v1 - 0.05, w, cortina_, celda, rnd)
+        cortina(B, fr, o.u0 + 0.01, o.u1 - 0.01, o.v0 + (0.62 if tablon else 0.02), o.v1 - 0.05, w, cortina_, celda, rnd, hilos=cerca)
     if tablon:                                                            # tablones contra el agua y los gatos (foto 030)
         for i in range(3):
-            caja(B, 'alb_madera', fr, o.u0 + 0.004, o.u1 - 0.004, o.v0 + 0.2 * i + 0.005, o.v0 + 0.2 * i + 0.197, -0.10, -0.065, (0.55 + 0.08 * i, 0.5 + 0.06 * i, 0.45, 1), 'ft', celda=celda)
+            bloque(B, 'alb_madera', fr, o.u0 + 0.004, o.u1 - 0.004, o.v0 + 0.2 * i + 0.005, o.v0 + 0.2 * i + 0.197, -0.10, -0.060, (0.55 + 0.08 * i, 0.5 + 0.06 * i, 0.45, 1), celda, 0.005, 'ftb')
 
 
 def garaje(B, fr, o, clase, color, celda, rnd, fondo=0.24):
@@ -802,7 +1395,7 @@ def garaje(B, fr, o, clase, color, celda, rnd, fondo=0.24):
     if clase == 'ondulada':
         quads(B, 'corrugated', q, [[(0, 0), (o.w, 0), (o.w, o.h), (0, o.h)]], fr.W, color, 'vc', celda=celda)
     elif clase == 'enrollable':
-        quads(B, 'shutter_metal', q, [[(u(o.u0), 0), (u(o.u1), 0), (u(o.u1), o.h), (u(o.u0), o.h)]], fr.W, color, 'vc', celda=celda)
+        quads(B, 'louver', q, [[(u(o.u0), 0), (u(o.u1), 0), (u(o.u1), o.h), (u(o.u0), o.h)]], fr.W, tuple(min(1, c / 0.66) for c in color[:3]) + (1,), 'vc', celda=celda)
         caja(B, 'paint', fr, o.u0, o.u1, o.v0, o.v0 + 0.08, d, d + 0.03, tuple(0.8 * c for c in color[:3]) + (1,), 'ft', celda=celda)
     elif clase == 'seccional':
         n = 5
@@ -812,20 +1405,22 @@ def garaje(B, fr, o, clase, color, celda, rnd, fondo=0.24):
         quads(B, 'paint', q, None, fr.W, (0.02, 0.02, 0.02, 1), 'vc', celda=celda)
     else:
         n = max(6, int(o.w / 0.17))
-        quads(B, 'metal_paint', q, [[(0, 0), (o.w, 0), (o.w, o.h), (0, o.h)]], fr.W, color, 'vc', celda=celda)
+        quads(B, 'paint', q, None, fr.W, color, 'vc', celda=celda)
         for i in range(n + 1):
             x = o.u0 + o.w * i / n
-            caja(B, 'paint', fr, max(o.u0, x - 0.018), min(o.u1, x + 0.018), o.v0 + 0.03, o.v1, d, d + 0.022, color, 'frl', celda=celda)
+            bloque(B, 'paint', fr, max(o.u0, x - 0.022), min(o.u1, x + 0.022), o.v0 + 0.03, o.v1, d, d + 0.022, color, celda, 0.009, 'frl')
         c = (o.u0 + o.u1) / 2
         caja(B, 'paint', fr, c - 0.006, c + 0.006, o.v0, o.v1, d, d + 0.024, (0.02, 0.02, 0.02, 1), 'f', celda=celda)
-        caja(B, 'iron', fr, c + 0.05, c + 0.17, o.v0 + 1.0, o.v0 + 1.05, d + 0.02, d + 0.06, NEGRO, 'frltb', celda=celda)
+        tubo(B, 'iron', curva([fr.p(c + 0.09, o.v0 + 0.95, d + 0.02), fr.p(c + 0.09, o.v0 + 0.95, d + 0.07), fr.p(c + 0.09, o.v0 + 1.15, d + 0.07), fr.p(c + 0.09, o.v0 + 1.15, d + 0.02)], 0.02, 1),
+             0.009, 5, NEGRO, celda=celda)
+        bloque(B, 'iron', fr, c + 0.06, c + 0.12, o.v0 + 1.22, o.v0 + 1.30, d + 0.02, d + 0.034, (0.25, 0.25, 0.25, 1), celda, 0.005)
     for a, c, k in ((o.u0, o.u0 + 0.05, 'fr'), (o.u1 - 0.05, o.u1, 'fl')):
         caja(B, 'paint', fr, a, c, o.v0, o.v1, d, d + 0.05, tuple(0.7 * k_ for k_ in color[:3]) + (1,), k, celda=celda)
     caja(B, 'paint', fr, o.u0, o.u1, o.v1 - 0.05, o.v1, d, d + 0.05, tuple(0.7 * k_ for k_ in color[:3]) + (1,), 'fb', celda=celda)
 
 
 # ------------------------------------------------------------------------------------------------ teja
-def hilera(B, P0, U, D, N, n, largo, rnd, celda, blanco=True, seg=3, paso=T_TEJA, canto=(0.72, 0.70, 0.64, 1), tinte=(1, 1, 1, 1), canales=True, relleno=False, hondo=0.0):
+def hilera(B, P0, U, D, N, n, largo, rnd, celda, blanco=True, seg=3, paso=T_TEJA, canto=(0.72, 0.70, 0.64, 1), tinte=(1, 1, 1, 1), canales=True, relleno=False, hondo=0.0, lejos=False):
     """Fila de tejas con volumen a lo largo de un alero: cobijas (boca abajo) y la boca de los canales (boca arriba), con su canto grueso.
     P0: borde izquierdo de la primera calle, en la línea de las bocas; U a lo largo, D hacia abajo por la pendiente, N hacia arriba."""
     if n < 1:
@@ -863,11 +1458,15 @@ def hilera(B, P0, U, D, N, n, largo, rnd, celda, blanco=True, seg=3, paso=T_TEJA
             iu, iv = np.floor(rr[:, 3] * 12), np.floor(rr[:, 4] * 8)
             cu = (iu + (0.5 if boca else 0.0)) * T_TEJA
             uv = lambda v: np.stack(np.broadcast_arrays(cu[:, None] + ro[None, :, 0] * 0.07, (iv * T_HILADA + v)[:, None]), -1)  # noqa: E731
-            quads(B, 'alb_teja', q(F, T), q(uv(0.02), uv(0.31)), NN.mean(1), tinte, 'vc', NN, celda)
+            if lejos and seg == 3:
+                j = [0, 1, 3]                                              # de costado a lomo y del lomo al otro costado: la boca sigue siendo la misma
+                quads(B, 'alb_teja', q(F[:, j], T[:, j]), q(uv(0.02)[:, j], uv(0.31)[:, j]), q(nn[:, j], nn[:, j]).mean(1), tinte, 'vc', q(nn[:, j], nn[:, j]), celda)
+            else:
+                quads(B, 'alb_teja', q(F, T), q(uv(0.02), uv(0.31)), NN.mean(1), tinte, 'vc', NN, celda)
         if relleno and boca:                                                  # boca macizada con mortero encalado
             if seg == 3:                                                      # de lejos: a ras, un solo trapecio, sin canto de teja
                 quads(B, 'alb_cal', F, None, D, canto, 'vc', celda=celda)
-                continue
+                continue                                                  # (y sin canto: lo tapa el mortero)
             M_ = anillo(0.02, R0, (R0 - G) / R0)
             h = M_.shape[1] // 2
             tapa = [np.stack([M_[:, 0], M_[:, h - 1], M_[:, -h], M_[:, -1]], 1), np.stack([M_[:, h - 1], M_[:, h], M_[:, -h], (M_[:, h - 1] + M_[:, -h]) / 2], 1)]
@@ -945,47 +1544,106 @@ def tejadillo(B, fr, u0, u1, v, rnd, celda, vuelo=0.55, blanco=False):
 
 
 # ------------------------------------------------------------------------------------------------ instalaciones
-def bajante(B, fr, u, v0, v1, color, celda, w=0.07, codo=True):
-    q = [fr.p(u, v1, w), fr.p(u, v0 + 0.2, w)]
-    if codo:
-        q = [fr.p(u, v1 + 0.18, 0.16), fr.p(u, v1 + 0.02, 0.12), *q, fr.p(u, v0 + 0.09, w + 0.05), fr.p(u, v0 + 0.05, w + 0.13)]
-    tubo(B, 'paint', q, 0.045, 5, color, celda=celda)
-    v = v0 + 0.8
-    while v < v1 - 0.2:
-        caja(B, 'paint', fr, u - 0.056, u + 0.056, v, v + 0.03, 0.0, w + 0.052, tuple(0.8 * c for c in color[:3]) + (1,), 'ftlr', celda=celda)
-        v += 2.3
+def bajante(B, fr, u, v0, v1, color, celda, w=0.07, codo=True, cerca=False, zapata=None):
+    """Bajante de aguas: tubo de 8 cm con los codos en arco, abrazaderas finas y, de cerca, el tramo bajo de hierro con su manguito (fotos 025, 045 y 047).
+    zapata: color del tramo de abajo (por defecto, de hierro pintado algo más oscuro)."""
+    W_ = np.array(fr.W)
+    r, atras, n = 0.040, -W_, 6 if cerca else 5
+    osc = tuple(0.72 * c for c in color[:3]) + (1,)
+    arriba = [(v1 + 0.20, 0.17), (v1 + 0.10, 0.165), (v1 - 0.02, w + 0.01), (v1 - 0.16, w)] if codo else [(v1, w)]
+    abajo = [(v0 + 0.16, w), (v0 + 0.06, w + 0.015), (v0 + 0.035, w + 0.12)] if codo else [(v0, w)]
+    corte = v0 + 1.9 if cerca and v1 - v0 > 3.0 else None
+    en = lambda q: [fr.p(u, a, c) for a, c in q]  # noqa: E731
+    sube, baja = en(arriba), en(abajo)
+    if corte:
+        tubo(B, 'paint', sube + [fr.p(u, corte, w)], r, 6, color, celda=celda, oculto=atras)
+        c2 = zapata or osc
+        tubo(B, 'paint', [fr.p(u, corte + 0.05, w)] + baja, r + 0.006, n, c2, celda=celda, oculto=atras)
+        tubo(B, 'paint', [fr.p(u, corte + 0.10, w), fr.p(u, corte - 0.01, w)], r + 0.013, n, c2, celda=celda, oculto=atras)
+    else:
+        tubo(B, 'paint', sube + baja, r, n, color, celda=celda, oculto=atras)
+    v = v0 + 0.75
+    while v < v1 - 0.25:                                                  # abrazadera: pletina que rodea el tubo y su taco
+        g = r + (0.012 if corte and v < corte else 0.006)
+        if cerca and v < v0 + 1.6:
+            tubo(B, 'iron', [fr.p(u, v, w), fr.p(u, v + 0.022, w)], g, 6, osc, celda=celda, oculto=atras)
+            caja(B, 'iron', fr, u - g - 0.020, u + g + 0.020, v + 0.003, v + 0.019, 0.0, w - 0.018, osc, 'f', celda=celda)
+        else:
+            caja(B, 'iron', fr, u - g, u + g, v, v + 0.022, 0.0, w + g, osc, 'flr', celda=celda)
+        v += 1.9
     B.wear.append(dict(t='pipe', p=fr.p(u, v0, 0.0), U=(fr.U[0], fr.U[2]), W=(fr.W[0], fr.W[2]), top=fr.O[1] + v1))
 
 
 def contador(B, fr, u, v, celda, rnd, grande=False):
+    """Caja del contador de la luz: armarito con puerta, mirilla, cerradura y los tubos de entrada y salida; grande: armario de la acometida."""
     c = rnd.choice([(0.62, 0.62, 0.59, 1), (0.50, 0.50, 0.47, 1), (0.66, 0.65, 0.60, 1)])
-    w, h, f = (0.5, 0.62, 0.05) if grande else (0.21, 0.52, 0.10)
-    caja(B, 'plastic', fr, u - w / 2, u + w / 2, v, v + h, 0.0, f, c, 'frltb', celda=celda)
-    caja(B, 'plastic', fr, u - w / 2 + 0.02, u + w / 2 - 0.02, v + 0.02, v + h - 0.02, f, f + 0.006, tuple(1.08 * k for k in c[:3]) + (1,), 'frltb', celda=celda)
-    if not grande:
-        caja(B, 'plastic', fr, u - 0.05, u + 0.05, v + h * 0.55, v + h * 0.8, f + 0.006, f + 0.008, (0.09, 0.09, 0.08, 1), 'f', celda=celda)
-        tubo(B, 'plastic', [fr.p(u, v + h, 0.02), fr.p(u, v + h + rnd.uniform(0.5, 1.0), 0.02)], 0.011, 4, c, celda=celda)
+    if grande:
+        armario(B, fr, u, v + 0.31, 0.5, 0.62, 0.05, c, celda, rnd)
+        return
+    w, h, f = 0.21, 0.42, 0.10
+    osc, cl = tuple(0.45 * k for k in c[:3]) + (1,), tuple(min(1, 1.07 * k) for k in c[:3]) + (1,)
+    bloque(B, 'plastic', fr, u - w / 2, u + w / 2, v, v + h, 0.0, f, c, celda, 0.012)
+    y0, y1 = v + 0.02, v + h - 0.02
+    aro(B, 'plastic', fr, u - w / 2 + 0.016, u + w / 2 - 0.016, y0, y1, 0.004, f + 0.0006, osc, celda)                          # junta de la puerta
+    aro(B, 'plastic', fr, u - 0.055, u + 0.055, v + h * 0.52, v + h * 0.86, 0.010, f + 0.007, cl, celda, 0.006, 0.006, canto=0.006)  # mirilla
+    caja(B, 'plastic', fr, u - 0.042, u + 0.042, v + h * 0.52 + 0.012, v + h * 0.86 - 0.012, f, f + 0.0012, (0.045, 0.047, 0.045, 1), 'f', celda=celda)
+    caja(B, 'plastic', fr, u - 0.030, u + 0.030, v + h * 0.67, v + h * 0.74, f, f + 0.002, (0.30, 0.30, 0.27, 1), 'f', celda=celda)
+    bloque(B, 'iron', fr, u + 0.058, u + 0.076, v + h * 0.30, v + h * 0.30 + 0.018, f, f + 0.006, (0.30, 0.29, 0.26, 1), celda, 0.003)
+    atras = (-fr.W[0], 0.0, -fr.W[2])
+    sube = rnd.uniform(0.5, 1.0)
+    for a, e in ((v + h - 0.01, v + h + sube), (v + 0.01, v - 0.30)):
+        tubo(B, 'plastic', [fr.p(u, a, 0.028), fr.p(u, e, 0.018)], 0.0125, 5, c, celda=celda, oculto=atras)
+    for a in (v + h + 0.16, v - 0.16):
+        caja(B, 'plastic', fr, u - 0.022, u + 0.022, a, a + 0.014, 0.0, 0.040, osc, 'flr', celda=celda)
 
 
-def tapa_agua(B, fr, u, v, celda):
-    """Portezuela de fundición del contador del agua, empotrada en el zócalo."""
-    caja(B, 'iron', fr, u - 0.275, u + 0.275, v, v + 0.35, 0.0, 0.034, (0.10, 0.115, 0.12, 1), 'frltb', celda=celda)
-    caja(B, 'iron', fr, u - 0.245, u + 0.245, v + 0.03, v + 0.32, 0.034, 0.038, (0.13, 0.145, 0.15, 1), 'f', celda=celda)
-    for s in (-1, 1):
-        quads(B, 'iron', [[fr.p(u + s * 0.12 - 0.09, v + 0.175, 0.039), fr.p(u + s * 0.12, v + 0.085, 0.042), fr.p(u + s * 0.12 + 0.09, v + 0.175, 0.039), fr.p(u + s * 0.12, v + 0.265, 0.042)]],
-              None, fr.W, (0.085, 0.095, 0.10, 1), 'vc', celda=celda)
+def armario(B, fr, u, v, w, h, f, c, celda, rnd, hojas=1):
+    """Armario de acometida o de contadores, a haces del muro: marco, puerta con su junta, cerradura triangular y rejilla. (u, v) es su centro."""
+    u0, u1, v0, v1 = u - w / 2, u + w / 2, v - h / 2, v + h / 2
+    osc = tuple(0.40 * k for k in c[:3]) + (1,)
+    aro(B, 'plastic', fr, u0, u1, v0, v1, 0.022, f, c, celda, 0.004, 0.012, canto=f)
+    caja(B, 'plastic', fr, u0 + 0.02, u1 - 0.02, v0 + 0.02, v1 - 0.02, 0.0, f - 0.012, osc, 'f', celda=celda)
+    for i in range(hojas):
+        a, e = u0 + 0.03 + (w - 0.06) * i / hojas + 0.002, u0 + 0.03 + (w - 0.06) * (i + 1) / hojas - 0.002
+        bloque(B, 'plastic', fr, a, e, v0 + 0.03, v1 - 0.03, f - 0.012, f + 0.002, tuple(min(1, 1.05 * k) for k in c[:3]) + (1,), celda, 0.005)
+        bloque(B, 'iron', fr, e - 0.045, e - 0.022, v - 0.012, v + 0.012, f + 0.002, f + 0.008, (0.28, 0.27, 0.25, 1), celda, 0.004)
+        if h > 0.45:
+            for k in range(4):
+                caja(B, 'plastic', fr, a + 0.05, a + 0.05 + min(0.16, (e - a) * 0.4), v0 + 0.07 + 0.016 * k, v0 + 0.076 + 0.016 * k, f + 0.002, f + 0.0026, osc, 'f', celda=celda)
+    if h > 0.45:                                                          # triángulo amarillo de riesgo eléctrico
+        p = fr.p
+        for s, q, k in ((0.040, (0.02, 0.02, 0.02, 1), 0.0026), (0.031, (0.72, 0.50, 0.03, 1), 0.0032)):
+            x, y = u0 + 0.03 + (w - 0.06) / hojas * 0.5, v + h * 0.22
+            quads(B, 'plastic', [[p(x - s, y - s * 0.6, f + k), p(x + s, y - s * 0.6, f + k), p(x + 0.001, y + s * 1.13, f + k), p(x - 0.001, y + s * 1.13, f + k)]], None, fr.W, q, celda=celda)
+
+
+def tapa_agua(B, fr, u, v, celda, a=0.19):
+    """Portezuela del contador del agua, empotrada en el zócalo: marco, tapa de chapa gris, tres rejas de ventilación y la llave de cuadradillo."""
+    g, h = (0.36, 0.37, 0.36, 1), a * 1.35
+    aro(B, 'paint', fr, u - a, u + a, v, v + h, 0.018, 0.034, g, celda, 0.0, 0.0, canto=0.034)
+    caja(B, 'paint', fr, u - a + 0.018, u + a - 0.018, v + 0.018, v + h - 0.018, 0.02, 0.028, (0.43, 0.44, 0.43, 1), 'f', celda=celda)
+    for i in range(3):
+        caja(B, 'paint', fr, u - a * 0.5, u + a * 0.5, v + h * 0.70 + 0.016 * i, v + h * 0.70 + 0.007 + 0.016 * i, 0.02, 0.0285, (0.08, 0.08, 0.08, 1), 'f', celda=celda)
+    caja(B, 'paint', fr, u + a * 0.62, u + a * 0.62 + 0.016, v + h * 0.45, v + h * 0.45 + 0.016, 0.02, 0.031, (0.12, 0.11, 0.09, 1), 'f', celda=celda)
 
 
 def buzon(B, fr, u, v, celda, rnd, color=None):
+    """Buzón de chapa con la tapa a un agua, ranura con visera, tarjetero y cerradura."""
     c = color or rnd.choice([(0.02, 0.02, 0.022, 1), (0.62, 0.61, 0.58, 1), (0.25, 0.05, 0.03, 1), (0.03, 0.10, 0.05, 1)])
-    caja(B, 'paint', fr, u - 0.13, u + 0.13, v, v + 0.27, 0.0, 0.10, c, 'frlb', celda=celda)
+    osc = tuple(0.5 * k for k in c[:3]) + (1,)
+    bloque(B, 'paint', fr, u - 0.13, u + 0.13, v, v + 0.27, 0.0, 0.10, c, celda, 0.006, 'frlb')
     U = np.array(fr.U)
-    P = [[fr.p(u - 0.15, v + 0.265, 0.13), fr.p(u + 0.15, v + 0.265, 0.13), fr.p(u + 0.15, v + 0.345, 0.0), fr.p(u - 0.15, v + 0.345, 0.0)]]
-    quads(B, 'paint', P, None, (0, 1, 0), c, 'vc', celda=celda)
+    t = [(0.0, 0.345), (0.125, 0.272), (0.130, 0.258), (0.118, 0.258)]
+    P = [[fr.p(u - 0.15, v + a[1], a[0]), fr.p(u + 0.15, v + a[1], a[0]), fr.p(u + 0.15, v + e[1], e[0]), fr.p(u - 0.15, v + e[1], e[0])] for a, e in zip(t, t[1:])]
+    quads(B, 'paint', P, None, [(0, 1, 0), fr.W, (0, -1, 0)], c, 'vc', celda=celda)
     for s in (-1, 1):
         x = u + s * 0.13
         quads(B, 'paint', [[fr.p(x, v + 0.26, 0.0), fr.p(x, v + 0.26, 0.10), fr.p(x, v + 0.275, 0.10), fr.p(x, v + 0.335, 0.0)]], None, U * s, c, 'vc', celda=celda)
-    caja(B, 'paint', fr, u - 0.08, u + 0.08, v + 0.2, v + 0.212, 0.10, 0.101, (0.01, 0.01, 0.01, 1), 'f', celda=celda)
+    bloque(B, 'paint', fr, u - 0.095, u + 0.095, v + 0.185, v + 0.225, 0.10, 0.108, c, celda, 0.006)
+    caja(B, 'paint', fr, u - 0.080, u + 0.080, v + 0.196, v + 0.208, 0.108, 0.1085, (0.008, 0.008, 0.008, 1), 'f', celda=celda)
+    aro(B, 'paint', fr, u - 0.045, u + 0.045, v + 0.115, v + 0.150, 0.005, 0.104, osc, celda, canto=0.004)
+    caja(B, 'paint', fr, u - 0.040, u + 0.040, v + 0.120, v + 0.145, 0.10, 0.1015, (0.62, 0.60, 0.53, 1), 'f', celda=celda)
+    bloque(B, 'iron', fr, u + 0.07, u + 0.09, v + 0.05, v + 0.07, 0.10, 0.105, ACERO, celda, 0.004)
 
 
 def placa_portal(B, fr, u, v, celda):
@@ -1001,35 +1659,62 @@ def placa_calle(B, fr, u, v, celda):
             caja(B, 'iron', fr, u + s * 0.245 - 0.007, u + s * 0.245 + 0.007, v + t * 0.145 - 0.007, v + t * 0.145 + 0.007, 0.018, 0.021, (0.2, 0.2, 0.2, 1), 'f', celda=celda)
 
 
-def cables(B, fr, linea, celda, rnd, n=None, muro=(1, 1, 1, 1)):
-    """Mazo de cables grapado: linea [(u, v)], de un extremo a otro de la fachada, ya con sus subidas y bajadas. Media caña de dos caras.
-    El mazo gordo suele estar encalado con el muro (fotos 033, 036 y 045); el suelto de encima es negro o gris."""
-    n = min(2, n or rnd.choice([1, 2, 2]))
+def cables(B, fr, linea, celda, rnd, n=None, muro=(1, 1, 1, 1), cerca=False, negro=None):
+    """Mazo de cables grapado: linea [(u, v)], de un extremo a otro de la fachada, ya con sus subidas y bajadas.
+    Son varios hilos finos (8-11 mm) pegados, cada uno con su lomo redondo: encalados con el muro (fotos 033, 036 y 045) o negros y trenzados
+    (025 y 032), con grapas y, de vez en cuando, su caja de empalme. El suelto de encima va aparte."""
+    n = min(2, n or rnd.choice([1, 2, 2])) if cerca else 1
     U, V, W = (np.array(k) for k in (fr.U, fr.V, fr.W))
+    negro = rnd.random() < 0.38 if negro is None else negro
+    q = curva([(a, c) for a, c in linea], 0.13, 1)
+    largo = float(np.hypot(*(q[1:] - q[:-1]).T).sum())
     for i in range(n):
         if i == 0:
-            c = tuple(0.70 * k for k in muro[:3]) + (1,) if rnd.random() < 0.65 else (0.20, 0.20, 0.19, 1)
-            r = rnd.uniform(0.012, 0.019)
+            h, r = (2, 0.0066) if cerca else (1, 0.013)
+            c = (0.028, 0.028, 0.030, 1) if negro else tuple(0.80 * k for k in muro[:3]) + (1,)
         else:
+            h, r = 1, 0.0045
             c = rnd.choice([(0.03, 0.03, 0.032, 1), (0.16, 0.16, 0.155, 1), (0.42, 0.41, 0.38, 1)])
-            r = rnd.uniform(0.005, 0.008)
-        baja = (0.0, 0.045, -0.030)[i]
-        q = []
-        for (ua, va), (ub, vb) in zip(linea, linea[1:]):
-            m = max(1, int(abs(ub - ua) / 2.8 + 0.5))
-            q += [(ua + (ub - ua) * k / m, va + (vb - va) * k / m + baja + (rnd.uniform(-0.025, 0.008) if q else 0.0)) for k in range(m)]
-        q.append((linea[-1][0], linea[-1][1] + baja))
-        q = np.array(q)
-        t = _norm(np.gradient(q, axis=0))
-        t = np.stack([-t[:, 1], t[:, 0]], 1)                                  # de través, en el plano del muro
-        O, d = np.array(fr.O) + q[:, :1] * U + q[:, 1:] * V, t[:, :1] * U + t[:, 1:] * V
-        w = 0.012 + 0.008 * (i % 2)
-        F, A, C = O + W * (w + 2 * r), O + d * r + W * w, O - d * r + W * w
-        k = lambda X: (X[:-1], X[1:])  # noqa: E731
-        (f0, f1), (a0, a1), (c0, c1), (d0, d1) = k(F), k(A), k(C), k(d)
-        w_ = np.broadcast_to(W, d0.shape)
-        quads(B, 'plastic', np.concatenate([np.stack([f0, f1, a1, a0], 1), np.stack([f1, f0, c0, c1], 1)]), None, np.concatenate([w_ + d0, w_ - d0]), c, 'vc',
-              np.concatenate([np.stack([w_, w_, d1, d0], 1), np.stack([w_, w_, -d0, -d1], 1)]), celda)
+        s, p = (0.0, 0.036)[i], []
+        for a, e in zip(q, q[1:]):                                        # puntos de grapa cada metro y medio: entre una y otra el mazo cuelga un dedo
+            m = max(1, int(np.hypot(*(e - a)) / (2.1 if cerca and i == 0 else 3.6) + 0.5))
+            p += [a + (e - a) * k / m + (0.0, s + (rnd.uniform(-0.014, 0.004) if p and m > 1 else 0.0)) for k in range(m)]
+        p = np.array(p + [q[-1] + (0.0, s)])
+        t = _norm(np.gradient(p, axis=0))
+        t = np.stack([-t[:, 1], t[:, 0]], 1)                              # de través, en el plano del muro
+        O, d = np.array(fr.O) + p[:, :1] * U + p[:, 1:] * V, t[:, :1] * U + t[:, 1:] * V
+        w_ = np.broadcast_to(W, d.shape)
+        P, N, C = [], [], []
+        for k in range(h):
+            x = (k - (h - 1) / 2) * 2 * r
+            w = 0.009 + (0.004 if h == 2 and k == 1 else 0.0)
+            X = [O + d * (x + r) + W * w, O + d * x + W * (w + r * 1.25), O + d * (x - r) + W * w]
+            M = [_norm(d + 0.35 * w_), w_, _norm(0.35 * w_ - d)]
+            f = rnd.uniform(0.80, 1.12) if not negro else 1.0
+            for j in (0, 1):
+                P.append(np.stack([X[j][:-1], X[j][1:], X[j + 1][1:], X[j + 1][:-1]], 1))
+                N.append(np.stack([M[j][:-1], M[j][1:], M[j + 1][1:], M[j + 1][:-1]], 1))
+                C.append(np.tile([min(1.0, c[0] * f), min(1.0, c[1] * f), min(1.0, c[2] * f), 1.0], (len(P[-1]), 1)))
+        N = np.concatenate(N)
+        quads(B, 'plastic', np.concatenate(P), None, N.mean(1), np.concatenate(C), 'vc', N, celda)
+        if i == 0 and cerca:                                              # grapas
+            e = np.flatnonzero(np.hypot(*(p[1:] - p[:-1]).T) > 0.35) + 1
+            e = e[:-1] if len(e) > 1 else e[:0]
+            if len(e):
+                a, m = O[e], h * r + 0.004
+                l = np.stack([t[e][:, 1], -t[e][:, 0]], 1)
+                l = (l[:, :1] * U + l[:, 1:] * V) * 0.007
+                D = d[e] * m
+                z0, z1 = W * 0.002, W * (0.013 + r * 1.3)
+                F = np.stack([a - l - D + z1 * 0.8, a + l - D + z1 * 0.8, a + l + D + z1, a - l + D + z1], 1)
+                quads(B, 'iron', F, None, W, (0.24, 0.24, 0.23, 1) if negro else tuple(0.62 * k for k in muro[:3]) + (1,), 'vc', celda=celda)
+    if cerca and largo > 2.5 and rnd.random() < 0.34:                     # caja de empalme colgada del mazo
+        k = rnd.uniform(0.25, 0.75) * largo
+        s = np.concatenate(([0], np.cumsum(np.hypot(*(q[1:] - q[:-1]).T))))
+        u, v = float(np.interp(k, s, q[:, 0])), float(np.interp(k, s, q[:, 1]))
+        c = (0.34, 0.34, 0.33, 1) if negro else tuple(0.74 * k_ for k_ in muro[:3]) + (1,)
+        bloque(B, 'plastic', fr, u - 0.055, u + 0.055, v - 0.115, v - 0.012, 0.0, 0.048, c, celda, 0.008)
+        aro(B, 'plastic', fr, u - 0.045, u + 0.045, v - 0.105, v - 0.022, 0.004, 0.0485, tuple(0.5 * k_ for k_ in c[:3]) + (1,), celda)
 
 
 def cable_aereo(B, A, C, flecha, r, celda, color=(0.022, 0.022, 0.024, 1), seg=4):

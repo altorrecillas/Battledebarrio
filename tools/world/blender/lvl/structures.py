@@ -36,7 +36,9 @@ def ramp(B, x0, x1, y0, y1, z0, z1, axis='x', solid_below=True, surface='concret
         a, b_, c, d = (x0, y0, z0), (x1, y1, z0), (x1, y1, z1), (x0, y0, z1)
     else:
         a, b_, c, d = (x0, y0, z0), (x1, y0, z0), (x1, y1, z1), (x0, y1, z1)
-    tris = [[a, b_, c], [a, c, d]]
+    # la cara de pisar, mirando arriba: con la normal hacia abajo el cuerpo la nota igual, pero la malla de los bots (recast) la descarta
+    abajo = (b_[2] - a[2]) * (c[0] - a[0]) - (b_[0] - a[0]) * (c[2] - a[2]) < 0
+    tris = [[a, c, b_], [a, d, c]] if abajo else [[a, b_, c], [a, c, d]]
     if solid_below:
         lo = min(y0, y1)
         if axis == 'x':
@@ -141,9 +143,10 @@ def inner_shell(B, ctx, lot, y0, y1, mat='plaster', tint=WALL, tile_h=0.0, floor
                 holes.append((a, max(o.v0, y0) - y0, b_, min(o.v1, y1) - y0))
                 if o.kind in ('window', 'balcony', 'gwindow'):
                     reveal(B, fr, o, T, mat, tint, bottom=(o.kind != 'balcony'), w_out=-REVEAL)
-                    if o.kind != 'balcony':   # inner sill board
-                        B.box_frame('wood', fr, o.u0 - 0.05, o.u1 + 0.05, o.v0 - 0.04, o.v0, -T - 0.05, -REVEAL, (1, 1, 1, 1), 'vc',
-                                    faces='ftbrl')
+                    if o.kind != 'balcony':   # inner sill board: 12 mm por encima del telar (en su mismo plano parpadeaban) y con vuelo
+                        B.box_frame('wood', fr, o.u0, o.u1, o.v0, o.v0 + 0.012, -T, -REVEAL, (1.5, 1.35, 1.2, 1), 'vc', faces='tf')
+                        B.box_frame('wood', fr, o.u0 - 0.04, o.u1 + 0.04, o.v0 - 0.024, o.v0 + 0.012, -T - 0.035, -T, (1.7, 1.5, 1.3, 1), 'vc',
+                                    faces='ktbrl')
                 elif o.kind in ('shop',):
                     reveal(B, fr, o, T, mat, tint, bottom=False, w_out=-0.34)
     # each wall continues EXT into the neighbouring wall's cavity (vertex-lit, never seen): the sun's shadow
@@ -218,6 +221,29 @@ def wall_colliders(B, lot, openings, top, surface='plaster'):
                 cbox(B, xx[0], ybot, a, xx[1], ytop, b_, surface)
 
 
+def viga(B, eje, q, a0, a1, y, ancho=0.18, alto=0.2):
+    """Viga vista a lo largo de `eje` (de a0 a a1, centrada en q, con la cara de arriba en y): veta a lo largo, aristas de abajo matadas
+    y en trozos de metro y medio, que la luz va por vértice."""
+    rng = PAL.rng_for('viga', eje, round(q, 2), round(a0, 2), round(y, 2))
+    h, b = ancho / 2, 0.011
+    k = rng.uniform(0.85, 1.12)
+    c = PAL.rgba((0.85 * k, 0.70 * k, 0.55 * k * rng.uniform(0.93, 1.05)))
+    perfil = [(-h, 0.0), (-h, b - alto), (b - h, -alto), (h - b, -alto), (h, b - alto), (h, 0.0)]
+    n = max(1, round((a1 - a0) / 1.5))
+    du, dv, s = rng.uniform(0, 2), rng.uniform(0, 2), 0.0
+    P = (lambda a, o, v: (a, y + v, q + o)) if eje == 'x' else (lambda a, o, v: (q + o, y + v, a))
+    for (o0, v0), (o1, v1) in zip(perfil, perfil[1:]):
+        L = math.hypot(o1 - o0, v1 - v0)
+        for i in range(n):
+            a, e = a0 + (a1 - a0) * i / n, a0 + (a1 - a0) * (i + 1) / n
+            pts = [P(a, o0, v0), P(e, o0, v0), P(e, o1, v1), P(a, o1, v1)]
+            uvs = [(du + s, dv + a), (du + s, dv + e), (du + s + L, dv + e), (du + s + L, dv + a)]
+            if eje == 'z':
+                pts, uvs = pts[::-1], uvs[::-1]
+            B.quad_uv('wood', pts, uvs, c, 'vc')
+        s += L
+
+
 def ceiling(B, x0, z0, x1, z1, y, beams=True, color=WALL, beam_axis='x', holes=(), ext=0.0):
     hs = [(hx0 - x0, hz0 - z0, hx1 - x0, hz1 - z0) for (hx0, hz0, hx1, hz1) in holes]
     for (a, b_, c, d) in rect_decompose(x1 - x0, z1 - z0, hs):
@@ -235,17 +261,16 @@ def ceiling(B, x0, z0, x1, z1, y, beams=True, color=WALL, beam_axis='x', holes=(
             a, b_, c, d = x0 - ext + a, z0 - ext + b_, x0 - ext + c, z0 - ext + d
             B.poly('plaster', [(a, yb, b_), (c, yb, b_), (c, yb, d), (a, yb, d)], PAL.rgba(color), 'vc')
     if beams:
-        wc = PAL.rgba((0.85, 0.7, 0.55))
         if beam_axis == 'x':
             z = z0 + 0.6
             while z < z1 - 0.3:
                 if not any(hz0 - 0.1 < z < hz1 + 0.1 for (_, hz0, _, hz1) in holes):
-                    wbox(B, 'wood', x0, y - 0.2, z - 0.09, x1, y, z + 0.09, wc, 'vc', faces='fkb')
+                    viga(B, 'x', z, x0, x1, y)
                 z += 1.1
         else:
             x = x0 + 0.6
             while x < x1 - 0.3:
-                wbox(B, 'wood', x - 0.09, y - 0.2, z0, x + 0.09, y, z1, wc, 'vc', faces='rlb')
+                viga(B, 'z', x, z0, z1, y)
                 x += 1.1
 
 
@@ -399,19 +424,19 @@ def bottle(B, p, h, color, rng):
 
 # botellero: marcas inventadas (tipo de botella, vidrio, etiqueta, cápsula); perfiles de torno (radio, altura) en m
 BOTTLE_PROFILES = {
-    'bord': (8, [(0.036, 0.0), (0.037, 0.012), (0.037, 0.19), (0.034, 0.205), (0.018, 0.224), (0.0145, 0.236), (0.0145, 0.285)]),
-    'borg': (8, [(0.039, 0.0), (0.040, 0.012), (0.040, 0.14), (0.036, 0.18), (0.024, 0.212), (0.0155, 0.236), (0.0155, 0.285)]),
-    'tall': (8, [(0.034, 0.0), (0.036, 0.015), (0.036, 0.24), (0.022, 0.262), (0.014, 0.274), (0.014, 0.305)]),
-    'flask': (8, [(0.044, 0.0), (0.047, 0.025), (0.047, 0.14), (0.04, 0.17), (0.02, 0.19), (0.016, 0.2), (0.016, 0.232)]),
-    'squat': (8, [(0.041, 0.0), (0.042, 0.012), (0.042, 0.13), (0.031, 0.158), (0.017, 0.174), (0.017, 0.205)]),
+    'bord': (8, [(0.037, 0.0), (0.037, 0.19), (0.032, 0.208), (0.0175, 0.225), (0.0145, 0.24), (0.0145, 0.285)]),
+    'borg': (8, [(0.040, 0.0), (0.040, 0.14), (0.036, 0.18), (0.024, 0.212), (0.0155, 0.238), (0.0155, 0.285)]),
+    'tall': (8, [(0.036, 0.0), (0.036, 0.24), (0.023, 0.262), (0.014, 0.274), (0.014, 0.305)]),
+    'flask': (8, [(0.045, 0.0), (0.047, 0.03), (0.047, 0.14), (0.04, 0.17), (0.02, 0.19), (0.016, 0.232)]),
+    'squat': (8, [(0.042, 0.0), (0.042, 0.13), (0.031, 0.158), (0.017, 0.174), (0.017, 0.205)]),
     'square': (4, [(0.059, 0.0), (0.059, 0.17), (0.028, 0.2), (0.0, 0.2)]),
     'hex': (6, [(0.046, 0.0), (0.046, 0.2), (0.03, 0.222), (0.0, 0.222)]),
 }
 GLASS = {
-    # vidrio incoloro con licor transparente: gris verdoso oscuro (deja ver el fondo oscuro del espejo), no blanco
-    'wine_green': (0.04, 0.1, 0.035), 'wine_dark': (0.04, 0.045, 0.03), 'amber': (0.22, 0.09, 0.02),
-    'whisky': (0.4, 0.19, 0.04), 'gin': (0.26, 0.31, 0.29), 'red': (0.32, 0.035, 0.045), 'blue': (0.06, 0.12, 0.32),
-    'anis': (0.3, 0.33, 0.32), 'herbs': (0.12, 0.24, 0.05), 'cream': (0.66, 0.58, 0.42), 'brandy': (0.3, 0.12, 0.03),
+    # color del licor visto a través del vidrio (oscuro: detrás está la madera del botellero); el vidrio vacío, en bar_bottle
+    'wine_green': (0.025, 0.065, 0.022), 'wine_dark': (0.022, 0.022, 0.016), 'amber': (0.12, 0.045, 0.012),
+    'whisky': (0.26, 0.11, 0.02), 'gin': (0.19, 0.24, 0.23), 'red': (0.20, 0.018, 0.024), 'blue': (0.03, 0.07, 0.20),
+    'anis': (0.22, 0.26, 0.25), 'herbs': (0.08, 0.16, 0.025), 'cream': (0.50, 0.42, 0.28), 'brandy': (0.17, 0.06, 0.013),
 }
 LABEL_C = [(0.93, 0.89, 0.76), (0.95, 0.95, 0.92), (0.11, 0.11, 0.13), (0.55, 0.1, 0.08), (0.85, 0.7, 0.32),
            (0.14, 0.24, 0.45), (0.2, 0.32, 0.18), (0.78, 0.76, 0.7)]
@@ -476,47 +501,107 @@ def label_band(B, c, r, seg, body_yaw, ac, hw, y0, y1, color, n=3):
                   smooth=True, normals=[na, nb, nb, na])
 
 
+# vidrio vacío (por encima del licor) y dibujos de etiqueta: trozos del atlas «estancias» o portadas de revista (número)
+VIDRIO_VACIO = (0.17, 0.21, 0.19)
+ETIQUETAS = [('garrafa', 0.02, 0.05, 0.98, 0.95), ('saco_harina', 0.06, 0.38, 0.94, 0.9), ('cartel_flamenco', 0.0, 0.77, 1.0, 1.0), ('cartel_verbena', 0.0, 0.83, 1.0, 1.0),
+             ('cuadro_toros', 0.05, 0.77, 0.95, 0.99), ('cuadro_toros', 0.05, 0.08, 0.95, 0.33), ('loteria', 0.02, 0.52, 0.49, 0.97), ('loteria', 0.51, 0.52, 0.98, 0.97),
+             ('loteria', 0.02, 0.04, 0.49, 0.49), ('loteria', 0.51, 0.04, 0.98, 0.49), ('revista', 3), ('revista', 9), ('revista', 10), ('revista', 11), ('revista', 12), ('revista', 16)]
+
+
+def etiqueta(B, c, r, seg, yaw0, ac, ancho, y0, y1, cel, tinte=(1, 1, 1), rug=0.6):
+    """Etiqueta impresa pegada al cuerpo: una sola tira con los mismos lados que la botella (sin rendijas), centrada cerca de `ac`."""
+    from . import int_comun as IC
+    x, y, z = c
+    fa = 2 * math.pi / seg
+    n = max(1, round(ancho / (r * fa)))
+    k0 = round((ac - yaw0) / fa - n / 2)
+    if cel[0] == 'revista':
+        u0, v0, u1, v1 = IC.AI.uv_portada(cel[1])
+        v0 += (v1 - v0) * 0.22
+    else:
+        u0, v0, u1, v1 = IC.AI.uv(*cel)
+    plana = seg <= 6                                                       # de caras: la etiqueta no llega a las aristas
+    P = [[(x - r * math.sin(a), y + h, z - r * math.cos(a)) for h in (y0, y1)] for a in (yaw0 + (k0 + i) * fa for i in range(n + 1))]
+    if plana:
+        A, D = P[0], P[-1]
+        P = [[tuple(A[j][q] + (D[j][q] - A[j][q]) * t for q in range(3)) for j in (0, 1)] for t in (0.14, 0.86)]
+        n = 1
+    b = B._bucket_for('estancias', 'vc', [c])
+    b.add_shared([p for f in P for p in f], [(2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1) for i in range(n)],
+                 [[(u0 + (u1 - u0) * i / n, v0), (u0 + (u1 - u0) * (i + 1) / n, v0), (u0 + (u1 - u0) * (i + 1) / n, v1), (u0 + (u1 - u0) * i / n, v1)] for i in range(n)],
+                 (*tinte, rug), not plana)
+    B.tri_count += 2 * n
+
+
 def make_brand(rng):
     kind, glasses = rng.choice(BRAND_KINDS)
     lc = rng.choice(LABEL_C)
     dark = sum(lc) < 1.2
     sc = rng.choice([(0.85, 0.7, 0.32), (0.93, 0.9, 0.8)]) if dark else rng.choice([(0.12, 0.1, 0.1), (0.55, 0.1, 0.08), (0.14, 0.24, 0.45), (0.7, 0.55, 0.2)])
-    return dict(kind=kind, glass=GLASS[rng.choice(glasses)], label=lc, stripe=sc, cap=rng.choice(CAP_C),
-                hs=rng.uniform(0.93, 1.07), lw=rng.uniform(0.7, 1.15), ly=rng.uniform(0.2, 0.32), lh=rng.uniform(0.3, 0.45),
-                collar=rng.random() < 0.35, stripe_y=rng.uniform(0.3, 0.7))
+    d = dict(kind=kind, glass=GLASS[rng.choice(glasses)], label=lc, stripe=sc, cap=rng.choice(CAP_C),
+             hs=rng.uniform(0.93, 1.07), lw=rng.uniform(0.7, 1.15), ly=rng.uniform(0.2, 0.32), lh=rng.uniform(0.3, 0.45),
+             collar=rng.random() < 0.35, stripe_y=rng.uniform(0.3, 0.7))
+    r = PAL.rng_for('marca', kind, d['hs'])                                # lo nuevo, con su semilla: no mueve lo demás
+    d['cel'] = r.choice(ETIQUETAS)
+    d['tinte'] = r.choice([(1.0, 0.98, 0.92), (1.0, 0.93, 0.78), (0.92, 0.98, 1.0), (1.0, 0.9, 0.86)])
+    return d
 
 
-def bar_bottle(B, c, brand, yaw, rng):
-    """Botella del botellero según su marca: cuerpo de torno de vidrio brillante ('flat', rugosidad 0,12),
-    cuello y cápsula, etiqueta delantera con su franja y, en algunas marcas, collarín."""
-    seg, prof = BOTTLE_PROFILES[brand['kind']]
+def bar_bottle(B, c, brand, yaw, rng, seg=10):
+    """Botella del botellero según su marca. El material es opaco, así que el vidrio se finge con el color de cada vértice: licor oscuro hasta
+    su nivel, vidrio vacío más claro encima y los costados más oscuros que el centro. Etiqueta con letra, cápsula y, a veces, collarín."""
+    s0, prof = BOTTLE_PROFILES[brand['kind']]
+    seg = s0 if s0 <= 6 else seg
     hs = brand['hs'] * rng.uniform(0.985, 1.015)
     prof = [(r, h * hs) for (r, h) in prof]
-    gl = PAL.rgba(brand['glass'], 0.12)
-    by = yaw + {4: math.pi / 4, 6: math.pi / 6}.get(seg, 0.0)          # una cara de frente si es de caras
-    lathe(B, 'flat', c, prof, seg, by, gl, smooth=seg > 6)
-    x, y, z = c
-    top = prof[-1][1]
-    if seg <= 6:                                                          # cuadrada / de caras: cuello aparte
-        B.cylinder('flat', (x, y + top, z), 0.017, 0.05 * hs, seg=8, color=gl, mode='vc', caps=(False, False))
-        top += 0.05 * hs
-    capc = PAL.rgba(brand['cap'], 0.35)
-    ch = 0.045 * hs if brand['kind'] in ('bord', 'borg') else 0.022
-    rn = prof[-1][0] if prof[-1][0] > 0 else 0.017
-    B.cylinder('paint', (x, y + top - (ch if brand['kind'] in ('bord', 'borg') else 0.0), z), rn + 0.0012, ch, seg=8, color=capc,
-               mode='vc', caps=(False, True))
-    # etiqueta delantera y franja (título); ancho y altura propios de la marca
+    r2 = PAL.rng_for('licor', round(c[0], 3), round(c[1], 3), round(c[2], 3))
+    vino = brand['kind'] in ('bord', 'borg')
+    by = yaw + {4: math.pi / 4, 6: math.pi / 6}.get(s0, 0.0)               # una cara de frente si es de caras
     rb = max(r for (r, _h) in prof)
     hb = max(h for (r, h) in prof if r >= rb * 0.98)
+    x, y, z = c
+    top = prof[-1][1]
+    if s0 <= 6:                                                           # cuadrada o de caras: cuello redondo aparte
+        prof = [p for p in prof if p[0] > 0]
+    nivel = top * 0.86 if vino else hb * r2.choice([0.95, 0.9, 0.8, 0.62, 0.45, 0.35])
+    lic, vac = brand['glass'], tuple(0.45 * a + 0.55 * b for a, b in zip(brand['glass'], VIDRIO_VACIO))
+    if vino:
+        vac = tuple(min(0.3, v * 1.9) for v in lic)
+    anillos = []                                                         # (radio, altura, color): el nivel parte el perfil en dos
+    for (r0, h0), (r1, h1) in zip(prof, prof[1:]):
+        anillos.append((r0, h0, lic if h0 <= nivel else vac))
+        if h0 < nivel < h1:
+            rn = r0 + (r1 - r0) * (nivel - h0) / (h1 - h0)
+            anillos += [(rn, nivel, tuple(v * 0.7 for v in lic)), (rn, nivel + 0.0006, tuple(v * 1.25 for v in vac))]
+    anillos.append((*prof[-1], lic if prof[-1][1] <= nivel else vac))
+    anillos[0] = (*anillos[0][:2], tuple(v * 0.45 for v in lic))
+    P, col, desv = [], [], r2.uniform(-0.5, 0.5)
+    for (r, h, k) in anillos:
+        for i in range(seg):
+            a = by + 2 * math.pi * i / seg
+            luz = 0.62 + 0.62 * max(0.0, math.cos(a - yaw - math.pi - desv)) ** 2 + 0.25 * max(0.0, math.cos(a - yaw - math.pi + 1.1)) ** 6
+            P.append((x - r * math.sin(a), y + h, z - r * math.cos(a)))
+            col.append((*(min(1.0, v * luz) for v in k), 0.07))
+    pol = [(j * seg + i, j * seg + (i + 1) % seg, (j + 1) * seg + (i + 1) % seg, (j + 1) * seg + i) for j in range(len(anillos) - 1) for i in range(seg)]
+    b = B._bucket_for('flat', 'vc', [c])
+    n0 = len(b.col)
+    b.add_shared(P, pol, [[(0, 0)] * 4] * len(pol), (1, 1, 1, 1), seg > 6)
+    b.col[n0:] = [v for p in pol for i in p for v in col[i]]
+    B.tri_count += 2 * len(pol)
+    if s0 <= 6:
+        gl = PAL.rgba(vac, 0.07)
+        B.cylinder('flat', (x, y + top - 0.004, z), 0.017, 0.054 * hs, seg=8, color=gl, mode='vc', caps=(False, False))
+        top += 0.05 * hs
+    capc = PAL.rgba(brand['cap'], 0.35)
+    ch = 0.045 * hs if vino else 0.022
+    rn = prof[-1][0] if s0 > 6 else 0.017
+    B.cylinder('paint', (x, y + top - (ch if vino else 0.0), z), rn + 0.0012, ch, seg=8, color=capc, mode='vc', caps=(False, True))
+    # etiqueta impresa, con el papel de la marca; ancho y altura propios
     l0 = hb * brand['ly']
-    l1 = l0 + hb * brand['lh']
-    hw = 0.95 * brand['lw']
-    label_band(B, c, rb + 0.0012, seg, by, yaw + math.pi, hw, l0, l1, PAL.rgba(brand['label'], 0.85))
-    sy = l0 + (l1 - l0) * brand['stripe_y']
-    label_band(B, c, rb + 0.0022 if seg > 6 else rb + 0.0016, seg, by, yaw + math.pi, hw * 0.92, sy - 0.008, sy + 0.008,
-               PAL.rgba(brand['stripe'], 0.7))
-    if brand['collar'] and seg > 6:
-        # collarín en el hombro/cuello
+    l1 = l0 + hb * brand['lh'] * 1.12
+    rc = rb + (0.0009 if s0 > 6 else 0.002)
+    etiqueta(B, c, rc, seg, by, yaw + math.pi, 0.078 * brand['lw'], l0, l1, brand['cel'], brand['tinte'])
+    if brand['collar'] and s0 > 6:
         k = max(i for i, (r, h) in enumerate(prof) if r >= rb * 0.98)
         y0 = prof[min(k + 2, len(prof) - 1)][1] + 0.004
         rn2 = prof[min(k + 2, len(prof) - 1)][0]
@@ -541,7 +626,7 @@ def back_bar_bottles(B, xa, xb, y, zw, rng):
             bar_bottle(B, (x, y, zw + 0.15 + rng.uniform(-0.015, 0.015)), br, yaw, rng)
             if rng.random() < 0.18:                                       # otra detrás, de otra marca
                 bb = rng.choice(brands)
-                bar_bottle(B, (x + rng.uniform(-0.03, 0.03), y, zw + 0.065), bb, rng.uniform(-0.6, 0.6), rng)
+                bar_bottle(B, (x + rng.uniform(-0.03, 0.03), y, zw + 0.065), bb, rng.uniform(-0.6, 0.6), rng, seg=7)
             x += r + rng.uniform(0.004, 0.02)
         x += rng.uniform(0.015, 0.05)
         if rng.random() < 0.12:
@@ -554,8 +639,8 @@ def bar(B, ctx, lot):
     x0, z0, x1, z1 = lot.x0 + T, lot.z0 + T, lot.x1 - T, lot.z1 - T
     hc = 3.9
     marca = IB.marcar(B)
-    # alicatado de bar: azulejo esmaltado blanco roto de 15 cm hasta 1,2 m con una hilada de cenefa verde botella
-    azulejo, cenefa = (0.86, 0.85, 0.8, 1.0), (0.06, 0.24, 0.16, 0.5)
+    # alicatado de bar: azulejo esmaltado blanco roto de 15 cm hasta 1,2 m, con la última hilada en verde botella (el dibujo, solo en la barra)
+    azulejo, cenefa = (0.86, 0.85, 0.8, 1.0), (0.045, 0.17, 0.115, 1.0)
     inner_shell(B, ctx, lot, 0.0, hc, tile_h=1.2, tint=(0.98, 0.93, 0.82), tile_mat='glazed', tile_col=azulejo, tile_band=cenefa)
     ceiling(B, x0, z0, x1, z1, hc, beams=True, color=(0.95, 0.9, 0.8), beam_axis='x', ext=0.25)
     # tabique de la trastienda en x = -31,5 con el paso en z 0,6..2,8; alicatado por las dos caras
@@ -820,8 +905,8 @@ def market(B, ctx):
     for x in (-25.0, -19.0, -13.0, -7.0, -1.0, 5.0):
         cols.append((x, -63.2))
     for (x, z) in cols:
-        B.cylinder('paint', (x, 0.0, z), 0.24, 0.5, seg=10, color=iron, mode='vc')
-        B.cylinder('paint', (x, 0.5, z), 0.15, eave - 1.0, seg=10, color=iron, mode='vc', radius_top=0.12)
+        lathe(B, 'paint', (x, 0.0, z), [(0.245, 0.0), (0.245, 0.10), (0.215, 0.13), (0.215, 0.38), (0.235, 0.41), (0.235, 0.45), (0.165, 0.52), (0.150, 0.60)], 20, 0.0, iron)
+        B.cylinder('paint', (x, 0.6, z), 0.15, eave - 1.1, seg=14, color=iron, mode='vc', radius_top=0.12)
         B.cylinder('paint', (x, eave - 0.5, z), 0.12, 0.5, seg=10, color=iron, mode='vc', radius_top=0.3)
         cbox(B, x - 0.2, 0.0, z - 0.2, x + 0.2, eave, z + 0.2, 'metal', shoot=True)
     # longitudinal beams + trusses

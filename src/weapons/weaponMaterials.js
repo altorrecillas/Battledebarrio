@@ -38,20 +38,22 @@ const T = {
   layer: /*     */[0, 0, 1, 1, 2, 3, 4, 4],
   scale: /*     */[1.8, 1.4, 0.7, 1, 1.75, 1, 1, 1], // repeticiones por tesela
   turned: /*    */[0, 0, 0, 0, 0, 0, 1, 0], // 1 = estrías alrededor del eje del cañón (torneado) en vez de a lo largo
-  tint: [[0.50, 0.50, 0.49], [0.68, 0.68, 0.68], [1, 1, 1], [1, 1, 1], [1.0, 1.01, 1.05], [1.8, 1.76, 1.66], [1.62, 1.54, 1.43], [1, 1, 1]],
-  metal: /*     */[0, 0, 0, 0, 0.35, 0.5, 0.7, 0], // metal mínimo
-  f0: /*        */[0.036, 0.03, 0.04, 0.045, 0.085, 0.14, 0.19, 0.05], // reflectancia del recubrimiento
+  tint: [[0.50, 0.50, 0.49], [0.68, 0.68, 0.68], [1, 1, 1], [1, 1, 1], [1.0, 1.01, 1.05], [1.8, 1.76, 1.66], [1.40, 1.36, 1.31], [1, 1, 1]],
+  metal: /*     */[0, 0, 0, 0, 0.35, 0.5, 0.6, 0], // metal mínimo
+  f0: /*        */[0.036, 0.03, 0.022, 0.045, 0.085, 0.14, 0.15, 0.05], // reflectancia del recubrimiento
   relief: /*    */[0.28, 0.35, 0.10, 0.10, 0.042, 0.085, 0.05, 0.05],
   roughMul: /*  */[0.98, 1, 1, 0.94, 0.68, 0.80, 0.64, 0.80],
-  roughAdd: /*  */[0.10, 0.06, 0, 0, 0, 0, 0, 0],
-  roughMark: /* */[0.12, 0.05, 0.05, 0.10, 0.12, 0.14, 0.07, 0.06], // cuánto cambian la rugosidad las marcas
-  markCol: /*   */[0.22, 0.12, 0.05, 0.08, 0.10, 0.18, 0.06, 0.03], // y el color
-  scratch: /*   */[0.12, 0, 0.1, 0.30, 0.30, 0.35, 0.14, 0], // cuánto descubren el metal los arañazos
+  roughAdd: /*  */[0.10, 0.06, 0.26, 0, 0, 0, 0, 0],
+  // (madera: aceitada, no barnizada; con menos de 0,2 la culata a contraluz parecía cobre pulido)
+  roughMark: /* */[0.12, 0.05, 0.05, 0.10, 0.045, 0.14, 0.07, 0.06], // cuánto cambian la rugosidad las marcas (en el anodizado, más de 0,05 hace piel de naranja)
+  markCol: /*   */[0.22, 0.12, 0.05, 0.08, 0.035, 0.18, 0.06, 0.03], // y el color
+  scratch: /*   */[0.12, 0, 0.1, 0.30, 0.12, 0.35, 0.14, 0], // cuánto descubren el metal los arañazos
   lost: /*      */[0.10, 0.06, 0.01, 0.05, 0.06, 0.07, 0.03, 0.02], // rugosidad que vale el relieve cuando ya no se ve
   wear: [[0.085, 0.085, 0.087], [0.06, 0.06, 0.06], [0.30, 0.17, 0.08], [0.36, 0.36, 0.35], [0.58, 0.59, 0.61], [0.42, 0.41, 0.39], [0.52, 0.52, 0.53], [0.72, 0.71, 0.69]],
   wearMetal: /* */[0, 0, 0, 0.9, 1, 1, 1, 1],
   wearRough: /* */[0.42, 0.55, 0.5, 0.42, 0.33, 0.36, 0.28, 0.2],
   wearGain: /*  */[0.75, 0.4, 0.5, 0.8, 0.88, 0.95, 0.95, 0.5],
+  neutral: /*   */[0.5, 0.5, 0, 0, 0.85, 0.5, 0.95, 0], // cuánto se le quita el azul al negro del atlas (el nitrurado lleva 1,4 veces más azul que rojo)
 };
 const fill = {
   a: (i) => [...T.tint[i], T.metal[i]],
@@ -59,7 +61,7 @@ const fill = {
   c: (i) => [T.roughMark[i], T.markCol[i], T.scratch[i], T.lost[i]],
   d: (i) => [...T.wear[i], T.wearMetal[i]],
   e: (i) => [T.layer[i], T.scale[i] / TILE, T.turned[i], T.wearRough[i]],
-  f: (i) => [T.wearGain[i], 0, 0, 0],
+  f: (i) => [T.wearGain[i], T.neutral[i], 0, 0],
 };
 // OJO: una sola tabla con las seis filas seguidas. Cada uniformArray es un búfer y WebGPU admite 12 por sombreador: con una tabla por
 // fila el TORO llegaba a 14 y no se dibujaba (visto en WebGPU real; en WebGL2 no se nota). Lo vigila `engine.mjs info`.
@@ -115,7 +117,10 @@ function makeGraph(grainTex) {
   const grain = has('grain');
   const mark = P_MARK.x, worn = P_USE.x, polished = P_USE.y, dirt = P_USE.z, hand = P_USE.w;
   const bare = grain ? max(worn, P_MARK.y) : worn;
-  let col = materialColor.rgb.mul(P.a.rgb);
+  // solo lo que ya es casi gris: marcados crema, arena, naranja y latón se quedan como están
+  const base = materialColor.rgb, chroma = max(max(base.r, base.g), base.b).sub(min(min(base.r, base.g), base.b));
+  const grey = P.f.y.mul(smoothstep(0.04, 0.09, chroma).oneMinus());
+  let col = mix(base, vec3(dot(base, vec3(0.2126, 0.7152, 0.0722))), grey).mul(P.a.rgb);
   if (grain) col = col.mul(mark.mul(P.c.y).add(1));
   col = mix(col, col.mul(1.5).add(0.006), polished.mul(0.45)); // canto rozado: el recubrimiento, más fino, aclara
   col = col.mul(hand.mul(0.16).oneMinus()); // grasa de la mano
@@ -136,6 +141,9 @@ function makeGraph(grainTex) {
   };
 }
 let _graph = null;
+// El arma solo refleja cielo (no ve las fachadas que tiene al lado): con su color entero, lo negro que mira arriba sale azul
+// eléctrico. Se apaga el color del reflejo del entorno (no el del sol ni el de la luz difusa). 1 = sin tocar.
+const CIELO = uniform(0.35);
 
 /** El material del GLB con los acabados encima. */
 export class WeaponMaterial extends THREE.MeshStandardNodeMaterial {
@@ -157,6 +165,18 @@ export class WeaponMaterial extends THREE.MeshStandardNodeMaterial {
   setupDiffuseColor(builder) {
     _graph.pre();
     super.setupDiffuseColor(builder);
+  }
+
+  setupEnvironment(builder) {
+    const env = super.setupEnvironment(builder);
+    if (!env) return env;
+    const setup = env.setup;
+    env.setup = function (b) {
+      setup.call(this, b);
+      const r = b.context.radiance; // aquí solo lleva el entorno: las luces directas van aparte
+      r.assign(mix(vec3(dot(r, vec3(0.2126, 0.7152, 0.0722))), r, CIELO));
+    };
+    return env;
   }
 
   setupSpecular() {
@@ -427,5 +447,5 @@ export async function applyArmsMaterial(engine, meshes) {
 if (import.meta.env?.DEV) {
   // consola: tocar T y llamar a refresh(); use(false) enseña el arma como venía en el GLB
   const use = (on) => { for (const e of _parts) if (e.own) { e.mesh.material = on ? e.own : e.src; } };
-  globalThis.__BDB_WEPMAT = { T, ARMS, RETICLE, glow: _glow, refresh, use, parts: _parts };
+  globalThis.__BDB_WEPMAT = { T, ARMS, CIELO, RETICLE, glow: _glow, refresh, use, parts: _parts };
 }

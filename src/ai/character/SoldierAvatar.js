@@ -1,4 +1,6 @@
 // Soldado animado en 3ª persona.
+//  Con la base de capturas (public/assets/characters/movimiento.bdm, docs/assets/MOVIMIENTO.md) lo mueve entero el motor de
+//  motion/ (motion matching + pies + capa de arma). Sin ella, el camino de clips de siempre, descrito aquí abajo:
 //  - Capa inferior: locomoción por dirección (adelante/atrás/laterales) y velocidad (andar, trotar,
 //    correr, esprintar), con reproducción ajustada a la velocidad real y fase sincronizada entre clips.
 //  - Capa superior: postura de fusil (idle/andar/correr), recarga, lanzamiento de granada.
@@ -10,6 +12,16 @@ import * as THREE from 'three/webgpu';
 import { rotateBoneAxis, rotateBoneWorld, setBoneWorldQuaternion, solveTwoBone } from './ik.js';
 import { WeaponVisual, weaponTemplate } from './WeaponVisuals.js';
 import { applyAmbient } from './ambient.js';
+import { cargaBase } from './motion/BaseMovimiento.js';
+import { Motor } from './motion/Motor.js';
+import { turno } from './motion/Locomotor.js';
+import { Cargador3p } from './motion/Cargador3p.js';
+import { EnMano3p } from './motion/EnMano3p.js';
+
+// base de movimiento: ?mov=0 la apaga (clips antiguos), ?mov=<url> prueba otra
+const MOV = (() => {
+  try { const p = new URLSearchParams(globalThis.location?.search || '').get('mov'); return p === '0' ? null : p || `${import.meta.env.BASE_URL || '/'}assets/characters/movimiento.bdm`; } catch { return null; }
+})();
 
 const UP = new THREE.Vector3(0, 1, 0);
 const _m = new THREE.Matrix4();
@@ -131,10 +143,18 @@ export class SoldierAvatar {
       if (!b[n]) throw new Error('hueso ausente: ' + n);
     }
     this._setupFace();
+    const base = MOV && b.index_01_l && b.pinky_01_r ? await cargaBase(MOV) : null;
+    if (base) {
+      // manifest.agarres: el modelo trae las manos para las que se calcularon los agarres dedo a dedo de manosAgarre.js
+      const mf = this.assets.manifest, finos = mf?.agarres ?? (typeof location !== 'undefined' && new URLSearchParams(location.search).get('agarres') === '1');
+      const agarres = finos ? (await import('./manosAgarre.js').catch(() => null))?.AGARRES : null;
+      this.motor = new Motor(this, base, { jig: mf?.jig, agarres });
+    }
+    this.cojeraPropia = !!this.motor; // el motor ya cojea con capturas de cojera (Impactos.js no añade la suya)
     this.mixer = new THREE.AnimationMixer(this.model);
     this._setupActions();
     this._buildHitboxes();
-    this._calibrate();
+    if (!this.motor) this._calibrate();
     return this;
   }
 
@@ -230,6 +250,10 @@ export class SoldierAvatar {
       a.play();
       return a;
     };
+    if (this.motor) { // solo hacen falta las muertes (por si no hay muñeco articulado)
+      for (const n of ['death_a', 'death_b', 'death_c', 'death_d']) if (C[n]) this.full[n] = mk(C[n].full, false);
+      return;
+    }
     for (const n of ['idle', 'walk_fwd', 'run_fwd', 'jog', 'sprint', 'strafe_l', 'strafe_r', 'walk_back', 'crouch_idle', 'crouch_fwd', 'jump_air']) {
       if (C[n]) this.lower[n] = mk(C[n].lower);
     }
@@ -324,6 +348,15 @@ export class SoldierAvatar {
     if (this.ambient !== undefined) applyAmbient(this.weapon.mats, this.ambient);
     this.weaponId = id;
     this.root.parent?.add(this.weapon.root);
+    this.isPistol = tpl.def?.class === 'pistol';
+    if (this.motor) {
+      this.cargador?.dispose();
+      this.cargador = new Cargador3p(this.weapon);
+      this.enMano ||= new EnMano3p();
+      this.root.parent?.add(this.enMano.root);
+      this.motor.arma(id, tpl);
+      return;
+    }
     // mano izquierda: desplazar para que la palma caiga sobre el punto LeftHand del arma
     const c = this.calib;
     this.leftTarget = c.leftInWeapon.clone();
@@ -340,15 +373,21 @@ export class SoldierAvatar {
   addedTo(parent) {
     parent.add(this.root);
     if (this.weapon) parent.add(this.weapon.root);
+    if (this.enMano) parent.add(this.enMano.root);
   }
 
   removeFromScene() {
+    this.cargador?.pon(0);
+    this.cargador?.root?.removeFromParent();
+    this.enMano?.pon(0);
+    this.enMano?.root.removeFromParent();
     this.root.removeFromParent();
     this.weapon?.root.removeFromParent();
   }
 
   // ------------------------------------------------------------------ eventos
   fireKick(strength = 1) {
+    if (this.motor) return this.motor.capa.dispara(strength);
     this.recoilBack.kick(0.9 * strength);
     this.recoilPitch.kick(1.6 * strength);
   }
@@ -362,12 +401,14 @@ export class SoldierAvatar {
     const k = clamp(amount / 35, 0.3, 1.4);
     const along = dirWorld.x * fx + dirWorld.z * fz; // >0 empuja hacia delante
     const side = dirWorld.x * rx + dirWorld.z * rz;
+    if (this.motor) return this.motor.capa.golpea(-along * 5 * k, -side * 5 * k, zone === 'head' ? 9 * k : 0);
     this.flinchX.kick(-along * 5 * k);
     this.flinchZ.kick(side * 5 * k);
     if (zone === 'head') this.headJolt.kick(9 * k);
   }
 
   playReload(duration) {
+    if (this.motor) return this.motor.capa.recarga(duration, this.weapon?.tpl.def);
     if (!this.upper.reload) return;
     const a = this.upper.reload;
     a.reset();
@@ -377,6 +418,7 @@ export class SoldierAvatar {
   }
 
   playGrenade() {
+    if (this.motor) return this.motor.capa.granada();
     if (!this.upper.grenade) return;
     const a = this.upper.grenade;
     a.reset();
@@ -388,6 +430,7 @@ export class SoldierAvatar {
   die(info = {}) {
     if (this.dead) return;
     this.dead = true;
+    if (this.motor) this._mueveMotor();
     const names = Object.keys(this.full);
     let pick = names[Math.floor(Math.random() * names.length)];
     if (info.explosive && this.full.death_a) pick = 'death_a';
@@ -407,6 +450,11 @@ export class SoldierAvatar {
     this._tilted = false;
     for (const a of Object.values(this.full)) { a.setEffectiveWeight(0); a.stop(); a.play(); }
     this.deathAction = null;
+    if (this.motor) {
+      this._muerte = null;
+      this.motor.reinicia();
+      return;
+    }
     for (const a of Object.values(this.upper)) a.setEffectiveWeight(0);
     this.upper.idle.setEffectiveWeight(1);
     this.upperW = { idle: 1, walk_fwd: 0, run_fwd: 0, reload: 0, grenade: 0 };
@@ -425,6 +473,7 @@ export class SoldierAvatar {
    */
   update(dt, s) {
     this.time += dt;
+    if (this.motor) return this._updateMotor(dt, s);
     // la IK de cuesta movió la pelvis el frame anterior: devolverla antes de que el mixer escriba la pose
     if (this._pelvisMod) {
       this.b.pelvis.position.copy(this._pelvisSaved);
@@ -468,6 +517,100 @@ export class SoldierAvatar {
     this._updateHitboxes();
   }
 
+  // ------------------------------------------------------------------ motor de movimiento (motion/)
+  /**
+   * `root` sigue siendo el de la simulación (Bot.js lo mueve también entre actualizaciones); la raíz visible del motor, que
+   * arranca y frena con inercia, va en la transformación de `model` respecto a él.
+   */
+  _updateMotor(dt, s) {
+    const M = this.motor;
+    this.root.position.copy(s.position);
+    this.root.rotation.y = s.yaw;
+    if (this.dead) return this._updateMuerte(dt, s);
+    const detail = this.detail ?? 2, cd = this._camDist ?? 0;
+    const lejos = detail === 0 || cd > 45 ? 2 : cd > 18 ? 1 : 0;
+    const col = this.engine?.collision;
+    if (!this._suelo && col?.groundHeight) this._suelo = (x, z) => col.groundHeight(x, z, this._sueloY + 0.55, 1.2);
+    this._sueloY = s.position.y;
+    // búsquedas en la base: un cupo por fotograma entre todos los soldados, para que nunca coincidan todas
+    const fr = this.engine?.time?.frame ?? performance.now();
+    if (turno.fr !== fr) { turno.fr = fr; turno.libre = 2; }
+    M.update(dt, s, lejos === 0 && s.onGround ? this._suelo : null, lejos);
+    this._raizVisible(M.x.x, M.x.y, M.x.z, M.x.yaw);
+    if (this._face) this._updateFace(dt, detail > 0 && this._geoLod === 0 && cd < 12);
+    this.root.updateWorldMatrix(true, false);
+    this.model.updateMatrixWorld(true);
+    this._armaMotor(M.armaP, M.armaQ, lejos);
+    this._updateHitboxes();
+  }
+
+  /** Coloca `model` en la raíz visible (x, y, z, giro de mundo), esté donde esté `root`. */
+  _raizVisible(x, y, z, yaw) {
+    const R = this.root, a = R.rotation.y, c = Math.cos(a), n = Math.sin(a);
+    const dx = x - R.position.x, dz = z - R.position.z;
+    this.model.position.set(c * dx - n * dz, y - R.position.y, n * dx + c * dz);
+    this.model.quaternion.setFromAxisAngle(UP, Math.PI + yaw - a);
+    this._vis = this._vis || { x, y, z, yaw };
+    this._vis.x = x; this._vis.y = y; this._vis.z = z; this._vis.yaw = yaw;
+  }
+
+  /** Arma (y cargador suelto en las recargas) desde la raíz visible. */
+  _armaMotor(p, q, lejos) {
+    if (!this.weapon) return;
+    const V = this._vis;
+    _m2.makeRotationY(V.yaw).setPosition(V.x, V.y, V.z);
+    if (this.root.parent) _m2.premultiply(this.root.parent.matrixWorld);
+    _m.compose(_pos.set(p[0], p[1], p[2]), _quat.set(q[0], q[1], q[2], q[3]), _s.set(1, 1, 1)).premultiply(_m2);
+    this.weapon.root.matrix.copy(_m);
+    this.weapon.root.matrixWorld.copy(_m);
+    if (!this.cargador) return;
+    const M = this.motor, e = lejos > 1 ? 0 : M.capa.cargador;
+    if (e === 1) _m.compose(_pos.fromArray(M.magP), _quat.fromArray(M.magQ), _s.set(1, 1, 1)).premultiply(_m2);
+    this.cargador.pon(e, _m);
+    const g = lejos > 1 || !this.weapon.root.visible ? 0 : M.capa.enMano, l = g === 2 ? 0 : 1;
+    this.enMano.pon(g, l ? this.b.hand_r : this.b.hand_l, M.capa.manos[l]);
+  }
+
+  /** Muerte por clip (sin muñeco articulado): el clip entra desde la pose en la que estaba. */
+  _mueveMotor() {
+    this.cargador?.pon(0);
+    this.enMano?.pon(0);
+    this.motor.capa.cargador = this.motor.capa.enMano = 0;
+    const o = [];
+    for (const b of this.inst.skeleton.bones) o.push(b, b.quaternion.clone());
+    let armaEnMano = null;
+    if (this.weapon) armaEnMano = new THREE.Matrix4().copy(this.b.hand_r.matrixWorld).invert().multiply(this.weapon.root.matrixWorld);
+    this._muerte = { o, pelvis: this.b.pelvis.position.clone(), armaEnMano, yaw: this.model.quaternion.clone(), p: this.model.position.clone() };
+  }
+
+  _updateMuerte(dt, s) {
+    this.deathT += dt;
+    const D = this._muerte;
+    if (this.deathAction) this.deathAction.setEffectiveWeight(1);
+    this.mixer.update(dt);
+    const k = smooth(0, 0.28, this.deathT);
+    if (D) {
+      if (k < 1) {
+        for (let i = 0; i < D.o.length; i += 2) D.o[i].quaternion.slerpQuaternions(D.o[i + 1], _q.copy(D.o[i].quaternion), k);
+        this.b.pelvis.position.lerpVectors(D.pelvis, _v.copy(this.b.pelvis.position), k);
+      }
+      this._deathTilt(s);
+      this.motor.correctores();
+    }
+    if (this._face) this._updateFace(dt, false);
+    this.root.updateWorldMatrix(true, false);
+    this.model.updateMatrixWorld(true);
+    if (this.weapon && D?.armaEnMano) {
+      _m.multiplyMatrices(this.b.hand_r.matrixWorld, D.armaEnMano);
+      this.weapon.root.matrix.copy(_m);
+      this.weapon.root.matrixWorld.copy(_m);
+    }
+    this._updateHitboxes();
+  }
+
+  /** Huesos auxiliares (giro y correctores) a partir de los principales; lo llama también el muñeco articulado. */
+  correctores() { this.motor?.correctores(); }
+
   // ------------------------------------------------------------------ interpolación (animación a tasa reducida)
   /**
    * Guarda la pose recién calculada (B) y deja visible la anterior (A): los frames intermedios mezclan A→B, con un
@@ -486,7 +629,15 @@ export class SoldierAvatar {
       bones[i].quaternion.toArray(I.qb, i * 4);
       bones[i].position.toArray(I.pb, i * 3);
     }
-    if (this.weapon) {
+    if (this.motor && !this.dead) {
+      const M = this.motor, V = this._vis;
+      if (!I.va) { I.va = new Float64Array(4); I.vb = new Float64Array(4); I.cv = false; }
+      I.va.set(I.vb);
+      I.vb[0] = V.x; I.vb[1] = V.y; I.vb[2] = V.z; I.vb[3] = V.yaw;
+      if (!I.cv || reset) { I.va.set(I.vb); I.cv = true; }
+      for (let i = 0; i < 3; i++) I.wb[i] = M.armaP[i];
+      for (let i = 0; i < 4; i++) I.wb[i + 3] = M.armaQ[i];
+    } else if (this.weapon) {
       this.root.updateWorldMatrix(true, false);
       _m.copy(this.root.matrixWorld).invert().multiply(this.weapon.root.matrixWorld);
       _m.decompose(_pos, _quat, _s);
@@ -514,8 +665,20 @@ export class SoldierAvatar {
       const k = i * 3;
       bones[i].position.set(pa[k] * a1 + pb[k] * alpha, pa[k + 1] * a1 + pb[k + 1] * alpha, pa[k + 2] * a1 + pb[k + 2] * alpha);
     }
+    const mot = this.motor && !this.dead && I.cv;
+    if (mot) {
+      const A = I.va, B = I.vb;
+      this._raizVisible(A[0] * a1 + B[0] * alpha, A[1] * a1 + B[1] * alpha, A[2] * a1 + B[2] * alpha, A[3] + wrapPi(B[3] - A[3]) * alpha);
+    }
     this.root.updateWorldMatrix(true, false);
     this.model.updateMatrixWorld(true);
+    if (mot && this.weapon) {
+      const wa = I.wa, wb = I.wb;
+      _pos.set(wa[0] * a1 + wb[0] * alpha, wa[1] * a1 + wb[1] * alpha, wa[2] * a1 + wb[2] * alpha);
+      _quat.fromArray(wa, 3).slerp(_q.fromArray(wb, 3), alpha);
+      this._armaMotor([_pos.x, _pos.y, _pos.z], [_quat.x, _quat.y, _quat.z, _quat.w], 1);
+      return;
+    }
     if (this.weapon) {
       const wa = I.wa, wb = I.wb;
       _pos.set(wa[0] * a1 + wb[0] * alpha, wa[1] * a1 + wb[1] * alpha, wa[2] * a1 + wb[2] * alpha);
@@ -833,7 +996,7 @@ export class SoldierAvatar {
     if (!this._baseQ) return;
     if (!n || n.y >= 0.998 || k <= 0) {
       if (this._tilted) {
-        this.model.quaternion.copy(this._baseQ);
+        this.model.quaternion.copy(this._muerte?.yaw || this._baseQ);
         this._tilted = false;
       }
       return;
@@ -845,7 +1008,7 @@ export class SoldierAvatar {
     }
     _sfQt.setFromUnitVectors(UP, _sfN);
     if (k < 1) _sfQt.slerp(_qI, 1 - k);
-    this.model.quaternion.copy(_sfQt).multiply(this._baseQ);
+    this.model.quaternion.copy(_sfQt).multiply(this._muerte?.yaw || this._baseQ);
     this._tilted = true;
   }
 
@@ -912,6 +1075,7 @@ export class SoldierAvatar {
 
   setVisible(v) {
     this.root.visible = v;
+    if (!v) { this.cargador?.pon(0); this.enMano?.pon(0); }
     if (this.weapon) this.weapon.root.visible = v;
   }
 
@@ -929,6 +1093,7 @@ export class SoldierAvatar {
     // cada malla tiene su esqueleto, con dos texturas de huesos (la actual y la del fotograma anterior)
     this.model.traverse((o) => { if (o.isSkinnedMesh) o.skeleton.dispose(); });
     for (const m of this.inst?.mats || []) m.dispose();
+    this.cargador?.dispose();
     this.weapon?.dispose();
   }
 }

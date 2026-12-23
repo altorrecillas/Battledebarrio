@@ -248,12 +248,14 @@ def gameplay_json(B, ctx, lots, path, map_id=MAP_ID, LY=None):
         cover=getattr(ctx, 'cover', []),
         props=ctx.props,
         markers=B.markers + getattr(ctx, 'markers', []),
-        lights=getattr(ctx, 'lights', []),
+        lights=[L for L in getattr(ctx, 'lights', []) if not L.get('rebote')],     # las de `rebote` son solo para el horno
         audio=getattr(ctx, 'audio', None),
         bake=getattr(ctx, 'bake', None),
         probes=B.probes,
         rooms=getattr(ctx, 'rooms', []),
     )
+    if getattr(ctx, 'arboles', None):            # {planta del kit: [x, y, z, giro, escala, …]}: las dibuja src/world/impostors.js
+        data['arboles'] = ctx.arboles
     with open(path, 'w') as f:
         json.dump(data, f, separators=(',', ':'))
 

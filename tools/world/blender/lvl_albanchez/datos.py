@@ -73,10 +73,22 @@ def _capa(nombre):
         return json.load(f)['features']
 
 
+# Retoques de planta: vértices del Catastro (mm del juego) que se corren unos palmos. La fachada de 2773903WG7227S al callejón sin salida deja
+# 1,2 m de paso en (21, -17) y en diagonal los soldados necesitan 1,7: se retranquea 0,6 m.
+RETRANQUEOS = {(23680, -14460): (432, -416), (18870, -19460): (432, -416)}
+
+
+def _corre(p):
+    for (x, z), (dx, dz) in RETRANQUEOS.items():
+        if abs(p[0] - x) <= 30 and abs(p[1] - z) <= 30:
+            return (p[0] + dx, p[1] + dz)
+    return p
+
+
 def _anillos_mm(geom):
     """anillos (sin repetir el primero) de un Polygon/MultiPolygon, en mm del juego."""
     polis = geom['coordinates'] if geom['type'] == 'MultiPolygon' else [geom['coordinates']]
-    return [[[_mm(p) for p in r[:-1]] for r in poly] for poly in polis]
+    return [[[_corre(_mm(p)) for p in r[:-1]] for r in poly] for poly in polis]
 
 
 def area_anillo(pts):
@@ -1139,7 +1151,28 @@ class _Malla:
 
 @functools.lru_cache(None)
 def _lidar():
-    return _Malla('mdt01_600m')
+    return _sin_bultos(_Malla('mdt01_600m'))
+
+
+# coches, sombrajos y restos de edificio que el LiDAR da por suelo junto a dos naves (centro y radio): tapaban las fachadas hasta 4 m
+BULTOS = [(68.0, -106.0, 10.0), (98.0, 29.0, 13.0)]
+
+
+def _sin_bultos(M):
+    """el suelo no pasa del plano que ajusta la corona de alrededor."""
+    j, i = np.mgrid[0:M.nf, 0:M.nc]
+    X, Z = M.x0 + i * M.paso, M.z0 + j * M.paso
+    for cx, cz, r in BULTOS:
+        d = np.hypot(X - cx, Z - cz)
+        m, c = d < r, (d >= r) & (d < r + 2.5)
+        A, Y = np.stack([X[c] - cx, Z[c] - cz, np.ones(c.sum())], 1), M.V[c]
+        for _ in range(6):                                          # sin los puntos que se salen (taludes, más coches)
+            k = np.linalg.lstsq(A, Y, rcond=None)[0]
+            e = np.abs(A @ k - Y)
+            q = e < max(.2, 2 * e.mean())
+            A, Y = A[q], Y[q]
+        M.V[m] = np.minimum(M.V[m], k[0] * (X[m] - cx) + k[1] * (Z[m] - cz) + k[2] + .15)
+    return M
 
 
 @functools.lru_cache(None)

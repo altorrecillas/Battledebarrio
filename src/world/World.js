@@ -39,6 +39,20 @@ const S = 2 ** SCENE_EV;
 export { LIGHT, S as SCENE_SCALE }; // los usa también el banco de materiales (MaterialLab.js)
 const NO_SHADOW_CAST = new Set(['glass', 'interior', 'cobble', 'paving', 'sidewalk', 'asphalt', 'gravel', 'dirt', 'tile_checker', 'terrace', 'signs', 'decals', 'water', 'shopglass']);
 
+/** Qué es una malla del nivel según su material: superficie, comportamiento y si se pisa. También la usa tools/world/hornea_nav.mjs. */
+export function clasifica(mesh, defs) {
+  const ud = (mesh.userData ??= {});
+  const mname = mesh.material?.name || `${ud.mat}.${ud.mode}`;
+  const [mat, mode] = mname.split('.');
+  const kin = defs[mat]?.like || mat; // material del que hereda el comportamiento (matlib.py)
+  ud.surface = ud.surface || defs[mat]?.surface || 'concrete';
+  ud.mat = mat;
+  ud.kin = kin;
+  ud.mode = mode;
+  ud.ground = !ud.backdrop && (GROUND_MATS.has(kin) || defs[mat]?.ground === true);
+  return mname;
+}
+
 export async function createWorld(engine, { mapId = 'calle_del_sol', quality } = {}) {
   const t0 = performance.now();
   const { scene, assets, collision } = engine;
@@ -58,11 +72,17 @@ export async function createWorld(engine, { mapId = 'calle_del_sol', quality } =
   root.name = 'world:' + id;
   scene.add(root);
 
-  const [defs, gltf, sky] = await Promise.all([
-    assets.json(BASE + 'assets/env/textures/materials.json'),
-    assets.gltf(MAPS + id + '.glb'),
-    createSky(engine, root, { scale: S, ...look.sky, mapId: id }),
-  ]);
+  // Los modelos del kit se piden ya, sin esperar a los materiales: loadKitProps los encuentra descargados y listos
+  for (const pieza of new Set((data.props || []).filter((p) => p.kind === 'kit').map((p) => p.id))) {
+    assets.gltf(`${BASE}assets/env/props/${pieza}.glb`).catch(() => {}); // si falta alguno, avisa loadKitProps
+  }
+  const cieloP = createSky(engine, root, { scale: S, ...look.sky, mapId: id });
+  // El índice del .glb dice qué materiales lleva el mapa: sus texturas se piden ya, sin esperar a leer toda la geometría
+  let conIndice;
+  const indiceP = new Promise((r) => { conIndice = r; });
+  const gltfP = assets.gltf(MAPS + id + '.glb', { indice: conIndice }).finally(() => conIndice(null));
+  for (const p of [cieloP, gltfP]) p.catch(() => {}); // si algo falla antes de esperarlas
+  const defs = await assets.json(BASE + 'assets/env/textures/materials.json');
   const bakeInfo = data.bake || null;
   const lib = new MaterialLibrary(engine, defs, { bake: bakeInfo });
   lib.flatGround = look.flatGround ?? true;
@@ -72,12 +92,8 @@ export async function createWorld(engine, { mapId = 'calle_del_sol', quality } =
   if (bakeInfo?.lightmaps) {
     // 'log2': códigos lineales (se decodifican en el shader); si no, sRGB legado (E / lmScale)
     const logLm = bakeInfo.lmEncoding === 'log2';
-    for (const lm of bakeInfo.lightmaps) {
-      const t = await assets.texture(MAPS + lm.file, { srgb: !logLm, flipY: false, wrap: THREE.ClampToEdgeWrapping, raw: true });
-      t.channel = 1;
-      t.anisotropy = 1;
-      lightmaps.push(t);
-    }
+    lightmaps.push(...await Promise.all(bakeInfo.lightmaps.map((lm) => assets.texture(MAPS + lm.file, { srgb: !logLm, flipY: false, wrap: THREE.ClampToEdgeWrapping, raw: true }))));
+    for (const t of lightmaps) { t.channel = 1; t.anisotropy = 1; }
     const qs = new URLSearchParams(globalThis.location?.search || '');
     const num = (k, d) => (qs.has(k) && Number.isFinite(Number(qs.get(k))) ? Number(qs.get(k)) : d);
     lib.u.lmScale.value = bakeInfo.lmScale ?? 1;
@@ -93,6 +109,21 @@ export async function createWorld(engine, { mapId = 'calle_del_sol', quality } =
     lib.u.envDiffuseProps.value = num('propenv', LIGHT.propsEnv);
     lib.u.interiorGain.value = S;
   }
+  const indice = await indiceP;
+  for (const n of indice?.nodes || []) {
+    const ud = { ...indice.meshes[n.mesh]?.extras, ...n.extras };
+    const nombre = indice.materials[indice.meshes[n.mesh]?.primitives[0].material]?.name;
+    if (nombre) lib.get(nombre, nombre.endsWith('.lm') && ud.lightmap !== undefined ? lightmaps[ud.lightmap] : null).catch(() => {});
+  }
+  const [gltf, sky] = await Promise.all([gltfP, cieloP]);
+  // La luz del cielo, comprimida (la octava parte), y fuera lo que se usó para prefiltrarla
+  const cieloEnv = await assets.compressor.comprimeCubo(sky.envRT).catch(() => sky.envRT);
+  if (cieloEnv !== sky.envRT) {
+    if (scene.environment === sky.envRT.texture) scene.environment = cieloEnv.texture;
+    sky.envRT.dispose();
+    sky.envRT = cieloEnv;
+  }
+  sky.pmrem.dispose();
 
   // rejilla de luz indirecta para lo que no va horneado: coches, árboles, soldados y arma (?grid=0 la quita)
   let lightGrid = null;
@@ -114,16 +145,10 @@ export async function createWorld(engine, { mapId = 'calle_del_sol', quality } =
   const dbgShadowSide = new URLSearchParams(globalThis.location?.search || '').get('shadowside');
   await Promise.all(meshes.map(async (mesh) => {
     const ud = mesh.userData || {};
-    const mname = mesh.material?.name || `${ud.mat}.${ud.mode}`;
-    const [mat, mode] = mname.split('.');
+    const mname = clasifica(mesh, defs);
+    const { kin, mode } = mesh.userData;
     const lm = mode === 'lm' && ud.lightmap !== undefined ? lightmaps[ud.lightmap] : null;
     mesh.material = await lib.get(mname, lm);
-    const kin = defs[mat]?.like || mat; // material del que hereda el comportamiento (matlib.py)
-    mesh.userData.surface = ud.surface || defs[mat]?.surface || 'concrete';
-    mesh.userData.mat = mat;
-    mesh.userData.kin = kin;
-    mesh.userData.mode = mode;
-    mesh.userData.ground = !ud.backdrop && (GROUND_MATS.has(kin) || defs[mat]?.ground === true);
     mesh.castShadow = !ud.backdrop && !NO_SHADOW_CAST.has(kin) && (!mesh.userData.ground || GROUND_CASTS.has(kin));
     if (dbgShadowSide === '2' && mesh.material.side === THREE.FrontSide) mesh.material.shadowSide = THREE.DoubleSide;
     mesh.receiveShadow = true;
@@ -169,6 +194,9 @@ export async function createWorld(engine, { mapId = 'calle_del_sol', quality } =
     pl.castShadow = false;
     lights.add(pl);
   }
+  // Sin ninguna luz en el mapa, los sombreadores se compilaban sin luces puntuales, y al desplegar, con las de los fogonazos en la
+  // escena, había que volver a compilarlos todos. Con una apagada desde el principio salen ya con ellas.
+  if (!lights.children.length) lights.add(new THREE.PointLight(0x000000, 0, 1, 2));
   root.add(lights);
 
   const kit = await loadKitProps(engine, root, data.props || [], { envDiffuse: lib.u.envDiffuseProps, arboles: data.arboles, sol: sky.sunDir, zona: data.play, escalaLuz: S });
@@ -228,6 +256,7 @@ export async function createWorld(engine, { mapId = 'calle_del_sol', quality } =
     navMeshSources: gp.navMeshSources,
     coverPoints: gp.coverPoints,
     bounds: gp.bounds,
+    nav: data.nav ? { url: MAPS + data.nav.file, firma: data.nav.firma } : null, // malla de navegación ya hecha (src/ai/nav/NavSystem.js)
     minimap: gp.minimap,
     menuCameras,
     audioEmitters,
@@ -282,12 +311,13 @@ export async function createWorld(engine, { mapId = 'calle_del_sol', quality } =
       ambientProbe?.dispose();
       lightGrid?.dispose();
       if (scene.environment === sky.envRT.texture) scene.environment = null;
+      sky.envRT.dispose();
       scene.backgroundNode = null;
       scene.fogNode = null;
     },
   };
   window.__BDB_WORLD = world;
   const tris = meshes.reduce((a, m) => a + (m.geometry.index ? m.geometry.index.count / 3 : m.geometry.attributes.position.count / 3), 0);
-  console.info(`[world] ${id} cargado en ${(performance.now() - t0).toFixed(0)} ms: ${meshes.length} mallas, ${Math.round(tris / 1000)}k tris, ${lightmaps.length} lightmaps, ${kit.count} props del kit, ${lights.children.length} luces`);
+  console.info(`[world] ${id} cargado en ${(performance.now() - t0).toFixed(0)} ms: ${meshes.length} mallas, ${Math.round(tris / 1000)}k tris, ${lightmaps.length} lightmaps, ${kit.count} props del kit, ${(data.lights || []).length} luces`);
   return world;
 }

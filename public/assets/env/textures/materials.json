@@ -1098,7 +1098,7 @@
  },
  "alb_cal": {
   "antitile": true,
-  "tile": 3.7,
+  "tile": 3.0,
   "surface": "plaster",
   "tint": true,
   "rough": 1.0,
@@ -1106,9 +1106,9 @@
   "like": "plaster",
   "contrast": 1.0,
   "avg": [
-   0.7405,
-   0.7299,
-   0.6968
+   0.7395,
+   0.7288,
+   0.6958
   ],
   "avgRough": 0.89,
   "avgMetal": 0.0,
@@ -1207,9 +1207,9 @@
   "like": "concrete",
   "contrast": 1.0,
   "avg": [
-   0.2618,
-   0.2579,
-   0.2445
+   0.2657,
+   0.2598,
+   0.2437
   ],
   "avgRough": 0.938,
   "avgMetal": 0.001,
@@ -1399,6 +1399,70 @@
   "src": "albm_madera",
   "res": 1536
  },
+ "alb_chapa": {
+  "antitile": true,
+  "tile": 1.9,
+  "surface": "metal",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "like": "metal_paint",
+  "contrast": 1.0,
+  "avg": [
+   0.7965,
+   0.7916,
+   0.7727
+  ],
+  "avgRough": 0.544,
+  "avgMetal": 0.004,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "metal",
+  "src": "albm_chapa",
+  "res": 1024
+ },
+ "alb_gunita": {
+  "antitile": true,
+  "tile": 3.3,
+  "surface": "concrete",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 0.85,
+  "like": "concrete",
+  "contrast": 1.0,
+  "avg": [
+   0.4315,
+   0.3554,
+   0.2704
+  ],
+  "avgRough": 0.941,
+  "avgMetal": 0.0,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "height",
+  "pom": 0.017,
+  "detail": "concrete",
+  "detailTile": 0.45,
+  "detailStrength": 0.7,
+  "src": "albm_gunita",
+  "res": 1280
+ },
  "alb_adoquin_rojo": {
   "antitile": [
    12,
@@ -1556,11 +1620,11 @@
   "normal": 1.0,
   "like": "concrete_floor",
   "avg": [
-   0.3306,
-   0.3157,
-   0.2884
+   0.3107,
+   0.2952,
+   0.2677
   ],
-  "avgRough": 0.848,
+  "avgRough": 0.849,
   "avgMetal": 0.007,
   "maps": [
    "albedo",
@@ -1589,11 +1653,11 @@
   "normal": 1.0,
   "like": "concrete_floor",
   "avg": [
-   0.2845,
-   0.2769,
-   0.2555
+   0.2756,
+   0.2669,
+   0.2451
   ],
-  "avgRough": 0.762,
+  "avgRough": 0.772,
   "avgMetal": 0.004,
   "maps": [
    "albedo",
@@ -1721,9 +1785,9 @@
    "orm"
   ],
   "avg": [
-   0.2484,
-   0.2133,
-   0.1788
+   0.2392,
+   0.2029,
+   0.1662
   ],
   "alpha": true,
   "files": {

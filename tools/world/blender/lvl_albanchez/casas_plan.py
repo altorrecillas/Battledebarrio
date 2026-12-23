@@ -11,9 +11,11 @@ Cómo se decide, por orden:
 Cotas: en el plan `v` es la cota absoluta del juego (y), no la altura sobre la calle. `u` va de 0 (extremo izquierdo visto desde
 fuera, que es arista.b) a W.
 """
+import copy
 import json
 import math
 import os
+import re
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -32,7 +34,7 @@ def _estilo_json():
 
 PALETA = _estilo_json().get('paleta', {})
 # color medio de cada textura (lineal): de materials.json, para que «color de la foto / media» sea el tinte
-BASES = dict(alb_cal=(0.732, 0.722, 0.689), alb_cal_vieja=(0.595, 0.555, 0.475), alb_mamposteria_cal=(0.614, 0.590, 0.548), alb_zocalo=(0.262, 0.260, 0.251),
+BASES = dict(alb_cal=(0.732, 0.722, 0.689), alb_cal_vieja=(0.627, 0.569, 0.486), alb_mamposteria_cal=(0.721, 0.702, 0.659), alb_zocalo=(0.262, 0.260, 0.251),
              alb_laja=(0.188, 0.168, 0.148), alb_madera=(0.207, 0.112, 0.057), alb_teja=(0.209, 0.153, 0.107), alb_ladrillo=(0.514, 0.348, 0.240),
              louver=(0.6575, 0.6575, 0.6575), corrugated=(0.402, 0.450, 0.426), alb_esquisto=(0.303, 0.250, 0.191),
              concrete=(0.36, 0.35, 0.33))
@@ -90,7 +92,7 @@ PUERTAS = [(('madera', pal('madera_puerta_marron', '#4a2718', M_), 'plafones'), 
 GARAJES = [(('seccional', pal('garaje_marron', '#512c18', M_)), 25), (('plegada', pal('garaje_rojo', '#822b25')), 18), (('ondulada', pal('garaje_gris_azul', '#75848a', 'corrugated')), 25),
            (('plegada', pal('garaje_gris_plaza', '#888d91')), 22), (('enrollable', (0.55, 0.55, 0.53, 1)), 10)]
 # suelos de azotea: en la ortofoto la mediana es R/G 1,23 (de 1,0 a 1,5) y tan clara como la teja; el baldosín rojo vivo es la excepción
-AZOTEAS = [(('terrace', (0.62, 1.0, 1.0, 1.0)), 22), (('concrete', (0.70, 0.55, 0.60, 1.0)), 26), (('concrete', (0.78, 0.68, 0.74, 1.0)), 22), (('concrete', (0.64, 0.66, 0.85, 1.0)), 22),
+AZOTEAS = [(('alb_ladrillo', (0.46, 0.27, 0.19, 1.0)), 22), (('concrete', (0.70, 0.55, 0.60, 1.0)), 26), (('concrete', (0.78, 0.68, 0.74, 1.0)), 22), (('concrete', (0.64, 0.66, 0.85, 1.0)), 22),
            (('concrete', (0.45, 0.46, 0.60, 1.0)), 8)]
 # zócalos: (material, tinte, vuelo, remate, peso)
 # enfoscado de cemento sin pintar: la textura concrete tira mucho a amarillo y sin compensar las medianeras salen verde oliva
@@ -141,6 +143,8 @@ class Fachada:
     cornisa: tuple = None                                 # tinte de la moldura si se ha medido (si no, el de la casa)
     frente: float = 9.0                                   # distancia a la fachada de enfrente
     real: bool = False
+    ficha: dict = field(default_factory=dict)             # la entrada de fachadas_reales.json tal cual: de ahí salen parches, barandal, cadena, enredadera…
+    vis: float = 5.0                                      # metros de calle desde los que se ve la coronación (casas._a_la_vista); 99 = no se ve
 
     def suelo_en(self, u):
         return float(np.interp(u, [q[0] for q in self.suelo], [q[1] for q in self.suelo]))
@@ -188,8 +192,21 @@ class Casa:
     niveles: list = field(default_factory=list)
 
 
+# esquinas y pilastras de ladrillo a la vista bajo la cal: {(parte, arista): [dict(u, y, lado)]}, medidas en las fotos 025 y 026
+CADENAS = {(ct.TORRE, 4): [dict(u=(0.0, 1.0), y=(11.55, 16.55), lado=0)],
+           (ct.TORRE, 0): [dict(u=(7.90, 8.62), y=(13.6, 15.98), lado=None), dict(u=(9.58, 10.117), y=(13.2, 16.55), lado=None)]}
+
+# medianeras que asoman sobre el tejado de la casa de al lado y llevan fachada medida (la torre de la foto 025)
+SOBRE = {(ct.TORRE, 0)}
+
 # retoques a mano: {(id de parte, índice de arista o None): dict(campo=valor)} sobre Fachada
-AFINADO = {}
+AFINADO = {
+    # hastial de la nave baja de San Fernando: salía como una losa lisa a la derecha de la calle. Mampostería encalada, ventana con reja y su mazo de cables
+    ('2773502WG7227S_part1', 1): dict(muro=('alb_mamposteria_cal', (1.0, 0.985, 0.95, 1.0)), vis=4.0, zocalo=('alb_cal', (0.41, 0.40, 0.375, 1.0), 0.55, False, False, 0.018),
+                                      huecos=[Hueco('ventana', 1.75, 2.65, -5.15, -4.05, dict(reja='cresta', cierre='persiana', persiana=0.35, color_persiana=(0.62, 0.56, 0.44, 1), recercado=None, vis=3.0)),
+                                              Hueco('ventanuco', 3.75, 4.2, -4.75, -4.2, dict(reja='barrotes', vis=3.5))],
+                                      extras=[Extra('mechinal', 0.95, -4.05, {}), Extra('rejilla', 3.2, -6.1, {}), Extra('gargola', 0.45, -3.75, {})]),
+}
 
 
 def pesa(r, op):
@@ -340,6 +357,17 @@ def _reparte(casa, f, ed, portal, principal):
     def alto_suelo(u, w):
         return max(f.suelo_en(max(0, u - w / 2)), f.suelo_en(min(W, u + w / 2)))
 
+    if p.area > 250 and p.techo.get('cubierta') == 'chapa' and 'industrial' in (ed.uso or ''):       # nave: portón en los testeros y ventanas altas corridas
+        if W < 16:
+            g = alto_suelo(W / 2, 3.4)
+            mete('garaje', W / 2, 3.4, g + 0.02, min(g + 2.8, f.tope_en(W / 2) - 0.5), clase='plegada', color=c4((0.20, 0.27, 0.24)))
+        else:
+            n = int(W / 4.3)
+            for i in range(n):
+                t = f.tope_en(W * (i + 0.5) / n)
+                if t - alto_suelo(W * (i + 0.5) / n, 2.2) > 1.9:
+                    mete('ventana', W * (i + 0.5) / n, 2.2, t - 1.10, t - 0.42, reja='dentro', cierre='visillo', visillo=None, persiana=0.0, hojas=2, planta=1)
+        return
     # ---- puerta
     pu = None
     if principal and W > 1.3:
@@ -532,11 +560,49 @@ def _tinte(d, clave, mat, defecto):
     return _hexa(c, BASES.get(mat), mat)
 
 
+def cierre_azotea(q):
+    """(pilares [(u, ancho)], material del pilar, hasta, tramos de barandal [(u0, u1)] o None, tipo, color, cota del barandal, cota del pretil) de los campos
+    pretil, terraza y barandal de una ficha; None si no lleva."""
+    d = q.get('pretil') or q.get('terraza') or q.get('barandal')
+    if not isinstance(d, dict) or not d.get('y'):
+        return None
+    t = ' '.join(str(d.get(k) or '') for k in ('barandal', 'descripcion', 'pilar')).lower()
+    tipo = next((n for c, n in (('malla', 'malla'), ('tablas', 'tablas'), ('rombo', 'rombo'), ('dos pasamanos', 'pasamanos'), ('friso', 'friso'), ('tubo', 'tubo')) if c in t), 'barrotes')
+    y0, y1 = (float(v) for v in d['y'])
+    color = _hexa(d['color']) if str(d.get('color') or '').startswith('#') else None
+    if q.get('barandal') and not q.get('pretil'):
+        return [], None, None, [d['u']] if d.get('u') else None, tipo, color, y1, y0
+    pil = [(float(u), float(d.get('ancho_pilar') or 0.4)) for u in d.get('pilares_u') or ()]
+    mat = 'ladrillo' if 'ladrillo' in str(d.get('pilar') or '') else 'cal'
+    if d.get('hasta_y'):                                                   # pretil macizo, pilares y barrotes entre medias
+        return pil, mat, float(d['hasta_y']), None, tipo, color, float(d['hasta_y']) - 0.14, y1
+    if q.get('terraza'):                                                   # canto de la terraza: lo macizo es el borde y encima va el hierro
+        m = re.search(r'hasta y (-?\d+[.,]?\d*)', t)
+        alto = float(m.group(1).replace(',', '.')) if m else y1 + 0.15
+        n = max(2, int(q.get('largo', 6) / 3.0 + 0.5))
+        return pil or [(q.get('largo', 6) * i / n, 0.36) for i in range(n + 1)], mat, alto + 0.08, None, tipo, color, alto, y1 if m else y0 + 0.08
+    m = [(float(a.replace(',', '.')), float(c.replace(',', '.'))) for a, c in re.findall(r'(\d+[.,]?\d*)-(\d+[.,]?\d*)', t.split('(u')[-1])] if '(u' in t else []
+    if m:                                                                  # pretil de fábrica con huecos: lo macizo son «pilares» anchos entre los huecos
+        L, x, p2 = float(q.get('largo') or 6.0), 0.0, []
+        for a, c in m + [(L, L)]:
+            if a - x > 0.1:
+                p2.append(((a + x) / 2, a - x))
+            x = c
+        return p2, 'cal', y1, m, tipo, color, y1 - 0.08, y0 + 0.12
+    return None
+
+
 def _aplica(casa, f, q):
     """Una entrada de fachadas_reales.json sobre una fachada."""
     f.real = True
+    f.ficha = q
     st = casa.estilo
     W = f.W
+    if casa.techo.tipo == 'azotea' and f.i in casa.techo.pretil:
+        k = cierre_azotea(q)
+        if k and -0.4 < k[7] - casa.parte.alero < 1.6:
+            casa.techo.pretil[f.i] = max(0.06, k[7] - casa.parte.alero)
+            f.tope = linea_tope(casa.techo, f.i, f.arista)
     m = q.get('muro') or {}
     if m:
         mat = m.get('material') or st.muro[0]
@@ -562,7 +628,7 @@ def _aplica(casa, f, q):
             u = min(max(0.12, u), max(0.12, W - w - 0.12))
             g = f.suelo_en(u + w / 2)
             v0 = g + float(h.get('v') or 0.0)
-            if h.get('y') and abs(h['y'][0] - v0) < 1.5:                       # cota absoluta: manda sobre v si el suelo ha cambiado
+            if h.get('y') and (abs(h['y'][0] - v0) < 1.5 or (casa.parte.id, f.i) in SOBRE):                       # cota absoluta: manda sobre v si el suelo ha cambiado
                 v0, al = float(h['y'][0]), float(h['y'][1] - h['y'][0])
             t = h.get('tipo', 'ventana')
             if t in ('puerta', 'garaje', 'escaparate') and float(h.get('v') or 0.0) < 0.5:
@@ -601,6 +667,8 @@ def _aplica(casa, f, q):
                     losas.append(k)
             if not _cabe(hs, u, u + w, v0, v1, 0.06):
                 continue
+            if v0 - g > 2.4 and any('recercados' in str(x.get('descripcion')) for x in q.get('parches') or ()):
+                d['recercado'] = '#8f8c84'                                 # cemento sin pintar alrededor de los huecos altos
             hs.append(Hueco(t, u, u + w, v0, v1, d))
         f.huecos = hs
         nums = [e.d for e in f.extras if e.tipo == 'portal' and e.d.get('numero')]
@@ -620,10 +688,13 @@ def _aplica(casa, f, q):
         if e.get('y') is not None and abs(e['y'] - v) < 1.5:
             v = float(e['y'])
         if e['tipo'] in ('agua', 'contador', 'buzon'):                     # lo medido puede pisar un hueco por unos centímetros: se aparta al lado más cercano
+            m = 0.24 if e['tipo'] == 'agua' else 0.19
             for h in f.huecos:
-                if h.u0 - 0.17 < u < h.u1 + 0.17 and h.v0 - 0.2 < v < h.v1 + 0.2:
-                    u = min((k for k in (h.u0 - 0.19, h.u1 + 0.19) if 0.15 < k < W - 0.15), key=lambda k: abs(k - u), default=u)
+                if h.u0 - m + 0.02 < u < h.u1 + m - 0.02 and h.v0 - 0.2 < v < h.v1 + 0.2:
+                    u = min((k for k in (h.u0 - m, h.u1 + m) if 0.15 < k < W - 0.15), key=lambda k: abs(k - u), default=u)
                     break
+            if any(x.tipo == e['tipo'] and abs(x.u - u) < 0.34 and abs(x.v - v) < 0.4 for x in f.extras) or any(h.u0 - 0.1 < u < h.u1 + 0.1 and h.v0 - 0.2 < v < h.v1 for h in f.huecos):
+                continue                                                   # no cabe otro igual en ese lienzo
         f.extras.append(Extra(e['tipo'], u, v, {k: v for k, v in e.items() if k not in ('tipo', 'u', 'v')}))
 
 
@@ -679,6 +750,14 @@ def plan(D, reservada=lambda pid: None, zona=True):
                     if i in t.pretil and a.tipo != 'medianera' and a.anillo == 0:
                         t.pretil[i] = 0.45 if st.antepecho == 'barandal' else 0.30
             libres = [(i, a) for i, a in enumerate(p.aristas) if a.tipo != 'medianera']
+            if zona:
+                for i, a in enumerate(p.aristas):
+                    if (p.id, i) in SOBRE and a.vecino in T:               # arranca del tejado del vecino
+                        a = copy.copy(a)
+                        a.tipo = 'calle'
+                        n_ = 6
+                        pie = [(a.largo * k / n_, T[a.vecino].en(a.punto(a.largo * (1 - k / n_)))) for k in range(n_ + 1)]
+                        c.fachadas.append(Fachada(a, i, a.largo, 2, pie, linea_tope(t, i, a), frente=14.0, corona=st.corona))
             con_portal = [i for i, a in libres if id(a) in port]
             frente_ppal = con_portal[0] if con_portal else None
             if frente_ppal is None and not port and not tiene:

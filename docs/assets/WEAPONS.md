@@ -20,7 +20,7 @@ export or verify. The knife and the grenade have `"kind": "melee"` / `"throwable
 `armVariants` and `trisArmVariants` (see §4.1).
 
 Renders are in `docs/renders/weapons/`: `<id>_side.png`, `<id>_34.png`, `<id>_fp.png` (first person, arms
-visible, vertical FOV 55°) and `<id>_tp.png` (TP LOD). `halcon_sr_bolt.png` shows the bolt cycle with the
+visible, vertical FOV 55°) and `<id>_tp.png` (TP LOD). `cmp_primera_persona.jpg` shows the same game views before and after the December 2026 pass, at real size. `halcon_sr_bolt.png` shows the bolt cycle with the
 `Arm_R_Bolt` hand, composed as the game does. The FP renders use Cycles at 1600×900, 128 spp, denoised, with
 the AgX view transform.
 
@@ -107,11 +107,16 @@ Every motion below is in the root's glTF space.
     loop-velcro tab, puckered felled seam, plain weave with a faint irregular ripstop, and an original camouflage
     print with crisp edges. Weave and print are painted in cloth coordinates, so the folds carry them; crests are
     faded and worn, valleys hold a little dust
+  * each side has its **own print**, not only its own colours (`camo_print` in `arms_paint.py`): side A diagonal shards,
+    side B contour bands
   * **two colourways, one per side** (`PALETAS` in `arms_paint.py`), so that the first-person sleeve and
     gloves are the garment the player's side wears. The tones were measured on the soldiers' uniform atlases
     (`public/assets/characters/tex/uniform_<A|B>_color.webp`): side A is a slate urban print with black
     gloves, side B an arid print with brown gloves. Geometry, UVs, normal map and ORM are shared; only the
     base colour differs
+  * UVs in 24 islands. `reproject_uv` stitches every triangle that the projection leaves loose to a neighbour island, and
+    `build` stops if there is an island of fewer than 4 triangles or more than 24 islands: 178 loose triangles were the
+    torn patch on the cuff that showed while aiming with the TRUENO-12
   * a watch on the left wrist and a paracord bracelet on the right
   * an FK finger rig
   * no skin is visible (glove cuff and sleeve overlap), so there is no skin material
@@ -123,6 +128,9 @@ Every motion below is in the root's glTF space.
     wrinkles, knuckle guard fitted to the skin): **the GLB contains static meshes, with no skin and no bones**
   * the pose is also stored in `_build/arms/hi/poses.json`, so that a new arm mesh can be put in the weapon GLBs
     without building the weapon again (`build_arms.py -- --swap`)
+  * last step (`arms_hi.empuja`, part of the swap): glove vertices that end inside the weapon move out along the weapon's
+    surface normal, 6 mm at most. Moving parts (`Mag`, `Shell`, `Trigger`) and `Arm_R_Bolt` are left out. A full weapon
+    build runs the swap by itself before the verification (`run_verify`)
 * Right hand: on the pistol grip with the index finger on the trigger. On the shotgun it holds the
   wrist of the classic stock. On the knife it is a hammer grip on the handle, with the thumb wrapped over
   the index and middle fingers. On the grenade it holds the body with the spoon pressed under the palm.
@@ -146,11 +154,14 @@ Every motion below is in the root's glTF space.
   the player's side once (`setArmsTeam(team)`; `setArmbandColor(hex, team)` forwards it, and without `team`
   it is deduced from the armband colour) and replaces every `M_arms` that has no `map` with the shared
   material. A loader that does not do this shows plain flat-coloured arms.
+  The shared material is an `ArmsMaterial` (`weaponMaterials.js`): leather and cloth with reflectance 0.026 and a grazing
+  reflection of 0.45. With the default 0.04 / 1.0 the black glove came out the colour of the paving when the sun was low
+  on one side.
   The sleeve and glove are the same material in every file, including the knife, the grenade and
   `Arm_R_Bolt`: what changes from weapon to weapon is only how much of the sleeve the pose leaves in the
   frame (with the SMG, the pistol and the grenade the wrists leave the frame before the cuff, so only the
   gloves are seen).
-  Texel density at 4096²: glove 7,580 px/m, sleeve 6,220 px/m, knuckle guard 7,150 px/m.
+  Texel density at 4096²: glove 7,500 px/m, sleeve 6,150 px/m, knuckle guard 7,070 px/m.
 * The sleeves end about 25–30 cm behind the hands. Keep the viewmodel camera near plane at 1 cm or less.
 * Hip viewmodel placement, the one used for `<id>_fp.png` (the game's values are `vm.hip` in
   `src/weapons/WeaponDefs.js`):
@@ -198,6 +209,11 @@ Every motion below is in the root's glTF space.
     back to its former height while the bolt is cycled: the hip pose was lowered to take the stock out of the
     frame, and without the lift the fist on the knob would leave the frame too
   * `Arm_R { follow: 0.6, anchor: 0.4 }`
+* **`vm.parts.boltClear`** keeps the fist out of the ocular while the bolt is forward: 20° less lift and the hand 14 mm to
+  the right and 10 mm lower at pull 0, fading to nothing at full pull. Without it the glove went up to 2.6 mm into the
+  scope; with it, 0 mm at the six points of the travel that were sampled.
+* The stored pose is the one of the *moved* hand (`bdb_arms.move_stored_pose`). A swap from the unmoved pose left the hand
+  in the air, 10 cm away.
 * If those values change, the knob drifts about 0.55 mm inside the fist per degree of change in the arm turn
   (the knob is 32 mm from the palm). The variation over the pull itself is about 2° (1 mm).
 * The fist does not rotate with the handle. While the handle lifts or lowers (0.2–0.3·s, 0.7–0.8·s), the
@@ -231,9 +247,12 @@ Every motion below is in the root's glTF space.
   * the GLBs published in December 2026 do **not** carry `M_LensCoat`: both faces come out as one `M_Lens`
     primitive. The game draws the coating itself on the faces whose normal looks to −Z (`LensMaterial`, §5.1)
   * the old lens (a double-sided box: four stacked blended faces) looked milky in the game
+* Inside the tunnel sights (TORO-7, CHISPA-9) the faces that look at the eye have the finish `antiglare` (base #0b0b0c,
+  roughness 0.94) on a saw-tooth relief, like real light baffles: with the sun in front the smooth floor burnt to white
 * `M_Reticle` / `M_SightDots`: emissive with `KHR_materials_emissive_strength`. Use an unlit or bloom-friendly
   path if the renderer has no strength support.
-  * reticles are red
+  * reticles are red. The game replaces the colour with a purer one and draws a thin dark rim behind the shape
+    (`dressReticle`), so they hold on a sunlit wall
   * the pistol night sights are green tritium dots
   * the shotgun fibre-optic sight is orange-red
 * Surfaces are baked procedurally in Cycles in two stages:
@@ -272,32 +291,48 @@ game replaces `M_<id>` and `M_Lens` of the first-person GLBs with its own materi
   512² = 64 mm. The game turns it into a five-layer texture (about 7 MB with mipmaps) and projects it along the
   dominant axis of the part, in the part's own space
 
-The table `T` in that module holds one column per class (tint, reflectance, relief, roughness, wear colour…). Where the
+The table `T` in that module holds one column per class (tint, reflectance, relief, roughness, wear colour…).
+The weapon pass reflects only the sky, never the façades around the player, so black steel facing up came out electric blue.
+`WeaponMaterial.setupEnvironment` keeps 35 % of the colour of the environment reflection (`CIELO`); sunlight and diffuse light
+are not touched.
+The atlas blacks carry blue too (the nitrided steel is #4a4e58: 1.4 times more blue than red in linear). The `neutral` column
+takes it out where the base colour is almost grey, so cream markings, tan, orange and brass keep theirs. Target: on black metal
+lit by the sky, blue at most 15 % above red. On anodised aluminium keep `roughMark` and `markCol` under 0.05: more than that
+reads as orange peel. Where the
 grain is smaller than a pixel the mipmaps remove it and its roughness is added back, because the weapon pass has MSAA but
 no TAA. Low quality uses the GLB materials untouched.
 
-* `?wepmat=0` switches it off (before/after); `?wepmat=-grain,-wear,-hand,-lens` switches off parts of it
+* `?wepmat=0` switches it off (before/after); `?wepmat=-grain,-wear,-hand,-lens,-arms,-reticle` switches off parts of it
 * dev console: change `__BDB_WEPMAT.T` and call `refresh()`; `use(false)` shows the GLB materials
-* cost of the whole weapon pass at 1920×1080 High, MSAA ×4, on an RTX 3060 Ti
-  (TORO-7, GPU timer queries): hip 0.274 → 0.380 ms, ADS
-  0.318 → 0.400 ms (0.11 ms of that is clearing and resolving the empty target). `--vmperf` of `ingame_shots.mjs`
-  cannot see this: its readback waits for the next animation frame, so its figures come in steps of 16.7 ms / 60 renders
-  = 0.278 ms
+* cost of the whole weapon pass at 1920×1080 High, MSAA ×4, with the weapon shadow map, on an RTX 3060 Ti (GPU timer
+  queries, median of 60; 0.11 ms of each figure is clearing and resolving the empty target):
+
+  | ms | TORO-7 | BRAVO-45 | CHISPA-9 | TRUENO-12 | HALCÓN-338 |
+  |---|---|---|---|---|---|
+  | hip | 0.441 | 0.318 | 0.325 | 0.334 | 0.362 |
+  | ADS | 0.473 | 0.286 | 0.345 | 0.353 | 0.106 (scope overlay, nothing drawn) |
+
+  With the GLB materials the TORO-7 measured 0.274 ms (hip) and 0.318 ms (ADS); with the finishes of the first version,
+  0.380 and 0.400 ms. `--vmperf` of `ingame_shots.mjs` cannot see this: its readback waits for the next animation frame, so
+  its figures come in steps of 16.7 ms / 60 renders = 0.278 ms, which is what it gives for every weapon
 * limits: the TORO-7 shader uses 12 textures (WebGPU allows 16) and 9 uniform blocks (WebGPU allows 12, WebGL2 14 here).
-  Keep the finish table in one `uniformArray`: each one takes a block
+  Keep the finish table in one `uniformArray`: each one takes a block. Seen on real WebGPU too: headless Chromium with
+  `--use-angle=vulkan --enable-features=Vulkan --disable-vulkan-surface --enable-unsafe-webgpu`, reading the canvas with
+  `toBlob` as in `tools/test/webgpu/receptor.mjs` (a normal screenshot comes out black)
 * every full build of a weapon writes its finish map. `BDB_ONLY_CLASSES=<folder>` bakes only that map (about 1.5 minutes)
   after checking that the UVs match the published GLB, and exports nothing. **If the UVs of a weapon change, its finish map
-  must be published with it**
+  must be published with it**. The build keeps the map in `_build/<id>/tex/` and
+  publishes it together with the GLB
 * `make_grain.py` writes the grain sheet: `gpu.sh blender -P make_grain.py -- <out.webp>`
 
 ## 6. Budgets
 
 | budget | target | actual |
 |---|---|---|
-| weapon (FP) | 20k–120k tris | see the table in §9 (TORO-7 64.3k; knife 13.1k and grenade 16.7k: small objects) |
+| weapon (FP) | 20k–120k tris | see the table in §9 (TORO-7 69.8k; knife 13.1k and grenade 16.7k: small objects) |
 | arms | ≤ 30k tris per arm | 29,527 + 29,691 (knife: `Arm_R` only, 29,527) |
-| FP total in vmScene | 50k–160k | TORO-7 is 123.5k (weapon 64.3k + arms 59.2k). HALCÓN-338 file 138.3k, but only 108.7k is visible at once: `Arm_R_Bolt` replaces `Arm_R` |
-| FP file size | ≤ 12 MB per weapon | 1.5–5.9 MB (WebP textures); `arms.glb` 4.7 MB and `arms_b.glb` 4.9 MB (only the player's side is loaded) |
+| FP total in vmScene | 50k–160k | TORO-7 is 129.0k (weapon 69.8k + arms 59.2k). HALCÓN-338 file 143.8k, but only 114.3k is visible at once: `Arm_R_Bolt` replaces `Arm_R` |
+| FP file size | ≤ 12 MB per weapon | 1.5–6.2 MB (WebP textures); `arms.glb` 4.7 MB and `arms_b.glb` 4.8 MB (only the player's side is loaded) |
 | TP LOD | ≤ 4–6k tris for rifles, SMG and shotgun; ≤ 2k for the pistol | see §8 |
 
 Bevels are real geometry, with all modifiers applied and weighted or hardened normals. There are no
@@ -355,13 +390,13 @@ Extra keys:
 <!-- WEAPON_TABLE_START -->
 | id | FP tris (weapon + arms) | FP size | atlas | parts | TP tris | TP size | checks |
 |---|---|---|---|---|---|---|---|
-| `toro_ar` | 123,532 (64,314 + 59,218) | 5867 KB | 4096² | Bolt, ChargingHandle, Lens, Mag, Optic, Reticle, Trigger | 4,975 | 792 KB | ok / ok |
-| `bravo_pistol` | 76,960 (17,742 + 59,218) | 2665 KB | 2048² | SightDots, Bolt, Mag, Trigger | 1,988 | 388 KB | ok / ok |
-| `chispa_smg` | 91,376 (32,158 + 59,218) | 4404 KB | 4096² | Bolt, ChargingHandle, Lens, Mag, Optic, Reticle, Trigger | 4,974 | 643 KB | ok / ok |
-| `trueno_sg` | 85,236 (26,018 + 59,218) | 3954 KB | 4096² | Bolt, Pump, Shell, SightDots, Trigger | 4,975 | 722 KB | ok / ok |
-| `halcon_sr` | 138,259 (49,514 + 59,218 + 29,527 `Arm_R_Bolt`) | 5716 KB | 4096² | Bolt, Lens, Mag, Optic, Reticle, Trigger | 5,970 | 776 KB | ok / ok |
-| `knife` | 42,639 (13,112 + 29,527) | 1463 KB | 2048² | Blade | - | - | ok |
-| `frag` | 75,906 (16,688 + 59,218) | 2184 KB | 2048² | Pin, Spoon | - | - | ok |
+| `toro_ar` | 129,012 (69,794 + 59,218) | 6055 KB | 4096² | Bolt, ChargingHandle, Lens, Mag, Optic, Reticle, Trigger | 4,975 | 792 KB | ok / ok |
+| `bravo_pistol` | 76,906 (17,688 + 59,218) | 2599 KB | 2048² | SightDots, Bolt, Mag, Trigger | 1,988 | 388 KB | ok / ok |
+| `chispa_smg` | 91,668 (32,450 + 59,218) | 4331 KB | 4096² | Bolt, ChargingHandle, Lens, Mag, Optic, Reticle, Trigger | 4,974 | 643 KB | ok / ok |
+| `trueno_sg` | 90,580 (31,362 + 59,218) | 4088 KB | 4096² | Bolt, Pump, Shell, SightDots, Trigger | 4,975 | 722 KB | ok / ok |
+| `halcon_sr` | 143,787 (55,042 + 59,218 + 29,527 `Arm_R_Bolt`) | 5714 KB | 4096² | Bolt, Lens, Mag, Optic, Reticle, Trigger | 5,970 | 776 KB | ok / ok |
+| `knife` | 42,639 (13,112 + 29,527) | 1455 KB | 2048² | Blade | - | - | ok |
+| `frag` | 75,906 (16,688 + 59,218) | 2169 KB | 2048² | Pin, Spoon | - | - | ok |
 <!-- WEAPON_TABLE_END -->
 
 ### TORO-7 (`toro_ar`)
@@ -382,7 +417,10 @@ Extra keys:
 * Polymer frame with a stippled grip and brass bull medallions.
 * Steel slide with angled front and rear serrations, plus a TiN-gold barrel hood.
 * Three-dot green night sights (`SightDots`, a child of the slide). ADS is 8 cm behind the rear sight, and
-  the front dot sits on the sight line.
+  the front dot sits on the sight line. The front post is 4 mm wide and the rear notch 4.6 mm: from the game's eye (36 cm
+  behind) there is light on both sides of the post. The notch is cut with one boolean per cutter; two overlapping cutters
+  in one boolean left it closed.
+* The tail of the frame is thin (3 mm) where the web of the hand passes under it; a deeper one came out through the glove.
 * Two-handed grip: the left hand wraps under the trigger guard and over the right fingers.
 
 ### CHISPA-9 (`chispa_smg`)
@@ -558,6 +596,10 @@ node tools/blender/weapons/ingame_check.mjs --weapon <id>   # functional check I
 node tools/blender/weapons/ingame_tp.mjs --tag after        # soldiers holding the TP LODs INSIDE the game (one capture per weapon)
 ```
 
+* `join()` smooth-shades the round parts that arrive entirely flat (`round_flat`: tubes, knobs, shells). Boolean cutters are
+  joined with `finish=False`.
+* Never put overlapping cutters in one `boolean()` call: the overlap is not removed.
+
 * Shared modules:
   * `bdb_lib.py`: geometry helpers, the finish library, decals, baking, export, manifest
   * `bdb_arms.py`: arms rig, grip optimiser, posing, extra arm variants (`pose_extra_arm`) and the game's
@@ -581,7 +623,8 @@ node tools/blender/weapons/ingame_tp.mjs --tag after        # soldiers holding t
 * BRAVO-45: the thumbs rest about 4–5 cm short of their ideal targets because the thumb chain cannot
   reach them without penetrating. They lie along the frame instead. This is visible only from the side.
 * CHISPA-9: the right thumb wraps to the left side of the receiver and overlaps it by up to about 9 mm on
-  the far side. The overlap cannot be seen from the FP camera.
+  the far side. It shows only while inspecting the weapon: the edge of the thumb looks nibbled. Pushing it out with
+  `empuja` (11 mm) stretched some triangles 8 times and was discarded; it needs another thumb pose.
 * HALCÓN-338: the right thumb lies along the right side of the chassis (a precision-rifle hold) and stops
   about 2 cm short of its target. On the wide forend the left hand's fingertips are partly free of contact.
 * TRUENO-12: the right hand holds the semi-pistol grip of the classic stock. Since the December 2026 change
@@ -609,10 +652,12 @@ node tools/blender/weapons/ingame_tp.mjs --tag after        # soldiers holding t
 * The knife and the grenade have no TP LOD (§8).
 * CHISPA-9: in the FP render, the black stock struts look light grey under the sky. This is a correct
   grazing-angle reflection, not a texture error.
-* The weapon and arm atlases are 4096² at every quality preset: about 85 MiB of GPU memory per uncompressed
-  map with mipmaps (256 MiB per 4K set). The engine has no per-preset texture size limit yet.
-* The viewmodel pass has no self-shadowing: the folds of the sleeve and the gaps between the fingers read
-  through the normal map and the baked occlusion only.
+* The weapon and arm atlases are 4096²: about 85 MiB of GPU memory per uncompressed map with mipmaps (256 MiB per 4K set).
+  The engine compresses them on load, and the Low preset limits them to 1024² (`texMax` in `src/config.js`).
+* The weapon casts shadows on itself (`vmSun`, from Medium quality up) with a 1024² map: on the glove the edge of the shadow looks
+  jagged from close up.
+* Ejected shells (`src/fx/Debris.js`) have few sides and look faceted in slow captures.
+* Up close, a flat matt face of the TORO-7 can show faint 4×4 squares: block compression of a normal map that is almost flat there.
 * The hands are static meshes baked in the grip pose of each weapon: while the left hand works the charging
   handle or the magazine it keeps the shape it has on the handguard.
 * The baked arms are static. A game that needs hand animation for reloads should use `LeftHand` as an IK target

@@ -1,4 +1,4 @@
-"""Muros, zócalos, ladrillo, teja y madera de Albanchez. Los ids son contrato: la geometría ya los usa.
+"""Muros, zócalos, ladrillo, teja, madera, chapa y gunita de Albanchez. Los ids son contrato: la geometría ya los usa.
 
 Todas las fuentes son propias (tools/world/albanchez/texturas/muros.py): relieve en metros → normal, oclusión, altura y color. `pom` es la
 profundidad real de ese relieve. El color va ya medido (sin `lum`); COLOR_0 solo puede oscurecer, así que las bases son claras. Qué
@@ -6,7 +6,7 @@ tinte poner en cada sitio: docs/maps/albanchez/MATERIALES.md.
 """
 MATERIALS = {
     # enlucido encalado a mano, irregular, con muchas capas (tinte para los pocos muros crema u ocres)
-    'alb_cal':             dict(src='albm_cal', antitile=True, tile=3.7, res=2048, surface='plaster', tint=True, rough=1.0, normal=1.0, like='plaster', contrast=1.0,
+    'alb_cal':             dict(src='albm_cal', antitile=True, tile=3.0, res=2048, surface='plaster', tint=True, rough=1.0, normal=1.0, like='plaster', contrast=1.0,
                                 detail='plaster', detailTile=0.42, detailStrength=0.7),
     # cal vieja con desconchones que dejan ver el revoco gris, el barro y la piedra
     'alb_cal_vieja':       dict(src='albm_cal_vieja', antitile=True, tile=4.3, res=2048, surface='plaster', tint=True, rough=1.0, normal=1.0, like='plaster_old', contrast=1.0,
@@ -31,5 +31,10 @@ MATERIALS = {
                                 pom=0.075, detail='clay', detailTile=0.33, detailStrength=0.6),
     # madera vieja barnizada de puerta: tablas verticales de 22 a 30 cm (el tinte da el castaño oscuro)
     'alb_madera':          dict(src='albm_madera', tile=2.1, res=1536, surface='wood', tint=True, rough=1.0, normal=1.0, like='wood_door'),   # sin `detail`: el de madera lleva la veta tumbada y cruza la de las tablas
+    # chapa pintada de portón o puerta: casi blanca y sin color (media 0,78), el tinte es la pintura tal cual. Sustituye a metal_paint, que salía casi negra
+    'alb_chapa':           dict(src='albm_chapa', antitile=True, tile=1.9, res=1024, surface='metal', tint=True, rough=1.0, normal=1.0, like='metal_paint', contrast=1.0),
+    # hormigón proyectado del gran muro de la carretera: pardo, árido a la vista y lenguas claras en diagonal (fotos 040 y 055)
+    'alb_gunita':          dict(src='albm_gunita', antitile=True, tile=3.3, res=1280, surface='concrete', tint=True, rough=1.0, normal=0.85, like='concrete', contrast=1.0,
+                                pom=0.017, detail='concrete', detailTile=0.45, detailStrength=0.7),
 }
 FLAT = {}

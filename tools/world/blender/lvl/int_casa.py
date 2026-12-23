@@ -13,6 +13,7 @@ from . import palette as PAL
 from . import props as PR
 from .building import REVEAL, reveal
 from .geo import Frame, poly_normal, rect_decompose, v_add, v_mul, v_norm, v_sub
+from . import int_comun as C
 from .int_comun import AI, cuadro, lamina, marco, portada
 
 SUR, ESTE, NORTE, OESTE = 0.0, math.pi / 2, math.pi, -math.pi / 2      # hacia dónde mira el frente de un mueble
@@ -58,8 +59,15 @@ def m3(p, yaw=0.0, cab=0.0, lad=0.0):
     return Frame(tuple(p), U, V, W)
 
 
+def listones(B, mat, F, x0, x1, y0, y1, z0, z1, c, mode='vc', faces='fkrltb', **k):
+    """box_frame con la veta de la madera a lo largo de la pieza."""
+    if mat in ('varnish', 'wood'):
+        k.setdefault('uvframe', C.veta(F, abs(x1 - x0), abs(y1 - y0), abs(z1 - z0)))
+    B.box_frame(mat, F, x0, x1, y0, y1, z0, z1, c if len(c) == 4 else (*c, 1.0), mode, faces=faces, **k)
+
+
 def caja(B, mat, F, x0, x1, y0, y1, z0, z1, c, faces='fkrltb'):
-    B.box_frame(mat, F, x0, x1, y0, y1, z0, z1, c if len(c) == 4 else (*c, 1.0), 'vc', faces=faces)
+    listones(B, mat, F, x0, x1, y0, y1, z0, z1, c, 'vc', faces)
 
 
 def cil(B, mat, F, x, y, z, r, h, c, seg=10, caps=(False, True), rt=None, eje=None, inner=False):
@@ -184,18 +192,22 @@ def blando(B, mat, F, sx, sy, sz, r, c, n=2, abombe=0.0, escala=1.0):
     B.tri_count += 2 * len(polys)
 
 
-def almohada(B, F, w, h, g, c, celda=None, n=5, rug=0.95):
-    """Cojín, almohada o saco: dos caras abombadas con las esquinas en punta; centrado en F, cara a +w."""
+def almohada(B, F, w, h, g, c, celda=None, n=8, rug=0.95):
+    """Cojín, almohada o saco: dos caras abombadas, con canto, esquinas redondas y las arrugas que tiran de ellas; centrado en F, cara a +w."""
+    r = PAL.rng_for('casa_almohada', round(F.O[0], 2), round(F.O[1], 2), round(F.O[2], 2))
+    f = [r.uniform(0, 6.28) for _ in range(4)]
+    T = [-1.0, -0.94] + [-0.94 + 1.88 * i / (n - 2) for i in range(1, n - 2)] + [0.94, 1.0]      # la primera vuelta es el canto
     for lado in (1, -1):
         P = []
-        for j in range(n + 1):
-            t = -1 + 2 * j / n
+        for t in T:
             fila = []
-            for i in range(n + 1):
-                s = (-1 + 2 * i / n) * lado
-                e = max(0.0, (1 - abs(s) ** 2.6) * (1 - abs(t) ** 2.6)) ** 0.5
-                k = 1 - 0.07 * (1 - (abs(s) * abs(t))) * max(abs(s), abs(t)) ** 4
-                fila.append(F.p(s * w / 2 * k, t * h / 2 * k, lado * g / 2 * e))
+            for s0 in T:
+                s = s0 * lado
+                e = max(0.0, (1 - abs(s) ** 2.4) * (1 - abs(t) ** 2.4)) ** 0.42
+                m = max(abs(s), abs(t))
+                k = 1 - 0.055 * (1 - (abs(s) * abs(t))) * m ** 4 - 0.07 * (abs(s) * abs(t)) ** 5
+                ar = 0.075 * g * (math.sin(11 * s + 5 * t + f[0]) + math.sin(6 * s - 12 * t + f[1]) + 0.7 * math.sin(17 * s * t + f[2])) * (0.35 + 0.65 * m) * min(1.0, (1 - m) * 9)
+                fila.append(F.p(s * w / 2 * k, t * h / 2 * k, lado * (g / 2 * e + ar)))
             P.append(fila)
         if celda:
             malla(B, 'estancias', P, uv_celda(celda), (*c[:3], rug))
@@ -224,24 +236,32 @@ def mueble(B, F, w, h, d, c, mat='varnish', faces='frlt', patas=0.0):
 
 
 def hoja_panel(B, F, x0, x1, y0, y1, z, c, mat='varnish', m=0.06, res=0.014, tirador=None, fondo=False):
-    """Puerta o frente de cajón: cerco resaltado y tablero hundido sobre el plano z del marco F (fondo: hoja suelta, sin mueble detrás)."""
-    if fondo:
-        caja(B, mat, F, x0, x1, y0, y1, z, z + 0.001, c, 'f')
-    if m <= 0.03:                                                       # cajón: frente liso y tirador
+    """Puerta o frente de cajón sobre el plano z del marco F: cerco resaltado y tablero hundido con su bisel."""
+    c = c if len(c) == 4 else (*c, 1.0)
+    if m <= 0.03 or x1 - x0 < 2 * m + 0.07 or y1 - y0 < 2 * m + 0.07:   # cajón: frente liso y tirador
         caja(B, mat, F, x0, x1, y0, y1, z, z + res, c, 'frltb')
-        if tirador:
-            cil(B, 'steel', F, *tirador, z + res, 0.011, 0.022, LATON, seg=6, eje=F.W, rt=0.016)
-        return
-    caja(B, mat, F, x0, x0 + m, y0, y1, z, z + res, c, 'frltb')
-    caja(B, mat, F, x1 - m, x1, y0, y1, z, z + res, c, 'frltb')
-    caja(B, mat, F, x0 + m, x1 - m, y0, y0 + m, z, z + res, c, 'ftb')
-    caja(B, mat, F, x0 + m, x1 - m, y1 - m, y1, z, z + res, c, 'ftb')
-    k = (c[0] * 0.94, c[1] * 0.94, c[2] * 0.94, *(c[3:] or (1.0,)))
-    if x1 - x0 > 2 * m + 0.05 and y1 - y0 > 2 * m + 0.05:
-        caja(B, mat, F, x0 + m + 0.02, x1 - m - 0.02, y0 + m + 0.02, y1 - m - 0.02, z, z + res * 0.7, k, 'frltb')
+    else:
+        caja(B, mat, F, x0, x0 + m, y0, y1, z, z + res, c, 'fltb')
+        caja(B, mat, F, x1 - m, x1, y0, y1, z, z + res, c, 'frtb')
+        caja(B, mat, F, x0 + m, x1 - m, y0, y0 + m, z, z + res, c, 'fb')
+        caja(B, mat, F, x0 + m, x1 - m, y1 - m, y1, z, z + res, c, 'ft')
+        b = min(0.022, m * 0.4)
+        bisel(B, mat, F, (x0 + m, x1 - m, y0 + m, y1 - m), (x0 + m + b, x1 - m - b, y0 + m + b, y1 - m - b), z + res, z + 0.003,
+              (c[0] * 0.95, c[1] * 0.95, c[2] * 0.95, c[3]))
     if tirador:
-        tx, ty = tirador
-        cil(B, 'steel', F, tx, ty, z + res, 0.011, 0.022, LATON, seg=6, eje=F.W, rt=0.016)
+        cil(B, 'steel', F, *tirador, z + res, 0.011, 0.022, LATON, seg=6, eje=F.W, rt=0.016)
+
+
+def bisel(B, mat, F, o, i, w0, w1, c, cara=1):
+    """Tablero de dentro (rectángulo i = x0, x1, y0, y1, en el plano w1) y los cuatro planos inclinados que lo unen al cerco (o, plano w0).
+    Así la ranura no queda abierta: abierta salía negra, porque la luz va por vértice y sus esquinas caen a la sombra."""
+    e = lambda r, w: [F.p(r[0], r[2], w), F.p(r[1], r[2], w), F.p(r[1], r[3], w), F.p(r[0], r[3], w)]
+    A, D = e(o, w0), e(i, w1)
+    k = (c[0] * 0.74, c[1] * 0.74, c[2] * 0.74, c[3])
+    for j in range(4):
+        q = [A[j], A[(j + 1) % 4], D[(j + 1) % 4], D[j]]
+        B.poly(mat, q if cara > 0 else q[::-1], k, 'vc', frame=F)
+    B.poly(mat, D if cara > 0 else D[::-1], c, 'vc', frame=F)
 
 
 # ================================================================================================ paredes
@@ -279,11 +299,11 @@ def rect(a, b, c, d):
 
 
 GL = 'glazed'
-ZAG = [(0.15, GL, (0.05, 0.13, 0.10, 1)), (1.20, GL, (0.045, 0.10, 0.30, 0.5)), (1.35, GL, (0.42, 0.17, 0.03, 0.5)), (None, 'plaster', (1.0, 0.93, 0.78))]
+ZAG = [(0.15, GL, (0.05, 0.13, 0.10, 1)), (1.20, GL, (0.045, 0.10, 0.30, 0.5)), (1.35, GL, (0.50, 0.23, 0.05, 1)), (None, 'plaster', (1.0, 0.93, 0.78))]
 TAL = [(1.30, 'plaster_old', (0.55, 0.66, 0.57)), (1.335, 'plaster', (0.16, 0.2, 0.17)), (None, 'plaster_old', (0.97, 0.94, 0.86))]
 ALM = [(None, 'plaster_old', (0.97, 0.93, 0.84))]
 PAS = [(1.20, 'plaster', (0.86, 0.56, 0.24)), (1.235, 'plaster', (0.30, 0.12, 0.05)), (None, 'plaster', (0.99, 0.96, 0.88))]
-LAV = [(1.50, GL, (0.84, 0.84, 0.79, 1)), (1.65, GL, (0.05, 0.16, 0.30, 0.5)), (None, 'plaster', (0.80, 0.90, 0.92))]
+LAV = [(1.50, GL, (0.84, 0.84, 0.79, 1)), (1.65, GL, (0.045, 0.13, 0.26, 1)), (None, 'plaster', (0.80, 0.90, 0.92))]
 SAL = [(None, 'plaster', (0.93, 0.84, 0.64))]
 COM = [(None, 'plaster', (0.80, 0.86, 0.74))]
 DOR = [(None, 'plaster', (0.83, 0.90, 0.92))]
@@ -326,9 +346,9 @@ def envolvente(B, ctx, lot):
                     tr = [t for t in FACHADA[piso][lado] if t[0] <= hs[-1][4][0] < t[1]][0][2][-1][2]
                     reveal(B, fr, o, T, 'plaster', tr, bottom=(o.kind != 'balcony'), w_out=-REVEAL)
                     if o.kind != 'balcony':
-                        B.box_frame('varnish', fr, o.u0 - 0.05, o.u1 + 0.05, o.v0 - 0.04, o.v0, -T - 0.06, -REVEAL, (*ROBLE, 1), 'vc', faces='ktbrl')
+                        listones(B, 'varnish', fr, o.u0 - 0.05, o.u1 + 0.05, o.v0 - 0.04, o.v0, -T - 0.06, -REVEAL, (*ROBLE, 1), 'vc', faces='ktbrl')
                     else:                                              # umbral
-                        B.box_frame('varnish', fr, o.u0, o.u1, o.v0 - 0.05, o.v0, -T, -REVEAL, (*NOGAL, 1), 'vc', faces='tk')
+                        listones(B, 'varnish', fr, o.u0, o.u1, o.v0 - 0.05, o.v0, -T, -REVEAL, (*NOGAL, 1), 'vc', faces='tk')
                     carpinteria(B, fr, o, marcoc)
         for lado in 'NSOE':
             d, pos = MIRA[lado]
@@ -411,32 +431,29 @@ def cerco(B, eje, pos, a, b, y, c):
     c = (*c, 1.0)
     h = y + PUERTA
     for (p, q) in ((a, a + g), (b - g, b)):
-        B.box_frame('varnish', fr, p, q, y, h, -w, w, c, 'vc', faces='rlfk')
-    B.box_frame('varnish', fr, a, b, h, h + 0.03, -w, w, c, 'vc', faces='bfk')
+        listones(B, 'varnish', fr, p, q, y, h, -w, w, c, 'vc', faces='rlfk')
+    listones(B, 'varnish', fr, a, b, h, h + 0.03, -w, w, c, 'vc', faces='bfk')
     for s in (1, -1):
         w0, w1 = sorted((s * E / 2, s * (E / 2 + 0.018)))
         cs = 'f' if s > 0 else 'k'
         for (p, q) in ((a - 0.065, a + 0.004), (b - 0.004, b + 0.065)):
-            B.box_frame('varnish', fr, p, q, y, h + 0.09, w0, w1, c, 'vc', faces=cs + 'rl')
-        B.box_frame('varnish', fr, a - 0.065, b + 0.065, h + 0.02, h + 0.09, w0, w1, c, 'vc', faces=cs + 'tb')
+            listones(B, 'varnish', fr, p, q, y, h + 0.09, w0, w1, c, 'vc', faces=cs + 'rl')
+        listones(B, 'varnish', fr, a - 0.065, b + 0.065, h + 0.02, h + 0.09, w0, w1, c, 'vc', faces=cs + 'tb')
 
 
-def hoja(B, x, z, dirx, dirz, ancho, y, c, alto=PUERTA - 0.03, mat='varnish', choca=True, vidrio=False):
+def hoja(B, x, z, dirx, dirz, ancho, y, c, alto=PUERTA - 0.03, mat='varnish', choca=True):
     """Hoja de puerta de cuarterones a dos caras, desde la bisagra (x, z) en la dirección dada."""
     F = Frame((x, y + 0.012, z), (dirx, 0, dirz), (0, 1, 0))
     c = c if len(c) == 4 else (*c, 1.0)
     h, g, m = alto - 0.012, 0.018, 0.085
-    caja(B, mat, F, 0, m, 0, h, -g, g, c, 'fkrlt')
-    caja(B, mat, F, ancho - m, ancho, 0, h, -g, g, c, 'fkrlt')
-    trav = [(0.0, 0.2), (0.86, 1.0), (h - 0.11, h)]
-    for (p, q) in trav:
-        caja(B, mat, F, m, ancho - m, p, q, -g, g, c, 'fktb')
-    k = (c[0] * 0.92, c[1] * 0.92, c[2] * 0.92, c[3])
-    for i, (p, q) in enumerate(((0.2, 0.86), (1.0, h - 0.11))):
-        if vidrio and i:
-            continue
-        caja(B, mat, F, m, ancho - m, p, q, -g + 0.012, g - 0.012, k, 'fk')
-        caja(B, mat, F, m + 0.045, ancho - m - 0.045, p + 0.045, q - 0.045, -g + 0.003, g - 0.003, c, 'fkrltb')
+    caja(B, mat, F, 0, m, 0, h, -g, g, c, 'fklt')
+    caja(B, mat, F, ancho - m, ancho, 0, h, -g, g, c, 'fkrt')
+    for (p, q, f) in ((0.0, 0.2, 'fkb'), (0.86, 1.0, 'fk'), (h - 0.11, h, 'fkt')):
+        caja(B, mat, F, m, ancho - m, p, q, -g, g, c, f)
+    k = (c[0] * 0.95, c[1] * 0.95, c[2] * 0.95, c[3])
+    for (p, q) in ((0.2, 0.86), (1.0, h - 0.11)):
+        for s in (1, -1):
+            bisel(B, mat, F, (m, ancho - m, p, q), (m + 0.03, ancho - m - 0.03, p + 0.03, q - 0.03), s * g, s * 0.007, k, s)
     for s in (1, -1):
         zz = s * (g + 0.004)
         caja(B, 'steel', F, ancho - 0.065, ancho - 0.025, 0.93, 1.1, min(zz, zz - s * 0.004), max(zz, zz - s * 0.004), LATON, 'fk')
@@ -444,6 +461,9 @@ def hoja(B, x, z, dirx, dirz, ancho, y, c, alto=PUERTA - 0.03, mat='varnish', ch
     if choca:
         p = F.p(ancho / 2, 0, 0)
         B.collider_obox((p[0], y, p[2]), (ancho, alto, 0.05), math.atan2(-F.U[2], F.U[0]), surface='wood', solid=True, shoot=False)
+
+
+TABICAS = {True: ((0.045, 0.11, 0.27), (0.80, 0.77, 0.68)), False: ((0.36, 0.13, 0.035), (0.80, 0.77, 0.68))}      # azulejo liso de dos colores
 
 
 def puerta2(B, eje, pos, a, b, y, lado, c, ang=(100, 165), mat='varnish'):
@@ -460,21 +480,40 @@ def puerta2(B, eje, pos, a, b, y, lado, c, ang=(100, 165), mat='varnish'):
             hoja(B, o, h, dw, du, w, y, c, mat=mat, choca=g < 150)
 
 
+def hojas_abiertas(B, ctx):
+    """Colisión de las hojas de balcón abiertas hacia dentro (building.ventana_abierta las dibuja sin ella): 5 cm de grueso; el paso sigue libre."""
+    for f in ctx.facades:
+        if f['lot'] != 'E2d':
+            continue
+        fr = f['frame']
+        for o in f['ops']:
+            if not o.p.get('abierta'):
+                continue
+            hw = (o.w - 0.11) / 2
+            for s, ang in ((1, math.radians(97)), (-1, math.radians(84))):
+                U = tuple(fr.U[i] * math.cos(ang) * s - fr.W[i] * math.sin(ang) for i in range(3))
+                p = fr.p(o.u0 + 0.055 if s > 0 else o.u1 - 0.055, o.v0, -REVEAL - 0.02)
+                B.collider_obox((p[0] + U[0] * hw / 2, p[1], p[2] + U[2] * hw / 2), (hw, 1.9, 0.05), math.atan2(-U[2], U[0]), surface='wood', solid=True, shoot=False)
+
+
 def peldanos(B, xa, xb, ya, yb, z0, z1, lados, zocalo=False):
-    """Escalera de pueblo: huella de barro, mamperlán de madera y tabica de azulejo (una pieza por tabica)."""
+    """Escalera de pueblo: huella de barro, mamperlán de madera y tabica de azulejo liso, un color sí y otro no."""
     n = int(round((yb - ya) / 0.19))
     h, run = (yb - ya) / n, (xb - xa) / n
     k = 0.15 / h
     for i in range(n):
         p, q, y = xa + run * i, xa + run * (i + 1), ya + h * (i + 1)
         lo, hi = min(p, q), max(p, q)
-        B.box('terrace', (lo, y - 0.01, z0), (hi, y, z1), BARRO, 'vc', faces='t')
         d = 'O' if run > 0 else 'E'
         fr = cara(d, p)
         u0, u1 = sorted((u_(d, z0), u_(d, z1)))
-        B.quad_uv(GL, [fr.p(u0, y - h), fr.p(u1, y - h), fr.p(u1, y), fr.p(u0, y)],
-                  [(0, 0), ((z1 - z0) * k, 0), ((z1 - z0) * k, 0.15), (0, 0.15)], (0.05, 0.12, 0.30, 0.5) if i % 2 else (0.42, 0.17, 0.03, 0.5), 'vc')
-        B.box_frame('varnish', fr, u0, u1, y - 0.045, y + 0.004, -0.05, 0.022, (*NOGAL, 1), 'vc', faces='ftbk')
+        for j in range(3):                                              # en tres trozos: la luz va por vértice
+            za, zb = z0 + (z1 - z0) * j / 3, z0 + (z1 - z0) * (j + 1) / 3
+            B.box('terrace', (lo, y - 0.01, za), (hi, y, zb), BARRO, 'vc', faces='t')
+            a, b = u0 + (u1 - u0) * j / 3, u0 + (u1 - u0) * (j + 1) / 3
+            B.quad_uv(GL, [fr.p(a, y - h), fr.p(b, y - h), fr.p(b, y), fr.p(a, y)],
+                      [((a - u0) * k, 0), ((b - u0) * k, 0), ((b - u0) * k, 0.15), ((a - u0) * k, 0.15)], (*TABICAS[bool(zocalo)][i % 2], 1.0), 'vc')
+        listones(B, 'varnish', fr, u0, u1, y - 0.045, y + 0.004, -0.05, 0.022, (*NOGAL, 1), 'vc', faces='ftbk')
         for (sd, c) in lados:
             zz, w = (z0, (0, 0, -1)) if sd == '-z' else (z1, (0, 0, 1))
             tri = [(p, y - h, zz), (p, y, zz), (q, y, zz)]
@@ -486,7 +525,7 @@ def peldanos(B, xa, xb, ya, yb, z0, z1, lados, zocalo=False):
                 B.poly('plaster', tri, (*c, 1), 'vc')
 
 
-BARRO = (0.60, 1.0, 1.0, 1)          # la baldosa de terraza (roja) apagada a barro cocido
+BARRO = (0.76, 0.98, 0.84, 1)         # la baldosa de terraza (roja) apagada a barro cocido, sin que tire a morado
 
 
 def suelos_techos(B):
@@ -510,7 +549,10 @@ def suelos_techos(B):
     suelo('terrace', 23.5, 11.56, X1, Z1, y, BARRO)
     # primer piso
     y = H1
-    suelo(GL, 20.4, Z0, X1, 6.6, y, (0.20, 0.13, 0.08, 0.5))
+    cen, m = (0.30, 0.13, 0.06, 1), 0.3                                    # cocina: loseta lisa con su cenefa
+    for (a, b, c, d) in ((20.4, Z0, X1, Z0 + m), (20.4, 6.6 - m, X1, 6.6), (20.4, Z0 + m, 20.4 + m, 6.6 - m), (X1 - m, Z0 + m, X1, 6.6 - m)):
+        suelo(GL, a, b, c, d, y, cen)
+    suelo(GL, 20.4 + m, Z0 + m, X1 - m, 6.6 - m, y, (0.56, 0.50, 0.38, 1))
     suelo('terrace', X0, Z0, 20.4, 6.6, y, BARRO)
     for (a, b, c, d) in rect_decompose(X1 - X0, Z1 - 6.6, [(F2[0] - X0, 12.9 - 6.6, F2[1] - X0, Z1 - 6.6)]):
         suelo('terrace', X0 + a, 6.6 + b, X0 + c, 6.6 + d, y, BARRO)
@@ -670,26 +712,87 @@ def mesa(B, F, w, d, h, c, mat='varnish', pata=0.055, cajon=False):
 
 
 def carton(B, F, w, h, d, cel='carton_a', tapa=True):
-    """Caja de cartón: base centrada en F."""
-    P = F.p
-    a, b = w / 2, d / 2
-    u0, v0, u1, v1 = AI.uv(cel)
-    uv = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
-    k = 0.86
-    for (q, t) in (([P(-a, 0, b), P(a, 0, b), P(a, h, b), P(-a, h, b)], 1.0), ([P(a, 0, -b), P(-a, 0, -b), P(-a, h, -b), P(a, h, -b)], 1.0),
-                   ([P(a, 0, b), P(a, 0, -b), P(a, h, -b), P(a, h, b)], k), ([P(-a, 0, -b), P(-a, 0, b), P(-a, h, b), P(-a, h, -b)], k)):
-        B.quad_uv('estancias', q, uv, (t, t, t, 0.9), 'vc')
-    if tapa:
-        u0, v0, u1, v1 = AI.uv('carton_tapa')
-        B.quad_uv('estancias', [P(-a, h, b), P(a, h, b), P(a, h, -b), P(-a, h, -b)], [(u0, v0), (u1, v0), (u1, v1), (u0, v1)], (1, 1, 1, 0.9), 'vc')
-    else:                                                               # abierta: solapas caídas hacia fuera
-        for (x0, x1, z0, z1, dx, dz) in ((-a, a, b, b, 0, 1), (a, -a, -b, -b, 0, -1), (a, a, b, -b, 1, 0), (-a, -a, -b, b, -1, 0)):
-            g, y = 0.13, h - 0.05
-            B.quad_uv('estancias', [P(x0, h, z0), P(x1, h, z1), P(x1 + dx * g, y, z1 + dz * g), P(x0 + dx * g, y, z0 + dz * g)][::-1], uv, (0.95, 0.95, 0.95, 0.9), 'vc')
-        caja(B, 'flat', F, -a + 0.01, a - 0.01, h * 0.55, h * 0.56, -b + 0.01, b - 0.01, (0.12, 0.08, 0.05, 0.95), 't')
-        for (q) in ([P(-a, h * 0.5, b), P(-a, h, b), P(a, h, b), P(a, h * 0.5, b)], [P(a, h * 0.5, -b), P(a, h, -b), P(-a, h, -b), P(-a, h * 0.5, -b)],
-                    [P(a, h * 0.5, b), P(a, h, b), P(a, h, -b), P(a, h * 0.5, -b)], [P(-a, h * 0.5, -b), P(-a, h, -b), P(-a, h, b), P(-a, h * 0.5, b)]):
-            B.poly('flat', q, (0.26, 0.17, 0.10, 0.95), 'vc')
+    """Caja de cartón con la base centrada en F (int_comun.carton): el tono, el lado del rótulo y la cinta salen de su sitio en el mapa."""
+    r = PAL.rng_for('casa_carton', round(F.O[0], 2), round(F.O[1], 2), round(F.O[2], 2))
+    C.carton(B, F, w, h, d, cel, r.random() < 0.5, C.tinte_carton(r), r.random() < 0.8,
+             None if tapa else [r.uniform(1.7, 2.5) for _ in range(4)])
+
+
+def caja_madera(B, F, w, h, d, rng):
+    """Caja de fruta de madera reutilizada: testas, listones con juntas y algo dentro (botes, trapos)."""
+    k = rng.uniform(0.75, 1.0)
+    c, a, b = (0.50 * k, 0.34 * k, 0.18 * k), w / 2, d / 2
+    for x in (-a, a - 0.014):
+        caja(B, 'varnish', F, x, x + 0.014, 0, h, -b, b, c, 'rltfk')
+    n = 3
+    g = h / n
+    for i in range(n):
+        q = tuple(v * rng.uniform(0.82, 1.12) for v in c)
+        for z in (b, -b - 0.008):
+            caja(B, 'varnish', F, -a, a, i * g + 0.008, (i + 1) * g - 0.006, z, z + 0.008, q, 'fkt')
+    caja(B, 'varnish', F, -a + 0.014, a - 0.014, 0.004, 0.014, -b, b, tuple(v * 0.6 for v in c), 't')
+    x = -a + 0.06
+    while x < a - 0.07:
+        t = rng.random()
+        if t < 0.55:
+            tarro(B, F, x, 0.014, rng.uniform(-b * 0.4, b * 0.4), 0.042, h * rng.uniform(0.9, 1.25), rng.choice([(0.10, 0.09, 0.07), (0.22, 0.15, 0.06), (0.12, 0.17, 0.15)]))
+            x += 0.10
+        else:
+            plegado(B, marco(F.p(x + 0.04, 0.014, 0), math.atan2(F.W[0], F.W[2]) + rng.uniform(-0.1, 0.1)), 0.15, h * 0.75, d * 0.75, rng.choice([(0.72, 0.68, 0.6), (0.30, 0.38, 0.5), (0.5, 0.2, 0.16)]))
+            x += 0.18
+
+
+def cuerda(B, F, r=0.13, vueltas=4, c=(0.50, 0.40, 0.22, 0.95)):
+    """Rollo de cuerda colgado de un clavo: F en el clavo, w hacia fuera de la pared."""
+    pts = []
+    for i in range(vueltas * 10 + 1):
+        a, k = 2 * math.pi * i / 10, (i // 10) % 3
+        pts.append((math.sin(a) * (r + 0.006 * k), -r * 1.25 + math.cos(a) * r * 1.3, 0.025 + 0.011 * (i / 10 % 3)))
+    tubo(B, 'flat', F, pts, 0.0075, c, 4)
+    tubo(B, 'flat', F, [(0.03, -0.25, 0.04), (0.05, -0.42, 0.03), (0.035, -0.60, 0.035)], 0.0075, c, 4)
+    cil(B, 'steel', F, 0, 0.01, 0, 0.006, 0.07, ACERO, 5, eje=F.W)
+
+
+def vitrina(B, F, yaw, w=1.4, seed='vitrina'):
+    """Aparador con vitrina encima: puertas de cuarterones abajo y, arriba, baldas con la vajilla buena; sin cristales."""
+    rng = PAL.rng_for('casa_vitrina', seed)
+    c, h0, h1, d, a = NOGAL, 0.86, 1.98, 0.42, w / 2
+    aparador(B, F, yaw, w, h0, d, c, choca=False)
+    k = tuple(v * 0.62 for v in c)
+    caja(B, 'varnish', F, -a, -a + 0.03, h0, h1, 0, 0.30, c, 'frl')
+    caja(B, 'varnish', F, a - 0.03, a, h0, h1, 0, 0.30, c, 'frl')
+    caja(B, 'varnish', F, -a, a, h0, h1, 0, 0.012, k, 'f')
+    caja(B, 'varnish', F, -a - 0.03, a + 0.03, h1, h1 + 0.05, 0, 0.34, c, 'frltb')
+    caja(B, 'varnish', F, -a - 0.015, a + 0.015, h1 - 0.05, h1, 0, 0.32, c, 'frlb')
+    caja(B, 'varnish', F, -0.018, 0.018, h0, h1 - 0.05, 0.27, 0.30, c, 'frl')
+    for y in (h0 + 0.38, h0 + 0.73):
+        caja(B, 'varnish', F, -a + 0.03, a - 0.03, y - 0.02, y, 0.012, 0.27, c, 'ftb')
+    for (y, piezas) in ((h0, ((-0.52, 'olla'), (-0.20, 'pila'), (0.22, 'pila'), (0.50, 'taza'), (0.60, 'taza'))),
+                        (h0 + 0.38, ((-0.56, 'taza'), (-0.44, 'taza'), (-0.32, 'taza'), (0.12, 'vaso'), (0.21, 'vaso'), (0.30, 'vaso'), (0.39, 'vaso'), (0.56, 'botella')))):
+        for (x, t) in piezas:
+            vajilla(B, F, x * w / 1.4, y, 0.15, rng, t)
+    for i in range(4):                                                  # platos de pie contra la trasera
+        x = (-0.51 + 0.34 * i) * w / 1.4
+        disco(B, 'plato_a' if i % 2 else 'plato_b', m3(F.p(x, h0 + 0.73 + 0.125, 0.07), yaw, -0.20), 0, 0, 0, 0.12, rug=0.12)
+    col(B, F, yaw, -a, a, 0, h0, 0, d)
+    col(B, F, yaw, -a, a, h0, h1 + 0.05, 0, 0.32)
+
+
+def sombras(B, desde):
+    """Sombra de contacto de cada mueble (int_comun) y, bajo la mesa camilla y la mesa baja, la que les toca de su lámpara."""
+    todos = B.colliders[desde:]
+    aux = B.colliders
+    cuartos = ((0.012, (X0, 8.56, 18.94, 14.6)), (0.0, (X0, Z0, 20.84, 8.44)), (0.0, (20.96, Z0, X1, 8.44)), (0.012, (19.06, 8.56, X1, 14.6)),
+               (H1, (X0, Z0, 20.34, 6.54)), (H1, (20.46, Z0, X1, 6.54)), (H1, (X0, 6.66, 21.14, Z1)), (H1, (21.26, 6.66, X1, Z1)))
+    for (y, r) in cuartos:
+        S = []
+        for q in todos:
+            c = q.get('center') or [(q['min'][i] + q['max'][i]) / 2 if i != 1 else q['min'][1] for i in range(3)]
+            if r[0] <= c[0] <= r[2] and r[1] <= c[2] <= r[3] and abs(c[1] - y) < 1.0:
+                S.append(q)
+        B.colliders = S
+        C.sombras_de(B, 0, r, 0.5, y)
+    B.colliders = aux
 
 
 COL_BOTE = [(0.55, 0.06, 0.04), (0.05, 0.16, 0.42), (0.75, 0.72, 0.66), (0.62, 0.36, 0.04), (0.06, 0.26, 0.14), (0.30, 0.30, 0.31)]
@@ -698,11 +801,11 @@ COL_BOTE = [(0.55, 0.06, 0.04), (0.05, 0.16, 0.42), (0.75, 0.72, 0.66), (0.62, 0
 def bote(B, F, x, y, z, r, h, rng, abierto=False):
     """Bote de pintura: hojalata con su etiqueta, aro y tapa (o abierto, con la pintura dentro y goterones)."""
     c = rng.choice(COL_BOTE)
-    cil(B, 'steel', F, x, y, z, r, h * 0.2, ACERO, 9, (False, False))
-    cil(B, 'flat', F, x, y + h * 0.2, z, r + 0.0015, h * 0.62, (*c, 0.4), 9, (False, False))
-    cil(B, 'steel', F, x, y + h * 0.82, z, r + 0.003, h * 0.18, ACERO, 9, (False, not abierto))
+    cil(B, 'steel', F, x, y, z, r, h * 0.2, ACERO, 16, (False, False))
+    cil(B, 'flat', F, x, y + h * 0.2, z, r + 0.0015, h * 0.62, (*c, 0.4), 16, (False, False))
+    cil(B, 'steel', F, x, y + h * 0.82, z, r + 0.003, h * 0.18, ACERO, 16, (False, not abierto))
     if abierto:
-        cil(B, 'flat', F, x, y + h * 0.9, z, r * 0.98, 0.006, (0.80, 0.78, 0.70, 0.15), 9)
+        cil(B, 'flat', F, x, y + h * 0.9, z, r * 0.98, 0.006, (0.80, 0.78, 0.70, 0.15), 16)
         for a in (0.4, 1.1, 2.0):
             caja(B, 'flat', m3(F.p(x, y, z), a), -0.008, 0.008, h * 0.35, h, r + 0.002, r + 0.005, (0.80, 0.78, 0.70, 0.2), 'frl')
 
@@ -745,6 +848,11 @@ def carga(B, F, x0, x1, y, hueco, d, tipo, rng):
             carton(B, m3(F.p(x + w / 2, y, d / 2 + rng.uniform(-0.01, 0.03)), math.atan2(F.W[0], F.W[2]) + rng.uniform(-0.05, 0.05)), w - 0.02,
                    min(hueco, rng.uniform(0.2, 0.34)), min(0.34, d - 0.04), rng.choice(['carton_a', 'carton_b']))
             x += w + rng.uniform(0.0, 0.05)
+    elif tipo == 'madera':
+        while x < x1 - 0.3:
+            w = min(rng.uniform(0.40, 0.50), x1 - x)
+            caja_madera(B, m3(F.p(x + w / 2, y, d / 2 + rng.uniform(-0.01, 0.02)), math.atan2(F.W[0], F.W[2]) + rng.uniform(-0.04, 0.04)), w - 0.02, min(hueco * 0.7, 0.2), min(0.32, d - 0.06), rng)
+            x += w + rng.uniform(0.02, 0.10)
     elif tipo == 'botes':
         while x < x1 - 0.1:
             r = rng.choice([0.065, 0.085, 0.085])
@@ -763,7 +871,10 @@ def carga(B, F, x0, x1, y, hueco, d, tipo, rng):
     elif tipo in ('latas_a', 'latas_b', 'botes_a', 'libros_a', 'libros_b'):
         cel = {'botes_a': 'botes'}.get(tipo, tipo)
         w = min(x1 - x0, AI.medida(cel)[0]) - rng.uniform(0, 0.1)
-        tira(B, F, cel, x0, x0 + w, y, min(hueco, AI.medida(cel)[1]), d * 0.35, d * 0.8)
+        if cel.startswith('libros'):
+            tira(B, F, cel, x0, x0 + w, y, min(hueco, AI.medida(cel)[1]), d * 0.35, d * 0.8)
+        else:
+            C.fila_latas(B, F, cel, x0, x0 + w, y, d * 0.62, rng)
         if x1 - x0 - w > 0.3:
             carga(B, F, x0 + w + 0.05, x1, y, hueco, d, 'tarros' if cel != 'libros_a' else 'libros_b', rng)
     elif tipo == 'trapos':
@@ -786,7 +897,7 @@ def carga(B, F, x0, x1, y, hueco, d, tipo, rng):
 
 def garrafa_plastico(B, F, x, y, z, rng):
     c = rng.choice([(0.62, 0.70, 0.74, 0.12), (0.70, 0.70, 0.66, 0.2), (0.20, 0.32, 0.5, 0.25)])
-    torno(B, 'flat', F, x, y, z, [(0.09, 0), (0.09, 0.19), (0.072, 0.245), (0.025, 0.295)], c, 8)
+    torno(B, 'flat', F, x, y, z, [(0.09, 0), (0.09, 0.19), (0.072, 0.245), (0.025, 0.295)], c, 12)
     cil(B, 'flat', F, x, y + 0.30, z, 0.027, 0.024, (0.05, 0.15, 0.5, 0.4), 5)
     fr = m3(F.p(x, y + 0.105, z), math.atan2(F.W[0], F.W[2]))
     P = [[fr.p(0.092 * math.sin(t), yy, 0.092 * math.cos(t)) for t in (-0.785, 0.0, 0.785)] for yy in (-0.07, 0.07)]
@@ -795,18 +906,18 @@ def garrafa_plastico(B, F, x, y, z, rng):
 
 def damajuana(B, F, x, z, s=1.0, mimbre=(0.36, 0.22, 0.10, 0.85)):
     """Garrafa de vidrio con funda de mimbre hasta el hombro."""
-    torno(B, 'flat', F, x, 0, z, [(0.13 * s, 0), (0.165 * s, 0.05 * s), (0.175 * s, 0.16 * s), (0.16 * s, 0.27 * s)], mimbre, 10)
+    torno(B, 'flat', F, x, 0, z, [(0.13 * s, 0), (0.165 * s, 0.05 * s), (0.175 * s, 0.16 * s), (0.16 * s, 0.27 * s)], mimbre, 14)
     for h in (0.05, 0.155, 0.26):
         cil(B, 'flat', F, x, h * s, z, 0.176 * s, 0.018 * s, (mimbre[0] * 0.7, mimbre[1] * 0.7, mimbre[2] * 0.7, 0.9), 12, (False, False))
-    torno(B, 'flat', F, x, 0.27 * s, z, [(0.155 * s, 0), (0.12 * s, 0.06 * s), (0.045 * s, 0.11 * s), (0.032 * s, 0.17 * s)], (0.03, 0.10, 0.05, 0.06), 9)
+    torno(B, 'flat', F, x, 0.27 * s, z, [(0.155 * s, 0), (0.12 * s, 0.06 * s), (0.045 * s, 0.11 * s), (0.032 * s, 0.17 * s)], (0.03, 0.10, 0.05, 0.06), 14)
     cil(B, 'flat', F, x, 0.43 * s, z, 0.024 * s, 0.035 * s, (0.32, 0.2, 0.1, 0.9), 8)
 
 
 def saco(B, p, yaw, cel, rng, tumbado=True):
     if tumbado:
-        almohada(B, m3((p[0], p[1] + 0.085, p[2]), yaw, -math.pi / 2), 0.46, 0.66, 0.2, (1, 1, 1), cel)
+        almohada(B, m3((p[0], p[1] + 0.085, p[2]), yaw, -math.pi / 2), 0.46, 0.66, 0.2, (1, 1, 1), cel, 6)
     else:
-        almohada(B, m3((p[0], p[1] + 0.31, p[2]), yaw, -0.12), 0.46, 0.62, 0.26, (1, 1, 1), cel)
+        almohada(B, m3((p[0], p[1] + 0.31, p[2]), yaw, -0.12), 0.46, 0.62, 0.26, (1, 1, 1), cel, 6)
 
 
 def bicicleta(B, F, c=(0.04, 0.16, 0.10, 0.4)):
@@ -815,13 +926,13 @@ def bicicleta(B, F, c=(0.04, 0.16, 0.10, 0.4)):
     gris = (0.5, 0.5, 0.52, 0.3)
     for cx in (-0.52, 0.52):
         arco = lambda r, n: [(cx + math.cos(2 * math.pi * i / n) * r, 0.33 + math.sin(2 * math.pi * i / n) * r, 0.0) for i in range(n + 1)]
-        tubo(B, 'flat', F, arco(R, 18), 0.019, (0.02, 0.02, 0.02, 0.8), 4)
-        tubo(B, 'steel', F, arco(R - 0.022, 18), 0.008, gris, 3)
+        tubo(B, 'flat', F, arco(R, 24), 0.019, (0.02, 0.02, 0.02, 0.8), 4)
+        tubo(B, 'steel', F, arco(R - 0.022, 24), 0.008, gris, 3)
         for i in range(10):
             a = 2 * math.pi * i / 10
             tubo(B, 'steel', F, [(cx, 0.33, 0.02 if i % 2 else -0.02), (cx + math.cos(a) * (R - 0.02), 0.33 + math.sin(a) * (R - 0.02), 0)], 0.0013, gris, 3)
         cil(B, 'steel', F, cx, 0.33, -0.04, 0.02, 0.08, gris, 8, (True, True), eje=F.W)
-        g = [(cx + math.cos(t) * 0.355, 0.33 + math.sin(t) * 0.355, 0.0) for t in [math.radians(a) for a in range(-10 if cx < 0 else 20, 195 if cx < 0 else 170, 33)]]
+        g = [(cx + math.cos(t) * 0.355, 0.33 + math.sin(t) * 0.355, 0.0) for t in [math.radians(a) for a in range(-10 if cx < 0 else 20, 195 if cx < 0 else 170, 20)]]
         for (p, q) in zip(g, g[1:]):
             B.poly('enamel', [F.p(p[0], p[1], -0.028), F.p(p[0], p[1], 0.028), F.p(q[0], q[1], 0.028), F.p(q[0], q[1], -0.028)], c, 'vc')
             B.poly('enamel', [F.p(p[0], p[1], 0.028), F.p(p[0], p[1], -0.028), F.p(q[0], q[1], -0.028), F.p(q[0], q[1], 0.028)], c, 'vc')
@@ -885,28 +996,66 @@ def pano(B, fr, u0, u1, v0, v1, c, seed, fila=7, onda=0.02):
 
 
 def manta(B, p, yaw, w, d, c, seed, alto=0.05, fila=7, celda=None):
-    """Manta o ropa echada en el suelo: rejilla arrugada."""
+    """Manta o ropa echada en el suelo: rejilla con pliegues que se pisan y canto grueso."""
     rng = PAL.rng_for('casa_manta', seed)
     F = marco(p, yaw)
-    n, m = (8, 10) if w > 0.7 else (4, 5)
-    fs = [(rng.uniform(5, 15), rng.uniform(5, 15), rng.uniform(0, 6)) for _ in range(4)]
+    n, m = (13, 18) if w > 0.7 else (7, 9)
+    fs = [(rng.uniform(-1, 1) * 11, rng.uniform(-1, 1) * 11, rng.uniform(0, 6)) for _ in range(5)]
+    esc = 0.7 if w > 0.7 else 1.5
+    T = lambda q, L: [-L / 2, -L / 2 + 0.014] + [-L / 2 + L * i / (q - 2) for i in range(1, q - 2)] + [L / 2 - 0.014, L / 2]
+    X, Z = T(m, w), T(n, d)[::-1]
     P = []
-    for j in range(n + 1):
-        z = d / 2 - d * j / n
+    for j, z in enumerate(Z):
         fila_ = []
-        for i in range(m + 1):
-            x = -w / 2 + w * i / m
-            b = min(i, m - i, j, n - j)
-            y = sum(math.sin(a * x + b_ * z + f) for (a, b_, f) in fs) / 4
-            y = alto * (0.15 + 0.85 * max(0.0, 0.4 + 1.3 * y)) * (0.12 if b == 0 else 1.0) + 0.004
-            k = 0.04 * math.sin(z * 9 + fs[0][2])
-            e = 0.93 if i in (0, m) and j in (0, n) else 1.0
-            fila_.append(F.p((x + (k if i in (0, m) else 0)) * e, y, (z + (0.03 * math.sin(x * 8 + fs[1][2]) if j in (0, n) else 0)) * e))
+        for i, x in enumerate(X):
+            y = 0.0
+            for q, (a, b_, f) in enumerate(fs):                         # cada pliegue, una cresta estrecha
+                y += (1 - abs(math.sin((a * x + b_ * z) * esc + f + 0.35 * math.sin(7 * x - 5 * z + f)))) ** 3 * (0.8, 0.6, 0.45, 0.35, 0.3)[q]
+            borde = i in (0, m) or j in (0, n)
+            y = 0.003 if borde else 0.016 + alto * min(1.3, y) * (0.45 if i in (1, m - 1) or j in (1, n - 1) else 1.0)
+            kx = 0.035 * math.sin(z * 9 + fs[0][2]) + 0.015 * math.sin(z * 23 + fs[1][2])
+            kz = 0.030 * math.sin(x * 8 + fs[1][2]) + 0.014 * math.sin(x * 21 + fs[2][2])
+            e = 1 - 0.09 * (abs(2 * x / w) * abs(2 * z / d)) ** 6
+            fila_.append(F.p((x + kx * (2 * x / w) ** 2) * e, y, (z + kz * (2 * z / d) ** 2) * e))
         P.append(fila_)
     if celda:
         malla(B, 'estancias', P, uv_celda(celda), (*c[:3], 0.95))
     else:
         tela(B, P, c, w, fila)
+
+
+def ropa_suelo(B, p, yaw, c, seed, w=0.46, d=0.58):
+    """Camisa o jersey tirado: el cuerpo arrugado y las dos mangas, cada una por su lado."""
+    r = PAL.rng_for('casa_ropa', seed)
+    manta(B, p, yaw, w, d, c, seed, 0.075)
+    F = marco(p, yaw)
+    k = tuple(x * 0.9 for x in c)
+    for s in (-1, 1):
+        a = r.uniform(0.3, 1.3)
+        x, z = s * w * 0.40, -d * 0.36
+        P = [(x, 0.040, z), (x + s * 0.16 * math.cos(a), 0.058, z + 0.16 * math.sin(a)), (x + s * (0.27 * math.cos(a) + 0.05), 0.040, z + 0.30 * math.sin(a)),
+             (x + s * (0.30 * math.cos(a) - 0.04 * r.random()), 0.034, z + 0.44 * math.sin(a) + 0.05)]
+        tubo_tela(B, F, P, 0.040, k, 6)
+
+
+def echada(B, F, c, seed, w=0.225, delante=0.36, detras=0.30, alto=0.95):
+    """Prenda echada sobre el respaldo de una silla(): cae por delante, vuelve por encima del travesaño y cuelga por detrás."""
+    r = PAL.rng_for('casa_echada', seed)
+    f, g = r.uniform(0, 6), r.uniform(0, 6)
+    eje = lambda y: -0.18 - (y - 0.44) * 0.14
+    per = [(alto - delante, 0.030, 1.0), (alto - delante * 0.6, 0.030, 0.8), (alto - 0.09, 0.030, 0.4), (alto - 0.02, 0.024, 0.15), (alto + 0.006, 0.0, 0.0),
+           (alto - 0.02, -0.028, 0.15), (alto - 0.10, -0.036, 0.5), (alto - detras * 0.6, -0.046, 0.9), (alto - detras, -0.050, 1.2)]
+    P = []
+    for (y, dz, k) in per:
+        s = 1 if dz >= 0 else -1
+        fila = []
+        for i in range(9):
+            u = i / 8 * 2 - 1
+            o = k * (0.012 * math.sin(5.2 * u + f + 6 * y) + 0.009 * math.sin(11 * u + g))
+            cae = 0.022 * math.sin(3.4 * u + f) * (k >= 1.0)
+            fila.append(F.p(u * w * (1 + 0.05 * k * math.sin(g + y * 9)), y + cae, eje(min(y, 0.93)) + dz + s * max(0.0, o)))
+        P.append(fila)
+    tela(B, P, c, 2 * w)
 
 
 def papel(B, x, y, z, yaw, cel='periodico', parte=(0, 0, 1, 1), color=(1, 1, 1)):
@@ -1080,13 +1229,18 @@ def sofa(B, F, yaw, w=1.95, c=(0.20, 0.30, 0.24)):
     t = (w - 0.40) / 3
     for i in range(3):
         x = -w / 2 + 0.20 + t * (i + 0.5)
-        blando(B, 'fabric', S(x, 0.31, d / 2 + 0.10), t - 0.01, 0.15, d - 0.24, 0.055, c, 1, 0.025)
-        blando(B, 'fabric', S(x, 0.44, 0.27, -0.24), t - 0.015, 0.42, 0.15, 0.06, c, 1, 0.02)
+        k = (1.0, 0.94, 1.05)[i]
+        q = tuple(v * k for v in c)
+        blando(B, 'fabric', S(x, 0.31, d / 2 + 0.10), t - 0.012, 0.15, d - 0.24, 0.05, q, 2, (0.026, 0.006, 0.020)[i])
+        blando(B, 'fabric', S(x, 0.44, 0.27, -0.24), t - 0.018, 0.42, 0.15, 0.055, q, 2, 0.02)
+        z, r_ = d - 0.02 + 0.002, tuple(v * 0.62 for v in c)                # ribete de los cantos
+        for yy in (0.335, 0.435):
+            tubo_tela(B, F, [(x - t / 2 + 0.03, yy, z - 0.012), (x - t / 2 + 0.07, yy, z), (x + t / 2 - 0.07, yy, z), (x + t / 2 - 0.03, yy, z - 0.012)], 0.0055, r_, 4)
     for x in (-w / 2 + 0.1, w / 2 - 0.1):
         for z in (0.1, d - 0.08):
             cil(B, 'varnish', F, x, 0, z, 0.018, 0.11, OSCURO, 8, rt=0.028)
-    col(B, F, yaw, -w / 2, w / 2, 0, 0.62, 0.0, d, 'fabric')
-    col(B, F, yaw, -w / 2, w / 2, 0.62, 0.88, 0.0, 0.26, 'fabric')
+    col(B, F, yaw, -w / 2, w / 2, 0, 0.62, 0.0, d, 'fabric', True)
+    col(B, F, yaw, -w / 2, w / 2, 0.62, 0.88, 0.0, 0.26, 'fabric', True)
 
 
 def butaca(B, F, yaw, c=(0.34, 0.12, 0.07)):
@@ -1143,18 +1297,18 @@ def camilla(B, p, r=0.52, h=0.74):
 def vajilla(B, F, x, y, z, rng, tipo='plato'):
     lo = (0.80, 0.78, 0.72, 0.15)
     if tipo == 'plato':
-        torno(B, 'flat', F, x, y, z, [(0.055, 0), (0.115, 0.018), (0.118, 0.02), (0.075, 0.008), (0.0, 0.008)], lo, 10)
+        torno(B, 'flat', F, x, y, z, [(0.055, 0), (0.115, 0.018), (0.118, 0.02), (0.075, 0.008), (0.0, 0.008)], lo, 16)
     elif tipo == 'pila':
         n = rng.randint(4, 6)
-        torno(B, 'flat', F, x, y, z, [(0.06, 0), (0.115, 0.018)] + [(0.108 + 0.007 * (k % 2), 0.018 + 0.007 * k) for k in range(1, n)] + [(0.075, 0.012 + 0.007 * n - 0.007), (0, 0.012 + 0.007 * n - 0.007)], lo, 10)
+        torno(B, 'flat', F, x, y, z, [(0.06, 0), (0.115, 0.018)] + [(0.108 + 0.007 * (k % 2), 0.018 + 0.007 * k) for k in range(1, n)] + [(0.075, 0.012 + 0.007 * n - 0.007), (0, 0.012 + 0.007 * n - 0.007)], lo, 16)
     elif tipo == 'vaso':
-        cil(B, 'flat', F, x, y, z, 0.026, 0.09, (0.45, 0.5, 0.5, 0.06), 8, (True, False), 0.032, inner=True)
+        cil(B, 'flat', F, x, y, z, 0.026, 0.09, (0.45, 0.5, 0.5, 0.06), 10, (True, False), 0.032, inner=True)
     elif tipo == 'taza':
-        cil(B, 'flat', F, x, y, z, 0.03, 0.065, lo, 8, (True, False), 0.04, inner=True)
+        cil(B, 'flat', F, x, y, z, 0.03, 0.065, lo, 10, (True, False), 0.04, inner=True)
         tubo(B, 'flat', F, [(x + 0.036, y + 0.05, z), (x + 0.06, y + 0.045, z), (x + 0.058, y + 0.02, z), (x + 0.034, y + 0.015, z)], 0.005, lo, 3)
     elif tipo == 'olla':
         c = rng.choice([(0.45, 0.06, 0.04, 0.3), (0.05, 0.10, 0.22, 0.3), (0.5, 0.5, 0.5, 0.25)])
-        torno(B, 'enamel', F, x, y, z, [(0.10, 0), (0.115, 0.02), (0.115, 0.15), (0.122, 0.155), (0.122, 0.165), (0.05, 0.185), (0.0, 0.19)], c, 10)
+        torno(B, 'enamel', F, x, y, z, [(0.10, 0), (0.115, 0.02), (0.115, 0.15), (0.122, 0.155), (0.122, 0.165), (0.05, 0.185), (0.0, 0.19)], c, 16)
         torno(B, 'flat', F, x, y + 0.188, z, [(0.012, 0), (0.02, 0.015), (0.014, 0.03), (0, 0.032)], (0.03, 0.03, 0.03, 0.4), 6)
         for s in (-1, 1):
             tubo(B, 'enamel', F, [(x + s * 0.11, y + 0.12, z - 0.035), (x + s * 0.15, y + 0.125, z - 0.03), (x + s * 0.15, y + 0.125, z + 0.03), (x + s * 0.11, y + 0.12, z + 0.035)], 0.007, c, 4)
@@ -1193,8 +1347,8 @@ def zaguan_casa(B, rng):
         hoja_panel(B, F, -0.56 + i * 0.57, -0.01 + i * 0.57, 0.04, 0.44, 0.42, NOGAL)
     col(B, F, OESTE, -0.6, 0.6, 0, 0.49, 0, 0.45)
     fr = cara('O', 18.94)
-    B.box_frame('varnish', fr, 11.35, 12.65, 1.72, 1.86, 0.0, 0.022, (*NOGAL, 1), 'vc')
-    B.box_frame('varnish', fr, 11.35, 12.65, 1.86, 1.885, 0.0, 0.2, (*NOGAL, 1), 'vc')
+    listones(B, 'varnish', fr, 11.35, 12.65, 1.72, 1.86, 0.0, 0.022, (*NOGAL, 1), 'vc')
+    listones(B, 'varnish', fr, 11.35, 12.65, 1.86, 1.885, 0.0, 0.2, (*NOGAL, 1), 'vc')
     for i in range(6):
         z = 11.45 + i * 0.22
         B.tube('steel', [fr.p(z, 1.80, 0.02), fr.p(z, 1.785, 0.075), fr.p(z, 1.83, 0.09)], 0.007, seg=5, color=LATON, mode='vc')
@@ -1294,7 +1448,7 @@ def taller(B, rng):
     manta(B, F.p(0.28, y, 0.42), 0.4, 0.34, 0.24, (0.45, 0.30, 0.25), 'trapo', 0.03)
     # tablero perforado con la silueta de cada herramienta
     s = cara('S', Z0)
-    B.box_frame('wood', s, 16.30, 18.10, 1.28, 2.10, 0.0, 0.022, (0.95, 0.85, 0.7, 1), 'vc')
+    listones(B, 'wood', s, 16.30, 18.10, 1.28, 2.10, 0.0, 0.022, (0.95, 0.85, 0.7, 1), 'vc')
     H = Frame((0, 0, Z0 + 0.03), (1, 0, 0), (0, 1, 0), (0, 0, 1))
     mg = (0.45, 0.10, 0.04)
     for i in range(3):                                                  # martillos
@@ -1325,9 +1479,9 @@ def taller(B, rng):
         B.tube('flat', [(x, 2.80, 2.75), (x, TB, 2.75)], 0.004, seg=4, color=(0.05, 0.05, 0.05, 0.6), mode='vc')
     # --- estanterías
     F = marco((19.75, 0, Z0), SUR)
-    estanteria(B, F, SUR, 1.6, 0.45, [0.12, 0.62, 1.08, 1.50, 1.90], ['botes', 'cartones', 'tarros', 'botes_a', 'cartones'], rng)
+    estanteria(B, F, SUR, 1.6, 0.45, [0.12, 0.62, 1.08, 1.50, 1.90], ['botes', 'madera', 'tarros', 'botes_a', 'cartones'], rng)
     F = marco((20.84, 0, 4.35), OESTE)
-    estanteria(B, F, OESTE, 1.5, 0.42, [0.12, 0.58, 1.05, 1.50, 1.92], ['garrafas', 'cartones', 'botes', 'latas_a', 'trapos'], rng, (0.30, 0.16, 0.08, 0.7))
+    estanteria(B, F, OESTE, 1.5, 0.42, [0.12, 0.58, 1.05, 1.50, 1.92], ['garrafas', 'cartones', 'madera', 'latas_a', 'trapos'], rng, (0.30, 0.16, 0.08, 0.7))
     # --- en medio: una puerta a medio pintar sobre dos borriquetas
     G = marco((17.25, 0, 5.35), 0.06)
     for x in (-0.68, 0.68):
@@ -1386,34 +1540,47 @@ def escalera_mano(B, F, L, w=0.42):
 
 
 def barril(B, F, x, z, s=1.0):
-    """Tonel tumbado sobre su poyo (eje según +w): duelas, aros y espita."""
-    c = (0.26, 0.14, 0.07)
+    """Tonel tumbado sobre su poyo (eje según +w): duelas de dos tonos, aros, testa hundida y espita."""
     y, L = 0.18 + 0.30 * s, 0.86 * s
     G = Frame(F.p(x, y, z), F.U, F.W, v_mul(F.V, -1))                      # v = eje del tonel
-    prof = [(0.235, 0), (0.27, 0.12), (0.30, 0.30), (0.30, L / s - 0.30), (0.27, L / s - 0.12), (0.235, L / s)]
-    N = 14
-    P = [[G.p(math.sin(2 * math.pi * i / N) * r * s, h * s, math.cos(2 * math.pi * i / N) * r * s) for i in range(N + 1)] for (r, h) in prof]
-    malla(B, 'varnish', P, lambda a, t: (a * 1.9, t * L), c)
-    for h in (0.05, 0.19, L / s - 0.19, L / s - 0.05):
-        r = 0.247 if h < 0.1 or h > L / s - 0.1 else 0.287
-        cil(B, 'enamel', G, 0, h * s - 0.018, 0, (r + 0.003) * s, 0.036, (0.10, 0.09, 0.085, 0.9), N, (False, False), eje=G.V)
-    for (h, sg) in ((-0.001, -1), (L + 0.001, 1)):
-        pts = [G.p(math.sin(2 * math.pi * i / N) * 0.234 * s, h, math.cos(2 * math.pi * i / N) * 0.234 * s) for i in range(N)]
-        B.poly('varnish', pts if sg > 0 else pts[::-1], (c[0] * 0.85, c[1] * 0.85, c[2] * 0.85, 1), 'vc')
+    r = PAL.rng_for('casa_tonel', round(F.p(x, 0, z)[0], 2))
+    prof = [(0.237, 0), (0.272, 0.13), (0.294, 0.28), (0.302, 0.43), (0.294, 0.58), (0.272, 0.73), (0.237, 0.86)]
+    N = 24
+    en = lambda a, q, h: G.p(math.sin(a) * q * s, h * s, math.cos(a) * q * s)
+    for i in range(N):
+        a0, a1 = 2 * math.pi * i / N, 2 * math.pi * (i + 1) / N
+        k = (1.0, 0.80)[i % 2] * r.uniform(0.86, 1.12)
+        malla(B, 'varnish', [[en(a0, q, h), en(a1, q, h)] for (q, h) in prof], lambda t, v, i=i: ((i * 0.37) % 2 + t * 0.075, v * L), (0.25 * k, 0.135 * k, 0.066 * k, 1))
+    for h in (0.045, 0.20, 0.66, 0.815):
+        q = 0.250 if h < 0.1 or h > 0.76 else 0.287
+        cil(B, 'enamel', G, 0, h * s - 0.018, 0, (q + 0.004) * s, 0.036, (0.10, 0.09, 0.085, 0.9), N, (False, False), eje=G.V)
+    for (h, sg) in ((0.0, -1), (0.86, 1)):
+        A = [2 * math.pi * i / N * sg for i in range(N + 1)]
+        c = (0.21, 0.115, 0.056)
+        malla(B, 'varnish', [[en(a, q, h - sg * dz) for a in A] for (q, dz) in ((0.237, 0.0), (0.214, 0.0), (0.214, 0.03))], lambda t, v: (v * 0.04, t * 1.4), c, False)
+        for j in range(5):                                              # la testa, de cinco tablas
+            x0, x1 = -0.214 + 0.428 * j / 5, -0.214 + 0.428 * (j + 1) / 5
+            al = lambda q: math.sqrt(max(0.0, 0.228 ** 2 - q * q))
+            pts = [(x0, -al(x0)), ((x0 + x1) / 2, -al((x0 + x1) / 2)), (x1, -al(x1)), (x1, al(x1)), ((x0 + x1) / 2, al((x0 + x1) / 2)), (x0, al(x0))]
+            pts = [q for k_, q in enumerate(pts) if k_ == 0 or math.dist(q, pts[k_ - 1]) > 1e-6]
+            pts = [G.p(a * s, (h - sg * 0.03) * s, -b * s) for (a, b) in pts]
+            k = r.uniform(0.8, 1.15)
+            n = poly_normal(pts)
+            B.poly('varnish', pts if sum(n[q] * G.V[q] for q in range(3)) * sg > 0 else pts[::-1], (c[0] * k, c[1] * k, c[2] * k, 1), 'vc', frame=F)
     for h in (0.2 * L, 0.8 * L):
         K = Frame(F.p(x, 0, z + h), F.U, F.V, F.W)
         caja(B, 'varnish', K, -0.27 * s, 0.27 * s, 0, 0.14, -0.05, 0.05, PINO)
         for sg in (-1, 1):
             caja(B, 'varnish', K, min(sg * 0.17, sg * 0.27) * s, max(sg * 0.17, sg * 0.27) * s, 0.14, 0.24, -0.05, 0.05, PINO, 'fkrlt')
-    cil(B, 'steel', F, x, y - 0.15 * s, z + L, 0.012, 0.09, LATON, 8, eje=F.W)
+    cil(B, 'steel', F, x, y - 0.15 * s, z + L - 0.03, 0.012, 0.12, LATON, 8, eje=F.W)
     cil(B, 'steel', F, x, y - 0.18 * s, z + L + 0.07, 0.009, 0.08, LATON, 8, (True, True))
 
 
 def almacen(B, rng):
     F = marco((21.95, 0, Z0), SUR)
-    estanteria(B, F, SUR, 1.5, 0.48, [0.12, 0.60, 1.08, 1.55, 1.98], ['cartones', 'cartones', 'latas_b', 'garrafas', 'cartones'], rng)
+    estanteria(B, F, SUR, 1.5, 0.48, [0.12, 0.60, 1.08, 1.55, 1.98], ['garrafas', 'cartones', 'latas_b', 'madera', 'trapos'], rng)
     F = marco((23.55, 0, Z0), SUR)
-    estanteria(B, F, SUR, 1.5, 0.48, [0.12, 0.60, 1.08, 1.55, 1.98], ['cartones', 'trapos', 'botes_a', 'garrafas', 'trapos'], rng, (0.10, 0.22, 0.16, 0.7))
+    estanteria(B, F, SUR, 1.5, 0.48, [0.12, 0.60, 1.08, 1.55, 1.98], ['madera', 'trapos', 'botes_a', 'garrafas', 'cartones'], rng, (0.10, 0.22, 0.16, 0.7))
     # toneles y damajuanas
     F = marco((25.35, 0, Z0 + 0.05), SUR)
     barril(B, F, 0, 0)
@@ -1453,13 +1620,26 @@ def almacen(B, rng):
             fila.append(F.p(s * q * a * k * pl, h + bajo - (0.03 * math.sin(s * q * 3) if h > 0.9 else 0), c * q * b * k * (1 + (pl - 1) * 1.6)))
         P.append(fila)
     tela(B, P, (0.50, 0.47, 0.40), 3.6)
-    cbox(B, 21.12, 0, 7.55, 22.58, 1.05, 8.35, 'fabric')
+    cbox(B, 21.12, 0, 7.55, 22.58, 1.05, 8.35, 'fabric', True)
     for (x, yy, z, a, w, h, d, k) in ((23.3, 0, 8.08, 0.1, 0.55, 0.42, 0.45, 'carton_a'), (23.86, 0, 8.05, -0.1, 0.5, 0.36, 0.45, 'carton_b'), (23.36, 0.42, 8.06, -0.15, 0.46, 0.33, 0.4, 'carton_b')):
         carton(B, m3((x, yy, z), a), w, h, d, k)
     cbox(B, 23.0, 0, 7.8, 24.12, 0.42, 8.3)
     for (x, yy, z, a, k) in ((26.75, 0, 8.05, 0.04, 'carton_b'), (27.27, 0, 8.03, -0.06, 'carton_a'), (27.0, 0.40, 8.05, 0.1, 'carton_a')):
         carton(B, m3((x, yy, z), a), 0.48, 0.40, 0.55, k)
     cbox(B, 26.5, 0, 7.76, 27.55, 0.40, 8.33)
+    # lo que cuelga: escalera de mano y cuerdas en el tabique, y una balda alta con más cajas
+    escalera_mano(B, Frame((21.05, 1.62, 5.35), (0, 1, 0), (0, 0, -1), (-1, 0, 0)), 2.6, 0.36)
+    for z in (3.2, 4.9):
+        tubo(B, 'steel', cara('E', 20.96), [(-z, 1.80, 0.0), (-z, 1.78, 0.17), (-z, 1.84, 0.18)], 0.008, ACERO, 5)
+    cuerda(B, Frame((20.96, 2.55, 3.0), (0, 0, -1), (0, 1, 0), (1, 0, 0)))
+    cuerda(B, Frame((20.96, 2.50, 3.45), (0, 0, -1), (0, 1, 0), (1, 0, 0)), 0.10, 4, (0.05, 0.16, 0.34, 0.6))
+    G = marco((22.6, 2.16, 8.44), NORTE)
+    caja(B, 'varnish', G, -1.35, 1.35, 0, 0.03, 0, 0.36, PINO)
+    for x in (-1.1, 0.0, 1.1):
+        tubo(B, 'enamel', G, [(x, 0.0, 0.33), (x, -0.30, 0.02)], 0.011, (0.10, 0.10, 0.11, 0.7), 4)
+        caja(B, 'enamel', G, x - 0.012, x + 0.012, -0.34, 0.0, 0.0, 0.012, (0.10, 0.10, 0.11, 0.7), 'frl')
+    carga(B, G, -1.30, 0.10, 0.03, 0.42, 0.36, 'cartones', PAL.rng_for('casa_altillo'))
+    carga(B, G, 0.16, 1.30, 0.03, 0.42, 0.36, 'madera', PAL.rng_for('casa_altillo', 2))
     # persiana del local vista por dentro: paño, guías, tambor y cerrojo
     o = cara('O', X1)
     B.quad_uv('shutter_metal', [o.p(4.5, 0.02, 0.03), o.p(7.5, 0.02, 0.03), o.p(7.5, 3.02, 0.03), o.p(4.5, 3.02, 0.03)], [(4.5, 0), (7.5, 0), (7.5, 3.0), (4.5, 3.0)], (0.75, 0.75, 0.72, 1), 'lm')
@@ -1509,8 +1689,8 @@ def paso(B, rng):
     n = cara('N', 13.0)
     a, b, h = -22.75, -21.95, 1.85
     for (p, q, r, t) in ((a - 0.07, a, 0, h + 0.07), (b, b + 0.07, 0, h + 0.07), (a, b, h, h + 0.07)):
-        B.box_frame('varnish', n, p, q, r, t, 0, 0.03, (*ROBLE, 1), 'vc', faces='frlt')
-    B.box_frame('varnish', n, a, b, 0.01, h, 0, 0.006, (0.3, 0.19, 0.1, 1), 'vc', faces='f')
+        listones(B, 'varnish', n, p, q, r, t, 0, 0.03, (*ROBLE, 1), 'vc', faces='frlt')
+    listones(B, 'varnish', n, a, b, 0.01, h, 0, 0.006, (0.3, 0.19, 0.1, 1), 'vc', faces='f')
     G = Frame((0, 0, 13.0), n.U, n.V, n.W)
     for (r, t) in ((0.02, 0.85), (0.87, h - 0.01)):
         hoja_panel(B, G, a + 0.005, b - 0.005, r, t, 0.006, ROBLE, m=0.08, res=0.018)
@@ -1524,14 +1704,13 @@ def paso(B, rng):
     cuadro(B, 'cuadro_huerta', n, -21.9, 2.55)
     # silla con una chaqueta echada, y la aspidistra del rincón
     silla(B, marco((19.38, 0, 11.75), ESTE), ESTE)
-    tubo_tela(B, marco((0, 0, 0)), [(19.17, 0.88, 11.53), (19.15, 0.94, 11.75), (19.17, 0.88, 11.97)], 0.045, (0.25, 0.28, 0.2), 6)
-    pano(B, cara('E', 19.20), -11.95, -11.55, 0.35, 0.92, (0.25, 0.28, 0.2), 'chaqueta')
+    echada(B, marco((19.38, 0, 11.75), ESTE), (0.25, 0.28, 0.2), 'paso', 0.23, 0.42, 0.38)
     e = cara('E', 19.06)
     cuadro(B, 'cuadro_retrato', e, -11.95, 1.95)
     # zapatero estrecho y cuadro frente a la puerta de la avenida
     F = marco((24.45, 0, 11.44), NORTE)
     aparador(B, F, NORTE, 1.05, 0.80, 0.30, ROBLE)
-    torno(B, 'flat', F, 0.32, 0.80, 0.16, [(0.05, 0), (0.09, 0.06), (0.085, 0.14), (0.045, 0.20), (0.06, 0.24)], (0.75, 0.74, 0.68, 0.12), 11)
+    torno(B, 'flat', F, 0.32, 0.80, 0.16, [(0.05, 0), (0.076, 0.03), (0.09, 0.075), (0.086, 0.13), (0.06, 0.18), (0.046, 0.205), (0.06, 0.24)], (0.75, 0.74, 0.68, 0.12), 18)
     G = marco(F.p(-0.22, 0.80, 0.15), NORTE + 0.1)
     blando(B, 'varnish', G, 0.38, 0.21, 0.16, 0.02, NOGAL, 1)
     lamina(B, 'radio', G, 0, 0.105, 0.082, rug=0.4)
@@ -1566,11 +1745,19 @@ def lavadero(B, rng):
     tubo(B, 'steel', F, a, 0.014, CROMO, 6)
     col(B, F, NORTE, -0.3, 0.3, 0, 0.855, 0, 0.60, 'metal')
     torno(B, 'flat', F, -0.15, 0.852, 0.25, [(0.06, 0), (0.062, 0.18), (0.03, 0.22), (0.03, 0.25)], (0.08, 0.25, 0.6, 0.25), 10)
-    carton(B, m3(F.p(0.1, 0.852, 0.22), NORTE + 0.2), 0.17, 0.24, 0.07, 'carton_b')
+    cil(B, 'flat', F, 0.10, 0.852, 0.24, 0.085, 0.19, (0.74, 0.72, 0.66, 0.6), 18)            # tambor de detergente, con su asa
+    cil(B, 'flat', F, 0.10, 0.905, 0.24, 0.0862, 0.09, (0.06, 0.20, 0.45, 0.55), 18, (False, False))
+    cil(B, 'flat', F, 0.10, 1.030, 0.24, 0.089, 0.022, (0.06, 0.20, 0.45, 0.45), 18)
+    tubo(B, 'steel', F, [(0.012, 1.01, 0.24), (0.03, 1.10, 0.24), (0.10, 1.135, 0.24), (0.17, 1.10, 0.24), (0.188, 1.01, 0.24)], 0.0035, ACERO, 4)
     # termo eléctrico, con sus latiguillos, y balda con productos
-    cil(B, 'flat', marco((26.35, 0, Z1 - 0.24)), 0, 1.50, 0, 0.21, 0.72, (0.74, 0.73, 0.69, 0.66), 20, (True, True))
-    for x in (26.28, 26.42):
-        B.tube('steel', [(x, 1.5, 14.38), (x, 1.28, 14.42), (x, 1.05, 14.59)], 0.009, seg=5, color=ACERO, mode='vc')
+    T = marco((26.35, 1.50, Z1), NORTE)
+    blando(B, 'flat', Frame(T.p(0, 0, 0.21), T.U, T.V, T.W), 0.44, 0.74, 0.40, 0.05, (0.76, 0.75, 0.71, 0.35), 2, 0.01)
+    caja(B, 'flat', T, -0.13, 0.13, 0.05, 0.13, 0.40, 0.418, (0.10, 0.10, 0.11, 0.45), 'frltb')
+    cil(B, 'flat', T, 0.07, 0.09, 0.418, 0.022, 0.014, (0.62, 0.61, 0.58, 0.4), 12, eje=T.W)
+    cil(B, 'flat', T, -0.08, 0.09, 0.418, 0.008, 0.003, (0.55, 0.05, 0.02, 0.3), 8, eje=T.W)
+    for x in (-0.08, 0.08):
+        tubo(B, 'steel', T, [(x, 0.02, 0.16), (x, -0.12, 0.16), (x, -0.20, 0.12), (x, -0.23, 0.0)], 0.008, (0.62, 0.36, 0.24, 0.35) if x < 0 else (0.62, 0.62, 0.62, 0.35), 6)
+        cil(B, 'steel', T, x, -0.23, 0.0, 0.026, 0.006, CROMO, 12, eje=T.W)
     lamina(B, 'enchufe', n, -26.75, 1.25, 0.012, rug=0.3)
     F = marco((24.6, 1.72, Z1), NORTE)
     caja(B, 'varnish', F, -0.85, 0.75, 0, 0.025, 0, 0.24, PINO)
@@ -1595,11 +1782,13 @@ def lavadero(B, rng):
         tubo(B, 'enamel', F, [(-0.62, 0.98, zz), (0.62, 0.98, zz)], 0.004, ab, 4)
     for (z, u0, u1, h, c, k) in ((-0.27, -0.55, 0.15, 0.62, (0.80, 0.78, 0.72), 11), (0.04, -0.3, 0.5, 0.55, (0.28, 0.38, 0.48), 12), (0.27, -0.58, -0.08, 0.6, (0.88, 0.86, 0.82), 13), (0.27, 0.05, 0.55, 0.45, (0.65, 0.5, 0.3), 14)):
         pano(B, Frame(F.p(0, 0.985, z), F.U, F.V, F.W), u0, u1, -h, 0.0, c, k)
-        pano(B, Frame(F.p(0, 0.985, z - 0.02), F.U, F.V, F.W), u0, u1, -h * 0.8, 0.0, c, k + 20)
+        z2 = z + (0.077 if z < -0.2 else -0.077)
+        pano(B, Frame(F.p(0, 0.985, z2), F.U, F.V, F.W), u0, u1, -h * 0.8, 0.0, c, k + 20)
+        tela(B, [[F.p(u0 + (u1 - u0) * i / 3, 0.987, q) for i in range(4)] for q in (max(z, z2), min(z, z2))], c, u1 - u0)
     col(B, F, ESTE, -0.64, 0.64, 0, 0.99, -0.29, 0.29, 'fabric')
     # cesto de la ropa y sumidero
     K = marco((23.95, 0, 13.35))
-    torno(B, 'flat', K, 0, 0, 0, [(0.17, 0), (0.22, 0.28), (0.235, 0.29), (0.225, 0.30), (0.21, 0.28)], (0.46, 0.31, 0.15, 0.9), 10)
+    torno(B, 'flat', K, 0, 0, 0, [(0.17, 0), (0.22, 0.28), (0.235, 0.29), (0.225, 0.30), (0.21, 0.28)], (0.46, 0.31, 0.15, 0.9), 18)
     manta(B, (23.95, 0.20, 13.35), 0.6, 0.40, 0.38, (0.62, 0.60, 0.66), 'cesto', 0.16)
     B.box('steel', (25.55, 0.002, 12.9), (25.71, 0.006, 13.06), ACERO, 'vc', faces='t')
 
@@ -1620,25 +1809,30 @@ def dormitorio(B, rng):
     for x in (-0.70, 0.67):
         caja(B, 'varnish', F, x, x + 0.03, 0.24, 0.38, 0.07, 1.98, c)
     blando(B, 'fabric', Frame(F.p(0, 0.32, 1.03), F.U, F.V, F.W), 1.36, 0.22, 1.90, 0.05, (0.80, 0.78, 0.74), 2, 0.01)
-    col(B, F, SUR, -0.75, 0.75, 0, 0.60, 0, 2.06, 'fabric')
+    col(B, F, SUR, -0.75, 0.75, 0, 0.60, 0, 2.06, 'fabric', True)
     col(B, F, SUR, -0.75, 0.75, 0.6, 1.05, 0, 0.09)
     top = 0.545
     # sábana arrugada, colcha echada hacia un lado hasta el suelo y dos almohadas
-    def pliegue(P0, nx, nz, x0, x1, z0, z1, alto, seed, celda=None, c=(1, 1, 1), caida=None):
+    def ondas(seed):
         r = PAL.rng_for('casa_cama', seed)
-        fs = [(r.uniform(3, 9), r.uniform(3, 9), r.uniform(0, 6)) for _ in range(4)]
+        return [(r.uniform(3, 9), r.uniform(3, 9), r.uniform(0, 6)) for _ in range(4)]
+
+    def bulto(fs, x, z, alto):
+        return alto * max(0.05, 0.45 + sum(math.sin(a * x + b * z + f) for (a, b, f) in fs) / 4)
+
+    def pliegue(P0, nx, nz, x0, x1, z0, z1, alto, seed, celda=None, c=(1, 1, 1), sobre=None):
+        fs = ondas(seed)
         P = []
         for j in range(nz + 1):
             z = z1 + (z0 - z1) * j / nz
             fila = []
             for i in range(nx + 1):
                 x = x0 + (x1 - x0) * i / nx
-                k = sum(math.sin(a * x + b * z + f) for (a, b, f) in fs) / 4
-                yy = top + alto * max(0.05, 0.45 + k)
+                yy = top + bulto(fs, x, z, alto) + (bulto(ondas(sobre[0]), x, z, sobre[1]) + 0.014 if sobre else 0.0)
                 xx = x
                 if abs(x) > 0.69:                                          # cae por el costado
                     e = abs(x) - 0.69
-                    xx = math.copysign(0.70 + 0.03 * math.sin(z * 14 + fs[0][2]) * min(1, e * 4) + 0.02, x)
+                    xx = math.copysign(0.775 + 0.028 * (1 + math.sin(z * 14 + fs[0][2])) * min(1, e * 3), x)
                     yy = max(0.015, top - e)
                 if z > 2.02:
                     yy = min(yy, max(0.30, top + 0.04 - (z - 2.02)))
@@ -1649,13 +1843,13 @@ def dormitorio(B, rng):
         else:
             tela(B, P, c, 1.4)
     pliegue(None, 12, 10, -0.70, 0.70, 0.10, 1.95, 0.045, 'sabana', c=(0.86, 0.85, 0.82))
-    pliegue(None, 16, 9, -0.30, 1.20, 0.95, 1.96, 0.09, 'colcha', 'colcha')
+    pliegue(None, 18, 12, -0.30, 1.20, 0.95, 1.96, 0.045, 'colcha', 'colcha', sobre=('sabana', 0.045))
     almohada(B, m3(F.p(-0.34, top + 0.10, 0.30), 0.12, -math.pi / 2 + 0.25), 0.62, 0.38, 0.17, (0.88, 0.87, 0.84))
     almohada(B, m3(F.p(0.36, top + 0.09, 0.36), -0.3, -math.pi / 2 + 0.1), 0.62, 0.38, 0.16, (0.84, 0.83, 0.80))
     # maleta a medio hacer sobre la cama y ropa tirada
     maleta(B, F.p(-0.30, top + 0.035, 1.55), 0.35, (0.24, 0.11, 0.05), abierta=True)
-    manta(B, (16.35, y, 5.35), 0.7, 0.6, 0.5, (0.32, 0.36, 0.46), 'ropa1', 0.07)
-    manta(B, (18.9, y, 5.0), 2.0, 0.5, 0.42, (0.62, 0.30, 0.24), 'ropa2', 0.06)
+    ropa_suelo(B, (16.35, y, 5.35), 0.7, (0.32, 0.36, 0.46), 'ropa1')
+    ropa_suelo(B, (18.9, y, 5.0), 2.0, (0.62, 0.30, 0.24), 'ropa2', 0.42, 0.52)
     blando(B, 'flat', marco((16.55, y, 4.15), 0.5), 0.09, 0.08, 0.26, 0.035, (0.05, 0.03, 0.025, 0.4), 1)
     alfombra(B, 'alfombra_b', 17.75, y, 5.28, OESTE, 0.9)
     cuadro(B, 'cuadro_marina', s, cx, y + 1.62)
@@ -1715,8 +1909,7 @@ def dormitorio(B, rng):
     col(B, F, OESTE, -0.57, 0.57, 0, 0.87, 0, 0.48)
     # silla con ropa, y las cortinas
     silla(B, marco((18.95, y, 6.22), NORTE + 0.15), NORTE + 0.15)
-    pano(B, Frame((18.95, y + 0.95, 6.50), (-1, 0, 0), (0, 1, 0), (0, 0, -1)), -0.2, 0.2, -0.5, 0.0, (0.7, 0.68, 0.62), 'silla')
-    pano(B, Frame((18.95, y + 0.95, 6.43), (-1, 0, 0), (0, 1, 0), (0, 0, -1)), -0.2, 0.2, -0.38, 0.0, (0.7, 0.68, 0.62), 'silla2')
+    echada(B, marco((18.95, y, 6.22), NORTE + 0.15), (0.70, 0.68, 0.62), 'dorm')
     cortina(B, 'E', X0, 4.16, 5.44, y + 0.06, y + 2.48, (0.72, 0.76, 0.80), 'dorm')
     cuadro(B, 'foto_abuelos', cara('N', 6.54), -17.3, y + 1.6, ancho=0.32, alto=0.40)
 
@@ -1742,7 +1935,12 @@ def cocina(B, rng):
     caja(B, 'enamel', F, 22.70, 22.74, 0, 0.84, 0, 0.58, c, 'frl')
     caja(B, 'enamel', F, 23.86, 23.90, 0, 0.84, 0, 0.58, c, 'frl')
     for (a, b, p, q) in ((21.22, 21.92, 0, 0.62), (22.48, 23.24, 0, 0.62), (21.92, 22.48, 0, 0.12), (21.92, 22.48, 0.50, 0.62), (23.86, 25.32, 0, 0.62)):
-        caja(B, 'flat', F, a, b, 0.84, 0.88, p, q, en, 'ft' + ('l' if a < 21.5 or a > 23.5 else '') + ('r' if b > 23 else ''))
+        n, m = max(1, round((b - a) / 0.24)), 2 if q - p > 0.3 else 1
+        for i in range(n):
+            u, v = a + (b - a) * i / n, a + (b - a) * (i + 1) / n
+            caja(B, 'flat', F, u, v, 0.84, 0.88, p, q, en, 'f' + ('l' if i == 0 and (a < 21.5 or a > 23.5) else '') + ('r' if i == n - 1 and b > 23 else ''))
+            for j in range(m):
+                caja(B, 'flat', F, u, v, 0.84, 0.88, p + (q - p) * j / m, p + (q - p) * (j + 1) / m, en, 't')
     st = (0.6, 0.6, 0.61, 0.25)
     for (a, b, p, q, f) in ((21.92, 22.48, 0.12, 0.125, 'f'), (21.92, 22.48, 0.495, 0.50, 'k'), (21.92, 21.925, 0.12, 0.50, 'r'), (22.475, 22.48, 0.12, 0.50, 'l')):
         caja(B, 'steel', F, a, b, 0.70, 0.882, p, q, st, f)
@@ -1794,7 +1992,7 @@ def cocina(B, rng):
     vajilla(B, F, 24.98, 1.50, 0.16, rng, 'pila')
     for x in (25.15, 25.22):
         vajilla(B, F, x, 1.50, 0.12 + (x - 25.15), rng, 'vaso')
-    tira(B, F, 'latas_a', 24.74, 25.0, 1.835, 0.14, 0.05, 0.16)
+    C.fila_latas(B, F, 'latas_a', 24.74, 25.10, 1.835, 0.15, PAL.rng_for('casa_latas'), 0.0)
     # repisa con botes, sartenes colgadas y una ristra de ajos
     tubo(B, 'steel', F, [(24.02, 1.36, 0.03), (25.25, 1.36, 0.03)], 0.008, ACERO)
     for i, (x, r) in enumerate(((24.2, 0.11), (24.48, 0.13), (24.80, 0.095))):
@@ -1844,7 +2042,7 @@ def cocina(B, rng):
     papel(B, 25.62, y + 0.766, 6.0, 2.9, 'periodico', (0, 0.5, 1, 1))
     silla(B, marco((25.05, y, 5.52), 0.12), 0.12, PINO)
     silla(B, m3((25.98, y + 0.19, 5.35), 2.4, 0.0, math.pi / 2 - 0.04), None, PINO)
-    cbox(B, 25.7, y, 5.12, 26.55, y + 0.42, 5.6)
+    col(B, marco((25.98, y, 5.35), 2.4), 2.4, 0.0, 0.93, 0, 0.42, -0.22, 0.2)
     visillo(B, 'O', X1 + 0.13, 4.2, 5.4, y + 1.0, y + 1.62, 0)
     lamina(B, 'calendario', cara('O', X1), 6.05, y + 1.75, 0.008, rug=0.6)
     e = cara('E', 20.46)
@@ -1860,8 +2058,8 @@ def salon(B, rng):
     x0 = 18.6
     F = marco((x0, y, 6.70), SUR)
     sofa(B, F, SUR)
-    almohada(B, m3(F.p(-0.62, 0.66, 0.50), 0.35, -0.35), 0.44, 0.44, 0.15, (1, 1, 1), 'cojin', 5)
-    almohada(B, m3(F.p(0.60, 0.65, 0.48), -0.3, -0.4, 0.15), 0.44, 0.44, 0.15, (0.95, 0.75, 0.6), 'cojin', 5)
+    almohada(B, m3(F.p(-0.62, 0.66, 0.50), 0.35, -0.35), 0.44, 0.44, 0.17, (1, 1, 1), 'cojin', 7)
+    almohada(B, m3(F.p(0.60, 0.65, 0.48), -0.3, -0.4, 0.15), 0.44, 0.44, 0.17, (0.95, 0.75, 0.6), 'cojin', 7)
     P = []                                                              # colcha de ganchillo echada sobre el respaldo
     for (yy, z) in ((0.70, 0.385), (0.84, 0.335), (0.885, 0.25), (0.88, 0.05), (0.72, 0.0)):
         P.append([F.p(-0.29 + 0.58 * i / 2, yy, z) for i in range(3)])
@@ -1914,54 +2112,43 @@ def salon(B, rng):
 
 
 def tele_encendida(B, p, yaw):
-    """La tele del kit (o la propia) con el avance informativo de la evacuación: polígonos emisivos sobre el cristal."""
+    """La tele del kit (o la propia), encendida y sin emisión: la carta de ajuste, en polígonos emisivos tenues sobre el cristal."""
     F = marco(p, yaw)
     if not kit(B, 'tv_old_01', F.p(0, 0, 0.24), yaw):
         tele(B, marco(F.p(0, 0, 0.30), yaw))
         return
     f = Frame(F.p(-0.0655, 0.259, 0.4585), F.U, F.V, F.W)
 
-    def q(x0, y0, x1, y1, c, w, g=1.0, x2=None, x3=None):
-        pts = [(x0, y0), (x1, y0), (x1 if x2 is None else x2, y1), (x0 if x3 is None else x3, y1)]
-        B.quad_uv('emit', [f.p(x * 0.180, y * 0.134, w) for x, y in pts], [(0, 0), (1, 0), (1, 1), (0, 1)], (*c, 0.024 * g), 'nb')
-    for i in range(6):                                                  # plató azul, más claro a la derecha
-        g = 0.05 + 0.03 * i
-        q(-1 + i / 3, -1, -1 + (i + 1) / 3, 1, (0.03 + g * 0.3, 0.06 + g * 0.6, 0.16 + g * 1.4), 0.0)
-    q(-0.90, -0.28, -0.05, 0.82, (0.62, 0.60, 0.52), 0.0006)               # mapa de la zona: mar, calles y perímetro
-    q(-0.86, -0.24, -0.09, 0.02, (0.10, 0.32, 0.52), 0.0011, 1.0, -0.09, -0.86)
-    for (a, b, c, d) in ((-0.80, 0.30, -0.14, 0.325), (-0.80, 0.55, -0.14, 0.575), (-0.62, 0.06, -0.60, 0.78), (-0.33, 0.06, -0.31, 0.78)):
-        q(a, b, c, d, (0.32, 0.30, 0.26), 0.0011)
-    q(-0.60, 0.30, -0.33, 0.56, (0.70, 0.07, 0.03), 0.0015)
-    piel, pelo, traje = (0.55, 0.30, 0.19), (0.05, 0.028, 0.02), (0.36, 0.03, 0.08)
-    q(0.16, -0.62, 0.92, -0.02, traje, 0.0006, 1.0, 0.76, 0.32)               # presentadora
-    q(0.47, -0.30, 0.61, 0.06, (0.75, 0.73, 0.68), 0.0011)
-    q(0.40, 0.02, 0.68, 0.62, pelo, 0.0011)
-    q(0.445, 0.04, 0.635, 0.50, piel, 0.0015, 1.0, 0.62, 0.46)
-    q(-1, -0.74, 1, -0.44, (0.02, 0.04, 0.16), 0.0019)                       # rótulos
-    q(-1, -0.44, -0.42, -0.30, (0.75, 0.05, 0.03), 0.0019)
-    q(-1, -1, 1, -0.78, (0.55, 0.55, 0.52), 0.0019)
-    r, x = PAL.rng_for('casa_tele'), -0.92
-    while x < 0.6:
-        w = r.uniform(0.08, 0.22)
-        q(x, -0.66, x + w, -0.53, (0.78, 0.78, 0.74), 0.0023)
-        x += w + 0.05
-    x = -0.94
-    while x < 0.85:
-        w = r.uniform(0.05, 0.16)
-        q(x, -0.92, x + w, -0.86, (0.08, 0.08, 0.1), 0.0023)
-        x += w + 0.035
+    def q(x0, y0, x1, y1, c, w=0.0, g=1.0):
+        B.quad_uv('emit', [f.p(x * 0.180, y * 0.134, w) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))], [(0, 0), (1, 0), (1, 1), (0, 1)], (*c, 0.013 * g), 'nb')
+    barras = [(0.70, 0.70, 0.68), (0.62, 0.56, 0.08), (0.08, 0.52, 0.55), (0.08, 0.48, 0.10), (0.52, 0.08, 0.46), (0.52, 0.06, 0.05), (0.06, 0.08, 0.50)]
+    for i, c in enumerate(barras):
+        a, b = -1 + 2 * i / 7, -1 + 2 * (i + 1) / 7
+        q(a, -0.22, b, 1, c)
+        q(a, -0.40, b, -0.22, barras[6 - i] if i % 2 == 0 else (0.03, 0.03, 0.035))
+    for i in range(6):                                                  # escala de grises
+        g = (0.02, 0.10, 0.22, 0.38, 0.56, 0.75)[i]
+        q(-1 + i / 3, -1, -1 + (i + 1) / 3, -0.40, (g, g, g * 1.03))
+    q(-0.46, -0.86, 0.46, -0.56, (0.02, 0.02, 0.025), 0.0006)               # rótulo del canal, borroso
+    r, x = PAL.rng_for('casa_tele'), -0.40
+    while x < 0.36:
+        w = r.uniform(0.04, 0.09)
+        q(x, -0.76, x + w, -0.66, (0.60, 0.60, 0.58), 0.0011)
+        x += w + 0.025
 
 
 def bombona(B, p, yaw=0.0):
-    """Bombona de butano: cuerpo soldado, aro de protección abierto por delante y grifo."""
+    """Bombona de butano: la del kit; si falta, la de siempre (cuerpo soldado, aro de protección y grifo)."""
     F = marco(p, yaw)
+    col(B, F, yaw, -0.13, 0.13, 0, 0.60, -0.13, 0.13, 'metal')
+    if kit(B, 'butane_bottle_01', p, yaw):
+        return
     c = (0.62, 0.19, 0.018, 0.75)
     torno(B, 'enamel', F, 0, 0, 0, [(0.12, 0), (0.12, 0.03), (0.15, 0.05), (0.15, 0.24), (0.153, 0.25), (0.15, 0.26), (0.15, 0.42), (0.125, 0.475), (0.05, 0.505), (0, 0.51)], c, 11)
     P = [[F.p(math.sin(a) * r, y, math.cos(a) * r) for a in [0.75 + (2 * math.pi - 1.5) * i / 9 for i in range(10)]] for (r, y) in ((0.10, 0.47), (0.105, 0.60))]
     malla(B, 'enamel', P, lambda a, t: (a * 0.5, t * 0.13), c)
     malla(B, 'enamel', [q[::-1] for q in P], lambda a, t: (a * 0.5, t * 0.13), c)
     cil(B, 'steel', F, 0, 0.50, 0, 0.028, 0.07, LATON, 8)
-    col(B, F, yaw, -0.13, 0.13, 0, 0.60, -0.13, 0.13, 'metal')
 
 
 def lampara_techo(B, p, cae, brazos=5):
@@ -2001,9 +2188,9 @@ def rincon_tirador(B, rng):
         P.append([G.p(-0.34 + 0.62 * i / 7, v + 0.012 * f * math.sin(i * 1.7), w + math.copysign(0.012, w) * f * math.sin(i * 1.3 + v * 9)) for i in range(8)])
     tela(B, P[::-1], (0.24, 0.25, 0.17), 0.7)
     manta(B, (16.42, y, zc + 0.02), 0.12, 1.15, 0.80, (0.26, 0.27, 0.19), 'puesto', 0.05)
-    almohada(B, m3((16.98, y + 0.10, zc - 0.12), 0.9, -math.pi / 2 + 0.12), 0.44, 0.44, 0.16, (1, 1, 1), 'cojin', 5)
+    almohada(B, m3((16.98, y + 0.10, zc - 0.12), 0.9, -math.pi / 2 + 0.12), 0.44, 0.44, 0.17, (1, 1, 1), 'cojin', 7)
     mochila(B, (16.42, y, 9.62), 2.5)
-    cbox(B, 16.18, y, 9.40, 16.66, y + 0.5, 9.84, 'fabric')
+    cbox(B, 16.18, y, 9.40, 16.66, y + 0.5, 9.84, 'fabric', True)
     # casquillos: saltan a la derecha del tirador y ruedan por la baldosa
     r = PAL.rng_for('casa_casquillos')
     for i in range(30):
@@ -2018,7 +2205,7 @@ def rincon_tirador(B, rng):
     butaca(B, marco((17.62, y, 12.0), OESTE + 0.12), OESTE + 0.12)
     manta(B, (15.35, y, 13.85), 0.06, 1.80, 0.80, (0.20, 0.17, 0.13), 'cama', 0.02)
     manta(B, (15.62, y + 0.012, 13.80), 0.22, 1.25, 0.86, (0.42, 0.22, 0.13), 'cama2', 0.13)
-    almohada(B, m3((14.80, y + 0.11, 13.95), 1.5, -math.pi / 2 + 0.1), 0.56, 0.36, 0.17, (0.80, 0.78, 0.72), None, 5)
+    almohada(B, m3((14.80, y + 0.11, 13.95), 1.5, -math.pi / 2 + 0.1), 0.58, 0.38, 0.17, (0.80, 0.78, 0.72), None, 8)
     K = marco((0, y, 0))
     for (x, z) in ((16.65, 13.75), (16.52, 13.86), (16.80, 13.62)):       # latas de conserva y dos garrafas de agua
         cil(B, 'steel', K, x, 0, z, 0.037, 0.05 if x > 16.6 else 0.11, ACERO, 10, (True, x < 16.6), inner=x > 16.6)
@@ -2079,13 +2266,22 @@ def comedor(B, rng, luz):
     cil(B, 'steel', G, 0.20, 0.97, 0.22, 0.065, 0.02, CROMO, 12, (True, True), eje=G.U)
     col(B, G, OESTE, -0.46, 0.46, 0, 0.80, 0.0, 0.46)
     cuadro(B, 'cuadro_pueblo', cara('S', 6.66), 25.3, y + 1.65)
-    # descansillo: librería baja en la esquina, fotos y las cortinas de los balcones de la avenida
+    alfombra(B, 'alfombra_a', px, y, pz + 0.05, 0.0)
+    # mudanza a medias contra la escalera: cajas, una abierta, la maleta y una alfombra enrollada
+    for (x, yy, z, a, w, h, d, k, t) in ((21.62, 0, 11.00, 0.05, 0.56, 0.40, 0.42, 'carton_a', True), (22.24, 0, 10.98, -0.07, 0.50, 0.34, 0.42, 'carton_b', False),
+                                         (21.60, 0.40, 11.02, -0.12, 0.44, 0.30, 0.36, 'carton_b', True)):
+        carton(B, m3((x, y + yy, z), NORTE + a), w, h, d, k, t)
+    cbox(B, 21.32, y, 10.76, 22.52, y + 0.40, 11.24)
+    maleta(B, (22.92, y, 11.12), NORTE + 0.06, (0.17, 0.09, 0.05), de_pie=True)
+    cil(B, 'fabric', marco((21.42, y, 10.52)), 0, 0, 0, 0.075, 1.30, (0.34, 0.13, 0.09), 12, (False, True), eje=v_norm((-0.05, 1.0, 0.16)))
+    # descansillo: vitrina con la vajilla, librería baja en la esquina, fotos y las cortinas de los balcones de la avenida
+    vitrina(B, marco((25.75, y, Z1), NORTE), NORTE)
     F = marco((X1, y, 13.75), OESTE)
     libreria(B, F, OESTE, 1.2, 1.4, 0.30, ROBLE, 'descansillo')
-    torno(B, 'flat', F, 0.1, 1.4, 0.15, [(0.05, 0), (0.09, 0.07), (0.085, 0.17), (0.04, 0.25), (0.055, 0.29)], (0.42, 0.16, 0.05, 0.2), 10)
+    torno(B, 'flat', F, 0.1, 1.4, 0.15, [(0.05, 0), (0.09, 0.07), (0.085, 0.17), (0.04, 0.25), (0.055, 0.29)], (0.42, 0.16, 0.05, 0.2), 16)
     n = cara('N', Z1)
-    cuadro(B, 'foto_equipo', n, -25.9, y + 1.62)
-    cuadro(B, 'foto_barrio', n, -24.9, y + 1.62)
+    cuadro(B, 'foto_equipo', n, -24.55, y + 1.72)
+    cuadro(B, 'foto_barrio', n, -26.85, y + 1.72)
     cuadro(B, 'cuadro_retrato', cara('O', X1), 10.35, y + 1.72)
     alfombra(B, 'alfombra_b', 26.2, y, 12.2, OESTE)
     for (a, b, k) in ((7.86, 9.14, 'com1'), (11.56, 12.84, 'com2')):
@@ -2110,6 +2306,7 @@ def luces(ctx):
 
 def construir(B, ctx, lot=None):
     rng = lambda k: PAL.rng_for('int_casa', k)
+    desde = len(B.colliders)
     PR.bulb(B, LUZ_BAJA, TB, PR.WARM, 0.9)
     zaguan_casa(B, rng('zaguan'))
     taller(B, rng('taller'))
@@ -2121,3 +2318,5 @@ def construir(B, ctx, lot=None):
     salon(B, rng('salon'))
     rincon_tirador(B, rng('tirador'))
     comedor(B, rng('comedor'), CAMILLA)
+    sombras(B, desde)
+    hojas_abiertas(B, ctx)

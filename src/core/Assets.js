@@ -10,6 +10,29 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { TextureCompressor } from './TextureCompressor.js';
 
 const BASE = import.meta.env.BASE_URL || '/';
+// Descodificar la imagen fuera del hilo principal (createImageBitmap). Con <img> se descodificaba al subirla, parando el juego.
+const BITMAP = typeof createImageBitmap === 'function' && !/^((?!chrome|android|crios).)*safari/i.test(globalThis.navigator?.userAgent || '');
+const ES_ORM = /(^|[/_])orm[._]/; // oclusión, rugosidad y metal o altura, por el nombre del archivo
+
+/** Huella de unos bytes: para reconocer la misma imagen metida en varios modelos. */
+function huella(buf) {
+  const n = buf.byteLength >> 2, w = new Uint32Array(buf, 0, n), t = new Uint8Array(buf, n * 4);
+  let a = 0x811c9dc5, b = 0x9e3779b9;
+  for (let i = 0; i < n; i++) { a = Math.imul(a ^ w[i], 0x01000193); b = Math.imul((b << 5 | b >>> 27) ^ w[i], 0x85ebca6b); }
+  for (const x of t) a = Math.imul(a ^ x, 0x01000193);
+  return `${buf.byteLength}:${(a >>> 0).toString(36)}:${(b >>> 0).toString(36)}`;
+}
+
+/** Cola: como mucho n trabajos a la vez, por orden de llegada. */
+function cola(n) {
+  const espera = [];
+  let activos = 0;
+  const sigue = () => { if (activos < n && espera.length) { activos++; espera.shift()(); } };
+  return async (fn) => {
+    await new Promise((r) => { espera.push(r); sigue(); });
+    try { return await fn(); } finally { activos--; sigue(); }
+  };
+}
 
 export class Assets {
   constructor(renderer) {
@@ -19,12 +42,11 @@ export class Assets {
     this._progressFns = [];
     this.loaded = 0;
     this.total = 0;
+    this._iguales = new Map(); // imagen de un modelo → textura ya comprimida que la lleva
 
-    this.manager.onProgress = (url, loaded, total) => {
-      this.loaded = loaded;
-      this.total = total;
-      for (const fn of this._progressFns) fn(loaded, total, url);
-    };
+    // Se descarga todo a la vez, pero se descodifica y se comprime por turnos: una imagen de 4096 sin comprimir son 64 MB
+    this._turnoModelo = cola(5);
+    this._turnoImagen = cola(8);
 
     this.ktx2 = new KTX2Loader(this.manager).setTranscoderPath(BASE + 'libs/basis/');
     try {
@@ -43,9 +65,12 @@ export class Assets {
     this.fileLoader = new THREE.FileLoader(this.manager);
     this.maxAnisotropy = 8;
     this.compressor = new TextureCompressor(renderer);
-    if (new URLSearchParams(globalThis.location?.search || '').get('bc') === '0') this.compressor.enabled = false;
+    const qs = new URLSearchParams(globalThis.location?.search || '');
+    if (qs.get('bc') === '0') this.compressor.enabled = false;
+    if (qs.get('texauto') === '0') this.compressor.ajusta = false;
   }
 
+  /** fn(hechos, pedidos): recursos listos para usar (descargados, descodificados y comprimidos) y pedidos hasta ahora. */
   onProgress(fn) {
     this._progressFns.push(fn);
     return () => {
@@ -56,21 +81,34 @@ export class Assets {
 
   _cached(key, factory) {
     if (this._cache.has(key)) return this._cache.get(key);
+    this.total++;
     const p = factory().catch((e) => {
       this._cache.delete(key);
       throw e;
+    }).finally(() => {
+      this.loaded++;
+      for (const fn of this._progressFns) fn(this.loaded, this.total);
     });
     this._cache.set(key, p);
     return p;
   }
 
   /** Carga un glTF/GLB (cacheado). Devuelve el objeto gltf original: clónalo si lo vas a instanciar varias veces. */
-  gltf(url) {
+  /** Modelo cacheado. indice: función que recibe el JSON del .glb nada más bajarlo, antes de leerlo; ese modelo no hace cola. */
+  gltf(url, { indice = null } = {}) {
     return this._cached('gltf:' + url, async () => {
-      const gltf = await this.gltfLoader.loadAsync(url);
-      this._anisoGltf(gltf);
-      await this._compressGltf(gltf);
-      return gltf;
+      const datos = await this._baja(url, 'arrayBuffer');
+      if (indice) try { indice(JSON.parse(new TextDecoder().decode(new Uint8Array(datos, 20, new DataView(datos).getUint32(12, true))))); } catch (e) { /* no es un .glb: se queda sin índice */ }
+      return (indice ? (f) => f() : this._turnoModelo)(async () => {
+        const gltf = await this.gltfLoader.parseAsync(datos, THREE.LoaderUtils.extractUrlBase(url));
+        this._anisoGltf(gltf);
+        await this._compressGltf(gltf);
+        // el archivo entero y sus trozos sin descomprimir se quedaban en memoria mientras viviera el modelo
+        const p = gltf.parser;
+        p.cache.removeAll();
+        if (p.extensions.KHR_binary_glTF) p.extensions.KHR_binary_glTF.body = null;
+        return gltf;
+      });
     });
   }
 
@@ -98,19 +136,53 @@ export class Assets {
     });
   }
 
-  /** BC7 para todo y BC5 para lo que solo se usa como mapa de normales (el material estándar lo reconoce por su formato). */
+  /**
+   * BC7 para todo y BC5 para lo que solo se usa como mapa de normales (el material estándar lo reconoce por su formato).
+   * La misma imagen metida en varios modelos (las hojas de dos pinos, los geranios de tres macetas) se sube una sola vez.
+   */
   async _compressGltf(gltf) {
-    const use = new Map(); // textura → ¿solo normales?
+    const use = new Map(); // textura → { normal, datos, sitios: [material, clave] }
+    const DATOS = new Set(['aoMap', 'roughnessMap', 'metalnessMap']);
+    const vistos = new Set();
     (gltf.scene || gltf).traverse?.((o) => {
-      for (const m of [].concat(o.material || [])) for (const k of Object.keys(m)) {
-        const t = m[k];
-        if (t?.isTexture && !t.isRenderTargetTexture) use.set(t, k === 'normalMap' && m.normalMapType === THREE.TangentSpaceNormalMap && use.get(t) !== false);
+      for (const m of [].concat(o.material || [])) {
+        if (!m || vistos.has(m)) continue;
+        vistos.add(m);
+        for (const k of Object.keys(m)) {
+          const t = m[k];
+          if (!t?.isTexture || t.isRenderTargetTexture) continue;
+          let u = use.get(t);
+          if (!u) use.set(t, (u = { normal: true, datos: true, sitios: [] }));
+          u.normal &&= k === 'normalMap' && m.normalMapType === THREE.TangentSpaceNormalMap;
+          u.datos &&= DATOS.has(k);
+          u.sitios.push([m, k]);
+        }
       }
     });
-    const images = [...new Set([...use.keys()].map((t) => t.image))];
-    await Promise.all([...use].map(([t, normal]) => this.compressor.compress(t, { normal })));
-    const kept = new Set([...use.keys()].map((t) => t.image));
-    for (const im of images) if (im?.close && !kept.has(im)) im.close(); // el mapa de bits decodificado ya no hace falta
+    const images = new Set([...use.keys()].map((t) => t.image));
+    const quedan = new Set();
+    await Promise.all([...use].map(async ([t, { normal, datos, sitios }]) => {
+      const clave = await this._claveImagen(gltf, t, normal ? 'n' : datos ? 'd' : 'c');
+      let p = clave && this._iguales.get(clave);
+      if (!p) {
+        p = this.compressor.compress(t, { normal, datos });
+        if (clave) this._iguales.set(clave, p);
+      }
+      const buena = await p;
+      if (buena !== t) for (const [m, k] of sitios) m[k] = buena;
+      quedan.add(buena.image);
+    }));
+    for (const im of images) if (im?.close && !quedan.has(im)) im.close(); // el mapa de bits decodificado ya no hace falta
+  }
+
+  /** Lo que hace iguales a dos texturas de modelos distintos: los bytes de la imagen y cómo se leen. null si no se sabe. */
+  async _claveImagen(gltf, t, uso) {
+    const { json, associations } = gltf.parser || {};
+    const def = json?.textures?.[associations?.get(t)?.textures];
+    const im = json?.images?.[def?.extensions?.EXT_texture_webp?.source ?? def?.extensions?.EXT_texture_avif?.source ?? def?.source];
+    if (im?.bufferView === undefined) return null;
+    const bytes = await gltf.parser.getDependency('bufferView', im.bufferView);
+    return [huella(bytes), uso, t.colorSpace, t.flipY, t.wrapS, t.wrapT, t.magFilter, t.minFilter, t.channel, t.offset.x, t.offset.y, t.repeat.x, t.repeat.y, t.rotation].join('|');
   }
 
   /** Clona una escena glTF respetando skinning. */
@@ -125,16 +197,40 @@ export class Assets {
   texture(url, { srgb = true, repeat = null, anisotropy = null, flipY = true, wrap = THREE.RepeatWrapping, normal = false, raw = false } = {}) {
     const key = `tex:${url}:${srgb}:${flipY}`;
     return this._cached(key, async () => {
-      const tex = url.endsWith('.ktx2') ? await this.ktx2.loadAsync(url) : await this.textureLoader.loadAsync(url);
-      tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-      if (!url.endsWith('.ktx2')) tex.flipY = flipY;
-      tex.wrapS = tex.wrapT = wrap;
-      tex.anisotropy = anisotropy ?? this.maxAnisotropy;
-      if (repeat) tex.repeat.set(repeat[0], repeat[1]);
-      tex.needsUpdate = true;
-      if (!raw) await this.compressor.compress(tex, { normal });
-      return tex;
+      const lista = async (tex) => {
+        const im = tex.image;
+        tex.name ||= url.split('?')[0].split('/').slice(-2).join('/');
+        tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+        tex.wrapS = tex.wrapT = wrap;
+        tex.anisotropy = anisotropy ?? this.maxAnisotropy;
+        if (repeat) tex.repeat.set(repeat[0], repeat[1]);
+        tex.needsUpdate = true;
+        if (!raw) await this.compressor.compress(tex, { normal, datos: ES_ORM.test(url) });
+        if (im?.close && tex.image !== im) im.close();
+        return tex;
+      };
+      if (url.endsWith('.ktx2')) return lista(await this.ktx2.loadAsync(url));
+      if (!BITMAP) {
+        const tex = await this.textureLoader.loadAsync(url);
+        tex.flipY = flipY;
+        return lista(tex);
+      }
+      const datos = await this._baja(url, 'blob');
+      return this._turnoImagen(async () => {
+        const op = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
+        if (flipY) op.imageOrientation = 'flipY'; // un mapa de bits se sube como está: se voltea al descodificarlo
+        const tex = new THREE.Texture(await createImageBitmap(datos, op));
+        tex.flipY = false;
+        return lista(tex);
+      });
     });
+  }
+
+  async _baja(url, como) {
+    const res = await fetch(url);
+    // Vite devuelve index.html (200, text/html) para lo que no existe
+    if (!res.ok || /text\/html/.test(res.headers.get('content-type') || '')) throw new Error(`HTTP ${res.status} al cargar ${url}`);
+    return res[como]();
   }
 
   hdr(url) {
@@ -142,7 +238,7 @@ export class Assets {
       const loader = url.endsWith('.exr') ? this.exrLoader : this.hdrLoader;
       const tex = await loader.loadAsync(url);
       tex.mapping = THREE.EquirectangularReflectionMapping;
-      return tex;
+      return this.compressor.compress(tex, { luz: true });
     });
   }
 
@@ -170,5 +266,6 @@ export class Assets {
     this.ktx2.dispose();
     this.draco.dispose();
     this._cache.clear();
+    this._iguales.clear();
   }
 }

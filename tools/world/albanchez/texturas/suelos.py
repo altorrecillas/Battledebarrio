@@ -628,6 +628,21 @@ def grietas(L, cuantas, largo, giro=0.35, ramas=0.35):
     return D
 
 
+def descascara(L, parte, lam=0.5, ancho=0.035):
+    """(saltado, canto): donde la piel del cemento se ha ido a escamas y asoma el árido, y el reborde que queda alrededor."""
+    q = L.ruido(0.007, lam, 1.75) + 0.45 * L.ruido(0.3, 1.5, 2.0)
+    a = float(np.quantile(q[::4, ::4], 1 - parte))
+    m = paso(a, a + ancho, q)
+    return m, paso(a - 0.16, a, q) * (1 - m)
+
+
+def cercos(L, parte, lam=0.45):
+    """(dentro, orilla) de manchas secas: el agua o el aceite se fue y quedó la marea en el borde."""
+    q = L.ruido(0.02, lam, 2.1) + 0.05 * L.ruido(0.004, 0.02, 1.0)
+    a = float(np.quantile(q[::4, ::4], 1 - parte))
+    return paso(a - 0.02, a + 0.10, q), np.exp(-((q - a) / 0.045) ** 2)
+
+
 def hormigon():
     """Hormigón de rampas y pistas: árido asomando, rombos impresos con malla (antideslizante) medio borrados por el paso,
     junta transversal, grietas finas (fotos 024, 027 y 035)."""
@@ -659,7 +674,12 @@ def hormigon():
     poro = paso(1.9, 2.7, L.ruido(0.0028, 0.010, 0.5))
     pasta = 1 - np.maximum(arido, arido2)
     h = onda * 0.0016 + med * 0.00045 + fina * 0.00016 * pasta + grano * 0.00006 - surco * 0.0021 + labio * 0.0005 + arido * 0.00025 - poro * 0.0008
-    h = (h - junta * 0.0040 - raja * 0.0016).astype(F)
+    # donde más se pisa y rueda, la lechada se ha ido y queda el árido gordo, redondo y de colores
+    salt, reb = descascara(L, 0.13, 0.7)
+    gordo = L.ruido(0.007, 0.018, 0.4)
+    china = paso(0.55, 1.25, gordo) * salt
+    h = h * (1 - 0.6 * salt) - salt * 0.0016 + china * 0.0021 + reb * 0.0003
+    h = (h - junta * 0.0040 - raja * 0.0024).astype(F)
     ao = L.oclusion(h, 0.02, 8)
     claro, oscuro = np.array([0.366, 0.352, 0.325], F), np.array([0.268, 0.257, 0.236], F)
     mancha = L.rango(L.ruido(0.05, 1.4, 1.8) + 0.25 * fina)
@@ -671,10 +691,21 @@ def hormigon():
     col = mezcla(col, ca * (1 + 0.1 * grano)[..., None], arido * 0.62)
     col = mezcla(col, np.array([0.120, 0.118, 0.114], F), arido2 * 0.80)
     col = mezcla(col, np.array([0.170, 0.148, 0.118], F), np.clip(surco * 0.55 + raja * 0.70 + poro * 0.45, 0, 0.9))
+    col = mezcla(col, np.array([0.262, 0.236, 0.200], F), salt * 0.70)
+    cg = L.rango(L.ruido(0.016, 0.040, 0.5))[..., None]
+    cg = np.where(cg < 0.45, np.array([0.205, 0.200, 0.192], F), np.where(cg < 0.75, np.array([0.300, 0.250, 0.190], F), np.array([0.47, 0.455, 0.42], F)))
+    col = mezcla(col, cg * (1 + 0.08 * grano)[..., None], china * 0.80)
+    col = mezcla(col, np.array([0.120, 0.102, 0.080], F), salt * paso(0.35, -0.5, gordo) * 0.55)             # tierra entre las chinas
+    col = mezcla(col, claro * 1.10, reb * 0.20)
+    den, ori = cercos(L, 0.10)
+    col = col * (1 - 0.13 * den - 0.11 * ori)[..., None]
+    den, ori = cercos(L, 0.035, 0.22)                                      # goterones de aceite
+    col = mezcla(col, np.array([0.105, 0.092, 0.078], F), 0.50 * den)
+    col = mezcla(col, np.array([0.62, 0.61, 0.58], F), paso(2.7, 3.1, L.ruido(0.006, 0.030, 1.0)) * 0.55)     # cal y pintura
     col = mezcla(col, np.array([0.085, 0.074, 0.060], F), junta * 0.85)
     col = mezcla(col, claro * 1.12, labio * 0.22 * gasto)
     col = col * (0.7 + 0.3 * paso(0.3, 0.95, ao))[..., None]
-    rough = 0.88 - 0.12 * paso(0.5, 1.0, gasto) + 0.03 * grano + 0.05 * surco - 0.10 * arido
+    rough = 0.88 - 0.12 * paso(0.5, 1.0, gasto) * (1 - salt) + 0.03 * grano + 0.05 * surco - 0.10 * arido - 0.12 * china
     guardar('alb_src_hormigon', L, col, h, rough, ao, suave=0.75)
 
 
@@ -713,7 +744,12 @@ def cemento():
     poro = paso(1.9, 2.7, L.ruido(0.0022, 0.010, 0.6))
     arena = paso(1.0, 1.9, L.ruido(0.0022, 0.006, 0.3))
     h = onda * 0.0011 + med * 0.00030 + llana * 0.00036 * (1 - 0.6 * asoma) + fina * 0.00007 + grano * 0.00003 * (1 + 2 * asoma)
-    h = (h - poro * 0.0007 - cuart * 0.0005 - raja * 0.0014 - asoma * 0.0004 + asoma * arena * 0.00035).astype(F)
+    # la piel fratasada salta a escamas de un palmo: debajo, mortero con su árido fino y un canto de milímetro y medio
+    salt, reb = descascara(L, 0.085, 0.45)
+    gordo = L.ruido(0.0038, 0.0105, 0.4)
+    china = paso(0.6, 1.4, gordo) * salt
+    h = h * (1 - 0.5 * salt) - salt * 0.0014 + china * 0.0010 + reb * 0.00035
+    h = (h - poro * 0.0009 - cuart * 0.0008 - raja * 0.0020 - asoma * 0.0004 + asoma * arena * 0.00045).astype(F)
     ao = L.oclusion(h, 0.015, 8)
     claro, oscuro = np.array([0.312, 0.302, 0.282], F), np.array([0.178, 0.170, 0.157], F)
     mancha = L.rango(L.ruido(0.05, 1.3, 1.9) + 0.2 * fina)
@@ -724,9 +760,20 @@ def cemento():
     col = col * (1 + 0.070 * tl * (1 - 0.6 * asoma) + 0.018 * med + 0.03 * fina + 0.035 * grano)[..., None]
     col = mezcla(col, np.array([0.272, 0.250, 0.216], F), asoma * 0.32)
     col = mezcla(col, np.array([0.170, 0.160, 0.142], F), asoma * arena * 0.35)
-    col = mezcla(col, np.array([0.150, 0.136, 0.114], F), np.clip(cuart * 0.60 + raja * 0.80 + poro * 0.5, 0, 0.85))
+    col = mezcla(col, np.array([0.238, 0.216, 0.184], F) * (1 + 0.07 * fina)[..., None], salt * 0.85)
+    cg = L.rango(L.ruido(0.010, 0.030, 0.5))[..., None]
+    cg = np.where(cg < 0.5, np.array([0.150, 0.146, 0.138], F), np.where(cg < 0.8, np.array([0.265, 0.215, 0.160], F), np.array([0.43, 0.415, 0.385], F)))
+    col = mezcla(col, cg, china * 0.75)
+    col = mezcla(col, claro * 1.12, reb * 0.25)
+    den, ori = cercos(L, 0.09)
+    col = col * (1 - 0.12 * den - 0.13 * ori)[..., None]
+    den, ori = cercos(L, 0.02, 0.16)
+    col = mezcla(col, np.array([0.110, 0.098, 0.082], F), 0.42 * den)
+    halo = L.borroso(raja, 0.006)
+    col = col * (1 - 0.35 * np.clip(halo * 3, 0, 1))[..., None]               # la tierra se cría a los lados de la raja
+    col = mezcla(col, np.array([0.115, 0.100, 0.080], F), np.clip(cuart * 0.75 + raja * 0.90 + poro * 0.6, 0, 0.92))
     col = mezcla(col, np.array([0.55, 0.54, 0.51], F), paso(2.6, 3.0, L.ruido(0.006, 0.025, 1.0)) * 0.5)      # gotas de cal
-    rough = 0.72 + 0.16 * asoma + 0.05 * (mancha - 0.5) + 0.03 * np.clip(tl, -1, 1) + 0.02 * grano + 0.1 * cuart
+    rough = 0.72 + 0.16 * asoma + 0.17 * salt * (1 - asoma) + 0.05 * (mancha - 0.5) + 0.03 * np.clip(tl, -1, 1) + 0.02 * grano + 0.1 * cuart
     guardar('alb_src_cemento', L, col, h, rough, ao)
 
 

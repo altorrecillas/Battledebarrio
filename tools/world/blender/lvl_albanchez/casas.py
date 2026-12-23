@@ -9,6 +9,7 @@ Ver solo unas calles mientras se trabaja: ALB_CASAS_CAJA="x0,z0,x1,z1" limita lo
 """
 import math
 import os
+import re
 
 import numpy as np
 
@@ -22,6 +23,11 @@ from . import casas_tejados as ct
 RADIO = 0.055                       # canto de las esquinas
 ROMO = 0.018                        # canto de los huecos
 ROTULOS = []                        # huecos para el atlas alb_rotulos: dict(tipo, texto, marco, u, v, w, ancho, alto)
+
+# Objetos del kit pegados a las fachadas. El motor no recorta por distancia estos objetos (props.js: la versión de lejos se pinta siempre), así que
+# solo se ponen donde el jugador los tiene a un palmo, los primeros de cada lista por cercanía al centro del mapa; el resto son piezas propias.
+CUPO = dict(meter_box=46, mailbox_wall_01=16, door_curtain_01=22, cable=60)
+CERCA, MEDIA = 8.0, 30.0            # metros desde los que se ve un hueco: hasta CERCA lleva todo el detalle; más allá de MEDIA, lo justo
 
 _plan = None
 
@@ -39,10 +45,91 @@ def puertas(ctx):
     for c in casas_del_pueblo(ctx).values():
         for f in c.fachadas:
             for h in f.huecos:
-                if h.tipo in ('puerta', 'garaje', 'escaparate', 'arco') and h.v0 - f.suelo_en(h.uc) < 0.8:
+                q = next((k for k in DELANTE if k['parte'] == c.parte.id and k['i'] == f.i and any(a - 0.2 < h.uc < b_ + 0.2 for a, b_ in k['tapa'])), None)
+                if h.tipo in ('puerta', 'garaje', 'escaparate', 'arco') and (h.v0 - f.suelo_en(h.uc) < 0.8 or q):
                     x, zz = f.arista.punto(f.W - h.uc)
-                    out.append(dict(x=x, z=zz, y=h.v0, normal=f.arista.normal, ancho=h.u1 - h.u0, tipo=h.tipo, parte=c.parte.id))
+                    y = h.v0
+                    if q and h.tipo != 'garaje':                           # la puerta sale a un rellano de los de _delante: terreno.py no pone el suyo
+                        y = min(f.suelo_en(h.u0), f.suelo_en(h.u1)) + 0.08
+                    out.append(dict(x=x, z=zz, y=y, normal=f.arista.normal, ancho=h.u1 - h.u0, tipo=h.tipo, parte=c.parte.id))
     return out
+
+
+# ------------------------------------------------------------------------------------------------ qué se ve desde la calle
+def _a_la_vista(ctx, casas, T, tope=45.0, paso=2.2):
+    """Apunta en cada hueco (d['vis']) y en cada coronación (f.vis) desde cuántos metros de calle se llega a ver: 99 si no se ve. Se tiran rayos desde
+    los ojos de alguien que anda por las calles contra los muros y tejados de todo el pueblo. El detalle se reparte con esto."""
+    try:
+        from mathutils import Vector
+        from mathutils.bvhtree import BVHTree
+    except ImportError:                                                   # fuera de Blender no se dibuja: basta con lo que diga la arista
+        return
+    V, F = [], []
+    for t in T.values():
+        p = t.parte
+        for a in p.aristas:
+            y0, k = (min(q[1] for q in a.suelo) if a.suelo else p.suelo_min) - 1.0, len(V)
+            V += [(a.a[0], y0, a.a[1]), (a.b[0], y0, a.b[1]), (a.b[0], t.en(a.b), a.b[1]), (a.a[0], t.en(a.a), a.a[1])]
+            F.append((k, k + 1, k + 2, k + 3))
+        pts, tris = b.triangula(p.anillos)
+        k = len(V)
+        V += [(x, t.en((x, w)), w) for x, w in pts]
+        F += [tuple(k + i for i in q) for q in tris]
+    arbol = BVHTree.FromPolygons(V, F)
+    E = []
+    for q in ctx.datos.zonas_suelo():
+        if q.tipo in ('campo', 'barranco', 'talud', 'muro', 'patio'):     # por ahí no se anda (juego.NO_PISA)
+            continue
+        R = np.array(q.anillos[0])
+        X, Z = (k.ravel() for k in np.meshgrid(np.arange(R[:, 0].min() + .3, R[:, 0].max(), paso), np.arange(R[:, 1].min() + .3, R[:, 1].max(), paso)))
+        m = b.dentro_anillos(q.anillos, X, Z) & (np.abs(X) < 104) & (np.abs(Z) < 134)
+        if m.any():
+            E.append(np.stack([X[m], np.broadcast_to(ctx.datos.altura_zona(q.id, X[m], Z[m]), (int(m.sum()),)) + 1.65, Z[m]], 1))
+    if not E:
+        return
+    E = np.concatenate(E)
+
+    def desde(pt, n, tandas=80):
+        pt = np.array(pt)
+        d = E - pt
+        L = np.linalg.norm(d, axis=1)
+        i = np.flatnonzero((L < tope) & (d @ n > 0.08 * L))
+        i = i[np.argsort(L[i])]
+        if len(i) > tandas:                                               # las más cercanas todas; de las demás, salteadas
+            i = np.concatenate([i[:tandas // 2], i[tandas // 2::max(1, (len(i) - tandas // 2) // (tandas // 2))]])
+        o = Vector(pt)
+        return next((float(L[j]) for j in i if arbol.ray_cast(o, Vector(d[j] / L[j]), float(L[j]))[0] is None), 99.0)
+    for c in casas.values():
+        for f in c.fachadas:
+            n = np.array((f.arista.normal[0], 0.0, f.arista.normal[1]))
+            fr, _ = b.marco(f.arista.a, f.arista.b, 0.0)
+            for h in f.huecos:
+                h.d['vis'] = min(desde(fr.p(h.uc, (h.v0 + h.v1) / 2, 0.12), n), desde(fr.p(h.uc, h.v1 - 0.1, 0.5), n))
+            f.vis = min(desde(fr.p(u, f.tope_en(u) - 0.05, 0.3), n) for u in ((0.2, f.W / 2, f.W - 0.2) if f.W > 1.5 else (f.W / 2,)))
+
+
+def _reparte_kit(ctx, casas, dentro):
+    """Marca los extras que se dibujan con un objeto del kit (e.d['kit']) hasta agotar CUPO, de más cerca a más lejos del centro del mapa."""
+    todo = []
+    for c in casas.values():
+        for f in c.fachadas:
+            if f.detalle < 2 or not dentro(c.parte):
+                continue
+            x, w = f.arista.punto(f.W / 2)
+            d = math.hypot(x, w) - (12.0 if f.real else 0.0)
+            todo += [(d, i, c, f, e) for i, e in enumerate(f.extras) if e.tipo in ('contador', 'buzon', 'cables')]
+            todo += [(d, -1 - i, c, f, h) for i, h in enumerate(f.huecos) if h.tipo == 'puerta' and h.d.get('cortina') and h.u1 - h.u0 < 1.12]
+    gasto = dict.fromkeys(CUPO, 0)
+    for d, _, c, f, e in sorted(todo, key=lambda q: (q[0], q[2].parte.id, q[1])):
+        k = {'contador': 'meter_box', 'buzon': 'mailbox_wall_01', 'cables': 'cable', 'puerta': 'door_curtain_01'}[e.tipo]
+        if gasto[k] < CUPO[k] and not (k == 'mailbox_wall_01' and e.d.get('color')):
+            if k == 'cable':                                              # solo los mazos negros trenzados (025, 032) van con la pieza del kit
+                if b.azar('mazo negro', c.parte.id, f.i).random() > 0.45:
+                    continue
+                gasto[k] += max(0, int(f.W / 3))
+            else:
+                gasto[k] += 1
+            e.d['kit'] = True
 
 
 # ------------------------------------------------------------------------------------------------ dibujo de una casa
@@ -69,6 +156,8 @@ def _convexa(na, nb):
 
 def _recortes(p, i, a, vec):
     """(d0, d1): cuánto se queda corto el paño en cada extremo por el canto redondeado (d0, el izquierdo visto desde fuera)."""
+    if (p.id, i) in cp.SOBRE:                                              # su esquina va viva: la forra el ladrillo de cp.CADENAS
+        return 0.0, 0.0
     ant, sig = p.aristas[vec[i][0]], p.aristas[vec[i][1]]
     d1 = b.recorte_esquina(ant.normal, a.normal, RADIO) if ant.tipo != 'medianera' and _convexa(ant.normal, a.normal) else 0.0
     d0 = b.recorte_esquina(a.normal, sig.normal, RADIO) if sig.tipo != 'medianera' and _convexa(a.normal, sig.normal) else 0.0
@@ -113,11 +202,16 @@ def dibuja_fachada(B, ctx, casa, f, vec, celda):
     romo = ROMO if f.detalle > 1 else 0.0
     ops = []
     for h in f.huecos:
+        if h.d.get('vis', 5.0) > 90 and h.v0 - f.suelo_en(h.uc) > 0.3:     # patios de luces: no se ven desde ningún punto que se pise
+            continue
         o = b.Op({'balcon': 'balcony', 'ventana': 'window', 'ventanuco': 'window'}.get(h.tipo, 'door'), h.u0, h.v0, h.u1, h.v1)
         o.p['h'] = h
         o.p['abajo'] = h.tipo in ('ventana', 'ventanuco')
         ops.append(o)
-        o.p['romo'] = romo if h.v0 - f.suelo_en(h.uc) < 3.4 else 0.0           # más arriba el canto no se distingue
+        if h.d.get('chaflan') and romo:                                    # hueco abocinado
+            o.p['romo'] = min(0.12, float(h.d['chaflan']))
+            continue
+        o.p['romo'] = romo if h.v0 - f.suelo_en(h.uc) < 2.6 else 0.0           # más arriba el canto no se distingue
     hol = [z.romo(o, o.p['romo']) if o.p['romo'] else o for o in ops]
     # ---- zócalo y paño
     zoc = f.zocalo if f.detalle > 0 else None
@@ -164,13 +258,15 @@ def dibuja_fachada(B, ctx, casa, f, vec, celda):
         k = corte[0][1] if corte else y0
         otra = next((g for g in casa.fachadas if g.i == j), None)
         if corte and otra and otra.zocalo:
-            z.esquina_viva(B, zoc[0], c, a.normal, sig.normal, y0, k, RADIO, zoc[1], r, celda, zoc[5])
+            z.esquina_viva(B, zoc[0], c, a.normal, sig.normal, y0, k, RADIO, zoc[1], r, celda, zoc[5], simple=f.vis > 14)
         else:
             k = y0
-        z.esquina_viva(B, mat, c, a.normal, sig.normal, max(y0, k - 0.05), y1, RADIO, tin, r, celda)
+        z.esquina_viva(B, mat, c, a.normal, sig.normal, max(y0, k - 0.05), y1, RADIO, tin, r, celda, simple=f.detalle < 2 or f.vis > 14)
     # ---- huecos
     for o in ops:
         _hueco(B, ctx, casa, f, fr, o, ops, mat, tin, zoc, corte, o.p['romo'], r, celda)
+    if f.ficha or (p.id, f.i) in cp.CADENAS:
+        _de_la_ficha(B, ctx, casa, f, fr, ops, zoc, corte, tin, r, celda)
     # ---- coronación
     _corona(B, casa, f, fr, d0, d1, vec, r, celda)
     # ---- lo que cuelga
@@ -178,6 +274,69 @@ def dibuja_fachada(B, ctx, casa, f, vec, celda):
         _extra(B, ctx, casa, f, fr, e, ops, r, celda)
     if f.detalle > 1 and a.tipo == 'calle' and W > 0.8:
         _desgaste(B, fr, f, st, ops, r)
+
+
+ENFOSCADO = (0.41, 0.40, 0.375, 1)                                          # cemento sin pintar sobre el grano de la cal
+
+
+def _de_la_ficha(B, ctx, casa, f, fr, ops, zoc, corte, tin, r, celda):
+    """Lo que la ficha de la foto trae y no es hueco ni extra: ladrillo a la vista bajo la cal, parches de cemento o de bloque y enredaderas."""
+    q, p, W = f.ficha, casa.parte, f.W
+    cad = list(cp.CADENAS.get((p.id, f.i), ()))
+    k = q.get('cadena')
+    if isinstance(k, dict) and k.get('u'):
+        c = re.search(r'#[0-9a-f]{6}', str(k.get('descripcion') or '') + str(k.get('color') or ''))
+        u0, u1 = (float(v) for v in k['u'])
+        z.cadena(B, fr, max(0.0, u0), min(W, u1), f.suelo_en(u0) - 0.05, f.tope_en(u0) - 0.05, 0 if u0 < 0.2 else 1, b.hexa(c.group(0), cp.BASES['alb_cal']) if c else (0.55, 0.40, 0.33, 1), celda, r,
+                 hilada=0.28, w=0.022, diente=0.11, grupo=1)
+    for k in cad:
+        z.cadena(B, fr, *k['u'], *k['y'], k['lado'], cp.c4((0.97, 0.955, 0.93)), celda, r)
+    if (p.id, f.i) == (ct.TORRE, 0):                                       # impostas de la torre y su tubo de chimenea
+        for y, tr in ((14.60, ((7.86, W + 0.02),)), (15.98, ((7.86, 8.66), (9.54, W + 0.02)))):
+            for u0, u1 in tr:
+                z.bloque(B, 'alb_cal', fr, u0, u1, y - 0.05, y + 0.05, 0.0, 0.05, cp.c4((0.96, 0.95, 0.92)), celda, 0.012)
+        x, _, w = fr.p(8.9, 0, -0.9)
+        y = casa.techo.en((x, w))
+        z.tubo(B, 'paint', [(x, y - 0.2, w), (x, 18.05, w)], 0.10, 9, (0.44, 0.45, 0.46, 1), celda=celda)
+        B.cylinder('paint', (x, 18.02, w), 0.17, 0.07, 9, (0.12, 0.12, 0.12, 1), 'vc', (True, True), 0.13, cellpt=(x, 0, w))
+        B.cylinder('paint', (x, 18.13, w), 0.19, 0.09, 9, (0.10, 0.10, 0.10, 1), 'vc', (True, True), 0.11, cellpt=(x, 0, w))
+    if (p.id, f.i) == (ct.TORRE, 4):
+        for y in (14.60, 15.98):
+            z.bloque(B, 'alb_cal', fr, -0.04, 0.84, y - 0.05, y + 0.05, 0.0, 0.05, cp.c4((0.96, 0.95, 0.92)), celda, 0.012)
+    for k in q.get('parches') or ():
+        if not k.get('u') or not k.get('y'):
+            continue
+        (u0, u1), (v0, v1) = k['u'], k['y']
+        u0, u1 = max(0.03, u0), min(W - 0.03, u1)
+        t = str(k.get('material') or '') + ' ' + str(k.get('descripcion') or '')
+        bloque = 'bloque' in t
+        mat = 'alb_cal'                                                   # enfoscado, bloque o cal: el mismo grano, cada uno con su color
+        c = cp._hexa(k['color'], cp.BASES[mat], mat) if k.get('color') else ENFOSCADO
+        if k.get('material'):                                             # medio hastial de cada cosa: llega hasta la esquina
+            u0, u1 = 0.03 if u0 < 1.5 else u0, W - 0.03 if W - u1 < 1.5 else u1
+        x = u0
+        v0 = max(v0, min(f.suelo_en(u0), f.suelo_en(u1)) - 0.1) if v0 > f.suelo_en((u0 + u1) / 2) - 1 else v0
+        v1 = min(v1, f.tope_en(u0) - 0.06, f.tope_en(u1) - 0.06)
+        corta = sorted((o.u0 - 0.03, o.u1 + 0.03) for o in ops if o.u1 > u0 and o.u0 < u1 and o.v1 > v0 and o.v0 < v1 and not (o.v0 > v0 + 0.05 and o.v1 < v1 - 0.05))
+        for a, c1 in corta + [(u1, u1)]:
+            if a - x > 0.3:
+                dentro_ = [o for o in ops if o.u0 > x + 0.02 and o.u1 < a - 0.02 and o.v0 > v0 and o.v1 < v1]
+                z.mancha(B, fr, x, a, v0, v1, mat, c, celda, r, (f.zocalo[5] if zoc else 0.0) + 0.007, (0, 0, 0, 0) if bloque else (0, 0, 1, 1) if k.get('material') else (0, 1, 1, 1), dentro_, bloque and f.vis < 25)
+            x = max(x, c1)
+    e = q.get('enredadera')
+    for k in ([e] if isinstance(e, dict) else e or ()):
+        flor = 'trepadora' in str(k.get('descripcion'))
+        u = sum(k['u']) / 2                                               # el tronco sale entre las puertas, no delante de una
+        u = min((u + s * i * 0.1 for i in range(16) for s in (-1, 1) if not any(o.v0 - f.suelo_en(o.uc) < 0.6 and o.u0 - 0.3 < u + s * i * 0.1 < o.u1 + 0.3 for o in ops)), key=lambda x: abs(x - u), default=u)
+        _trepa(B, fr, f, u, k['y'][1], abs(k['u'][1] - k['u'][0]), 'bougainvillea_wall_02' if flor else 'grapevine_wall_02')
+
+
+def _trepa(B, fr, f, u, alto, ancho, pid):
+    """Planta trepadora del kit pegada al muro, con el pie en el suelo."""
+    w0, h0 = {'bougainvillea_wall_02': (2.90, 3.17), 'grapevine_wall_02': (4.24, 3.37)}[pid]
+    g = f.suelo_en(u)
+    e = min(1.6, max(0.55, ((ancho / w0) + (alto - g) / h0) / 2))
+    B.kitprop(pid, fr.p(u, g - 0.03, 0.01), math.atan2(fr.W[0], fr.W[2]), e, nocol=True)
 
 
 def _desgaste(B, fr, f, st, ops, r):
@@ -198,10 +357,50 @@ def _desgaste(B, fr, f, st, ops, r):
         B.wear.append(dict(t='drip', p=fr.p(u, f.tope_en(u) - 0.12, 0.0), U=U, W=N, w=r.uniform(0.3, 1.1), L=r.uniform(0.5, 1.9), k=r.uniform(0.25, 0.65), s=s()))
 
 
+def _hondo_libre(p, fr, u0, u1, w, tope):
+    """Cuánto se puede entrar desde la fachada, entre u0 y u1, sin salirse de la casa."""
+    d = 0.0
+    for k in range(1, int(tope / 0.2) + 1):
+        q = [fr.p(u, 0.0, w - 0.2 * k) for u in (u0, (u0 + u1) / 2, u1)]
+        if not all(bool(b.dentro_anillos(p.anillos, x[0], x[2])) for x in q):
+            break
+        d = 0.2 * k
+    return max(0.0, d - 0.12)
+
+
+def _sala(B, casa, f, fr, o, w, r, celda, clase, hondo, tela=None, cinta=None):
+    """Habitación detrás del hueco, si cabe. Devuelve el fondo que ha tenido, o 0."""
+    p = casa.parte
+    m = 0.12 if clase == 'zaguan' else 0.35
+    for g in (m, 0.05):
+        t = _hondo_libre(p, fr, o.u0 - g - 0.1, o.u1 + g + 0.1, w, hondo)
+        if t >= (1.2 if clase == 'zaguan' else 0.55):
+            t = min(t, hondo)
+            z.estancia(B, fr, o, w, t, (g, g), o.v0 if clase == 'zaguan' else o.v0 - 0.85, r, celda, clase, tela, cinta)
+            return t
+    return 0.0
+
+
 def _hueco(B, ctx, casa, f, fr, o, ops, mat, tin, zoc, corte, romo, r, celda):
     st, h = casa.estilo, o.p['h']
     d, t = h.d, h.tipo
     fino = f.detalle > 1
+    libre = o.v0 - f.suelo_en(o.uc)
+    vis = d.get('vis', 5.0 if fino else 20.0)
+    cerca = vis < CERCA and libre < 2.4 and f.detalle > 0                 # a un palmo de quien pasa
+    if vis > MEDIA:                                                       # patios de luces y traseras que no se ven desde ninguna calle
+        fino = cerca = False
+        romo = 0.0
+    if vis > 90 and t in ('ventana', 'ventanuco', 'balcon'):
+        d = {k: v for k, v in d.items() if k not in ('reja', 'recercado', 'contraventanas', 'macetas', 'baranda', 'losa', 'cierre')}
+        d.update(baranda='antepecho', cierre=h.d.get('cierre') if h.d.get('cierre') != 'alicantina' else 'persiana')
+        z.derrame(B, mat, fr, o, st.fondo, tin, celda, 0.0, abajo=True)
+        z.carpinteria(B, fr, o, st.fondo, d.get('color', st.carp), d.get('persiana') or 0.0, d.get('color_persiana', st.persiana), r, celda, 1 if o.w < 0.8 else 2, d.get('visillo'), simple=True)
+        return
+    if vis > 90 and t == 'puerta':                                        # tampoco la ve nadie: hoja lisa en su hueco
+        z.derrame(B, mat, fr, o, st.fondo, tin, celda, 0.0, abajo=False)
+        z.quads(B, 'paint', [[fr.p(o.u0, o.v0, -st.fondo), fr.p(o.u1, o.v0, -st.fondo), fr.p(o.u1, o.v1, -st.fondo), fr.p(o.u0, o.v1, -st.fondo)]], None, fr.W, d.get('color', st.carp), 'vc', celda=celda)
+        return
     if romo:
         z.canto_hueco(B, mat, fr, o, romo, tin, celda)
     k = None
@@ -211,24 +410,46 @@ def _hueco(B, ctx, casa, f, fr, o, ops, mat, tin, zoc, corte, romo, r, celda):
             k = (v, zoc[0], zoc[1], zoc[5])
     prof = d.get('fondo') or {'garaje': 0.30, 'puerta': st.fondo, 'arco': 0.5}.get(t, st.fondo - 0.03)
     hierro = d.get('color_reja') or st.hierro
-    z.derrame(B, mat, fr, o, prof, tin, celda, romo, abajo=t in ('ventana', 'ventanuco'), corte=k)
+    jam = str(d.get('jambas') or '')
+    if jam:                                                               # jambas forradas de piedra o de mármol
+        c = re.search(r'#[0-9a-f]{6}', jam)
+        mj = ('alb_laja', cp._hexa(c.group(0), cp.BASES['alb_laja'], 'alb_laja') if c else (1, 1, 1, 1)) if 'laja' in jam else ('paint', (0.62, 0.50, 0.45, 1) if 'rosado' in jam else z.MARMOL)
+        z.derrame(B, mj[0], fr, o, prof, mj[1], celda, 0.0, abajo=False)
+        if fino:
+            z.aro(B, mj[0], fr, o.u0 - 0.10, o.u1 + 0.10, o.v0, o.v1 + 0.10, 0.10, 0.022, mj[1], celda, lados='rtl', canto=0.022)
+    else:
+        z.derrame(B, mat, fr, o, prof, tin, celda, romo, abajo=t in ('ventana', 'ventanuco'), corte=k)
+    if d.get('arco') and t != 'arco' and vis <= MEDIA:
+        z.arco(B, mat, fr, o, prof - 0.02, tin, celda, 'rebajado' in str(d['arco']), 12 if fino else 6)
     color = d.get('color', st.carp)
-    if t in ('ventana', 'ventanuco', 'balcon'):
+    if d.get('paves'):
+        z.alfeizar(B, fr, o, celda, d.get('alfeizar', st.alfeizar), prof - 0.05, cerca=cerca)
+        z.paves(B, fr, o, prof, celda)
+    elif t in ('ventana', 'ventanuco', 'balcon'):
         if t != 'balcon' and fino:
-            z.alfeizar(B, fr, o, celda, d.get('alfeizar', st.alfeizar), prof - 0.05)
+            z.alfeizar(B, fr, o, celda, d.get('alfeizar', st.alfeizar), prof - 0.05, cerca=cerca)
         if d.get('cierre') == 'postigo':
-            z.postigos(B, fr, o, prof, d.get('madera', cp.POSTIGOS[0][0]), celda, r)
+            z.postigos(B, fr, o, prof, d.get('madera', cp.POSTIGOS[0][0]), celda, r, cerca=cerca)
         else:
             ali = d.get('cierre') == 'alicantina' and (d.get('persiana') or 0) > 0.1
             if ali:
-                z.alicantina(B, fr, o, d['persiana'], d.get('color_persiana', st.persiana), r, celda)
-            z.carpinteria(B, fr, o, prof, color, 0.0 if ali else d.get('persiana', 0.0) or 0.0, d.get('color_persiana', st.persiana), r, celda, d.get('hojas', 2) or 2,
-                          d.get('visillo'), peana=0.55 if t == 'balcon' and r.random() < 0.5 else 0.0, mat='alb_madera' if color[0] > 0.25 and color[0] > 2.5 * color[2] else 'paint', simple=not fino or o.v0 - f.suelo_en(o.uc) > 3.7)
+                z.alicantina(B, fr, o, d['persiana'], d.get('color_persiana', st.persiana), r, celda, cerca=cerca, hondo=prof if d.get('reja') not in ('ninguna', None, 'dentro') and o.h > 0.6 else 0.0)
+            per = 0.0 if ali else d.get('persiana', 0.0) or 0.0
+            tapa = d['persiana'] if ali else per                          # lo que de verdad queda tapado
+            guias = cerca and d.get('cierre') == 'persiana'
+            sala = 0.0
+            if cerca and tapa < 0.62 and o.w > 0.5 and r.random() < 0.72:
+                clase = 'cocina' if t == 'ventanuco' or r.random() < 0.3 else r.choice(('salon', 'salon', 'alcoba'))
+                sala = _sala(B, casa, f, fr, o, -prof + 0.012, r, celda, clase, r.uniform(1.3, 2.0),
+                             d.get('visillo') or cp.VISILLOS[0] if r.random() < 0.72 and t != 'ventanuco' else None, r.choice((-1, 1)) if guias else None)
+            z.carpinteria(B, fr, o, prof, color, per, d.get('color_persiana', st.persiana), r, celda, d.get('hojas', 2) or 2,
+                          d.get('visillo'), peana=0.55 if t == 'balcon' and r.random() < 0.5 else 0.0, mat='alb_madera' if color[0] > 0.25 and color[0] > 2.5 * color[2] else 'paint',
+                          simple=not fino and not cerca or libre > 3.7 and not cerca, cerca=cerca, guias=guias, sala=sala > 0)
         rj = d.get('reja', 'ninguna')
         if t != 'balcon' and rj not in ('ninguna', None):
             if rj == 'panza' and o.h < 1.15:
                 rj = 'cresta'
-            z.reja(B, fr, o, rj, r, celda, color=hierro)
+            z.reja(B, fr, o, rj if vis <= MEDIA else 'dentro', r, celda, color=hierro, cerca=cerca and rj != 'dentro')
         rec = d.get('recercado')
         if rec:
             c = b.hexa(rec, cp.BASES['alb_cal']) if isinstance(rec, str) and rec.startswith('#') else (0.10, 0.11, 0.13, 1)
@@ -240,7 +461,7 @@ def _hueco(B, ctx, casa, f, fr, o, ops, mat, tin, zoc, corte, romo, r, celda):
             g = max(0.2, (float(q.get('ancho_total') or o.w * 2) - o.w) / 2)
             for u0 in (o.u0 - g, o.u1):
                 if u0 > 0.02 and u0 + g < f.W - 0.02:
-                    z.caja(B, 'alb_madera', fr, u0, u0 + g, o.v0, o.v1, 0.008, 0.045, cp._tinte(q, 'color', 'alb_madera', (0.6, 0.6, 0.6, 1)), 'frltb', celda=celda)
+                    z.contraventana(B, fr, u0, u0 + g, o.v0, o.v1, cp._tinte(q, 'color', 'alb_madera', (0.6, 0.6, 0.6, 1)), celda)
         if t == 'balcon':
             br = d.get('baranda', st.balcon)
             if br == 'antepecho':
@@ -250,16 +471,31 @@ def _hueco(B, ctx, casa, f, fr, o, ops, mat, tin, zoc, corte, romo, r, celda):
                 for v in (o.v0 + 0.08, o.v0 + 0.95):
                     z._barra(B, fr, o.u0 - 0.04, v, o.u1 + 0.04, v, 0.028, 0.026, hierro, celda)
             elif not d.get('sin_losa'):
-                libre = o.v0 - f.suelo_en(o.uc)
                 vu = min(0.55, max(0.36, f.frente * 0.15)) * (1.0 if libre > 2.4 else 0.6)
                 losa = d.get('losa')
                 if losa:
                     vu, losa = float(losa.get('vuelo') or vu), (max(0.02, losa['u'][0]), min(f.W - 0.02, losa['u'][1]))
                 lado = min(o.u0 - 0.08, f.W - o.u1 - 0.08, 0.36)
                 a0, a1 = z.balcon(B, fr, o, vu, br, st.canto, r, celda, hierro, st.mensula, cp.c4(tin, 0.98), ext=max(0.06, lado), mat=mat, losa=losa,
-                                  paso=0.135 if o.v0 - f.suelo_en(o.uc) < 4.4 else 0.165)
+                                  paso=0.135 if libre < 3.6 else 0.17, alta=libre > 2.3)
                 _macetas(B, fr, a0 + 0.12, a1 - 0.12, o.v0 - 0.03, vu - 0.16, int(d.get('macetas') or 0), r)
                 d['vuelo'] = vu
+                q = d.get('jaula')
+                if isinstance(q, dict) and q.get('hasta_y'):               # balcón enjaulado: la baranda sigue hasta arriba en barrotes, con sus costados
+                    x0, x1 = (min(f.W - 0.05, max(0.05, float(v))) for v in q['u'])
+                    y0, y1, w1 = o.v0 + 0.95, float(q['hasta_y']), vu - 0.05
+                    for v in (y1, (y0 + y1) / 2):
+                        z._barra(B, fr, x0, v, x1, v, w1, 0.022, hierro, celda)
+                        for u in (x0, x1):
+                            z.caja(B, 'iron', fr, u - 0.008, u + 0.008, v - 0.011, v + 0.011, 0.0, w1, hierro, 'lrtb', celda=celda)
+                    n_ = max(4, int((x1 - x0) / 0.14 + 0.5))
+                    for i in range(n_ + 1):
+                        u = x0 + (x1 - x0) * i / n_
+                        z._barra(B, fr, u, y0, u, y1, w1 + 0.002, 0.014, hierro, celda)
+                    for u, n0 in ((x0, -1), (x1, 1)):
+                        for i in range(1, 4):
+                            w = w1 * i / 4
+                            z.quads(B, 'iron', [[fr.p(u, y0, w - 0.007), fr.p(u, y0, w + 0.007), fr.p(u, y1, w + 0.007), fr.p(u, y1, w - 0.007)]] * 2, None, [np.array(fr.U), -np.array(fr.U)], hierro, 'vc', celda=celda)
         elif d.get('macetas'):
             _macetas(B, fr, o.u0, o.u1, o.v0, 0.12, 1, r, True)
     elif t == 'garaje':
@@ -269,12 +505,29 @@ def _hueco(B, ctx, casa, f, fr, o, ops, mat, tin, zoc, corte, romo, r, celda):
         if t == 'escaparate':
             z.carpinteria(B, fr, o, prof - 0.1, color, d.get('persiana') or 0.0, d.get('color_persiana', st.persiana), r, celda, max(1, int(o.w / 0.9)))
         else:
+            ab = 0.0
+            if d.get('abierta') and cerca:                                # zaguán: la hoja abierta y la entrada con su solería, su zócalo y la puerta de dentro
+                ab = _sala(B, casa, f, fr, o, -prof - 0.02, r, celda, 'zaguan', r.uniform(1.9, 2.7))
+                if ab > 1.6:
+                    q = fr.p(o.u0 + 0.20 if r.random() < 0.5 else o.u1 - 0.20, o.v0 + 0.01, -prof - ab + 0.35)
+                    B.kitprop(r.choice(('shrub_pot_045', 'pot_basil_01', 'pot_geraniums_01')), q, r.uniform(0, 6.28), 1.0, nocol=True)
             z.puerta(B, fr, o, d.get('clase', 'madera'), color, celda, r, prof, d.get('dibujo', 'plafones'), int(d.get('hojas') or 1), bool(d.get('montante')),
-                     (cp._tinte(d, 'color_cortina', None, None) or r.choice([(0.30, 0.27, 0.24, 1), (0.42, 0.40, 0.37, 1), (0.20, 0.14, 0.10, 1), (0.06, 0.16, 0.10, 1)])) if c else None, bool(d.get('tablon')))
+                     (cp._tinte(d, 'color_cortina', None, None) or r.choice(z.CORTINAS)) if c else None, bool(d.get('tablon')),
+                     cerca=cerca, abierta=ab > 0, colgada=bool(d.get('kit')))
+            if d.get('kit') and c:                                        # cortina de canutillo del kit, colgada del dintel (3 cm por delante de la hoja)
+                k_ = min(1.18, max(0.85, (o.w - 0.02) / 0.93))
+                B.kitprop('door_curtain_01', fr.p(o.uc + 0.01 * k_, min(o.v1 - 0.005, o.v0 + 2.13 * k_ + 0.03), -0.125 if d.get('tablon') else -0.09), math.atan2(fr.W[0], fr.W[2]), k_, nocol=True)
         # umbral: losa que vuela 3 cm y baja hasta el suelo; las mesetas y peldaños de delante son de terreno.py
         g = min(f.suelo_en(o.u0), f.suelo_en(o.u1))
         v = max(o.v0 - 0.045, g - 0.05) if o.v0 - g > 0.16 else min(o.v0 - 0.04, g - 0.05)
-        z.caja(B, 'paint', fr, o.u0 - 0.02, o.u1 + 0.02, v, o.v0, -prof, 0.045, z.MARMOL if r.random() < 0.5 else (0.34, 0.32, 0.28, 1), 'frltb' if v > g else 'frlt', celda=celda)
+        cu = z.MARMOL if r.random() < 0.5 else (0.34, 0.32, 0.28, 1)
+        if cerca:                                                         # con el canto matado, gastado de pisarlo
+            z.caja(B, 'paint', fr, o.u0 - 0.02, o.u1 + 0.02, v, o.v0 - 0.008, -prof, 0.045, cu, 'frlb' if v > g else 'frl', celda=celda)
+            z.quads(B, 'paint', [[fr.p(o.u0 - 0.02, o.v0 - 0.008, 0.045), fr.p(o.u1 + 0.02, o.v0 - 0.008, 0.045), fr.p(o.u1 + 0.02, o.v0, 0.030), fr.p(o.u0 - 0.02, o.v0, 0.030)],
+                                 [fr.p(o.u0 - 0.02, o.v0, 0.030), fr.p(o.u1 + 0.02, o.v0, 0.030), fr.p(o.u1 + 0.02, o.v0, -prof), fr.p(o.u0 - 0.02, o.v0, -prof)]], None,
+                    [np.array(fr.W) + np.array(fr.V), fr.V], cu, celda=celda)
+        else:
+            z.caja(B, 'paint', fr, o.u0 - 0.02, o.u1 + 0.02, v, o.v0, -prof, 0.045, cu, 'frltb' if v > g else 'frlt', celda=celda)
         if v > g:                                                         # umbral alto: por debajo de la losa sigue el zócalo o el muro
             zm, zt = (zoc[0], zoc[1]) if zoc and corte else (mat, tin)
             z.caja(B, zm, fr, o.u0 - 0.01, o.u1 + 0.01, g - 0.10, v, -0.05, zoc[5] if zoc and corte else 0.0, zt, 'f', celda=celda)
@@ -361,10 +614,11 @@ def _corona(B, casa, f, fr, d0, d1, vec, r, celda):
     e0 = e1 = 0.0
     for lado, j in ((0, vec[f.i][1]), (1, vec[f.i][0])):
         o = p.aristas[j]
-        if o.tipo != 'medianera' and _convexa(*((a.normal, o.normal) if lado == 0 else (o.normal, a.normal))):
+        torre = (p.id, j) in cp.SOBRE or (p.id, f.i) in cp.SOBRE
+        if (o.tipo != 'medianera' or torre) and _convexa(*((a.normal, o.normal) if lado == 0 else (o.normal, a.normal))):
             c = max(-0.5, min(1.0, a.normal[0] * o.normal[0] + a.normal[1] * o.normal[1]))
             e = vuelo * math.sqrt((1 - c) / (1 + c)) if k[3][0] * o.normal[0] + k[3][1] * o.normal[1] > -0.4 else 0.03
-            if len(t.planos) < 3:
+            if len(t.planos) < 3 and not torre:
                 e = min(e, 0.10)
             if lado == 0:
                 e0 = e
@@ -393,8 +647,9 @@ def _corona(B, casa, f, fr, d0, d1, vec, r, celda):
         o = (L - n0 * z.T_TEJA) / 2
         ini = o - math.floor((o + e0) / z.T_TEJA + 0.05) * z.T_TEJA
         n = max(1, int((L + e1 - ini) / z.T_TEJA + 0.1))
+        alto = tl - f.suelo_en(0.0)
         z.hilera(B, A + U * ini + D * vuelo, U, D, N, n, 0.46, r, celda, st.blanco, 3, tinte=st.teja[1], canto=cp.c4((0.99, 0.97, 0.93), 0.92 if st.blanco else 0.55),
-                 canales=tl - f.suelo_en(0.0) < 6.2, relleno=tl - f.suelo_en(0.0) > 5.0, hondo=0.075)
+                 canales=alto < 4.0 and f.vis < 14, relleno=alto > 3.5 or f.vis > 9, hondo=0.075, lejos=alto > 4.4)
     # molduras bajo el alero (estilo.json: pico de gorrión, cornisa con canecillos, filas de rasilla, losa)
     top = [(u, v - 0.03) for u, v in f.tope]
     ladrillo = ('alb_ladrillo', cp.pal('rasilla_alero', '#8a6a4c', 'alb_ladrillo', 1.3))
@@ -407,17 +662,18 @@ def _corona(B, casa, f, fr, d0, d1, vec, r, celda):
     elif f.corona == 'cornisa':
         q = [(0.0, -0.46), (0.03, -0.46), (0.035, -0.40), (0.075, -0.34), (0.085, -0.25), (0.14, -0.19), (0.14, -0.165), (0.0, -0.165)]
         _perfil(B, 'alb_cal', fr, q, L0, L1, top, f.cornisa or st.cornisa, celda)
-        for u in fila(0.21):
+        for u in fila(0.21 if tl - f.suelo_en(0.0) < 5.2 else 0.26):
             v = en(u)
             z.caja(B, ladrillo[0], fr, u - 0.05, u + 0.05, v - 0.16, v - 0.075, 0.0, 0.25, ladrillo[1], 'frl', celda=celda)
         _perfil(B, 'alb_cal', fr, [(0.0, -0.075), (0.29, -0.075), (0.29, 0.02)], L0, L1, top, cp.c4((0.98, 0.98, 0.97)), celda)
     elif f.corona in ('dientes', 'dientes_vistos'):
         m2, c2 = ladrillo if f.corona == 'dientes_vistos' else (mat, tin)
         _perfil(B, m2, fr, [(0.0, -0.30), (0.04, -0.30), (0.04, -0.26), (0.0, -0.26)], L0, L1, top, c2, celda)
-        for v0, v1, k in ((-0.26, -0.165, 0.085), (-0.125, -0.03, 0.17))[0 if tl - f.suelo_en(0.0) < 7 else 1:]:
+        for v0, v1, k in ((-0.26, -0.165, 0.085), (-0.125, -0.03, 0.17))[0 if tl - f.suelo_en(0.0) < 5.2 or f.ficha else 1:]:
             P, H = [], []
-            for u in fila(0.19):
-                v, a_ = en(u), 0.09
+            pd = 0.19 if tl - f.suelo_en(0.0) < 5.2 or f.ficha else 0.225
+            for u in fila(pd):
+                v, a_ = en(u), pd * 0.474
                 P += [[fr.p(u - a_, v + v0, k - 0.085), fr.p(u, v + v0, k), fr.p(u, v + v1, k), fr.p(u - a_, v + v1, k - 0.085)],
                       [fr.p(u, v + v0, k), fr.p(u + a_, v + v0, k - 0.085), fr.p(u + a_, v + v1, k - 0.085), fr.p(u, v + v1, k)]]
                 H += [W_ - U_, W_ + U_]
@@ -426,7 +682,7 @@ def _corona(B, casa, f, fr, d0, d1, vec, r, celda):
         _perfil(B, m2, fr, [(0.0, -0.03), (0.20, -0.03), (0.20, 0.02)], L0, L1, top, c2, celda)
     elif f.corona == 'rasilla':
         for v0, v1, k, x in ((-0.20, -0.125, 0.10, 0.0), (-0.09, -0.015, 0.21, 0.12)):
-            for u in fila(0.24):
+            for u in fila(0.24 if tl - f.suelo_en(0.0) < 5.2 else 0.29):
                 u = min(u + x, L1 - 0.06)
                 v = en(u)
                 z.caja(B, ladrillo[0], fr, u - 0.058, u + 0.058, v + v0, v + v1, 0.0, k, ladrillo[1], 'frl', celda=celda)
@@ -484,15 +740,20 @@ def _antepecho(B, casa, i, a, vec, st, mat, tin, r, celda, f=None):
         P.append([fr.p(0, y1, 0), fr.p(W, y1, 0), fr.p(W, y1 + e, 0), fr.p(0, y1 + e, 0)])
         H.append(N)
     z.quads(B, m2, P, None, H, c2, 'vc', celda=celda)
-    if h < 0.62 and W > 0.9 and a.tipo != 'medianera' and st.antepecho in ('pilares', 'ladrillo'):
-        m2, c2, k = (mat, tin, 0.135) if st.antepecho == 'pilares' else ('brick', (1, 1, 1, 1), 0.125)
+    k = cp.cierre_azotea(f.ficha) if f is not None and f.ficha else None
+    if f is not None and f.vis > 90:                                       # no se ve desde ninguna calle: basta el antepecho
+        return
+    if k:
+        _cierre_medido(B, fr, W, y1 + e, -g / 2, k, mat, tin, st, celda, f)
+    elif h < 0.62 and W > 0.9 and a.tipo != 'medianera' and st.antepecho in ('pilares', 'ladrillo'):
+        m2, c2, k = (mat, tin, 0.135) if st.antepecho == 'pilares' else ('alb_ladrillo', (0.80, 0.52, 0.42, 1), 0.125)
         n = max(1, int(W / 2.0 + 0.4))
         for i_ in range(n + 1):
             u = min(max(W * i_ / n, k + 0.01), W - k - 0.01)
             z.caja(B, m2, fr, u - k, u + k, y1, y0 + 0.97, -g / 2 - k, -g / 2 + k, c2, 'frlk', celda=celda)
-            z.caja(B, 'paint', fr, u - k - 0.02, u + k + 0.02, y0 + 0.97, y0 + 1.01, -g / 2 - k - 0.02, -g / 2 + k + 0.02, (0.52, 0.50, 0.46, 1) if m2 == 'brick' else (0.66, 0.65, 0.62, 1),
+            z.caja(B, 'paint', fr, u - k - 0.02, u + k + 0.02, y0 + 0.97, y0 + 1.01, -g / 2 - k - 0.02, -g / 2 + k + 0.02, (0.52, 0.50, 0.46, 1) if m2 == 'alb_ladrillo' else (0.66, 0.65, 0.62, 1),
                    'frlktb', celda=celda)
-        z.baranda_azotea(B, fr, 0.1, W - 0.1, y1 + e, y0 + 0.92, -g / 2, st.hierro, celda)
+        z.baranda_azotea(B, fr, 0.1, W - 0.1, y1 + e, y0 + 0.92, -g / 2, st.hierro, celda, _paso(f))
     elif h < 0.62 and W > 0.9 and a.tipo != 'medianera':
         q = (max(0.06, u0 * 0.5), W - max(0.06, fuera[1] * 0.5))
         if h > 0.4:                                                            # dos tubos sobre el pretil
@@ -503,7 +764,39 @@ def _antepecho(B, casa, i, a, vec, st, mat, tin, r, celda, f=None):
                 u = q[0] + (q[1] - q[0]) * i_ / n
                 z.tubo(B, 'iron', [fr.p(u, y1, -g / 2), fr.p(u, y0 + 0.98, -g / 2)], 0.018, 4, st.hierro, celda=celda)
         else:
-            z.baranda_azotea(B, fr, *q, y1 + e, y0 + 1.0, -g / 2, st.hierro, celda)
+            z.baranda_azotea(B, fr, *q, y1 + e, y0 + 1.0, -g / 2, st.hierro, celda, _paso(f))
+
+
+def _paso(f):
+    """separación de los barrotes de la azotea: los cercanos, con sus tres caras; los de lejos, más claros y planos"""
+    return 0.45 if f is None or f.vis > 16 else 0.188 if f.vis < 5 else 0.2
+
+
+def _cierre_medido(B, fr, W, y1, w, k, mat, tin, st, celda, f):
+    """Pilares y barandal de una azotea tal como salen en las fotos (cp.cierre_azotea)."""
+    pil, mp, hasta, tramos, tipo, color, alto, _ = k
+    color = color or st.hierro
+    P = []
+    for u, a in pil:
+        u0, u1 = max(0.0, u - a / 2), min(W, u + a / 2)
+        if u0 <= 0.0:
+            u1 = max(u1, min(a, W))
+        if u1 >= W:
+            u0 = min(u0, max(0.0, W - a))
+        P.append((u0, u1))
+        m2, c2, g = ('alb_ladrillo', (0.80, 0.52, 0.42, 1), 0.17) if mp == 'ladrillo' else (mat, tin, 0.11 if a > 0.5 else 0.19)
+        z.caja(B, m2, fr, u0, u1, y1 - 0.02, hasta, w - g, w + min(g, 0.10), c2, 'frlk', celda=celda)
+        z.caja(B, 'paint', fr, u0 - 0.025, u1 + 0.025, hasta, hasta + 0.045, w - g - 0.025, w + min(g, 0.10) + 0.025, (0.62, 0.60, 0.55, 1), 'frlktb', celda=celda)
+    if tramos is None:
+        x, tramos = 0.05, []
+        for u0, u1 in sorted(P) + [(W - 0.05, W)]:
+            if u0 - x > 0.25:
+                tramos.append((x, u0))
+            x = max(x, u1)
+    for u0, u1 in tramos:
+        u0, u1 = max(0.04, float(u0)), min(W - 0.04, float(u1))
+        if u1 - u0 > 0.2 and alto - y1 > 0.15:
+            z.baranda_real(B, fr, u0, u1, y1, alto, w, tipo, color, celda)
 
 
 # ------------------------------------------------------------------------------------------------ añadidos
@@ -553,32 +846,70 @@ def _ruta(f, ini, fin, r):
         ruta.append(k)
     q = [(float(u), float(V[k])) for u, k in zip(U, ruta[::-1])]
     q[0], q[-1] = (0.0, ini), (W, fin)
-    q = cp.simplifica(q, 0.05)
-    # esquinas redondeadas: cada codo se corta a un tercio, sin pasar de 18 cm
-    out = [q[0]]
-    for a, c, e in zip(q, q[1:], q[2:]):
-        for o in (a, e):
-            L = math.dist(c, o)
-            t = min(0.33, 0.18 / max(L, 1e-6))
-            out.append((c[0] + (o[0] - c[0]) * t, c[1] + (o[1] - c[1]) * t))
-    return out + [q[-1]]
+    q = cp.simplifica(q, 0.075)
+    return q                                                              # los codos los redondea la pieza (casas_piezas.curva)
+
+
+def _mazo_kit(B, fr, lin, r):
+    """Tramos rectos del mazo con las piezas trenzadas del kit (cable_bundle_2m; la de 4 m sobra: otra pieza distinta son más dibujos) y lo que queda entre ellas, para la pieza propia."""
+    yaw, U, sueltos = math.atan2(fr.W[0], fr.W[2]), np.array(fr.U), []
+    q = [np.array(k) for k in lin]
+    codo = 0.0
+    act = [q[0]]
+    for i, (a, c) in enumerate(zip(q, q[1:])):
+        L = float(np.hypot(*(c - a)))
+        n2 = int((L - 0.10) / 2.0)
+        if n2 <= 0:
+            act.append(c)
+            continue
+        e = (c - a) / L
+        s = (L - 2.0 * n2) / 2
+        s = max(0.0, s)
+        p0 = a + e * (s + codo)
+        act.append(p0 + e * 0.03)
+        if np.hypot(*(act[-1] - act[0])) > 0.02:
+            sueltos.append(act)
+        for g, pid in [(2.0, 'cable_bundle_2m_01')] * n2:
+            # +X local = U: `up` se inclina con la pendiente del tramo
+            B.kitprop(pid, fr.p(p0[0], p0[1], 0.0), yaw, 1.0, nocol=True, up=[round(float(k), 4) for k in (e[0] * np.array((0.0, 1.0, 0.0)) - e[1] * U)])
+            p0 = p0 + e * g
+        act = [p0 - e * 0.03, c]
+    if np.hypot(*(act[-1] - act[0])) > 0.02:
+        sueltos.append(act)
+    return sueltos
+
+
+def _mazo(B, casa, f, fr, lin, r, celda, n, kit=False):
+    cerca = min(v - f.suelo_en(u) for u, v in lin) < 3.7 and f.detalle > 1
+    neg = b.azar('mazo negro', casa.parte.id, f.i).random() <= 0.45
+    muro = (f.muro or casa.estilo.muro)[1]
+    if kit:
+        for q in _mazo_kit(B, fr, lin, r):
+            z.cables(B, fr, [tuple(k) for k in q], celda, r, 1, muro, True, True)
+        return
+    z.cables(B, fr, lin, celda, r, n, muro, cerca, neg)
 
 
 def _extra(B, ctx, casa, f, fr, e, ops, r, celda):
     t, u, v, d = e.tipo, e.u, e.v, e.d
+    yaw = math.atan2(fr.W[0], fr.W[2])
     if t == 'contador':
-        z.contador(B, fr, u, v, celda, r)
-    elif t == 'caja':
-        if d.get('ancho') and d.get('alto'):                               # armario medido en la foto: v es su centro
-            w, h, g = float(d['ancho']) / 2, float(d['alto']) / 2, float(d.get('fondo') or 0.05)
-            z.caja(B, 'paint', fr, u - w, u + w, v - h, v + h, 0.0, g, (0.50, 0.50, 0.48, 1), 'frltb', celda=celda)
-            z.caja(B, 'paint', fr, u - w + 0.03, u + w - 0.03, v - h + 0.03, v + h - 0.03, g, g + 0.012, (0.58, 0.58, 0.56, 1), 'frltb', celda=celda)
+        if d.get('kit'):
+            B.kitprop('meter_box_01', fr.p(u, v + 0.26, 0.004), yaw, 1.0, nocol=True)
         else:
-            z.contador(B, fr, u, v, celda, r, True)
+            z.contador(B, fr, u, v, celda, r)
+    elif t == 'caja':
+        w, h, g = float(d.get('ancho') or 0.5), float(d.get('alto') or 0.62), float(d.get('fondo') or 0.05)
+        z.armario(B, fr, u, v if d.get('ancho') and d.get('alto') else v + 0.31, w, h, g, (0.54, 0.535, 0.50, 1), celda, r, 2 if w > 0.75 else 1)
     elif t == 'agua':
         z.tapa_agua(B, fr, u, v, celda)
+    elif t == 'timbre':
+        z.timbre(B, fr, u, v, celda, r)
     elif t == 'buzon':
-        z.buzon(B, fr, u, v, celda, r, cp._tinte(d, 'color', None, None))
+        if d.get('kit'):
+            B.kitprop('mailbox_wall_01', fr.p(u, v + 0.17, 0.003), yaw, 1.0, nocol=True)
+        else:
+            z.buzon(B, fr, u, v, celda, r, cp._tinte(d, 'color', None, None))
     elif t == 'portal':
         numero = str(d.get('numero') or d.get('texto') or '')
         if not any(q.isdigit() for q in numero):                 # «S-N»: sin azulejo
@@ -590,24 +921,70 @@ def _extra(B, ctx, casa, f, fr, e, ops, r, celda):
         ROTULOS.append(dict(tipo='calle', texto=d.get('texto') or f.arista.calle, marco=fr, u=u, v=v, w=0.0185, ancho=0.5, alto=0.3))
     elif t == 'bajante':
         y1 = f.tope_en(u) - (0.12 if casa.techo.tipo == 'teja' else 0.6)
-        z.bajante(B, fr, u, f.suelo_en(u), y1, d.get('color') if isinstance(d.get('color'), tuple) else (0.60, 0.60, 0.58, 1), celda)
+        z.bajante(B, fr, u, f.suelo_en(u), y1, d.get('color') if isinstance(d.get('color'), tuple) else cp._hexa(d['color']) if str(d.get('color')).startswith('#') else (0.60, 0.60, 0.58, 1), celda,
+                  cerca=f.detalle > 1)
     elif t == 'gargola':
         z.gargola(B, fr, u, v, celda, r)
     elif t == 'cables':
         lin = _ruta(f, d.get('ini', v), d.get('fin', v), r)
         if len(lin) > 1:
-            z.cables(B, fr, lin, celda, r, d.get('n'), casa.estilo.muro[1])
+            _mazo(B, casa, f, fr, lin, r, celda, d.get('n'), bool(d.get('kit')))
     elif t == 'cables_altos':                                             # segundo mazo, más fino y sin unir con el de la casa de al lado
         lin = _ruta(f, d.get('ini', v), d.get('fin', v), r)
         if len(lin) > 1:
-            z.cables(B, fr, lin, celda, r, 1, casa.estilo.muro[1])
+            z.cables(B, fr, lin, celda, r, 1, casa.estilo.muro[1], negro=True)
     elif t == 'dintel_madera':
         w, h = float(d.get('ancho') or 1.4) / 2, float(d.get('alto') or 0.18) / 2
         z.caja(B, 'alb_madera', fr, u - w, u + w, v - h, v + h, 0.0, 0.035, cp.pal('madera_tablon_viejo', '#4b3929', 'alb_madera'), 'frltb', celda=celda)
     elif t == 'aire':
-        B.kitprop('ac_unit_01', fr.p(u, v, 0.0), math.atan2(fr.W[0], fr.W[2]), 1.0)
-    elif t == 'farol':
-        B.kitprop('wall_lantern_01', fr.p(u, v, 0.0), math.atan2(fr.W[0], fr.W[2]), 1.0)
+        B.kitprop('ac_unit_01', fr.p(u, v, 0.0), yaw, 1.0)
+        z.canaleta_aire(B, fr, u, v, f.suelo_en(u), celda, r, f.W, ops)
+    elif t == 'farol':                                                    # el brazo nace abajo y el farol queda por encima de la placa: la luz, a la altura medida
+        B.kitprop('wall_lantern_forja_01', fr.p(u, max(v - 0.75, f.suelo_en(u) + 2.7), 0.0), yaw, 1.0)
+    elif t == 'foco':                                                     # proyector pequeño sobre su brazo
+        z.caja(B, 'iron', fr, u - 0.02, u + 0.02, v - 0.03, v + 0.03, 0.0, 0.10, (0.05, 0.05, 0.05, 1), 'lrtb', celda=celda)
+        z.bloque(B, 'iron', fr, u - 0.10, u + 0.10, v - 0.09, v + 0.06, 0.08, 0.15, (0.05, 0.05, 0.05, 1), celda, 0.012, 'frltb')
+        z.caja(B, 'paint', fr, u - 0.08, u + 0.08, v - 0.07, v + 0.04, 0.10, 0.152, (0.55, 0.57, 0.58, 0.2), 'f', celda=celda)
+    elif t == 'mechinal':                                                 # hueco de andamio sin tapar
+        z.caja(B, 'paint', fr, u - 0.06, u + 0.06, v - 0.06, v + 0.06, 0.0, 0.003, (0.03, 0.028, 0.025, 1), 'f', celda=celda)
+    elif t == 'azulejo':
+        a = float(d.get('ancho') or 0.20) / 2
+        z.caja(B, 'plastic', fr, u - a, u + a, v - a, v + a, 0.0, 0.009, (0.62, 0.60, 0.52, 1), 'frltb', celda=celda)
+        z.aro(B, 'plastic', fr, u - a + 0.012, u + a - 0.012, v - a + 0.012, v + a - 0.012, 0.012, 0.0095, (0.08, 0.16, 0.34, 1), celda)
+        z.caja(B, 'plastic', fr, u - a * 0.42, u + a * 0.42, v - a * 0.42, v + a * 0.42, 0.0, 0.0095, (0.10, 0.22, 0.42, 1), 'f', celda=celda)
+    elif t == 'rejilla':
+        a, h = float(d.get('ancho') or 0.24) / 2, float(d.get('alto') or 0.17) / 2
+        z.caja(B, 'paint', fr, u - a, u + a, v - h, v + h, 0.0, 0.004, (0.05, 0.05, 0.05, 1), 'f', celda=celda)
+        z.aro(B, 'paint', fr, u - a - 0.015, u + a + 0.015, v - h - 0.015, v + h + 0.015, 0.02, 0.012, (0.52, 0.51, 0.48, 1), celda, canto=0.012)
+        n_ = max(3, int(h / 0.018))
+        for i in range(n_):
+            y = v - h + 2 * h * (i + 0.5) / n_
+            z.quads(B, 'paint', [[fr.p(u - a, y - 0.008, 0.012), fr.p(u + a, y - 0.008, 0.012), fr.p(u + a, y + 0.006, 0.004), fr.p(u - a, y + 0.006, 0.004)]], None, np.array(fr.W) + np.array(fr.V), (0.50, 0.49, 0.46, 1), celda=celda)
+    elif t == 'enredadera':
+        _trepa(B, fr, f, u, v + float(d.get('alto') or 2.0) / 2, float(d.get('ancho') or 2.4), 'grapevine_wall_02')
+    elif t in ('parche_ladrillo', 'parche_cemento'):
+        a, h = float(d.get('ancho') or 1.2) / 2, float(d.get('alto') or 1.0) / 2
+        lad = t == 'parche_ladrillo'
+        q = [o for o in ops if o.u0 > u - a + 0.02 and o.u1 < u + a - 0.02 and o.v0 > v - h and o.v1 < v + h]
+        if not any(o.u1 > u - a and o.u0 < u + a and o.v1 > v - h and o.v0 < v + h and o not in q for o in ops):
+            z.mancha(B, fr, max(0.03, u - a), min(f.W - 0.03, u + a), max(v - h, f.suelo_en(u) - 0.05), v + h, 'alb_ladrillo' if lad else 'alb_cal', (1.0, 0.78, 0.66, 1) if lad else ENFOSCADO, celda, r, ondas=(1, 1, 1, 1), huecos=q)
+    elif t == 'peldano':
+        a, y = float(d.get('ancho') or 1.2) / 2, v
+        if y - f.suelo_en(u) < 0.42:
+            z.quads(B, 'alb_cemento', [[fr.p(u - a, y, 0.0), fr.p(u + a, y, 0.0), fr.p(u + a, y, 0.34), fr.p(u - a, y, 0.34)]], None, (0, 1, 0), (0.95, 0.93, 0.88, 1), 'lm', celda=celda)
+            z.caja(B, 'concrete', fr, u - a, u + a, f.suelo_en(u) - 0.3, y - 0.001, 0.0, 0.34, (0.80, 0.82, 1.0, 1), 'frl', celda=celda)
+    elif t == 'indalo':                                                   # la figura de la tierra, en pletina negra
+        h, k_ = float(d.get('alto') or 0.55), dict(w=0.012, color=(0.03, 0.03, 0.03, 1), celda=celda)
+        ln = lambda *q, g=0.026: z._barra(B, fr, u + q[0] * h, v + q[1] * h, u + q[2] * h, v + q[3] * h, 0.012, g, (0.03, 0.03, 0.03, 1), celda)  # noqa: E731
+        ln(0, -0.10, 0, 0.36)
+        ln(0, -0.10, -0.17, -0.5)
+        ln(0, -0.10, 0.17, -0.5)
+        ln(-0.27, 0.16, 0.27, 0.16)
+        ln(-0.27, 0.16, -0.27, 0.30)
+        ln(0.27, 0.16, 0.27, 0.30)
+        z.cinta_plana(B, fr, [(u + 0.27 * h * math.cos(i * math.pi / 10), v + (0.30 + 0.20 * math.sin(i * math.pi / 10)) * h) for i in range(11)], 0.024, k_['w'], k_['color'], celda)
+    elif t == 'relieve':
+        pass
     elif t == 'antena':
         B.kitprop('satellite_dish_01', fr.p(u, v, 0.0), math.atan2(fr.W[0], fr.W[2]), 1.0)
     elif t == 'maceta':
@@ -630,7 +1007,7 @@ def _medianeras(B, casa, vec, T, reservada, celda):
     """Lo que asoma del muro por encima del tejado o la terraza del vecino, con su remate."""
     p, st, t = casa.parte, casa.estilo, casa.techo
     for i, a in enumerate(p.aristas):
-        if a.tipo != 'medianera' or a.largo < 0.05:
+        if a.tipo != 'medianera' or a.largo < 0.05 or (p.id, i) in cp.SOBRE:
             continue
         v = T.get(a.vecino)
         r = b.azar('medianera', p.id, i)
@@ -806,6 +1183,15 @@ def _faroles_y_cables(B, ctx, casas, dentro):
     # cables que cruzan
     n = 0
     hechos = []
+    pared = {id(f.arista): f for c in casas.values() for f in c.fachadas}
+
+    def fuera_de_huecos(f, u, v):
+        """la altura más cercana a v en la que el gancho cae en pared y no en una ventana o un balcón"""
+        tapa = [(h.v0 - 0.15, h.v1 + 0.2) for h in f.huecos if h.u0 - 0.2 < u < h.u1 + 0.2] + [(h.v0 - 0.3, h.v0 + 1.05) for h in f.huecos if h.tipo == 'balcon' and h.u0 - 0.5 < u < h.u1 + 0.5]
+        c = [v] + [q + s for a, d in tapa for q, s in ((a, -0.02), (d, 0.02))]
+        c = [q for q in c if not any(a < q < d for a, d in tapa) and f.suelo_en(u) + 3.3 < q < f.tope_en(u) - 0.25]
+        return min(c, key=lambda q: abs(q - v)) if c else None
+
     for c, f in orden:
         if not dentro(c.parte):
             continue
@@ -822,18 +1208,23 @@ def _faroles_y_cables(B, ctx, casas, dentro):
         d, o = enf(A[0], A[1], nx, nz)
         if o is None or d < 2.0 or d > 12:
             continue
-        C = (A[0] + nx * (d - 0.05), A[1] + nz * (d - 0.05))
+        C = (A[0] + nx * (d + 0.01), A[1] + nz * (d + 0.01))
         va = min(f.tope_en(u) - 0.35, f.suelo_en(u) + r.uniform(4.0, 5.6))
         mazo = next((e.v for e in f.extras if e.tipo == 'cables'), None)
         if mazo and mazo - f.suelo_en(u) > 3.3:
             va = mazo - 0.02
         P = ctx.datos.parte(o.parte)
         vb = min(P.alero - 0.35, float(np.mean([q[1] for q in o.suelo])) + r.uniform(4.0, 5.6))
-        if min(va, vb) - f.suelo_en(u) < 3.3:
+        va = fuera_de_huecos(f, u, va)
+        g = pared.get(id(o))
+        if g is not None:
+            uo = g.W - math.dist(C, o.a)
+            vb = fuera_de_huecos(g, uo, vb)
+        if va is None or vb is None or min(va, vb) - f.suelo_en(u) < 3.3:
             continue
         cel = geo.cell_of((A[0] + C[0]) / 2, (A[1] + C[1]) / 2)
         for k in range(r.choice([1, 1, 2])):
-            z.cable_aereo(B, (A[0], va - 0.05 * k, A[1]), (C[0], vb - 0.09 * k, C[1]), d * r.uniform(0.02, 0.05), 0.011 if k == 0 else 0.007, cel, seg=3)
+            z.cable_aereo(B, (A[0] - f.arista.normal[0] * 0.04, va - 0.05 * k, A[1] - f.arista.normal[1] * 0.04), (C[0], vb - 0.09 * k, C[1]), d * r.uniform(0.02, 0.05), 0.011 if k == 0 else 0.007, cel, seg=3)
         hechos.append(A)
         n += 1
     return n
@@ -885,6 +1276,176 @@ def _rotulos(B):
                 [[(c[0], c[1]), (c[2], c[1]), (c[2], c[3]), (c[0], c[3])]], fr.W, (1, 1, 1, 1), 'vc')
         n += 1
     return n
+
+
+def _portales(casas):
+    """Lo que hay junto a la puerta: timbre en la jamba libre, y qué puertas están abiertas de par en par (una de cada diez, con sitio para el zaguán)."""
+    for c in casas.values():
+        for f in c.fachadas:
+            for i, h in enumerate(f.huecos):
+                if h.tipo != 'puerta' or f.detalle < 2 or h.d.get('vis', 5.0) > CERCA or h.d.get('secundaria'):
+                    continue
+                r = b.azar('portal', c.parte.id, f.i, i)
+                if r.random() < 0.85:
+                    v = h.v0 + r.uniform(1.25, 1.42)
+                    for u in ((h.u1 + 0.12, h.u0 - 0.12) if r.random() < 0.5 else (h.u0 - 0.12, h.u1 + 0.12)):
+                        if 0.09 < u < f.W - 0.09 and all(abs(e.u - u) > (0.36 if e.tipo in ('caja', 'agua') else 0.24) or abs(e.v + 0.2 - v) > 0.55 for e in f.extras if e.tipo != 'cables') \
+                                and all(q is h or u + 0.07 < q.u0 or u - 0.07 > q.u1 or v > q.v1 + 0.1 or v < q.v0 - 0.1 for q in f.huecos):
+                            f.extras.append(cp.Extra('timbre', u, v, {}))
+                            break
+                if r.random() < 0.13 and not h.d.get('cortina') and not h.d.get('tablon') and h.d.get('clase') == 'madera' and h.u1 - h.u0 < 1.6 and h.v0 - f.suelo_en(h.uc) < 0.6:
+                    h.d['abierta'] = True
+
+
+# Rellanos, rampas, escaleras y terrazas de obra delante de la fachada (campo «delante» de fachadas_reales.json, afinado sobre las fotos). u desde b, cotas
+# absolutas. losa: tramos (u0, u1, y0, y1) de la plataforma; peldanos: (u0, u1, y0, y1, n) de escalera a lo largo del muro; vuelo; piso y muro: material y
+# tinte; baranda: polilíneas (u, w); tapa: qué puertas quedan servidas por ella (las demás las nivela terreno.py).
+_ROJO, _HORM, _HORMO = ('alb_adoquin_rojo', (0.95, 0.88, 0.82, 1)), ('alb_cemento', (0.98, 0.96, 0.92, 1)), ('alb_cemento', (0.62, 0.60, 0.56, 1))
+_MURO_CAL, _MURO_H, _MURO_HO = ('alb_cal', (0.97, 0.96, 0.93, 1)), ('concrete', (0.80, 0.82, 1.0, 1)), ('concrete', (0.55, 0.57, 0.69, 1))
+_ZOC = ('alb_zocalo', cp._hexa('#66625c', cp.BASES['alb_zocalo'], 'alb_zocalo'))
+_LAJA, _LAJAC = ('alb_laja', cp._hexa('#5d5e58', cp.BASES['alb_laja'], 'alb_laja')), ('alb_laja', cp._hexa('#a08a66', cp.BASES['alb_laja'], 'alb_laja'))
+# el andén de 2671404 y su vecina (foto 015) lo hace fuente.anden_vera
+DELANTE = [
+    dict(parte='2772117WG7227S_part4', i=1, losa=[(2.4, 7.05, 11.49, 11.49)], vuelo=1.1, piso=_ROJO, muro=_ZOC, baranda=[[(2.46, 0.06), (2.46, 1.04), (5.75, 1.04)]], tapa=[(2.4, 7.2)], macetas=[(2.05, 0.35, 'shrub_pot_045', 1.3)]),
+    dict(parte='2772117WG7227S_part3', i=1, tapa=[(-0.2, 1.3)]),            # el final de la misma plataforma
+    dict(parte='2772905WG7227S_part1', i=3, losa=[(2.3, 5.2, -1.25, -1.25)], canto=0.17, macizo=3.75, curva=1.1, vuelo=1.15, peldanos=[(0.05, 2.3, -2.98, -1.25, 9)], ancho=1.0,
+         piso=_ROJO, muro=_LAJAC, baranda=[[(0.10, 0.95), (2.3, 0.95), (2.3, 1.10), (4.10, 1.10), (4.62, 0.97), (4.98, 0.64), (5.14, 0.10)]], tapa=[(4.2, 5.1)]),
+    dict(parte='2671406WG7227S_part2', i=2, losa=[(13.05, 14.3, 3.93, 3.93)], peldanos=[(6.95, 9.3, 1.28, 2.62, 8), (9.3, 13.05, 2.62, 3.93, 8)], vuelo=1.12, ancho=1.12, piso=_ROJO, muro=_LAJA,
+         pretil=[(6.95, 2.05), (9.3, 3.45), (13.0, 4.55), (14.25, 4.55)], tapa=[(13.1, 14.3)]),
+    dict(parte='2772914WG7227S_part1', i=3, losa=[(-1.0, 1.16, 8.36, 7.98)], vuelo=1.0, piso=_ROJO, muro=_MURO_CAL, tapa=[]),
+    dict(parte='2772901WG7227S_part1', i=2, losa=[(-0.3, 3.31, -4.48, -4.44)], vuelo=1.15, piso=_ROJO, muro=_MURO_H, tapa=[(1.7, 2.8)],
+         macetas=[(0.0, 0.45, 'pot_geraniums_01', 1.5), (0.35, 0.85, 'shrub_pot_045', 1.4), (0.75, 0.30, 'pot_basil_01', 1.5)]),
+    dict(parte='2772928WG7227S_part2', i=5, losa=[(4.6, 10.45, -1.98, -1.94)], vuelo=1.0, piso=_HORMO, muro=_MURO_HO, tapa=[(6.4, 7.6)]),
+    dict(parte='2772927WG7227S_part2', i=1, losa=[(0.03, 4.17, -0.80, -0.80)], vuelo=0.9, piso=_HORMO, muro=_MURO_HO, tapa=[(0.3, 1.5)]),
+    dict(parte='2773804WG7227S_part2', i=1, losa=[(1.4, 6.2, -9.92, -9.92)], vuelo=1.1, piso=_ROJO, muro=('alb_ladrillo', (0.80, 0.52, 0.42, 1)),
+         baranda=[[(2.55, 1.04), (6.14, 1.04), (6.14, 0.06)]], tapa=[(3.9, 5.1)], macetas=[(5.65, 0.45, 'shrub_pot_045', 1.7)]),
+]
+
+
+def _delante(B, ctx, casas, dentro):
+    """Dibuja las plataformas de DELANTE, con su colisión: el piso es material de suelo (colisiona solo), los costados van como paño y los pretiles también."""
+    n = 0
+    for k in DELANTE:
+        c = casas.get(k['parte'])
+        f = next((q for q in c.fachadas if q.i == k['i']), None) if c else None
+        if not f or not k.get('losa') or not dentro(c.parte):
+            continue
+        fr, _ = b.marco(f.arista.a, f.arista.b, 0.0)
+        celda, r = geo.cell_of(*c.parte.centro), b.azar('delante', c.parte.id)
+        suelo = lambda u, w: float(ctx.suelo(fr.p(u, 0, w)[0], fr.p(u, 0, w)[2]))  # noqa: E731
+        U, W, A = np.array(fr.U), np.array(fr.W), np.array((0.0, 1.0, 0.0))
+        (mp, tp), (mm, tm), F = k['piso'], k['muro'], k['vuelo']
+        G = 0.018                                                          # canto matado del borde
+
+        def paño(q0, q1, y0, y1, hacia, hondo=None):
+            """costado vertical de q0 a q1 (u, w), con la coronación de y0 a y1 y el pie enterrado"""
+            L = math.dist(q0, q1)
+            m = max(1, int(L / 0.9))
+            o_ = (q0[0] * (q1[0] - q0[0]) + q0[1] * (q1[1] - q0[1])) / max(L, 1e-6)      # la textura sigue de un paño al de al lado
+            for i in range(m):
+                a, d = i / m, (i + 1) / m
+                p0, p1 = [tuple(q0[j] + (q1[j] - q0[j]) * t for j in (0, 1)) for t in (a, d)]
+                h0, h1 = y0 + (y1 - y0) * a, y0 + (y1 - y0) * d
+                b0, b1 = (suelo(*p0) - 0.25, suelo(*p1) - 0.25) if hondo is None else (h0 - hondo, h1 - hondo)
+                if h0 <= b0 and h1 <= b1:
+                    continue
+                P = [fr.p(p0[0], b0, p0[1]), fr.p(p1[0], b1, p1[1]), fr.p(p1[0], h1, p1[1]), fr.p(p0[0], h0, p0[1])]
+                z.quads(B, mm, [P], [[(o_ + L * a, b0), (o_ + L * d, b1), (o_ + L * d, h1), (o_ + L * a, h0)]], hacia, tm, 'lm', celda=celda)
+                b.col_tris(B, P, [(0, 1, 2), (0, 2, 3), (2, 1, 0), (3, 2, 0)], 'plaster')
+        # ---- losa
+        cu, mac = k.get('curva'), k.get('macizo')
+        for u0, u1, y0, y1 in k['losa']:
+            y = lambda u: y0 + (y1 - y0) * (u - u0) / (u1 - u0)  # noqa: B023, E731
+            borde = [(u0, F), (u1, F), (u1, -0.04)]
+            if cu:                                                         # la esquina de fuera, en cuarto de círculo
+                borde = [(u0, F), (u1 - cu, F)] + [(u1 - cu + cu * math.sin(i * math.pi / 12), F - cu + cu * math.cos(i * math.pi / 12)) for i in range(1, 7)] + [(u1, -0.04)]
+            planta = [(u0, -0.04)] + borde
+            pts, tris = b.triangula([planta])
+            b.malla(B, mp, [fr.p(q[0], y(q[0]), q[1]) for q in pts], [t[::-1] for t in tris] if _hacia_arriba(fr, pts, tris) < 0 else tris, [(fr.p(q[0], 0, q[1])[0], fr.p(q[0], 0, q[1])[2]) for q in pts], tp, 'lm', celda=celda)
+            if k.get('canto'):                                             # voladizo: losa con su canto, maciza solo hasta «macizo»
+                g = k['canto']
+                for q0, q1 in zip(borde, borde[1:]):
+                    d = np.array(q1) - np.array(q0)
+                    P = [fr.p(q0[0], y(q0[0]) - g, q0[1]), fr.p(q1[0], y(q1[0]) - g, q1[1]), fr.p(q1[0], y(q1[0]), q1[1]), fr.p(q0[0], y(q0[0]), q0[1])]
+                    z.quads(B, 'alb_cal', [P], None, U * -d[1] + W * d[0], cp.c4((0.95, 0.93, 0.88)), 'vc', celda=celda)
+                b.malla(B, 'alb_cal', [fr.p(q[0], y(q[0]) - g, q[1]) for q in pts], tris if _hacia_arriba(fr, pts, tris) < 0 else [t[::-1] for t in tris], [q for q in pts], cp.c4((0.95, 0.93, 0.88)), 'vc', celda=celda)
+                b.col_tris(B, [fr.p(q[0], y(q[0]) - g, q[1]) for q in pts], tris, 'concrete')
+                paño((u0, F - 0.05), (mac, F - 0.05), y(u0) - g, y(mac) - g, W)
+                paño((mac, F - 0.05), (mac, 0.0), y(mac) - g, y(mac) - g, U)
+                paño((u0, F - 0.05), (u0, 0.0), y(u0) - g, y(u0) - g, -U)
+            else:
+                paño((u0, F), (u1, F), y(u0) - G, y(u1) - G, W)
+                paño((u0, 0.0), (u0, F), y(u0) - G, y(u0) - G, -U)
+                paño((u1, F), (u1, 0.0), y(u1) - G, y(u1) - G, U)
+                for q0, q1, h in (((u0, F), (u1, F), W), ((u0, 0.0), (u0, F), -U), ((u1, F), (u1, 0.0), U)):      # canto matado
+                    m = [fr.p(q[0], y(q[0]) - G, q[1]) for q in (q0, q1)]
+                    d = [tuple(np.array(fr.p(q[0], y(q[0]) + 0.002, q[1])) - h * G) for q in (q1, q0)]
+                    z.quads(B, 'paint' if mm != 'alb_cal' else mm, [m + d], None, h + A, (0.40, 0.385, 0.35, 1) if mm != 'alb_cal' else tm, 'vc', celda=celda)
+        # ---- escalera pegada al muro
+        an = k.get('ancho', F)
+        cota = {}
+        for u0, u1, y0, y1, m in k.get('peldanos', ()):
+            s = 1 if u1 > u0 else -1
+            for i in range(m):
+                a, d, y = u0 + (u1 - u0) * i / m, u0 + (u1 - u0) * (i + 1) / m, y0 + (y1 - y0) * (i + 1) / m
+                if i == m - 1 and s * (d - k['losa'][0][0]) > -0.01 and len(k['peldanos']) == 1:
+                    y = y1
+                q = [fr.p(a - s * 0.02, y, -0.04), fr.p(a - s * 0.02, y, an), fr.p(d, y, an), fr.p(d, y, -0.04)]
+                z.quads(B, mp, [q], [[(p[0], p[2]) for p in q]], A, tp, 'lm', celda=celda)
+                g = (y1 - y0) / m
+                z.quads(B, 'concrete', [[fr.p(a, y - g - 0.02, 0), fr.p(a, y - g - 0.02, an), fr.p(a, y - 0.035, an), fr.p(a, y - 0.035, 0)],
+                                        [fr.p(a - s * 0.02, y - 0.035, 0), fr.p(a - s * 0.02, y - 0.035, an), fr.p(a - s * 0.02, y, an), fr.p(a - s * 0.02, y, 0)]], None, -U * s, (0.77, 0.79, 0.94, 1), 'vc', celda=celda)
+                if not k.get('pretil'):
+                    paño((min(a, d), an), (max(a, d), an), y, y, W)
+                cota[(round(min(a, d), 3), round(max(a, d), 3))] = y
+        en = lambda u: max([q[2] + (q[3] - q[2]) * (u - q[0]) / (q[1] - q[0]) for q in k['losa'] if q[0] - 0.01 <= u <= q[1] + 0.01] + [y for (a, d), y in cota.items() if a - 0.01 <= u <= d + 0.01], default=None)  # noqa: E731
+        # ---- pretil macizo de laja con su pasamanos
+        if k.get('pretil'):
+            q, g = k['pretil'], 0.17
+            for (a, ya), (d, yd) in zip(q, q[1:]):
+                paño((a, F + g), (d, F + g), ya, yd, W)
+                paño((a, F), (d, F), ya, yd, -W)
+                z.quads(B, 'paint', [[fr.p(a, ya, F - 0.02), fr.p(d, yd, F - 0.02), fr.p(d, yd, F + g + 0.02), fr.p(a, ya, F + g + 0.02)], [fr.p(a, ya - 0.04, F + g + 0.02), fr.p(d, yd - 0.04, F + g + 0.02), fr.p(d, yd, F + g + 0.02), fr.p(a, ya, F + g + 0.02)],
+                                     [fr.p(a, ya - 0.04, F - 0.02), fr.p(d, yd - 0.04, F - 0.02), fr.p(d, yd, F - 0.02), fr.p(a, ya, F - 0.02)]], None, [A, W, -W], (0.33, 0.33, 0.31, 1), 'vc', celda=celda)
+                b.col_tris(B, [fr.p(a, ya, F), fr.p(d, yd, F), fr.p(d, yd, F + g), fr.p(a, ya, F + g)], [(0, 1, 2), (0, 2, 3), (2, 1, 0), (3, 2, 0)], 'stone')
+            paño((q[0][0], F), (q[0][0], F + g), q[0][1], q[0][1], -U)
+            paño((q[-1][0], F), (q[-1][0], F + g), q[-1][1], q[-1][1], U)
+            L = [fr.p(u, y + 0.20, F + g / 2) for u, y in q[:-1]]
+            z.tubo(B, 'iron', L, 0.021, 6, celda=celda)
+            for (a, ya), (d, yd) in zip(q[:-1], q[1:-1]):
+                m = max(1, int((d - a) / 1.3 + 0.5))
+                for i in range(m + 1):
+                    t = i / m
+                    z.tubo(B, 'iron', [fr.p(a + (d - a) * t, ya + (yd - ya) * t - 0.02, F + g / 2), fr.p(a + (d - a) * t, ya + (yd - ya) * t + 0.20, F + g / 2)], 0.012, 4, celda=celda)
+        # ---- baranda de barrotes con nudo
+        for q in k.get('baranda', ()):
+            L = []
+            for u, w in q:
+                if k.get('peldanos') and any(min(p[0], p[1]) - 0.01 <= u < max(p[0], p[1]) - 0.01 for p in k['peldanos']) and k['peldanos'][0][1] > k['peldanos'][0][0]:
+                    p = k['peldanos'][0]
+                    y = p[2] + (p[3] - p[2]) * (u - p[0]) / (p[1] - p[0]) + 0.05
+                else:
+                    y = en(u)
+                L.append(fr.p(u, y, w))
+            b.baranda(B, L, 0.92, sep=0.125)
+            for p0, p1 in zip(L, L[1:]):
+                D_ = np.array(p1) - np.array(p0)
+                l_ = float(np.hypot(D_[0], D_[2]))
+                m = max(1, int(l_ / 0.125))
+                y_ = math.atan2(-D_[2], D_[0])
+                for i in range(1, m, 2):
+                    x = np.array(p0) + D_ * i / m
+                    B.obox('iron', (float(x[0]), float(x[1]) + 0.45, float(x[2])), (0.026, 0.055, 0.026), y_, b.HIERRO, 'vc', 'frlktb')
+        for u, w, pid, e in k.get('macetas', ()):
+            q = fr.p(u, (en(u) if en(u) is not None else suelo(u, w)), w)
+            ctx.prop(pid, q[0], q[2], r.uniform(0, 6.28), y=q[1], escala=e)
+        n += 1
+    return n
+
+
+def _hacia_arriba(fr, pts, tris):
+    a, c, d = (np.array(fr.p(pts[i][0], 0.0, pts[i][1])) for i in tris[0][:3])
+    return float(np.cross(c - a, d - a)[1])
 
 
 PATIO_CASA1 = '2772101WG7227S_part1'
@@ -988,9 +1549,12 @@ def construir(B, ctx):
     caja = [float(v) for v in os.environ.get('ALB_CASAS_CAJA', '').split(',') if v]
     dentro = lambda p: not caja or caja[0] < p.centro[0] < caja[2] and caja[1] < p.centro[1] < caja[3]  # noqa: E731
     T = ct.techos()
+    _a_la_vista(ctx, casas, T)
     cruces = _faroles_y_cables(B, ctx, casas, dentro)
     _une_cables(casas)
     _sin_gemelas(casas)
+    _portales(casas)
+    _reparte_kit(ctx, casas, dentro)
     nf = nh = 0
     for c in casas.values():
         p = c.parte
@@ -1007,6 +1571,7 @@ def construir(B, ctx):
         _encima(B, ctx, c, celda)
     if dentro(ctx.datos.parte(PATIO_CASA1)):
         patio_delantero(B, ctx)
+    print('[albanchez] plataformas delante de las puertas:', _delante(B, ctx, casas, dentro))
     print('[albanchez] muros de contención sobre tejados bajos:', _contencion(B, ctx.datos, casas, dentro))
     nr = _rotulos(B)
     print(f'[albanchez] casas: {len(casas)} partes, {nf} fachadas, {nh} huecos, {cruces} cables cruzados, {len(ROTULOS)} rótulos ({nr} con atlas)')

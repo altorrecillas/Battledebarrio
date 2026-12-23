@@ -25,7 +25,8 @@ from . import base
 
 geo.CELL = 48.0           # trozos de 48 m: buen equilibrio entre descarte por cámara y llamadas de dibujo
 
-MODULOS = ('terreno', 'casas', 'iglesia', 'plaza', 'fuente', 'entorno', 'juego')
+# juego llama a vida.py; suciedad va siempre la última: proyecta sus calcas sobre lo que ya han dibujado los demás
+MODULOS = ('terreno', 'casas', 'iglesia', 'plaza', 'fuente', 'entorno', 'juego', 'suciedad')
 BACKDROP = ('alb_sierra_cerca', 'alb_sierra_lejos')      # en modo 'nb' son horizonte: ni colisión, ni navmesh, ni sombra
 SURFACE = {k: v.get('surface', 'concrete') for k, v in matlib.MATERIALS.items()} | {
     'iron': 'metal', 'paint': 'metal', 'plastic': 'plastic', 'glass': 'glass', 'flat': 'metal'}

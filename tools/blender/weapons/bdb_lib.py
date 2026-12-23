@@ -17,6 +17,7 @@ Conventions (Blender space): barrel along +Y, up +Z, right +X, metres.
 The glTF exporter (+Y up) maps Blender +Y -> glTF -Z, so barrels point to -Z
 in three.js.
 """
+import shutil
 import bpy, bmesh, math, os, sys, json, time, random, subprocess, struct
 from math import radians, sin, cos, pi, sqrt, atan2
 from mathutils import Vector, Matrix, Euler, Quaternion
@@ -1878,6 +1879,9 @@ def _class_material(name, key, zones):
     return mat, tgt
 
 
+FINISH_MAPS = {}          # weapon id -> finish map baked in this run, waiting for its GLB
+
+
 def bake_class_map(objs, wid, res=2048, hide=(), zones=None, out=None):
     """Bake the finish map of a weapon (needs the atlas UVs, stage-A masks and the F_* placeholder finishes).
     zones default to the manifest points: muzzle, ejection port, both hands."""
@@ -1915,7 +1919,9 @@ def bake_class_map(objs, wid, res=2048, hide=(), zones=None, out=None):
     _FILL.pop('mat', None)
     a = fill_margin(img, 'mat')
     _FILL.pop('mat', None)
-    out = out or os.path.join(OUT_DIR, 'mat', wid + '.webp')
+    if out is None:                           # published together with its GLB (export_glb): their UVs must match
+        out = os.path.join(BUILD, wid, 'tex', wid + '_mat.webp')
+        FINISH_MAPS[wid] = out
     os.makedirs(os.path.dirname(out), exist_ok=True)
     png = os.path.join(BUILD, wid, 'tex', wid + '_mat.png')
     os.makedirs(os.path.dirname(png), exist_ok=True)
@@ -2258,6 +2264,13 @@ def export_glb(root, path, quality=88):
     except TypeError:
         bpy.ops.export_scene.gltf(**kw)
     log('exported', path, '%.1f KB' % (os.path.getsize(path) / 1024))
+    wid = os.path.splitext(os.path.basename(path))[0]
+    if wid in FINISH_MAPS:
+        dst = os.path.join(os.path.dirname(path), 'mat', wid + '.webp')
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copyfile(FINISH_MAPS.pop(wid), dst + '.tmp')
+        os.replace(dst + '.tmp', dst)
+        log('finish map published', dst)
     return path
 
 
@@ -2294,6 +2307,10 @@ def update_manifest(wid, entry):
 
 def run_verify(wid, render=True, quick=False, views='side,34,fp'):
     """Spawn a fresh Blender to re-import the GLB, verify it, update the manifest and render."""
+    if os.path.exists(os.path.join(BUILD, 'arms', 'hi', 'rest.npz')) and '"Arm_R' in json.dumps(
+            read_glb_json(os.path.join(OUT_DIR, wid + '.glb'))['nodes']):
+        import arms_hi                        # last step of the arms: current rest mesh, glove pushed out of the grip
+        arms_hi.swap([wid])
     cmd = [BLENDER, '-b', '--factory-startup']
     turn = os.path.normpath(os.path.join(HERE, '..', 'turno_gpu.py'))
     if os.environ.get('BDB_GPU_TURN') and os.path.exists(turn):

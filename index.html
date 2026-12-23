@@ -28,6 +28,8 @@
       #dev-error { position: fixed; left: 50%; top: 92px; transform: translateX(-50%); max-width: 60vw; z-index: 99; cursor: pointer; font: 12px/1.4 monospace; color: #ffd0d0;
         background: #400c; padding: 8px 10px; white-space: pre-wrap; display: none; }
       #fps { position: fixed; right: 8px; top: 8px; z-index: 60; font: 12px monospace; color: #d6ffd6; background: #0008; padding: 4px 6px; display: none; }
+      #version { position: fixed; right: 8px; bottom: 5px; z-index: 55; pointer-events: none; font: 600 11px/1 system-ui, sans-serif; letter-spacing: .06em;
+        color: #fff; opacity: .8; text-shadow: 0 0 3px #000, 0 0 2px #000; }
       #click-to-play { position: fixed; inset: 0; z-index: 40; display: none; align-items: center; justify-content: center; background: #0006;
         font-size: 20px; letter-spacing: .25em; text-transform: uppercase; color: #fff; cursor: pointer; }
     </style>
@@ -43,6 +45,7 @@
       <button id="loading-retry" type="button">Reintentar</button>
     </div>
     <div id="fps"></div>
+    <div id="version">v%VITE_VERSION%</div>
     <div id="dev-error"></div>
     <script type="module" src="/src/main.js"></script>
   </body>

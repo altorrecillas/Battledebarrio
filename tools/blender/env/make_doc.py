@@ -123,6 +123,69 @@ lod0.traverse(o => { if (o.material?.name?.endsWith('_paint')) {         // per-
 
 """
 
+IMPOSTORES = r"""## 4d. Impostores: árboles de lejos y campo `arboles` del mapa
+
+A partir de unos 35 m (17 m las matas, 72 m como mucho los pinos) las plantas de la tabla de abajo dejan de dibujarse con su
+modelo y pasan a **dos triángulos** con vistas horneadas del propio modelo. Con eso el mapa puede plantar miles sin geometría.
+
+**Horneado** (`tools/blender/env/impostores.py`; repetir para cada planta cuyo GLB cambie):
+
+```bash
+bash gpu.sh blender -P tools/blender/env/impostores.py -- olive_tree_01   # vistas → _work/impostores/<id>.npz (sin ids: todas)
+python3 tools/blender/env/impostores.py                                   # atlas  → public/assets/env/impostors/
+```
+
+* 12 acimuts × 2 alturas de cámara (4° y 36°), en ortográfica. Por vista: color sin luz con cobertura en el alfa (el mismo
+  cálculo de hoja que `foliage.js`), normal de la copa con el relieve de la hoja, oclusión y fondo (distancia al plano central).
+* Color extendido fuera del alfa (sin halos) y, por planta, la corrección de cobertura de cada mipmap.
+* Dos páginas: `campo` (@CAMPO@) y `citricos` (los tres naranjos, @CITRICOS@). Un mapa carga solo la que más usa.
+  Descarga total @DESCARGA@.
+* Planta nueva: añadirla a `PLANTAS` (página y píxeles por metro) y, si su especie de hoja es nueva, a `NORMAL` y `ALBEDO`. `BRILLO` es
+  la corrección medida en el juego entre la planta de verdad y su impostor.
+
+**En el juego** (`src/world/impostors.js`, lo monta `props.js`; solo TSL):
+
+* Rectángulo de cara a la cámara, colocado en el vertex shader. Se elige la vista más próxima, se recoloca cada píxel con el fondo
+  guardado y, en la franja entre dos vistas, los píxeles se reparten entre ambas con tramado: al girar no salta.
+* Misma luz que las hojas de verdad (`FoliageLightingModel`). La copa se hace sombra a sí misma con la vista horneada más próxima
+  al sol, que sirve de mapa de sombra; las sombras de lo demás salen de las cascadas.
+* Cambio tramado y complementario con la planta de verdad, por distancia de cada píxel y descontando el zoom de la mira
+  (`lejania` en `foliage.js`, `rangoImpostor` en `impostors.js`).
+* Sombra: hasta 70 m de la zona de juego (`play` del JSON), en las cascadas, con un rectángulo de cara al sol. Más lejos, la silueta
+  tendida sobre la ladera, todas en un dibujo: así la última cascada no tiene que abarcar la sierra.
+* Velocidad solo la del balanceo para el TRAA: que el rectángulo gire con la cámara no cuenta como movimiento.
+* Las que no llegan a 1,3 px de alto no se dibujan.
+* Coste medido con 19.000 plantas (alta, 1080p, RTX 3060 Ti, WebGL2): de 0,1 a 0,6 ms según lo que se vea, con ±0,2 de error, y de
+  7 a 10 dibujos en el pase principal.
+* Depuración: `?impostores=0` los quita; `__BDB_IMPOSTORES.uniforms.ver.value = 1` los fuerza a cualquier distancia.
+
+**Campo `arboles` del JSON del mapa** (opcional). Un objeto con una lista por id de planta; cada lista es llana, de cinco en
+cinco números: `x, y, z, giro, escala`.
+
+```json
+"arboles": {
+  "olive_tree_01": [104.2, -13.9, 22.6, 1.57, 0.92,  118.0, -14.4, 31.3, 4.02, 1.1],
+  "pine_tree_01":  [-210.5, 8.3, 140.0, 0.4, 1.35]
+}
+```
+
+* `x, y, z`: pie de la planta en metros del juego (y arriba, z sur). `giro`: radianes alrededor de la vertical, como `yaw` en
+  `props`. `escala`: 1 = tamaño del modelo; para un alto medido, `alto / plantas[id].tam[1]` de `impostores.json`. Mejor sin pasar de 1,6: de cerca
+  las hojas se ven grandes y la copa, maciza y oscura.
+* Dos decimales bastan: 20.000 plantas ocupan unos 0,55 MB de JSON. También se admite una lista de listas (`[[x,y,z,giro,escala], …]`).
+* **La cota se ajusta sola al terreno** que haya debajo: hasta 4 m sobre las mallas de suelo y hasta 30 m sobre las de fondo
+  (`backdrop`), que están muy simplificadas. Fuera de todo suelo se respeta la `y` dada.
+* **Sin colisión.** Un árbol que deba parar balas o personas va en `props`, como siempre; no hay que ponerlo en los dos sitios.
+* Las que están a menos de 45 m de la zona de juego cargan además su modelo para cuando uno se acerca (`ALCANCE_MODELO`). Más allá
+  solo hay impostor: no se plantan ahí árboles a los que se pueda llegar a menos de 45 m.
+* Para adaptar un generador: escribir la lista en el JSON y quitar del GLB la geometría a la que sustituye (en Albanchez, las
+  tarjetas del material `foliage` y sus troncos, que son aparte, del material `flat`).
+* Ids admitidos: los de la tabla, que son los de `plantas` en `public/assets/env/impostors/impostores.json`. Solo se dibujan de lejos los de la página
+  que más use el mapa; uno de otra página que quede cerca de la zona de juego se ve siempre con su modelo.
+
+@TABLA@
+"""
+
 FOOTER = r"""
 ## 4b. Vegetación (follaje, viento, LOD) — agente de vegetación
 
@@ -211,7 +274,7 @@ avenida sur). Con la carga de la máquina el error es grande: repetir en una GPU
 * **Tint** multiplies the whole `_paint` material (dirt and decals on it get tinted too).
 * **Vegetación**: el cambio de LOD es seco (sin fundido): queda una diferencia pequeña de densidad en la copa a la
   distancia de cambio. Las agujas del pino son procedurales (no hay escaneo CC0 de pino), finas de 2,4 mm.
-  Copas de tarjetas con alfa (sin impostores: el LOD1 ya es barato); las dos caras de una hoja usan la
+  Copas de tarjetas con alfa (de lejos, impostores: §4d); las dos caras de una hoja usan la
   misma textura (el envés plateado del olivo no se distingue). La pita no tiene dientes en el margen (solo la espina
   terminal). COL = solo troncos (copas y arbustos no bloquean); chumberas y pitas llevan un casco grueso.
   `garden` y `tuft` aún no tienen fila propia en `SPECIES` de `src/world/foliage.js` (usan `default`). Los rincones
@@ -248,6 +311,24 @@ def _lod_dist(pid):
         if v is not None:
             return v
     return None
+
+
+def impostores():
+    """§4d con las medidas y la tabla de plantas de la ficha publicada."""
+    d = os.path.join(ROOT, "public", "assets", "env", "impostors")
+    ficha = json.load(open(os.path.join(d, "impostores.json"), encoding="utf-8"))
+    t = IMPOSTORES
+    for pag, p in ficha["paginas"].items():
+        w, h = p["tam"]   # color a 1 byte por texel (BC7); normal y aux, igual pero a mitad de lado; con mipmaps
+        t = t.replace("@%s@" % pag.upper(), "%d×%d, %s MB en la gráfica" % (w, h, ("%.1f" % (w * h * 1.5 * 4 / 3 / 1e6)).replace(".", ",")))
+    mb = sum(os.path.getsize(os.path.join(d, f)) for f in os.listdir(d)) / 1e6
+    t = t.replace("@DESCARGA@", ("%.1f MB" % mb).replace(".", ","))
+    filas = ["| id | página | alto del modelo, `tam[1]` (m) | px por m | cambio a impostor (m) |", "|---|---|---|---|---|"]
+    for i, p in ficha["plantas"].items():
+        x, y, z = p["tam"]
+        d0 = min(72, max(17, 7.4 * max(y, 0.8 * max(x, z))))   # rangoImpostor() de src/world/impostors.js
+        filas.append("| `%s` | %s | %.2f | %d | %.0f–%.0f |" % (i, p["pagina"], y, p["ppm"], d0, d0 * 1.22))
+    return t.replace("@TABLA@", "\n".join(filas))
 
 
 def albanchez_table(props):
@@ -305,7 +386,7 @@ def main():
             if e.get("notes"):
                 lines.append("* `%s` — %s" % (pid, e["notes"]))
         lines.append("")
-    lines.append(FOOTER.replace("## 5. Known limitations", albanchez_table(props) + "\n## 5. Known limitations", 1))
+    lines.append(FOOTER.replace("## 5. Known limitations", albanchez_table(props) + "\n" + impostores() + "\n## 5. Known limitations", 1))
     # credits: only cached assets actually referenced by the scripts
     src = ""
     for f in glob.glob(os.path.join(HERE, "props", "*.py")) + glob.glob(os.path.join(HERE, "lib", "*.py")):

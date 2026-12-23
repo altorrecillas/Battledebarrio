@@ -219,6 +219,7 @@ def losa(B):
         n = math.floor(s0 / 3.9) - 1
         cortes = [n * 3.9 + q for n in range(n, int(s1 / 3.9) + 2) for q in fila]
         for x0, x1 in zip(cortes, cortes[1:]):
+            # a tope: la junta es la de la textura. Con rendija de verdad, el lecho sale negro del horno y a un metro parece rotulador
             q = _recorta([(x0, a), (x1, a), (x1, c), (x0, c)], BORDE)
             if len(q) < 3 or abs(pp._area(q)) < 4e-4:
                 continue
@@ -534,7 +535,16 @@ def alcorque(B, ctx, cota, i, L, a, arbol, tronco, escala, giro, celda):
     alt = lambda p: 0.075 + 0.05 * math.exp(-((p[0] - u0) ** 2 + (p[1] - v0) ** 2) / 0.05) + r.uniform(-0.008, 0.008) if abs(p[0]) < a - g - 0.01 else 0.07  # noqa: E731
     V = [_v(en(*p), y(*p, alt(p))) for f in G for p in f]
     F = [(k * (m + 1) + x, k * (m + 1) + x + 1, (k + 1) * (m + 1) + x + 1, (k + 1) * (m + 1) + x) for k in range(m) for x in range(m)]
-    b.malla(B, 'alb_cal', V, [f[::-1] if _abajo(V, f) else f for f in F], [(v_[0], -v_[2]) for v_ in V], (0.62, 0.345, 0.115, 1), 'vc', True, celda=celda)
+    b.malla(B, 'alb_cal', V, [f[::-1] if _abajo(V, f) else f for f in F], [(v_[0], -v_[2]) for v_ in V], (0.33, 0.205, 0.105, 1), 'vc', True, celda=celda)
+    for _ in range(3):                                                    # hojas caídas y alguna mata al pie
+        u, w = r.uniform(-a + 0.42, a - 0.42), r.uniform(w0 + 0.42, w1 - 0.42)
+        q, l_ = r.uniform(0, 6.28), 0.26
+        Q = [(u + (p_ * math.cos(q) - v_ * math.sin(q)) * l_, w + (p_ * math.sin(q) + v_ * math.cos(q)) * l_) for p_, v_ in ((-1, 1), (1, 1), (1, -1), (-1, -1))]
+        pp.calca(B, 'hojas_a', [_v(en(*k), y(*k, 0.090)) for k in Q], (0, 1, 0), (0.9, 0.66, 0.44, 1), celda)
+    for _ in range(2):
+        u, w = r.choice((-1, 1)) * (a - 0.22), r.uniform(w0 + 0.22, w1 - 0.22)
+        x, z_ = xz(*en(u, w))
+        B.kitprop('grass_tuft_01', (x, float(y(u, w, 0.075)), z_), r.uniform(0, 6.28), round(r.uniform(0.6, 0.95), 3))
     X, Z = xz(*tronco)
     ctx.prop(arbol, X, Z, giro, y=plano(*tronco) + 0.07, escala=escala)
     if arbol == 'plaza_tree_01':                                          # los ficus del lado norte son una bola cerrada: dos copas en la misma cepa
@@ -554,9 +564,9 @@ def farola(B, s, t, i, celda):
     tor = lambda perfil, seg, **k: pp.torno(B, k.pop('mat', 'iron'), (x, y, z_), perfil, seg, k.pop('color', NEGRO), celda, **k)  # noqa: E731
     B.obox('iron', (x, y, z_), (0.46, 0.012, 0.46), g, NEGRO, 'vc', 'frlkt')
     tor([(0.205, 0.012), (0.205, 0.07), (0.185, 0.085), (0.172, 0.10), (0.172, 0.13), (0.155, 0.16), (0.142, 0.42), (0.150, 0.44), (0.150, 0.47), (0.128, 0.50), (0.118, 0.56)], 8, giro=g + math.pi / 8, suave=False)
-    tor([(0.10, 0.555), (0.116, 0.60), (0.120, 0.66), (0.112, 0.76), (0.088, 0.90), (0.074, 0.97), (0.074, 0.995), (0.104, 1.01), (0.104, 1.045), (0.078, 1.06), (0.078, 1.085), (0.096, 1.10), (0.096, 1.13), (0.066, 1.16)], 14)
+    tor([(0.10, 0.555), (0.116, 0.60), (0.120, 0.66), (0.112, 0.76), (0.088, 0.90), (0.074, 0.97), (0.074, 0.995), (0.104, 1.01), (0.104, 1.045), (0.078, 1.06), (0.078, 1.085), (0.096, 1.10), (0.096, 1.13), (0.066, 1.16)], 11)
     tor([(0.057, 1.16), (0.053, 1.45), (0.040, 2.50), (0.038, 2.55)], 16, estrias=0.13, giro=g)
-    tor([(0.046, 2.54), (0.058, 2.555), (0.058, 2.575), (0.044, 2.59), (0.044, 2.61), (0.060, 2.64), (0.066, 2.68), (0.052, 2.70), (0.030, 2.72), (0.030, 2.78)], 12)
+    tor([(0.046, 2.54), (0.058, 2.555), (0.058, 2.575), (0.044, 2.59), (0.044, 2.61), (0.060, 2.64), (0.066, 2.68), (0.052, 2.70), (0.030, 2.72), (0.030, 2.78)], 8)
     pp.linterna(B, (x, y + 2.74, z_), g, celda)
     # colisión: prisma de cuatro caras hasta 2,7 m
     d3 = lambda a, r_, h: (x + r_ * math.cos(a), y + h, z_ - r_ * math.sin(a))  # noqa: E731
@@ -617,9 +627,9 @@ def hojarasca(B, celda):
 # ------------------------------------------------------------------------------------------------ montaje
 YAW = math.atan2(S[0], S[1])                                              # coches a lo largo de la plaza
 # (modelo, s, t, giro, color lineal): los que se repiten en las fotos 006, 007, 049 y 050
-COCHES = [('car_hatch_02', 10.4, -3.62, YAW + math.pi, (0.62, 0.62, 0.60)), ('car_hatch_01', 19.6, -3.62, YAW + math.pi, (0.020, 0.020, 0.022)), ('car_hatch_01', 10.75, 8.05, YAW, (0.40, 0.43, 0.46)),
-          ('car_hatch_02', 5.75, 8.35, YAW - 0.05, (0.085, 0.10, 0.125)), ('car_hatch_02', 22.3, 8.10, YAW, (0.012, 0.012, 0.014)), ('car_hatch_01', 34.90, 3.05, YAW + math.pi / 2 + 0.04, (0.66, 0.66, 0.65)),
-          ('car_hatch_02', 35.10, 7.75, YAW + math.pi / 2 - 0.03, (0.62, 0.33, 0.012)), ('car_sedan_01', 35.25, -3.25, YAW + math.pi / 2 + 0.03, (0.34, 0.285, 0.215))]
+COCHES = [('car_hatch_01', 10.4, -3.62, YAW + math.pi, (0.62, 0.62, 0.60)), ('car_hatch_01', 19.6, -3.62, YAW + math.pi, (0.020, 0.020, 0.022)), ('car_hatch_01', 10.75, 8.05, YAW, (0.40, 0.43, 0.46)),
+          ('car_sedan_01', 5.40, 8.35, YAW - 0.05, (0.085, 0.10, 0.125)), ('car_hatch_01', 22.3, 8.10, YAW, (0.012, 0.012, 0.014)), ('car_hatch_01', 34.90, 3.05, YAW + math.pi / 2 + 0.04, (0.66, 0.66, 0.65)),
+          ('car_hatch_01', 35.10, 7.75, YAW + math.pi / 2 - 0.03, (0.62, 0.33, 0.012)), ('car_sedan_01', 35.25, -3.25, YAW + math.pi / 2 + 0.03, (0.34, 0.285, 0.215))]
 
 
 def coches(B, ctx):
@@ -631,6 +641,53 @@ def coches(B, ctx):
         for k in (1, -1):
             for f in (-1.1, 1.1):
                 ctx.cobertura(x + dx * f + dz * k * 1.45, z_ + dz * f - dx * k * 1.45, dz * k, -dx * k, 1.5)
+
+
+def jardinera(B, ctx, s, t, giro, i):
+    """Jardinera de piedra artificial de un metro, con sus patas y dos matas de geranio. giro 0: a lo largo de la plaza."""
+    r = b.azar('jardinera plaza', i)
+    x, z_ = xz(s, t)
+    y = plano(s, t)
+    yaw = math.atan2(EJE_T[0], EJE_T[1]) + giro
+    c_ = geo.cell_of(x, z_)
+    U, W = (math.cos(yaw), -math.sin(yaw)), (math.sin(yaw), math.cos(yaw))
+    fr = geo.Frame((x, 0.0, z_), (U[0], 0.0, U[1]), (0.0, 1.0, 0.0), (W[0], 0.0, W[1]))
+    col = lambda k: (0.66 * k, 0.60 * k, 0.51 * k, 1)  # noqa: E731
+    for u in (-0.34, 0.34):
+        z.caja(B, 'alb_cemento', fr, u - 0.07, u + 0.07, y - 0.02, y + 0.06, -0.15, 0.15, col(0.8), 'frlk', celda=c_)
+    z.caja(B, 'alb_cemento', fr, -0.48, 0.48, y + 0.055, y + 0.37, -0.175, 0.175, col(1.0), 'frlkb', celda=c_)
+    z.caja(B, 'alb_cemento', fr, -0.51, 0.51, y + 0.37, y + 0.425, -0.205, 0.205, col(1.12), 'frlktb', celda=c_)
+    z.caja(B, 'flat', fr, -0.455, 0.455, y + 0.40, y + 0.428, -0.15, 0.15, (0.055, 0.038, 0.026, 0.95), 't', celda=c_)
+    for u in (-0.24, 0.24):
+        p = fr.p(u + r.uniform(-0.03, 0.03), y + 0.40, r.uniform(-0.02, 0.02))
+        B.kitprop('shrub_pot_045', p, r.uniform(0, 6.28), round(r.uniform(0.74, 0.90), 3))
+    B.collider_obox((x, y, z_), (1.0, 0.75, 0.40), yaw, 'concrete')
+
+
+# (s, t): mesas de la terraza con su sombrilla o sin ella, bancos y jardineras. Entre la terraza y los muretes queda paso por los dos lados
+MESAS = [((10.55, 4.45), True, (0.3, 1.9, 3.6, 5.2)), ((12.75, 4.05), False, (0.9, 2.7, 4.6)), ((11.55, 2.45), True, (0.1, 1.5, 3.0, 4.7)), ((20.6, 0.35), False, (0.6, 2.2, 4.4))]
+BANCOS = [(11.6, -1.66, 0.0), (19.55, -1.66, 0.0), (23.3, 6.08, math.pi), (29.12, 4.75, -math.pi / 2)]
+JARDINERAS = [(13.45, -1.70, 0.0), (17.35, 6.12, 0.0), (24.05, -1.70, 0.0), (11.2, 6.12, 0.0), (29.28, 0.45, math.pi / 2)]
+
+
+def mobiliario(B, ctx):
+    """Terraza del bar, bancos y jardineras: lo que hace que la plaza parezca habitada."""
+    g0 = math.atan2(EJE_T[0], EJE_T[1])                                    # mirando hacia +t (de norte a sur de la plaza)
+    pon = lambda pid, s, t, yaw, **k: ctx.prop(pid, *xz(s, t), yaw, y=plano(s, t), **k)  # noqa: E731
+    for i, ((s, t), sombra, sillas) in enumerate(MESAS):
+        r = b.azar('mesa plaza', i)
+        pon('terrace_table_01', s, t, r.uniform(0, 1.5))
+        for a in sillas:
+            d = r.uniform(0.60, 0.74)
+            cs, ct = s + d * math.cos(a), t + d * math.sin(a)
+            (x0, z0), (x1, z1) = xz(cs, ct), xz(s, t)
+            pon('terrace_chair_01', cs, ct, math.atan2(x1 - x0, z1 - z0) + r.uniform(-0.35, 0.35), nocol=True)
+        if sombra:
+            pon('parasol_01', s + 0.78 * math.cos(sillas[0] - 0.8), t + 0.78 * math.sin(sillas[0] - 0.8), r.uniform(0, 1.5))
+    for s, t, g in BANCOS:
+        pon('bench_park_01', s, t, g0 + g)
+    for i, q in enumerate(JARDINERAS):
+        jardinera(B, ctx, *q, i)
 
 
 def coberturas(ctx):
@@ -670,6 +727,7 @@ def construir(B, ctx):
     n2 = B.tri_count
     print(f'[plaza] plataforma y muretes {n1 - n0}, alcorques, farolas y menudo {n2 - n1} triángulos')
     coches(B, ctx)
+    mobiliario(B, ctx)
     coberturas(ctx)
     ay.construye(B, ctx)
     c2.construye(B, ctx)
