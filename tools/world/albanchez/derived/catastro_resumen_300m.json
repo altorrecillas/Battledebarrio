@@ -1,0 +1,296 @@
+{
+ "centro_utm": [
+  572622.96,
+  4127113.45
+ ],
+ "radio_m": 300.0,
+ "criterio": "centroide dentro del radio",
+ "edificios": 328,
+ "partes_de_edificio": 677,
+ "otras_construcciones": 12,
+ "otras_construcciones_por_tipo": {
+  "openAirPool": 12
+ },
+ "parcelas": 427,
+ "manzanas": 37,
+ "direcciones": 355,
+ "uso_edificios": {
+  "1_residential": 275,
+  "2_agriculture": 17,
+  "3_industrial": 31,
+  "4_2_retail": 1,
+  "4_3_publicServices": 4
+ },
+ "estado_edificios": {
+  "declined": 15,
+  "functional": 312,
+  "ruin": 1
+ },
+ "plantas_sobre_rasante_partes": {
+  "0": 2,
+  "1": 208,
+  "2": 276,
+  "3": 187,
+  "4": 4
+ },
+ "plantas_bajo_rasante_partes": {
+  "0": 655,
+  "1": 22
+ },
+ "plantas_max_por_edificio": {
+  "1": 42,
+  "2": 129,
+  "3": 154,
+  "4": 3
+ },
+ "plantas_atributo_edificio": {
+  "null": 328
+ },
+ "anio_construccion": {
+  "con_dato": 328,
+  "sin_dato": 0,
+  "min": 1900,
+  "max": 2010,
+  "mediana": 1950.0,
+  "por_decada": {
+   "1900": 9,
+   "1910": 3,
+   "1920": 17,
+   "1930": 27,
+   "1940": 46,
+   "1950": 127,
+   "1960": 17,
+   "1970": 9,
+   "1980": 12,
+   "1990": 24,
+   "2000": 36,
+   "2010": 1
+  }
+ },
+ "viviendas_total": 278,
+ "huella_edificios_m2": {
+  "total": 32069,
+  "mediana": 78.5
+ },
+ "huella_partes_con_plantas_m2_mediana": 37.3,
+ "superficie_parcelas_m2_mediana": 111,
+ "calles_catastro_(n_direcciones)": {
+  "CL CUESTA DE LOS CAÑOS": 32,
+  "CL REAL": 30,
+  "CL VIRGEN": 24,
+  "CL PARRA": 20,
+  "CL PUERTA DE VERA": 20,
+  "CL GARCIA LOPEZ": 17,
+  "AV ANDALUCIA": 17,
+  "CL DOCTOR LINARES MOLINA": 14,
+  "CL PAZ LA": 12,
+  "CL SAN GIL": 12,
+  "PZ ESPAÑA": 12,
+  "CL SAN FERNANDO": 11,
+  "CL ALAMEDA": 10,
+  "CL PUNTA DE LA ERA": 10,
+  "CL ALTA": 9,
+  "PJ RAMBLA DEL POZO": 9,
+  "PZ BENEFICIADO DEL": 8,
+  "PJ LLANOS": 8,
+  "DS ROMERAL": 7,
+  "CL VENTAS LAS": 7,
+  "CL RAMBLA": 6,
+  "CL CENTRO": 6,
+  "CL HUERTA": 5,
+  "CJ SIN SALIDA": 5,
+  "CL SAN JUAN": 5,
+  "CL CRUZ": 5,
+  "CR ALBANCHEZ CANTORIA": 5,
+  "CL MIRAS": 4,
+  "CL ALCALDE JUAN FRANCO": 4,
+  "CL NORTE": 3,
+  "CL CANONIGO MOLINA ALONSO": 3,
+  "CL CENTRAL": 3,
+  "CL TRIANA": 2,
+  "CL GOMELAS": 2,
+  "CL PIEDRA": 2,
+  "DS ALBANCHEZ": 2,
+  "CM CEMENTERIO DEL": 2,
+  "CL IGLESIA": 1,
+  "CL NARANJO": 1
+ },
+ "edificios_mas_cercanos": [
+  {
+   "ref": "2773702WG7227S",
+   "dist_m": 10.4,
+   "uso": "1_residential",
+   "anio": 1950,
+   "plantas_max": 2,
+   "estado": "functional"
+  },
+  {
+   "ref": "2773608WG7227S",
+   "dist_m": 11.1,
+   "uso": "1_residential",
+   "anio": 1945,
+   "plantas_max": 3,
+   "estado": "functional"
+  },
+  {
+   "ref": "2773607WG7227S",
+   "dist_m": 11.2,
+   "uso": "1_residential",
+   "anio": 1945,
+   "plantas_max": 2,
+   "estado": "functional"
+  },
+  {
+   "ref": "2773701WG7227S",
+   "dist_m": 14.6,
+   "uso": "1_residential",
+   "anio": 1990,
+   "plantas_max": 3,
+   "estado": "functional"
+  },
+  {
+   "ref": "2772103WG7227S",
+   "dist_m": 17.4,
+   "uso": "1_residential",
+   "anio": 1962,
+   "plantas_max": 3,
+   "estado": "functional"
+  }
+ ],
+ "direcciones_mas_cercanas": [
+  {
+   "via": "CL CUESTA DE LOS CAÑOS",
+   "num": "26",
+   "dist_m": 2.5
+  },
+  {
+   "via": "CL CUESTA DE LOS CAÑOS",
+   "num": "28",
+   "dist_m": 5.3
+  },
+  {
+   "via": "CL CUESTA DE LOS CAÑOS",
+   "num": "15",
+   "dist_m": 8.4
+  },
+  {
+   "via": "CL CUESTA DE LOS CAÑOS",
+   "num": "24",
+   "dist_m": 10.3
+  },
+  {
+   "via": "CL CUESTA DE LOS CAÑOS",
+   "num": "17",
+   "dist_m": 10.5
+  },
+  {
+   "via": "CL CUESTA DE LOS CAÑOS",
+   "num": "30",
+   "dist_m": 10.9
+  },
+  {
+   "via": "CL CUESTA DE LOS CAÑOS",
+   "num": "32",
+   "dist_m": 15.9
+  },
+  {
+   "via": "CL SAN GIL",
+   "num": "2",
+   "dist_m": 16.1
+  }
+ ],
+ "municipio": {
+  "edificios": 813,
+  "partes": 1783,
+  "otras_construcciones": 109,
+  "parcelas": 4693,
+  "zonas": 72,
+  "direcciones": 810
+ },
+ "otros_radios": {
+  "130": {
+   "centro_utm": [
+    572622.96,
+    4127113.45
+   ],
+   "radio_m": 130.0,
+   "criterio": "centroide dentro del radio",
+   "edificios": 181,
+   "partes_de_edificio": 347,
+   "otras_construcciones": 0,
+   "otras_construcciones_por_tipo": {},
+   "parcelas": 189,
+   "manzanas": 21,
+   "direcciones": 185,
+   "uso_edificios": {
+    "1_residential": 164,
+    "2_agriculture": 1,
+    "3_industrial": 14,
+    "4_3_publicServices": 2
+   },
+   "estado_edificios": {
+    "declined": 8,
+    "functional": 172,
+    "ruin": 1
+   },
+   "plantas_sobre_rasante_partes": {
+    "1": 77,
+    "2": 157,
+    "3": 112,
+    "4": 1
+   },
+   "plantas_bajo_rasante_partes": {
+    "0": 336,
+    "1": 11
+   },
+   "plantas_max_por_edificio": {
+    "1": 12,
+    "2": 74,
+    "3": 94,
+    "4": 1
+   },
+   "plantas_atributo_edificio": {
+    "null": 181
+   },
+   "anio_construccion": {
+    "con_dato": 181,
+    "sin_dato": 0,
+    "min": 1900,
+    "max": 2008,
+    "mediana": 1950,
+    "por_decada": {
+     "1900": 8,
+     "1910": 2,
+     "1920": 6,
+     "1930": 21,
+     "1940": 34,
+     "1950": 71,
+     "1960": 8,
+     "1970": 4,
+     "1980": 3,
+     "1990": 10,
+     "2000": 14
+    }
+   },
+   "viviendas_total": 162,
+   "huella_edificios_m2": {
+    "total": 15276,
+    "mediana": 73.8
+   },
+   "huella_partes_con_plantas_m2_mediana": 38.0,
+   "superficie_parcelas_m2_mediana": 87
+  }
+ },
+ "geojson": {
+  "dir": "derived",
+  "lado_m": 1205.0,
+  "rasgos": {
+   "edificios": 513,
+   "partes": 1172,
+   "otras": 87,
+   "parcelas": 1016,
+   "zonas": 56,
+   "direcciones": 583
+  }
+ }
+}

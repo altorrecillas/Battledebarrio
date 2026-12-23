@@ -1,0 +1,3305 @@
+{
+ "version": 1,
+ "base": "assets/audio/",
+ "sampleRate": 48000,
+ "totalBytes": 13048010,
+ "sounds": {
+  "amb.ac_unit": {
+   "files": [
+    "ambience/amb_ac_unit.ogg"
+   ],
+   "dur": [
+    8.0
+   ],
+   "cat": "ambience",
+   "loop": true,
+   "ch": 1,
+   "desc": "air-conditioner fan/compressor (positional, 8 s loop)",
+   "aliases": []
+  },
+  "amb.alb.cicadas": {
+   "files": [
+    "ambience/amb_alb_cicadas.ogg"
+   ],
+   "dur": [
+    40.0
+   ],
+   "cat": "ambience",
+   "loop": true,
+   "ch": 2,
+   "desc": "Albanchez: cicadas (40 s loop)",
+   "aliases": []
+  },
+  "amb.alb.country": {
+   "files": [
+    "ambience/amb_alb_country.ogg"
+   ],
+   "dur": [
+    50.0
+   ],
+   "cat": "ambience",
+   "loop": true,
+   "ch": 2,
+   "desc": "Albanchez: countryside, crickets, birds (50 s loop)",
+   "aliases": []
+  },
+  "amb.alb.fountain": {
+   "files": [
+    "ambience/amb_alb_fountain.ogg"
+   ],
+   "dur": [
+    20.0
+   ],
+   "cat": "ambience",
+   "loop": true,
+   "ch": 1,
+   "desc": "Albanchez: spout of a village water trough (positional, 20 s loop)",
+   "aliases": [
+    "amb.pilar"
+   ]
+  },
+  "amb.alb.swallows": {
+   "files": [
+    "ambience/amb_alb_swallows.ogg"
+   ],
+   "dur": [
+    40.0
+   ],
+   "cat": "ambience",
+   "loop": true,
+   "ch": 2,
+   "desc": "Albanchez: swallows and blackbirds (40 s loop)",
+   "aliases": []
+  },
+  "amb.alb.wind": {
+   "files": [
+    "ambience/amb_alb_wind.ogg"
+   ],
+   "dur": [
+    45.0
+   ],
+   "cat": "ambience",
+   "loop": true,
+   "ch": 2,
+   "desc": "Albanchez: soft wind in scrub (45 s loop)",
+   "aliases": []
+  },
+  "amb.bell": {
+   "files": [
+    "ambience/amb_bell_1.ogg",
+    "ambience/amb_bell_2.ogg"
+   ],
+   "dur": [
+    6.556,
+    9.593
+   ],
+   "cat": "ambience",
+   "loop": false,
+   "ch": 1,
+   "desc": "church bell, distant",
+   "aliases": []
+  },
+  "amb.birds": {
+   "files": [
+    "ambience/amb_birds.ogg"
+   ],
+   "dur": [
+    60.0
+   ],
+   "cat": "ambience",
+   "loop": true,
+   "ch": 2,
+   "desc": "sparrows, distant swifts and pigeons bed (60 s loop)",
+   "aliases": []
+  },
+  "amb.car_pass": {
+   "files": [
+    "ambience/amb_car_pass_1.ogg",
+    "ambience/amb_car_pass_2.ogg"
+   ],
+   "dur": [
+    5.392,
+    6.548
+   ],
+   "cat": "ambience",
+   "loop": false,
+   "ch": 1,
+   "desc": "car passing in a side street",
+   "aliases": []
+  },
+  "amb.city": {
+   "files": [
+    "ambience/amb_city.ogg"
+   ],
+   "dur": [
+    60.0
+   ],
+   "cat": "ambience",
+   "loop": true,
+   "ch": 2,
+   "desc": "distant city/traffic bed, far car & moped passes, far horn/dog (60 s loop)",
+   "aliases": []
+  },
+  "amb.dog": {
+   "files": [
+    "ambience/amb_dog_1.ogg",
+    "ambience/amb_dog_2.ogg",
+    "ambience/amb_dog_3.ogg",
+    "ambience/amb_dog_4.ogg",
+    "ambience/amb_dog_5.ogg",
+    "ambience/amb_dog_6.ogg"
+   ],
+   "dur": [
+    2.758,
+    2.861,
+    2.55,
+    3.393,
+    2.427,
+    1.892
+   ],
+   "cat": "ambience",
+   "loop": false,
+   "ch": 1,
+   "desc": "real dog barks, distant",
+   "aliases": []
+  },
+  "amb.door": {
+   "files": [
+    "ambience/amb_door_1.ogg",
+    "ambience/amb_door_2.ogg"
+   ],
+   "dur": [
+    0.38,
+    0.38
+   ],
+   "cat": "ambience",
+   "loop": false,
+   "ch": 1,
+   "desc": "door slam far away",
+   "aliases": []
+  },
+  "amb.fountain": {
+   "files": [
+    "ambience/amb_fountain.ogg"
+   ],
+   "dur": [
+    16.0
+   ],
+   "cat": "ambience",
+   "loop": true,
+   "ch": 1,
+   "desc": "plaza fountain water (positional, 16 s loop)",
+   "aliases": []
+  },
+  "amb.horn": {
+   "files": [
+    "ambience/amb_horn_1.ogg",
+    "ambience/amb_horn_2.ogg"
+   ],
+   "dur": [
+    0.655,
+    0.959
+   ],
+   "cat": "ambience",
+   "loop": false,
+   "ch": 1,
+   "desc": "distant car horn",
+   "aliases": []
+  },
+  "amb.moped": {
+   "files": [
+    "ambience/amb_moped_1.ogg",
+    "ambience/amb_moped_2.ogg"
+   ],
+   "dur": [
+    5.303,
+    6.897
+   ],
+   "cat": "ambience",
+   "loop": false,
+   "ch": 1,
+   "desc": "two-stroke moped passing",
+   "aliases": []
+  },
+  "amb.pigeon_coo": {
+   "files": [
+    "ambience/amb_pigeon_coo_1.ogg",
+    "ambience/amb_pigeon_coo_2.ogg",
+    "ambience/amb_pigeon_coo_3.ogg"
+   ],
+   "dur": [
+    1.268,
+    1.266,
+    1.04
+   ],
+   "cat": "ambience",
+   "loop": false,
+   "ch": 1,
+   "desc": "pigeon coo",
+   "aliases": []
+  },
+  "amb.pigeon_flap": {
+   "files": [
+    "ambience/amb_pigeon_flap_1.ogg",
+    "ambience/amb_pigeon_flap_2.ogg"
+   ],
+   "dur": [
+    1.944,
+    1.933
+   ],
+   "cat": "ambience",
+   "loop": false,
+   "ch": 1,
+   "desc": "pigeon flock taking off",
+   "aliases": []
+  },
+  "amb.pigeons": {
+   "files": [
+    "ambience/amb_pigeons.ogg"
+   ],
+   "dur": [
+    24.0
+   ],
+   "cat": "ambience",
+   "loop": true,
+   "ch": 1,
+   "desc": "pigeons cooing on a ledge (positional, 24 s loop)",
+   "aliases": []
+  },
+  "amb.rooster": {
+   "files": [
+    "ambience/amb_rooster_1.ogg",
+    "ambience/amb_rooster_2.ogg",
+    "ambience/amb_rooster_3.ogg"
+   ],
+   "dur": [
+    3.482,
+    3.168,
+    4.287
+   ],
+   "cat": "ambience",
+   "loop": false,
+   "ch": 1,
+   "desc": "rooster crowing, distant",
+   "aliases": []
+  },
+  "amb.shutter": {
+   "files": [
+    "ambience/amb_shutter_1.ogg",
+    "ambience/amb_shutter_2.ogg"
+   ],
+   "dur": [
+    2.01,
+    2.115
+   ],
+   "cat": "ambience",
+   "loop": false,
+   "ch": 1,
+   "desc": "metal roller shutter coming down",
+   "aliases": []
+  },
+  "amb.sparrow": {
+   "files": [
+    "ambience/amb_sparrow_1.ogg",
+    "ambience/amb_sparrow_2.ogg",
+    "ambience/amb_sparrow_3.ogg",
+    "ambience/amb_sparrow_4.ogg"
+   ],
+   "dur": [
+    2.6,
+    2.6,
+    2.6,
+    2.6
+   ],
+   "cat": "ambience",
+   "loop": false,
+   "ch": 1,
+   "desc": "real sparrows chirping",
+   "aliases": []
+  },
+  "amb.sparrows_flee": {
+   "files": [
+    "ambience/amb_sparrows_flee.ogg"
+   ],
+   "dur": [
+    3.944
+   ],
+   "cat": "ambience",
+   "loop": false,
+   "ch": 1,
+   "desc": "sparrow flock flying off",
+   "aliases": []
+  },
+  "amb.swallows": {
+   "files": [
+    "ambience/amb_swallows_1.ogg",
+    "ambience/amb_swallows_2.ogg",
+    "ambience/amb_swallows_3.ogg"
+   ],
+   "dur": [
+    2.798,
+    2.82,
+    2.814
+   ],
+   "cat": "ambience",
+   "loop": false,
+   "ch": 1,
+   "desc": "real swallows (golondrinas)",
+   "aliases": []
+  },
+  "amb.swifts": {
+   "files": [
+    "ambience/amb_swifts_1.ogg",
+    "ambience/amb_swifts_2.ogg",
+    "ambience/amb_swifts_3.ogg",
+    "ambience/amb_swifts_4.ogg"
+   ],
+   "dur": [
+    3.02,
+    3.108,
+    3.2,
+    3.079
+   ],
+   "cat": "ambience",
+   "loop": false,
+   "ch": 1,
+   "desc": "swifts screaming party flying past (vencejos)",
+   "aliases": []
+  },
+  "amb.tv": {
+   "files": [
+    "ambience/amb_tv.ogg"
+   ],
+   "dur": [
+    30.0
+   ],
+   "cat": "ambience",
+   "loop": true,
+   "ch": 1,
+   "desc": "TV/radio murmur through a window (positional, 30 s loop)",
+   "aliases": []
+  },
+  "amb.wind": {
+   "files": [
+    "ambience/amb_wind.ogg"
+   ],
+   "dur": [
+    45.0
+   ],
+   "cat": "ambience",
+   "loop": true,
+   "ch": 2,
+   "desc": "gusty warm wind + leaves (45 s loop)",
+   "aliases": []
+  },
+  "bravo_pistol.far": {
+   "files": [
+    "weapons/bravo_pistol_far_1.ogg",
+    "weapons/bravo_pistol_far_2.ogg",
+    "weapons/bravo_pistol_far_3.ogg",
+    "weapons/bravo_pistol_far_4.ogg"
+   ],
+   "dur": [
+    2.292,
+    2.209,
+    2.292,
+    2.134
+   ],
+   "cat": "weapons",
+   "loop": false,
+   "ch": 2,
+   "desc": "bravo_pistol: real mid-distance shot (distance layer)",
+   "aliases": [
+    "bravo_far"
+   ]
+  },
+  "bravo_pistol.fire": {
+   "files": [
+    "weapons/bravo_pistol_fire_1.ogg",
+    "weapons/bravo_pistol_fire_2.ogg",
+    "weapons/bravo_pistol_fire_3.ogg",
+    "weapons/bravo_pistol_fire_4.ogg",
+    "weapons/bravo_pistol_fire_5.ogg",
+    "weapons/bravo_pistol_fire_6.ogg"
+   ],
+   "dur": [
+    0.435,
+    0.448,
+    0.439,
+    0.447,
+    0.43,
+    0.44
+   ],
+   "cat": "weapons",
+   "loop": false,
+   "ch": 2,
+   "desc": "bravo_pistol: real near shot + sub/mechanism sweeteners",
+   "aliases": [
+    "bravo_fire"
+   ]
+  },
+  "bravo_pistol.mag_in": {
+   "files": [
+    "mechanics/bravo_pistol_mag_in_1.ogg",
+    "mechanics/bravo_pistol_mag_in_2.ogg",
+    "mechanics/bravo_pistol_mag_in_3.ogg",
+    "mechanics/bravo_pistol_mag_in_4.ogg"
+   ],
+   "dur": [
+    0.27,
+    0.316,
+    0.377,
+    0.382
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "magazine in + seat (recorded)",
+   "aliases": [
+    "pistol_mag_in"
+   ]
+  },
+  "bravo_pistol.mag_out": {
+   "files": [
+    "mechanics/bravo_pistol_mag_out_1.ogg",
+    "mechanics/bravo_pistol_mag_out_2.ogg",
+    "mechanics/bravo_pistol_mag_out_3.ogg"
+   ],
+   "dur": [
+    0.32,
+    0.32,
+    0.32
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "magazine out (recorded button + slide)",
+   "aliases": [
+    "pistol_mag_out"
+   ]
+  },
+  "bravo_pistol.slide": {
+   "files": [
+    "mechanics/bravo_pistol_slide_1.ogg",
+    "mechanics/bravo_pistol_slide_2.ogg",
+    "mechanics/bravo_pistol_slide_3.ogg"
+   ],
+   "dur": [
+    0.192,
+    0.194,
+    0.153
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "slide release (recorded)",
+   "aliases": [
+    "pistol_slide"
+   ]
+  },
+  "bravo_pistol.tail": {
+   "files": [
+    "weapons/bravo_pistol_tail_1.ogg",
+    "weapons/bravo_pistol_tail_2.ogg"
+   ],
+   "dur": [
+    1.807,
+    1.786
+   ],
+   "cat": "weapons",
+   "loop": false,
+   "ch": 2,
+   "desc": "bravo_pistol: narrow-street tail (real blast x facade/flutter IR)",
+   "aliases": [
+    "pistol_tail"
+   ]
+  },
+  "bravo_pistol.tail_cal": {
+   "files": [
+    "weapons/bravo_pistol_tail_cal_1.ogg",
+    "weapons/bravo_pistol_tail_cal_2.ogg"
+   ],
+   "dur": [
+    1.232,
+    1.184
+   ],
+   "cat": "weapons",
+   "loop": false,
+   "ch": 2,
+   "desc": "bravo_pistol: lime-washed village alley tail (Albanchez: short, bright flutter)",
+   "aliases": []
+  },
+  "bravo_pistol.tail_in": {
+   "files": [
+    "weapons/bravo_pistol_tail_in_1.ogg",
+    "weapons/bravo_pistol_tail_in_2.ogg"
+   ],
+   "dur": [
+    0.67,
+    0.682
+   ],
+   "cat": "weapons",
+   "loop": false,
+   "ch": 2,
+   "desc": "bravo_pistol: interior tail (real blast x room IR)",
+   "aliases": []
+  },
+  "bravo_pistol.tail_plaza": {
+   "files": [
+    "weapons/bravo_pistol_tail_plaza_1.ogg",
+    "weapons/bravo_pistol_tail_plaza_2.ogg"
+   ],
+   "dur": [
+    2.414,
+    2.411
+   ],
+   "cat": "weapons",
+   "loop": false,
+   "ch": 2,
+   "desc": "bravo_pistol: open-square tail (plaza IR + real open-air decay)",
+   "aliases": []
+  },
+  "bullet.crack": {
+   "files": [
+    "impacts/bullet_crack_1.ogg",
+    "impacts/bullet_crack_2.ogg",
+    "impacts/bullet_crack_3.ogg",
+    "impacts/bullet_crack_4.ogg"
+   ],
+   "dur": [
+    0.102,
+    0.1,
+    0.072,
+    0.089
+   ],
+   "cat": "impacts",
+   "loop": false,
+   "ch": 1,
+   "desc": "supersonic crack-by (real whip crack + N-wave)",
+   "aliases": []
+  },
+  "bullet.ricochet": {
+   "files": [
+    "impacts/bullet_ricochet_1.ogg",
+    "impacts/bullet_ricochet_2.ogg",
+    "impacts/bullet_ricochet_3.ogg",
+    "impacts/bullet_ricochet_4.ogg"
+   ],
+   "dur": [
+    0.688,
+    0.571,
+    0.687,
+    0.623
+   ],
+   "cat": "impacts",
+   "loop": false,
+   "ch": 1,
+   "desc": "ricochet (real metal ping + whine)",
+   "aliases": []
+  },
+  "bullet.whizz": {
+   "files": [
+    "impacts/bullet_whizz_1.ogg",
+    "impacts/bullet_whizz_2.ogg",
+    "impacts/bullet_whizz_3.ogg",
+    "impacts/bullet_whizz_4.ogg"
+   ],
+   "dur": [
+    0.32,
+    0.32,
+    0.32,
+    0.32
+   ],
+   "cat": "impacts",
+   "loop": false,
+   "ch": 1,
+   "desc": "subsonic pass-by (recorded swish, sped up)",
+   "aliases": []
+  },
+  "casing.pistol": {
+   "files": [
+    "mechanics/casing_pistol_1.ogg",
+    "mechanics/casing_pistol_2.ogg",
+    "mechanics/casing_pistol_3.ogg",
+    "mechanics/casing_pistol_4.ogg"
+   ],
+   "dur": [
+    0.68,
+    0.768,
+    0.673,
+    0.897
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "real pistol brass falling on concrete",
+   "aliases": []
+  },
+  "casing.rifle": {
+   "files": [
+    "mechanics/casing_rifle_1.ogg",
+    "mechanics/casing_rifle_2.ogg",
+    "mechanics/casing_rifle_3.ogg",
+    "mechanics/casing_rifle_4.ogg"
+   ],
+   "dur": [
+    0.722,
+    0.753,
+    0.881,
+    0.916
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "real rifle brass falling on concrete",
+   "aliases": []
+  },
+  "casing.shell": {
+   "files": [
+    "mechanics/casing_shell_1.ogg",
+    "mechanics/casing_shell_2.ogg",
+    "mechanics/casing_shell_3.ogg"
+   ],
+   "dur": [
+    0.371,
+    0.324,
+    0.36
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "12ga hull",
+   "aliases": []
+  },
+  "casing.sniper": {
+   "files": [
+    "mechanics/casing_sniper_1.ogg",
+    "mechanics/casing_sniper_2.ogg",
+    "mechanics/casing_sniper_3.ogg"
+   ],
+   "dur": [
+    0.749,
+    0.792,
+    0.974
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "real sniper brass falling on concrete",
+   "aliases": []
+  },
+  "casing.tink_pistol": {
+   "files": [
+    "mechanics/casing_tink_pistol_1.ogg",
+    "mechanics/casing_tink_pistol_2.ogg",
+    "mechanics/casing_tink_pistol_3.ogg",
+    "mechanics/casing_tink_pistol_4.ogg",
+    "mechanics/casing_tink_pistol_5.ogg",
+    "mechanics/casing_tink_pistol_6.ogg"
+   ],
+   "dur": [
+    0.101,
+    0.108,
+    0.117,
+    0.171,
+    0.101,
+    0.101
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "single brass bounce (hard)",
+   "aliases": []
+  },
+  "casing.tink_pistol_metal": {
+   "files": [
+    "mechanics/casing_tink_pistol_metal_1.ogg",
+    "mechanics/casing_tink_pistol_metal_2.ogg",
+    "mechanics/casing_tink_pistol_metal_3.ogg"
+   ],
+   "dur": [
+    0.11,
+    0.118,
+    0.129
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "single brass bounce (metal)",
+   "aliases": []
+  },
+  "casing.tink_pistol_soft": {
+   "files": [
+    "mechanics/casing_tink_pistol_soft_1.ogg",
+    "mechanics/casing_tink_pistol_soft_2.ogg",
+    "mechanics/casing_tink_pistol_soft_3.ogg"
+   ],
+   "dur": [
+    0.101,
+    0.099,
+    0.109
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "single brass bounce (soft)",
+   "aliases": []
+  },
+  "casing.tink_pistol_wood": {
+   "files": [
+    "mechanics/casing_tink_pistol_wood_1.ogg",
+    "mechanics/casing_tink_pistol_wood_2.ogg",
+    "mechanics/casing_tink_pistol_wood_3.ogg"
+   ],
+   "dur": [
+    0.101,
+    0.108,
+    0.117
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "single brass bounce (wood)",
+   "aliases": []
+  },
+  "casing.tink_rifle": {
+   "files": [
+    "mechanics/casing_tink_rifle_1.ogg",
+    "mechanics/casing_tink_rifle_2.ogg",
+    "mechanics/casing_tink_rifle_3.ogg",
+    "mechanics/casing_tink_rifle_4.ogg",
+    "mechanics/casing_tink_rifle_5.ogg",
+    "mechanics/casing_tink_rifle_6.ogg"
+   ],
+   "dur": [
+    0.241,
+    0.194,
+    0.158,
+    0.186,
+    0.16,
+    0.196
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "single brass bounce (hard)",
+   "aliases": []
+  },
+  "casing.tink_rifle_metal": {
+   "files": [
+    "mechanics/casing_tink_rifle_metal_1.ogg",
+    "mechanics/casing_tink_rifle_metal_2.ogg",
+    "mechanics/casing_tink_rifle_metal_3.ogg"
+   ],
+   "dur": [
+    0.256,
+    0.207,
+    0.17
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "single brass bounce (metal)",
+   "aliases": []
+  },
+  "casing.tink_rifle_soft": {
+   "files": [
+    "mechanics/casing_tink_rifle_soft_1.ogg",
+    "mechanics/casing_tink_rifle_soft_2.ogg",
+    "mechanics/casing_tink_rifle_soft_3.ogg"
+   ],
+   "dur": [
+    0.105,
+    0.165,
+    0.106
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "single brass bounce (soft)",
+   "aliases": []
+  },
+  "casing.tink_rifle_wood": {
+   "files": [
+    "mechanics/casing_tink_rifle_wood_1.ogg",
+    "mechanics/casing_tink_rifle_wood_2.ogg",
+    "mechanics/casing_tink_rifle_wood_3.ogg"
+   ],
+   "dur": [
+    0.241,
+    0.194,
+    0.158
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "single brass bounce (wood)",
+   "aliases": []
+  },
+  "casing.tink_shell": {
+   "files": [
+    "mechanics/casing_tink_shell_1.ogg",
+    "mechanics/casing_tink_shell_2.ogg",
+    "mechanics/casing_tink_shell_3.ogg"
+   ],
+   "dur": [
+    0.077,
+    0.066,
+    0.072
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "single shotgun hull bounce",
+   "aliases": []
+  },
+  "chispa_smg.bolt": {
+   "files": [
+    "mechanics/chispa_smg_bolt_1.ogg",
+    "mechanics/chispa_smg_bolt_2.ogg"
+   ],
+   "dur": [
+    0.469,
+    0.475
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "",
+   "aliases": [
+    "smg_bolt"
+   ]
+  },
+  "chispa_smg.far": {
+   "files": [
+    "weapons/chispa_smg_far_1.ogg",
+    "weapons/chispa_smg_far_2.ogg",
+    "weapons/chispa_smg_far_3.ogg",
+    "weapons/chispa_smg_far_4.ogg"
+   ],
+   "dur": [
+    1.807,
+    1.997,
+    2.163,
+    2.063
+   ],
+   "cat": "weapons",
+   "loop": false,
+   "ch": 2,
+   "desc": "chispa_smg: real mid-distance shot (distance layer)",
+   "aliases": [
+    "chispa_far"
+   ]
+  },
+  "chispa_smg.fire": {
+   "files": [
+    "weapons/chispa_smg_fire_1.ogg",
+    "weapons/chispa_smg_fire_2.ogg",
+    "weapons/chispa_smg_fire_3.ogg",
+    "weapons/chispa_smg_fire_4.ogg",
+    "weapons/chispa_smg_fire_5.ogg",
+    "weapons/chispa_smg_fire_6.ogg",
+    "weapons/chispa_smg_fire_7.ogg"
+   ],
+   "dur": [
+    0.376,
+    0.383,
+    0.394,
+    0.387,
+    0.383,
+    0.393,
+    0.396
+   ],
+   "cat": "weapons",
+   "loop": false,
+   "ch": 2,
+   "desc": "chispa_smg: real near shot + sub/mechanism sweeteners",
+   "aliases": [
+    "chispa_fire"
+   ]
+  },
+  "chispa_smg.mag_in": {
+   "files": [
+    "mechanics/chispa_smg_mag_in_1.ogg",
+    "mechanics/chispa_smg_mag_in_2.ogg",
+    "mechanics/chispa_smg_mag_in_3.ogg",
+    "mechanics/chispa_smg_mag_in_4.ogg"
+   ],
+   "dur": [
+    0.27,
+    0.336,
+    0.405,
+    0.397
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "magazine in + seat (recorded)",
+   "aliases": [
+    "smg_mag_in"
+   ]
+  },
+  "chispa_smg.mag_out": {
+   "files": [
+    "mechanics/chispa_smg_mag_out_1.ogg",
+    "mechanics/chispa_smg_mag_out_2.ogg",
+    "mechanics/chispa_smg_mag_out_3.ogg"
+   ],
+   "dur": [
+    0.32,
+    0.33,
+    0.324
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "magazine out (recorded button + slide)",
+   "aliases": [
+    "smg_mag_out"
+   ]
+  },
+  "chispa_smg.tail": {
+   "files": [
+    "weapons/chispa_smg_tail_1.ogg",
+    "weapons/chispa_smg_tail_2.ogg"
+   ],
+   "dur": [
+    1.666,
+    1.562
+   ],
+   "cat": "weapons",
+   "loop": false,
+   "ch": 2,
+   "desc": "chispa_smg: narrow-street tail (real blast x facade/flutter IR)",
+   "aliases": [
+    "smg_tail"
+   ]
+  },
+  "chispa_smg.tail_cal": {
+   "files": [
+    "weapons/chispa_smg_tail_cal_1.ogg",
+    "weapons/chispa_smg_tail_cal_2.ogg"
+   ],
+   "dur": [
+    1.102,
+    1.004
+   ],
+   "cat": "weapons",
+   "loop": false,
+   "ch": 2,
+   "desc": "chispa_smg: lime-washed village alley tail (Albanchez: short, bright flutter)",
+   "aliases": []
+  },
+  "chispa_smg.tail_in": {
+   "files": [
+    "weapons/chispa_smg_tail_in_1.ogg",
+    "weapons/chispa_smg_tail_in_2.ogg"
+   ],
+   "dur": [
+    0.584,
+    0.594
+   ],
+   "cat": "weapons",
+   "loop": false,
+   "ch": 2,
+   "desc": "chispa_smg: interior tail (real blast x room IR)",
+   "aliases": []
+  },
+  "chispa_smg.tail_plaza": {
+   "files": [
+    "weapons/chispa_smg_tail_plaza_1.ogg",
+    "weapons/chispa_smg_tail_plaza_2.ogg"
+   ],
+   "dur": [
+    2.196,
+    2.312
+   ],
+   "cat": "weapons",
+   "loop": false,
+   "ch": 2,
+   "desc": "chispa_smg: open-square tail (plaza IR + real open-air decay)",
+   "aliases": []
+  },
+  "explosion.big": {
+   "files": [
+    "explosions/explosion_big_1.ogg",
+    "explosions/explosion_big_2.ogg"
+   ],
+   "dur": [
+    4.6,
+    4.6
+   ],
+   "cat": "explosions",
+   "loop": false,
+   "ch": 2,
+   "desc": "big blast, close",
+   "aliases": [
+    "explosion_mortar"
+   ]
+  },
+  "explosion.big_far": {
+   "files": [
+    "explosions/explosion_big_far_1.ogg",
+    "explosions/explosion_big_far_2.ogg"
+   ],
+   "dur": [
+    5.272,
+    5.155
+   ],
+   "cat": "explosions",
+   "loop": false,
+   "ch": 2,
+   "desc": "big blast, distant",
+   "aliases": []
+  },
+  "explosion.close": {
+   "files": [
+    "explosions/explosion_close_1.ogg",
+    "explosions/explosion_close_2.ogg",
+    "explosions/explosion_close_3.ogg"
+   ],
+   "dur": [
+    3.392,
+    3.393,
+    3.396
+   ],
+   "cat": "explosions",
+   "loop": false,
+   "ch": 2,
+   "desc": "frag grenade, close (real boom + crack + debris over the synthetic blast)",
+   "aliases": [
+    "explosion_frag"
+   ]
+  },
+  "explosion.debris": {
+   "files": [
+    "explosions/explosion_debris_1.ogg",
+    "explosions/explosion_debris_2.ogg"
+   ],
+   "dur": [
+    2.11,
+    2.256
+   ],
+   "cat": "explosions",
+   "loop": false,
+   "ch": 1,
+   "desc": "falling stones after a blast (recorded)",
+   "aliases": []
+  },
+  "explosion.far": {
+   "files": [
+    "explosions/explosion_far_1.ogg",
+    "explosions/explosion_far_2.ogg",
+    "explosions/explosion_far_3.ogg"
+   ],
+   "dur": [
+    4.247,
+    4.296,
+    4.267
+   ],
+   "cat": "explosions",
+   "loop": false,
+   "ch": 2,
+   "desc": "distant blast (real 150-250 m booms)",
+   "aliases": []
+  },
+  "foot.asphalt.sprint": {
+   "files": [
+    "footsteps/foot_asphalt_sprint_1.ogg",
+    "footsteps/foot_asphalt_sprint_2.ogg",
+    "footsteps/foot_asphalt_sprint_3.ogg",
+    "footsteps/foot_asphalt_sprint_4.ogg",
+    "footsteps/foot_asphalt_sprint_5.ogg",
+    "footsteps/foot_asphalt_sprint_6.ogg"
+   ],
+   "dur": [
+    0.154,
+    0.147,
+    0.172,
+    0.146,
+    0.156,
+    0.173
+   ],
+   "cat": "footsteps",
+   "loop": false,
+   "ch": 1,
+   "desc": "recorded step on asphalt (run)",
+   "aliases": []
+  },
+  "foot.asphalt.walk": {
+   "files": [
+    "footsteps/foot_asphalt_walk_1.ogg",
+    "footsteps/foot_asphalt_walk_2.ogg",
+    "footsteps/foot_asphalt_walk_3.ogg",
+    "footsteps/foot_asphalt_walk_4.ogg",
+    "footsteps/foot_asphalt_walk_5.ogg",
+    "footsteps/foot_asphalt_walk_6.ogg"
+   ],
+   "dur": [
+    0.28,
+    0.298,
+    0.312,
+    0.162,
+    0.236,
+    0.269
+   ],
+   "cat": "footsteps",
+   "loop": false,
+   "ch": 1,
+   "desc": "recorded step on asphalt (walk)",
+   "aliases": []
+  },
+  "foot.cobble.sprint": {
+   "files": [
+    "footsteps/foot_cobble_sprint_1.ogg",
+    "footsteps/foot_cobble_sprint_2.ogg",
+    "footsteps/foot_cobble_sprint_3.ogg",
+    "footsteps/foot_cobble_sprint_4.ogg",
+    "footsteps/foot_cobble_sprint_5.ogg",
+    "footsteps/foot_cobble_sprint_6.ogg"
+   ],
+   "dur": [
+    0.173,
+    0.174,
+    0.172,
+    0.176,
+    0.121,
+    0.173
+   ],
+   "cat": "footsteps",
+   "loop": false,
+   "ch": 1,
+   "desc": "recorded step on cobble (run)",
+   "aliases": []
+  },
+  "foot.cobble.walk": {
+   "files": [
+    "footsteps/foot_cobble_walk_1.ogg",
+    "footsteps/foot_cobble_walk_2.ogg",
+    "footsteps/foot_cobble_walk_3.ogg",
+    "footsteps/foot_cobble_walk_4.ogg",
+    "footsteps/foot_cobble_walk_5.ogg",
+    "footsteps/foot_cobble_walk_6.ogg"
+   ],
+   "dur": [
+    0.298,
+    0.143,
+    0.302,
+    0.273,
+    0.175,
+    0.313
+   ],
+   "cat": "footsteps",
+   "loop": false,
+   "ch": 1,
+   "desc": "recorded step on cobble (walk)",
+   "aliases": []
+  },
+  "foot.concrete.sprint": {
+   "files": [
+    "footsteps/foot_concrete_sprint_1.ogg",
+    "footsteps/foot_concrete_sprint_2.ogg",
+    "footsteps/foot_concrete_sprint_3.ogg",
+    "footsteps/foot_concrete_sprint_4.ogg",
+    "footsteps/foot_concrete_sprint_5.ogg",
+    "footsteps/foot_concrete_sprint_6.ogg"
+   ],
+   "dur": [
+    0.177,
+    0.171,
+    0.176,
+    0.173,
+    0.179,
+    0.171
+   ],
+   "cat": "footsteps",
+   "loop": false,
+   "ch": 1,
+   "desc": "recorded step on concrete (run)",
+   "aliases": []
+  },
+  "foot.concrete.walk": {
+   "files": [
+    "footsteps/foot_concrete_walk_1.ogg",
+    "footsteps/foot_concrete_walk_2.ogg",
+    "footsteps/foot_concrete_walk_3.ogg",
+    "footsteps/foot_concrete_walk_4.ogg",
+    "footsteps/foot_concrete_walk_5.ogg",
+    "footsteps/foot_concrete_walk_6.ogg"
+   ],
+   "dur": [
+    0.262,
+    0.27,
+    0.296,
+    0.306,
+    0.248,
+    0.297
+   ],
+   "cat": "footsteps",
+   "loop": false,
+   "ch": 1,
+   "desc": "recorded step on concrete (walk)",
+   "aliases": []
+  },
+  "foot.dirt.sprint": {
+   "files": [
+    "footsteps/foot_dirt_sprint_1.ogg",
+    "footsteps/foot_dirt_sprint_2.ogg",
+    "footsteps/foot_dirt_sprint_3.ogg",
+    "footsteps/foot_dirt_sprint_4.ogg",
+    "footsteps/foot_dirt_sprint_5.ogg",
+    "footsteps/foot_dirt_sprint_6.ogg"
+   ],
+   "dur": [
+    0.151,
+    0.159,
+    0.17,
+    0.148,
+    0.142,
+    0.176
+   ],
+   "cat": "footsteps",
+   "loop": false,
+   "ch": 1,
+   "desc": "recorded step on dirt (run)",
+   "aliases": []
+  },
+  "foot.dirt.walk": {
+   "files": [
+    "footsteps/foot_dirt_walk_1.ogg",
+    "footsteps/foot_dirt_walk_2.ogg",
+    "footsteps/foot_dirt_walk_3.ogg",
+    "footsteps/foot_dirt_walk_4.ogg",
+    "footsteps/foot_dirt_walk_5.ogg",
+    "footsteps/foot_dirt_walk_6.ogg"
+   ],
+   "dur": [
+    0.263,
+    0.298,
+    0.157,
+    0.302,
+    0.254,
+    0.248
+   ],
+   "cat": "footsteps",
+   "loop": false,
+   "ch": 1,
+   "desc": "recorded step on dirt (walk)",
+   "aliases": []
+  },
+  "foot.glass.sprint": {
+   "files": [
+    "footsteps/foot_glass_sprint_1.ogg",
+    "footsteps/foot_glass_sprint_2.ogg",
+    "footsteps/foot_glass_sprint_3.ogg",
+    "footsteps/foot_glass_sprint_4.ogg",
+    "footsteps/foot_glass_sprint_5.ogg",
+    "footsteps/foot_glass_sprint_6.ogg"
+   ],
+   "dur": [
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2
+   ],
+   "cat": "footsteps",
+   "loop": false,
+   "ch": 1,
+   "desc": "recorded step on glass (run)",
+   "aliases": []
+  },
+  "foot.glass.walk": {
+   "files": [
+    "footsteps/foot_glass_walk_1.ogg",
+    "footsteps/foot_glass_walk_2.ogg",
+    "footsteps/foot_glass_walk_3.ogg",
+    "footsteps/foot_glass_walk_4.ogg",
+    "footsteps/foot_glass_walk_5.ogg",
+    "footsteps/foot_glass_walk_6.ogg"
+   ],
+   "dur": [
+    0.269,
+    0.281,
+    0.305,
+    0.322,
+    0.258,
+    0.303
+   ],
+   "cat": "footsteps",
+   "loop": false,
+   "ch": 1,
+   "desc": "recorded step on glass (walk)",
+   "aliases": []
+  },
+  "foot.grass.sprint": {
+   "files": [
+    "footsteps/foot_grass_sprint_1.ogg",
+    "footsteps/foot_grass_sprint_2.ogg",
+    "footsteps/foot_grass_sprint_3.ogg",
+    "footsteps/foot_grass_sprint_4.ogg",
+    "footsteps/foot_grass_sprint_5.ogg",
+    "footsteps/foot_grass_sprint_6.ogg"
+   ],
+   "dur": [
+    0.176,
+    0.1,
+    0.145,
+    0.141,
+    0.172,
+    0.174
+   ],
+   "cat": "footsteps",
+   "loop": false,
+   "ch": 1,
+   "desc": "recorded step on grass (run)",
+   "aliases": []
+  },
+  "foot.grass.walk": {
+   "files": [
+    "footsteps/foot_grass_walk_1.ogg",
+    "footsteps/foot_grass_walk_2.ogg",
+    "footsteps/foot_grass_walk_3.ogg",
+    "footsteps/foot_grass_walk_4.ogg",
+    "footsteps/foot_grass_walk_5.ogg",
+    "footsteps/foot_grass_walk_6.ogg"
+   ],
+   "dur": [
+    0.191,
+    0.258,
+    0.195,
+    0.208,
+    0.249,
+    0.108
+   ],
+   "cat": "footsteps",
+   "loop": false,
+   "ch": 1,
+   "desc": "recorded step on grass (walk)",
+   "aliases": []
+  },
+  "foot.gravel.sprint": {
+   "files": [
+    "footsteps/foot_gravel_sprint_1.ogg",
+    "footsteps/foot_gravel_sprint_2.ogg",
+    "footsteps/foot_gravel_sprint_3.ogg",
+    "footsteps/foot_gravel_sprint_4.ogg",
+    "footsteps/foot_gravel_sprint_5.ogg",
+    "footsteps/foot_gravel_sprint_6.ogg"
+   ],
+   "dur": [
+    0.095,
+    0.121,
+    0.101,
+    0.171,
+    0.15,
+    0.105
+   ],
+   "cat": "footsteps",
+   "loop": false,
+   "ch": 1,
+   "desc": "recorded step on gravel (run)",
+   "aliases": []
+  },
+  "foot.gravel.walk": {
+   "files": [
+    "footsteps/foot_gravel_walk_1.ogg",
+    "footsteps/foot_gravel_walk_2.ogg",
+    "footsteps/foot_gravel_walk_3.ogg",
+    "footsteps/foot_gravel_walk_4.ogg",
+    "footsteps/foot_gravel_walk_5.ogg",
+    "footsteps/foot_gravel_walk_6.ogg"
+   ],
+   "dur": [
+    0.248,
+    0.306,
+    0.152,
+    0.257,
+    0.129,
+    0.299
+   ],
+   "cat": "footsteps",
+   "loop": false,
+   "ch": 1,
+   "desc": "recorded step on gravel (walk)",
+   "aliases": []
+  },
+  "foot.jump": {
+   "files": [
+    "footsteps/foot_jump_1.ogg",
+    "footsteps/foot_jump_2.ogg"
+   ],
+   "dur": [
+    0.38,
+    0.38
+   ],
+   "cat": "footsteps",
+   "loop": false,
+   "ch": 1,
+   "desc": "jump push-off + gear",
+   "aliases": []
+  },
+  "foot.land": {
+   "files": [
+    "footsteps/foot_land_1.ogg",
+    "footsteps/foot_land_2.ogg",
+    "footsteps/foot_land_3.ogg"
+   ],
+   "dur": [
+    0.363,
+    0.391,
+    0.356
+   ],
+   "cat": "footsteps",
+   "loop": false,
+   "ch": 1,
+   "desc": "recorded two-feet landing",
+   "aliases": []
+  },
+  "foot.land_heavy": {
+   "files": [
+    "footsteps/foot_land_heavy_1.ogg",
+    "footsteps/foot_land_heavy_2.ogg"
+   ],
+   "dur": [
+    0.452,
+    0.41
+   ],
+   "cat": "footsteps",
+   "loop": false,
+   "ch": 1,
+   "desc": "recorded hard landing (pitched)",
+   "aliases": []
+  },
+  "foot.mantle": {
+   "files": [
+    "footsteps/foot_mantle_1.ogg",
+    "footsteps/foot_mantle_2.ogg",
+    "footsteps/foot_mantle_3.ogg"
+   ],
+   "dur": [
+    0.376,
+    0.408,
+    0.364
+   ],
+   "cat": "footsteps",
+   "loop": false,
+   "ch": 1,
+   "desc": "vault onto a low ledge: gloved hand slaps on stone + gear/cloth rustle + boot scuff",
+   "aliases": []
+  },
+  "foot.mantle_high": {
+   "files": [
+    "footsteps/foot_mantle_high_1.ogg",
+    "footsteps/foot_mantle_high_2.ogg"
+   ],
+   "dur": [
+    0.373,
+    0.409
+   ],
+   "cat": "footsteps",
+   "loop": false,
+   "ch": 1,
+   "desc": "climb a high ledge (> 1.1 m): hand slaps + gear + soft effort exhale",
+   "aliases": []
+  },
+  "foot.metal.sprint": {
+   "files": [
+    "footsteps/foot_metal_sprint_1.ogg",
+    "footsteps/foot_metal_sprint_2.ogg",
+    "footsteps/foot_metal_sprint_3.ogg",
+    "footsteps/foot_metal_sprint_4.ogg",
+    "footsteps/foot_metal_sprint_5.ogg",
+    "footsteps/foot_metal_sprint_6.ogg"
+   ],
+   "dur": [
+    0.398,
+    0.377,
+    0.411,
+    0.399,
+    0.368,
+    0.419
+   ],
+   "cat": "footsteps",
+   "loop": false,
+   "ch": 1,
+   "desc": "recorded step on metal (run)",
+   "aliases": []
+  },
+  "foot.metal.walk": {
+   "files": [
+    "footsteps/foot_metal_walk_1.ogg",
+    "footsteps/foot_metal_walk_2.ogg",
+    "footsteps/foot_metal_walk_3.ogg",
+    "footsteps/foot_metal_walk_4.ogg",
+    "footsteps/foot_metal_walk_5.ogg",
+    "footsteps/foot_metal_walk_6.ogg"
+   ],
+   "dur": [
+    0.359,
+    0.356,
+    0.36,
+    0.362,
+    0.364,
+    0.364
+   ],
+   "cat": "footsteps",
+   "loop": false,
+   "ch": 1,
+   "desc": "recorded step on metal (walk)",
+   "aliases": []
+  },
+  "foot.slide": {
+   "files": [
+    "footsteps/foot_slide_1.ogg",
+    "footsteps/foot_slide_2.ogg"
+   ],
+   "dur": [
+    0.907,
+    0.984
+   ],
+   "cat": "footsteps",
+   "loop": false,
+   "ch": 1,
+   "desc": "sprint slide on concrete",
+   "aliases": []
+  },
+  "foot.tile.sprint": {
+   "files": [
+    "footsteps/foot_tile_sprint_1.ogg",
+    "footsteps/foot_tile_sprint_2.ogg",
+    "footsteps/foot_tile_sprint_3.ogg",
+    "footsteps/foot_tile_sprint_4.ogg",
+    "footsteps/foot_tile_sprint_5.ogg",
+    "footsteps/foot_tile_sprint_6.ogg"
+   ],
+   "dur": [
+    0.178,
+    0.178,
+    0.158,
+    0.15,
+    0.169,
+    0.086
+   ],
+   "cat": "footsteps",
+   "loop": false,
+   "ch": 1,
+   "desc": "recorded step on tile (run)",
+   "aliases": []
+  },
+  "foot.tile.walk": {
+   "files": [
+    "footsteps/foot_tile_walk_1.ogg",
+    "footsteps/foot_tile_walk_2.ogg",
+    "footsteps/foot_tile_walk_3.ogg",
+    "footsteps/foot_tile_walk_4.ogg",
+    "footsteps/foot_tile_walk_5.ogg",
+    "footsteps/foot_tile_walk_6.ogg"
+   ],
+   "dur": [
+    0.31,
+    0.258,
+    0.305,
+    0.305,
+    0.306,
+    0.258
+   ],
+   "cat": "footsteps",
+   "loop": false,
+   "ch": 1,
+   "desc": "recorded step on tile (walk)",
+   "aliases": []
+  },
+  "foot.water.sprint": {
+   "files": [
+    "footsteps/foot_water_sprint_1.ogg",
+    "footsteps/foot_water_sprint_2.ogg",
+    "footsteps/foot_water_sprint_3.ogg",
+    "footsteps/foot_water_sprint_4.ogg",
+    "footsteps/foot_water_sprint_5.ogg",
+    "footsteps/foot_water_sprint_6.ogg"
+   ],
+   "dur": [
+    0.178,
+    0.144,
+    0.088,
+    0.175,
+    0.102,
+    0.179
+   ],
+   "cat": "footsteps",
+   "loop": false,
+   "ch": 1,
+   "desc": "recorded step on water (run)",
+   "aliases": []
+  },
+  "foot.water.walk": {
+   "files": [
+    "footsteps/foot_water_walk_1.ogg",
+    "footsteps/foot_water_walk_2.ogg",
+    "footsteps/foot_water_walk_3.ogg",
+    "footsteps/foot_water_walk_4.ogg",
+    "footsteps/foot_water_walk_5.ogg",
+    "footsteps/foot_water_walk_6.ogg"
+   ],
+   "dur": [
+    0.243,
+    0.242,
+    0.265,
+    0.22,
+    0.297,
+    0.249
+   ],
+   "cat": "footsteps",
+   "loop": false,
+   "ch": 1,
+   "desc": "recorded step on water (walk)",
+   "aliases": []
+  },
+  "foot.wood.sprint": {
+   "files": [
+    "footsteps/foot_wood_sprint_1.ogg",
+    "footsteps/foot_wood_sprint_2.ogg",
+    "footsteps/foot_wood_sprint_3.ogg",
+    "footsteps/foot_wood_sprint_4.ogg",
+    "footsteps/foot_wood_sprint_5.ogg",
+    "footsteps/foot_wood_sprint_6.ogg"
+   ],
+   "dur": [
+    0.17,
+    0.153,
+    0.167,
+    0.146,
+    0.169,
+    0.147
+   ],
+   "cat": "footsteps",
+   "loop": false,
+   "ch": 1,
+   "desc": "recorded step on wood (run)",
+   "aliases": []
+  },
+  "foot.wood.walk": {
+   "files": [
+    "footsteps/foot_wood_walk_1.ogg",
+    "footsteps/foot_wood_walk_2.ogg",
+    "footsteps/foot_wood_walk_3.ogg",
+    "footsteps/foot_wood_walk_4.ogg",
+    "footsteps/foot_wood_walk_5.ogg",
+    "footsteps/foot_wood_walk_6.ogg"
+   ],
+   "dur": [
+    0.109,
+    0.305,
+    0.299,
+    0.253,
+    0.22,
+    0.251
+   ],
+   "cat": "footsteps",
+   "loop": false,
+   "ch": 1,
+   "desc": "recorded step on wood (walk)",
+   "aliases": []
+  },
+  "grenade.bounce": {
+   "files": [
+    "mechanics/grenade_bounce_1.ogg",
+    "mechanics/grenade_bounce_2.ogg",
+    "mechanics/grenade_bounce_3.ogg",
+    "mechanics/grenade_bounce_4.ogg"
+   ],
+   "dur": [
+    0.445,
+    0.442,
+    0.45,
+    0.132
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "",
+   "aliases": [
+    "grenade_bounce"
+   ]
+  },
+  "grenade.pin": {
+   "files": [
+    "mechanics/grenade_pin_1.ogg",
+    "mechanics/grenade_pin_2.ogg"
+   ],
+   "dur": [
+    0.378,
+    0.415
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "",
+   "aliases": [
+    "grenade_pin"
+   ]
+  },
+  "grenade.throw": {
+   "files": [
+    "mechanics/grenade_throw_1.ogg",
+    "mechanics/grenade_throw_2.ogg"
+   ],
+   "dur": [
+    0.666,
+    0.44
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "",
+   "aliases": [
+    "grenade_throw"
+   ]
+  },
+  "halcon_sr.bolt": {
+   "files": [
+    "mechanics/halcon_sr_bolt_1.ogg",
+    "mechanics/halcon_sr_bolt_2.ogg"
+   ],
+   "dur": [
+    0.768,
+    0.754
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "bolt cycle after a shot (recorded clicks/strokes), anim-aligned",
+   "aliases": [
+    "sr_bolt"
+   ]
+  },
+  "halcon_sr.bolt_close": {
+   "files": [
+    "mechanics/halcon_sr_bolt_close.ogg"
+   ],
+   "dur": [
+    0.308
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "",
+   "aliases": []
+  },
+  "halcon_sr.bolt_open": {
+   "files": [
+    "mechanics/halcon_sr_bolt_open.ogg"
+   ],
+   "dur": [
+    0.309
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "",
+   "aliases": []
+  },
+  "halcon_sr.far": {
+   "files": [
+    "weapons/halcon_sr_far_1.ogg",
+    "weapons/halcon_sr_far_2.ogg",
+    "weapons/halcon_sr_far_3.ogg",
+    "weapons/halcon_sr_far_4.ogg"
+   ],
+   "dur": [
+    3.33,
+    3.086,
+    2.886,
+    3.197
+   ],
+   "cat": "weapons",
+   "loop": false,
+   "ch": 2,
+   "desc": "halcon_sr: real mid-distance shot (distance layer)",
+   "aliases": [
+    "halcon_far"
+   ]
+  },
+  "halcon_sr.fire": {
+   "files": [
+    "weapons/halcon_sr_fire_1.ogg",
+    "weapons/halcon_sr_fire_2.ogg",
+    "weapons/halcon_sr_fire_3.ogg",
+    "weapons/halcon_sr_fire_4.ogg",
+    "weapons/halcon_sr_fire_5.ogg",
+    "weapons/halcon_sr_fire_6.ogg"
+   ],
+   "dur": [
+    0.639,
+    0.643,
+    0.643,
+    0.641,
+    0.647,
+    0.645
+   ],
+   "cat": "weapons",
+   "loop": false,
+   "ch": 2,
+   "desc": "halcon_sr: real near shot + sub/mechanism sweeteners",
+   "aliases": [
+    "halcon_fire"
+   ]
+  },
+  "halcon_sr.mag_in": {
+   "files": [
+    "mechanics/halcon_sr_mag_in_1.ogg",
+    "mechanics/halcon_sr_mag_in_2.ogg",
+    "mechanics/halcon_sr_mag_in_3.ogg",
+    "mechanics/halcon_sr_mag_in_4.ogg"
+   ],
+   "dur": [
+    0.27,
+    0.381,
+    0.461,
+    0.464
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "magazine in + seat (recorded)",
+   "aliases": [
+    "sr_mag_in"
+   ]
+  },
+  "halcon_sr.mag_out": {
+   "files": [
+    "mechanics/halcon_sr_mag_out_1.ogg",
+    "mechanics/halcon_sr_mag_out_2.ogg",
+    "mechanics/halcon_sr_mag_out_3.ogg"
+   ],
+   "dur": [
+    0.35,
+    0.371,
+    0.363
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "magazine out (recorded button + slide)",
+   "aliases": [
+    "sr_mag_out"
+   ]
+  },
+  "halcon_sr.tail": {
+   "files": [
+    "weapons/halcon_sr_tail_1.ogg",
+    "weapons/halcon_sr_tail_2.ogg"
+   ],
+   "dur": [
+    3.147,
+    3.148
+   ],
+   "cat": "weapons",
+   "loop": false,
+   "ch": 2,
+   "desc": "halcon_sr: narrow-street tail (real blast x facade/flutter IR)",
+   "aliases": [
+    "sniper_tail"
+   ]
+  },
+  "halcon_sr.tail_cal": {
+   "files": [
+    "weapons/halcon_sr_tail_cal_1.ogg",
+    "weapons/halcon_sr_tail_cal_2.ogg"
+   ],
+   "dur": [
+    1.816,
+    1.817
+   ],
+   "cat": "weapons",
+   "loop": false,
+   "ch": 2,
+   "desc": "halcon_sr: lime-washed village alley tail (Albanchez: short, bright flutter)",
+   "aliases": []
+  },
+  "halcon_sr.tail_in": {
+   "files": [
+    "weapons/halcon_sr_tail_in_1.ogg",
+    "weapons/halcon_sr_tail_in_2.ogg"
+   ],
+   "dur": [
+    0.958,
+    0.976
+   ],
+   "cat": "weapons",
+   "loop": false,
+   "ch": 2,
+   "desc": "halcon_sr: interior tail (real blast x room IR)",
+   "aliases": []
+  },
+  "halcon_sr.tail_plaza": {
+   "files": [
+    "weapons/halcon_sr_tail_plaza_1.ogg",
+    "weapons/halcon_sr_tail_plaza_2.ogg"
+   ],
+   "dur": [
+    3.792,
+    3.797
+   ],
+   "cat": "weapons",
+   "loop": false,
+   "ch": 2,
+   "desc": "halcon_sr: open-square tail (plaza IR + real open-air decay)",
+   "aliases": []
+  },
+  "impact.brick": {
+   "files": [
+    "impacts/impact_brick_1.ogg",
+    "impacts/impact_brick_2.ogg",
+    "impacts/impact_brick_3.ogg",
+    "impacts/impact_brick_4.ogg",
+    "impacts/impact_brick_5.ogg",
+    "impacts/impact_brick_6.ogg"
+   ],
+   "dur": [
+    0.495,
+    0.5,
+    0.504,
+    0.519,
+    0.499,
+    0.481
+   ],
+   "cat": "impacts",
+   "loop": false,
+   "ch": 1,
+   "desc": "bullet impact on brick (recorded material + synthetic snap)",
+   "aliases": []
+  },
+  "impact.concrete": {
+   "files": [
+    "impacts/impact_concrete_1.ogg",
+    "impacts/impact_concrete_2.ogg",
+    "impacts/impact_concrete_3.ogg",
+    "impacts/impact_concrete_4.ogg",
+    "impacts/impact_concrete_5.ogg",
+    "impacts/impact_concrete_6.ogg"
+   ],
+   "dur": [
+    0.417,
+    0.375,
+    0.334,
+    0.404,
+    0.365,
+    0.364
+   ],
+   "cat": "impacts",
+   "loop": false,
+   "ch": 1,
+   "desc": "bullet impact on concrete (recorded material + synthetic snap)",
+   "aliases": []
+  },
+  "impact.dirt": {
+   "files": [
+    "impacts/impact_dirt_1.ogg",
+    "impacts/impact_dirt_2.ogg",
+    "impacts/impact_dirt_3.ogg",
+    "impacts/impact_dirt_4.ogg",
+    "impacts/impact_dirt_5.ogg",
+    "impacts/impact_dirt_6.ogg"
+   ],
+   "dur": [
+    0.416,
+    0.367,
+    0.394,
+    0.396,
+    0.411,
+    0.381
+   ],
+   "cat": "impacts",
+   "loop": false,
+   "ch": 1,
+   "desc": "bullet impact on dirt (recorded material + synthetic snap)",
+   "aliases": []
+  },
+  "impact.fabric": {
+   "files": [
+    "impacts/impact_fabric_1.ogg",
+    "impacts/impact_fabric_2.ogg",
+    "impacts/impact_fabric_3.ogg",
+    "impacts/impact_fabric_4.ogg",
+    "impacts/impact_fabric_5.ogg",
+    "impacts/impact_fabric_6.ogg"
+   ],
+   "dur": [
+    0.156,
+    0.14,
+    0.14,
+    0.141,
+    0.14,
+    0.162
+   ],
+   "cat": "impacts",
+   "loop": false,
+   "ch": 1,
+   "desc": "bullet impact on fabric (recorded material + synthetic snap)",
+   "aliases": []
+  },
+  "impact.flesh": {
+   "files": [
+    "impacts/impact_flesh_1.ogg",
+    "impacts/impact_flesh_2.ogg",
+    "impacts/impact_flesh_3.ogg",
+    "impacts/impact_flesh_4.ogg",
+    "impacts/impact_flesh_5.ogg",
+    "impacts/impact_flesh_6.ogg"
+   ],
+   "dur": [
+    0.356,
+    0.345,
+    0.349,
+    0.327,
+    0.315,
+    0.34
+   ],
+   "cat": "impacts",
+   "loop": false,
+   "ch": 1,
+   "desc": "bullet impact on flesh (recorded material + synthetic snap)",
+   "aliases": []
+  },
+  "impact.glass": {
+   "files": [
+    "impacts/impact_glass_1.ogg",
+    "impacts/impact_glass_2.ogg",
+    "impacts/impact_glass_3.ogg",
+    "impacts/impact_glass_4.ogg",
+    "impacts/impact_glass_5.ogg",
+    "impacts/impact_glass_6.ogg"
+   ],
+   "dur": [
+    0.853,
+    0.87,
+    0.582,
+    0.61,
+    0.921,
+    0.937
+   ],
+   "cat": "impacts",
+   "loop": false,
+   "ch": 1,
+   "desc": "bullet impact on glass (recorded material + synthetic snap)",
+   "aliases": []
+  },
+  "impact.grass": {
+   "files": [
+    "impacts/impact_grass_1.ogg",
+    "impacts/impact_grass_2.ogg",
+    "impacts/impact_grass_3.ogg",
+    "impacts/impact_grass_4.ogg",
+    "impacts/impact_grass_5.ogg",
+    "impacts/impact_grass_6.ogg"
+   ],
+   "dur": [
+    0.222,
+    0.263,
+    0.263,
+    0.256,
+    0.278,
+    0.274
+   ],
+   "cat": "impacts",
+   "loop": false,
+   "ch": 1,
+   "desc": "bullet impact on grass (recorded material + synthetic snap)",
+   "aliases": []
+  },
+  "impact.metal": {
+   "files": [
+    "impacts/impact_metal_1.ogg",
+    "impacts/impact_metal_2.ogg",
+    "impacts/impact_metal_3.ogg",
+    "impacts/impact_metal_4.ogg",
+    "impacts/impact_metal_5.ogg",
+    "impacts/impact_metal_6.ogg"
+   ],
+   "dur": [
+    0.278,
+    0.166,
+    0.502,
+    0.198,
+    0.261,
+    0.235
+   ],
+   "cat": "impacts",
+   "loop": false,
+   "ch": 1,
+   "desc": "bullet impact on metal (recorded material + synthetic snap)",
+   "aliases": []
+  },
+  "impact.plaster": {
+   "files": [
+    "impacts/impact_plaster_1.ogg",
+    "impacts/impact_plaster_2.ogg",
+    "impacts/impact_plaster_3.ogg",
+    "impacts/impact_plaster_4.ogg",
+    "impacts/impact_plaster_5.ogg",
+    "impacts/impact_plaster_6.ogg"
+   ],
+   "dur": [
+    0.323,
+    0.291,
+    0.287,
+    0.311,
+    0.334,
+    0.316
+   ],
+   "cat": "impacts",
+   "loop": false,
+   "ch": 1,
+   "desc": "bullet impact on plaster (recorded material + synthetic snap)",
+   "aliases": []
+  },
+  "impact.tile": {
+   "files": [
+    "impacts/impact_tile_1.ogg",
+    "impacts/impact_tile_2.ogg",
+    "impacts/impact_tile_3.ogg",
+    "impacts/impact_tile_4.ogg",
+    "impacts/impact_tile_5.ogg",
+    "impacts/impact_tile_6.ogg"
+   ],
+   "dur": [
+    0.277,
+    0.262,
+    0.277,
+    0.276,
+    0.273,
+    0.283
+   ],
+   "cat": "impacts",
+   "loop": false,
+   "ch": 1,
+   "desc": "bullet impact on tile (recorded material + synthetic snap)",
+   "aliases": []
+  },
+  "impact.water": {
+   "files": [
+    "impacts/impact_water_1.ogg",
+    "impacts/impact_water_2.ogg",
+    "impacts/impact_water_3.ogg",
+    "impacts/impact_water_4.ogg",
+    "impacts/impact_water_5.ogg",
+    "impacts/impact_water_6.ogg"
+   ],
+   "dur": [
+    0.798,
+    0.799,
+    0.764,
+    0.74,
+    0.673,
+    0.756
+   ],
+   "cat": "impacts",
+   "loop": false,
+   "ch": 1,
+   "desc": "bullet impact on water (recorded material + synthetic snap)",
+   "aliases": []
+  },
+  "impact.wood": {
+   "files": [
+    "impacts/impact_wood_1.ogg",
+    "impacts/impact_wood_2.ogg",
+    "impacts/impact_wood_3.ogg",
+    "impacts/impact_wood_4.ogg",
+    "impacts/impact_wood_5.ogg",
+    "impacts/impact_wood_6.ogg"
+   ],
+   "dur": [
+    0.411,
+    0.392,
+    0.425,
+    0.4,
+    0.417,
+    0.435
+   ],
+   "cat": "impacts",
+   "loop": false,
+   "ch": 1,
+   "desc": "bullet impact on wood (recorded material + synthetic snap)",
+   "aliases": []
+  },
+  "ks.alarm": {
+   "files": [
+    "ui/ks_alarm.ogg"
+   ],
+   "dur": [
+    4.353
+   ],
+   "cat": "ui",
+   "loop": false,
+   "ch": 2,
+   "desc": "enemy artillery warning siren",
+   "aliases": []
+  },
+  "ks.earned": {
+   "files": [
+    "music/ks_earned.ogg"
+   ],
+   "dur": [
+    2.2
+   ],
+   "cat": "music",
+   "loop": false,
+   "ch": 2,
+   "desc": "killstreak earned reward cue",
+   "aliases": []
+  },
+  "ks.incoming": {
+   "files": [
+    "explosions/ks_incoming_1.ogg",
+    "explosions/ks_incoming_2.ogg",
+    "explosions/ks_incoming_3.ogg"
+   ],
+   "dur": [
+    1.4,
+    1.4,
+    1.4
+   ],
+   "cat": "explosions",
+   "loop": false,
+   "ch": 1,
+   "desc": "falling shell whistle (1.4 s, ends at impact)",
+   "aliases": []
+  },
+  "ks.radar_loop": {
+   "files": [
+    "ui/ks_radar_loop.ogg"
+   ],
+   "dur": [
+    2.4
+   ],
+   "cat": "ui",
+   "loop": true,
+   "ch": 1,
+   "desc": "radar active sweep/ping loop",
+   "aliases": []
+  },
+  "ks.radio": {
+   "files": [
+    "ui/ks_radio.ogg"
+   ],
+   "dur": [
+    0.824
+   ],
+   "cat": "ui",
+   "loop": false,
+   "ch": 1,
+   "desc": "friendly killstreak activation (radio)",
+   "aliases": []
+  },
+  "ks.warning": {
+   "files": [
+    "ui/ks_warning.ogg"
+   ],
+   "dur": [
+    0.45
+   ],
+   "cat": "ui",
+   "loop": false,
+   "ch": 1,
+   "desc": "enemy radar warning beeps",
+   "aliases": []
+  },
+  "melee.hit": {
+   "files": [
+    "mechanics/melee_hit_1.ogg",
+    "mechanics/melee_hit_2.ogg",
+    "mechanics/melee_hit_3.ogg"
+   ],
+   "dur": [
+    0.255,
+    0.25,
+    0.249
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "",
+   "aliases": [
+    "knife_hit"
+   ]
+  },
+  "melee.hit_world": {
+   "files": [
+    "mechanics/melee_hit_world_1.ogg",
+    "mechanics/melee_hit_world_2.ogg",
+    "mechanics/melee_hit_world_3.ogg"
+   ],
+   "dur": [
+    0.236,
+    0.236,
+    0.238
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "",
+   "aliases": [
+    "knife_hit_world"
+   ]
+  },
+  "melee.swing": {
+   "files": [
+    "mechanics/melee_swing_1.ogg",
+    "mechanics/melee_swing_2.ogg",
+    "mechanics/melee_swing_3.ogg"
+   ],
+   "dur": [
+    0.27,
+    0.27,
+    0.27
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "",
+   "aliases": [
+    "knife_swing"
+   ]
+  },
+  "music.menu": {
+   "files": [
+    "music/music_menu.ogg"
+   ],
+   "dur": [
+    38.4
+   ],
+   "cat": "music",
+   "loop": true,
+   "ch": 2,
+   "desc": "original menu theme loop (38.4 s, 100 BPM, Andalusian cadence, guitar + taiko + palmas)",
+   "aliases": []
+  },
+  "player.breath_low": {
+   "files": [
+    "player/player_breath_low.ogg"
+   ],
+   "dur": [
+    3.2
+   ],
+   "cat": "player",
+   "loop": true,
+   "ch": 1,
+   "desc": "low-health breathing loop",
+   "aliases": []
+  },
+  "player.death": {
+   "files": [
+    "player/player_death.ogg"
+   ],
+   "dur": [
+    2.465
+   ],
+   "cat": "player",
+   "loop": false,
+   "ch": 2,
+   "desc": "player death",
+   "aliases": []
+  },
+  "player.heartbeat": {
+   "files": [
+    "player/player_heartbeat.ogg"
+   ],
+   "dur": [
+    1.5
+   ],
+   "cat": "player",
+   "loop": true,
+   "ch": 1,
+   "desc": "low-health heartbeat loop",
+   "aliases": []
+  },
+  "player.hurt": {
+   "files": [
+    "player/player_hurt_1.ogg",
+    "player/player_hurt_2.ogg",
+    "player/player_hurt_3.ogg",
+    "player/player_hurt_4.ogg"
+   ],
+   "dur": [
+    0.207,
+    0.23,
+    0.184,
+    0.17
+   ],
+   "cat": "player",
+   "loop": false,
+   "ch": 1,
+   "desc": "player takes damage (thud + breath)",
+   "aliases": []
+  },
+  "player.respawn": {
+   "files": [
+    "player/player_respawn.ogg"
+   ],
+   "dur": [
+    1.488
+   ],
+   "cat": "player",
+   "loop": false,
+   "ch": 2,
+   "desc": "deploy / respawn",
+   "aliases": []
+  },
+  "player.tinnitus": {
+   "files": [
+    "player/player_tinnitus.ogg"
+   ],
+   "dur": [
+    4.0
+   ],
+   "cat": "player",
+   "loop": false,
+   "ch": 2,
+   "desc": "ear ringing after close blast",
+   "aliases": []
+  },
+  "stinger.lose": {
+   "files": [
+    "music/stinger_lose.ogg"
+   ],
+   "dur": [
+    5.5
+   ],
+   "cat": "music",
+   "loop": false,
+   "ch": 2,
+   "desc": "match lost stinger",
+   "aliases": []
+  },
+  "stinger.match_start": {
+   "files": [
+    "music/stinger_match_start.ogg"
+   ],
+   "dur": [
+    4.47
+   ],
+   "cat": "music",
+   "loop": false,
+   "ch": 2,
+   "desc": "match start stinger",
+   "aliases": []
+  },
+  "stinger.win": {
+   "files": [
+    "music/stinger_win.ogg"
+   ],
+   "dur": [
+    5.5
+   ],
+   "cat": "music",
+   "loop": false,
+   "ch": 2,
+   "desc": "match won stinger (A major resolve)",
+   "aliases": []
+  },
+  "toro_ar.bolt": {
+   "files": [
+    "mechanics/toro_ar_bolt_1.ogg",
+    "mechanics/toro_ar_bolt_2.ogg"
+   ],
+   "dur": [
+    0.499,
+    0.515
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "charging handle (recorded rack, pitched)",
+   "aliases": [
+    "ar_bolt"
+   ]
+  },
+  "toro_ar.far": {
+   "files": [
+    "weapons/toro_ar_far_1.ogg",
+    "weapons/toro_ar_far_2.ogg",
+    "weapons/toro_ar_far_3.ogg",
+    "weapons/toro_ar_far_4.ogg"
+   ],
+   "dur": [
+    2.305,
+    2.412,
+    2.312,
+    2.448
+   ],
+   "cat": "weapons",
+   "loop": false,
+   "ch": 2,
+   "desc": "toro_ar: real mid-distance shot (distance layer)",
+   "aliases": [
+    "toro_far"
+   ]
+  },
+  "toro_ar.fire": {
+   "files": [
+    "weapons/toro_ar_fire_1.ogg",
+    "weapons/toro_ar_fire_2.ogg",
+    "weapons/toro_ar_fire_3.ogg",
+    "weapons/toro_ar_fire_4.ogg",
+    "weapons/toro_ar_fire_5.ogg",
+    "weapons/toro_ar_fire_6.ogg",
+    "weapons/toro_ar_fire_7.ogg"
+   ],
+   "dur": [
+    0.457,
+    0.445,
+    0.457,
+    0.439,
+    0.439,
+    0.443,
+    0.45
+   ],
+   "cat": "weapons",
+   "loop": false,
+   "ch": 2,
+   "desc": "toro_ar: real near shot + sub/mechanism sweeteners",
+   "aliases": [
+    "toro_fire"
+   ]
+  },
+  "toro_ar.mag_in": {
+   "files": [
+    "mechanics/toro_ar_mag_in_1.ogg",
+    "mechanics/toro_ar_mag_in_2.ogg",
+    "mechanics/toro_ar_mag_in_3.ogg",
+    "mechanics/toro_ar_mag_in_4.ogg"
+   ],
+   "dur": [
+    0.27,
+    0.366,
+    0.443,
+    0.436
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "magazine in + seat (recorded)",
+   "aliases": [
+    "ar_mag_in"
+   ]
+  },
+  "toro_ar.mag_out": {
+   "files": [
+    "mechanics/toro_ar_mag_out_1.ogg",
+    "mechanics/toro_ar_mag_out_2.ogg",
+    "mechanics/toro_ar_mag_out_3.ogg"
+   ],
+   "dur": [
+    0.336,
+    0.349,
+    0.351
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "magazine out (recorded button + slide)",
+   "aliases": [
+    "ar_mag_out"
+   ]
+  },
+  "toro_ar.tail": {
+   "files": [
+    "weapons/toro_ar_tail_1.ogg",
+    "weapons/toro_ar_tail_2.ogg"
+   ],
+   "dur": [
+    2.009,
+    1.989
+   ],
+   "cat": "weapons",
+   "loop": false,
+   "ch": 2,
+   "desc": "toro_ar: narrow-street tail (real blast x facade/flutter IR)",
+   "aliases": [
+    "rifle_tail"
+   ]
+  },
+  "toro_ar.tail_cal": {
+   "files": [
+    "weapons/toro_ar_tail_cal_1.ogg",
+    "weapons/toro_ar_tail_cal_2.ogg"
+   ],
+   "dur": [
+    1.342,
+    1.232
+   ],
+   "cat": "weapons",
+   "loop": false,
+   "ch": 2,
+   "desc": "toro_ar: lime-washed village alley tail (Albanchez: short, bright flutter)",
+   "aliases": []
+  },
+  "toro_ar.tail_in": {
+   "files": [
+    "weapons/toro_ar_tail_in_1.ogg",
+    "weapons/toro_ar_tail_in_2.ogg"
+   ],
+   "dur": [
+    0.693,
+    0.74
+   ],
+   "cat": "weapons",
+   "loop": false,
+   "ch": 2,
+   "desc": "toro_ar: interior tail (real blast x room IR)",
+   "aliases": []
+  },
+  "toro_ar.tail_plaza": {
+   "files": [
+    "weapons/toro_ar_tail_plaza_1.ogg",
+    "weapons/toro_ar_tail_plaza_2.ogg"
+   ],
+   "dur": [
+    2.695,
+    2.71
+   ],
+   "cat": "weapons",
+   "loop": false,
+   "ch": 2,
+   "desc": "toro_ar: open-square tail (plaza IR + real open-air decay)",
+   "aliases": []
+  },
+  "trueno_sg.far": {
+   "files": [
+    "weapons/trueno_sg_far_1.ogg",
+    "weapons/trueno_sg_far_2.ogg",
+    "weapons/trueno_sg_far_3.ogg",
+    "weapons/trueno_sg_far_4.ogg"
+   ],
+   "dur": [
+    2.451,
+    2.659,
+    2.601,
+    2.533
+   ],
+   "cat": "weapons",
+   "loop": false,
+   "ch": 2,
+   "desc": "trueno_sg: real mid-distance shot (distance layer)",
+   "aliases": [
+    "trueno_far"
+   ]
+  },
+  "trueno_sg.fire": {
+   "files": [
+    "weapons/trueno_sg_fire_1.ogg",
+    "weapons/trueno_sg_fire_2.ogg",
+    "weapons/trueno_sg_fire_3.ogg",
+    "weapons/trueno_sg_fire_4.ogg",
+    "weapons/trueno_sg_fire_5.ogg",
+    "weapons/trueno_sg_fire_6.ogg",
+    "weapons/trueno_sg_fire_7.ogg"
+   ],
+   "dur": [
+    0.573,
+    0.574,
+    0.573,
+    0.576,
+    0.578,
+    0.574,
+    0.585
+   ],
+   "cat": "weapons",
+   "loop": false,
+   "ch": 2,
+   "desc": "trueno_sg: real near shot + sub/mechanism sweeteners",
+   "aliases": [
+    "trueno_fire"
+   ]
+  },
+  "trueno_sg.pump": {
+   "files": [
+    "mechanics/trueno_sg_pump_1.ogg",
+    "mechanics/trueno_sg_pump_2.ogg",
+    "mechanics/trueno_sg_pump_3.ogg"
+   ],
+   "dur": [
+    0.476,
+    0.484,
+    0.457
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "pump back+forward (recorded), anim-aligned",
+   "aliases": [
+    "sg_pump"
+   ]
+  },
+  "trueno_sg.shell_in": {
+   "files": [
+    "mechanics/trueno_sg_shell_in_1.ogg",
+    "mechanics/trueno_sg_shell_in_2.ogg",
+    "mechanics/trueno_sg_shell_in_3.ogg",
+    "mechanics/trueno_sg_shell_in_4.ogg"
+   ],
+   "dur": [
+    0.364,
+    0.642,
+    0.29,
+    0.593
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "",
+   "aliases": [
+    "sg_shell_in"
+   ]
+  },
+  "trueno_sg.tail": {
+   "files": [
+    "weapons/trueno_sg_tail_1.ogg",
+    "weapons/trueno_sg_tail_2.ogg"
+   ],
+   "dur": [
+    2.659,
+    2.719
+   ],
+   "cat": "weapons",
+   "loop": false,
+   "ch": 2,
+   "desc": "trueno_sg: narrow-street tail (real blast x facade/flutter IR)",
+   "aliases": [
+    "shotgun_tail"
+   ]
+  },
+  "trueno_sg.tail_cal": {
+   "files": [
+    "weapons/trueno_sg_tail_cal_1.ogg",
+    "weapons/trueno_sg_tail_cal_2.ogg"
+   ],
+   "dur": [
+    1.638,
+    1.555
+   ],
+   "cat": "weapons",
+   "loop": false,
+   "ch": 2,
+   "desc": "trueno_sg: lime-washed village alley tail (Albanchez: short, bright flutter)",
+   "aliases": []
+  },
+  "trueno_sg.tail_in": {
+   "files": [
+    "weapons/trueno_sg_tail_in_1.ogg",
+    "weapons/trueno_sg_tail_in_2.ogg"
+   ],
+   "dur": [
+    0.804,
+    0.848
+   ],
+   "cat": "weapons",
+   "loop": false,
+   "ch": 2,
+   "desc": "trueno_sg: interior tail (real blast x room IR)",
+   "aliases": []
+  },
+  "trueno_sg.tail_plaza": {
+   "files": [
+    "weapons/trueno_sg_tail_plaza_1.ogg",
+    "weapons/trueno_sg_tail_plaza_2.ogg"
+   ],
+   "dur": [
+    3.307,
+    3.216
+   ],
+   "cat": "weapons",
+   "loop": false,
+   "ch": 2,
+   "desc": "trueno_sg: open-square tail (plaza IR + real open-air decay)",
+   "aliases": []
+  },
+  "ui.back": {
+   "files": [
+    "ui/ui_back.ogg"
+   ],
+   "dur": [
+    0.139
+   ],
+   "cat": "ui",
+   "loop": false,
+   "ch": 1,
+   "desc": "",
+   "aliases": []
+  },
+  "ui.click": {
+   "files": [
+    "ui/ui_click_1.ogg",
+    "ui/ui_click_2.ogg"
+   ],
+   "dur": [
+    0.084,
+    0.086
+   ],
+   "cat": "ui",
+   "loop": false,
+   "ch": 1,
+   "desc": "",
+   "aliases": []
+  },
+  "ui.close": {
+   "files": [
+    "ui/ui_close.ogg"
+   ],
+   "dur": [
+    0.3
+   ],
+   "cat": "ui",
+   "loop": false,
+   "ch": 1,
+   "desc": "",
+   "aliases": []
+  },
+  "ui.confirm": {
+   "files": [
+    "ui/ui_confirm.ogg"
+   ],
+   "dur": [
+    0.294
+   ],
+   "cat": "ui",
+   "loop": false,
+   "ch": 1,
+   "desc": "",
+   "aliases": []
+  },
+  "ui.countdown": {
+   "files": [
+    "ui/ui_countdown.ogg"
+   ],
+   "dur": [
+    0.179
+   ],
+   "cat": "ui",
+   "loop": false,
+   "ch": 1,
+   "desc": "",
+   "aliases": []
+  },
+  "ui.countdown_final": {
+   "files": [
+    "ui/ui_countdown_final.ogg"
+   ],
+   "dur": [
+    0.18
+   ],
+   "cat": "ui",
+   "loop": false,
+   "ch": 1,
+   "desc": "",
+   "aliases": []
+  },
+  "ui.error": {
+   "files": [
+    "ui/ui_error.ogg"
+   ],
+   "dur": [
+    0.261
+   ],
+   "cat": "ui",
+   "loop": false,
+   "ch": 1,
+   "desc": "",
+   "aliases": []
+  },
+  "ui.headshot": {
+   "files": [
+    "ui/ui_headshot_1.ogg",
+    "ui/ui_headshot_2.ogg"
+   ],
+   "dur": [
+    0.405,
+    0.45
+   ],
+   "cat": "ui",
+   "loop": false,
+   "ch": 1,
+   "desc": "headshot 'tink'",
+   "aliases": []
+  },
+  "ui.hitmarker": {
+   "files": [
+    "ui/ui_hitmarker_1.ogg",
+    "ui/ui_hitmarker_2.ogg",
+    "ui/ui_hitmarker_3.ogg"
+   ],
+   "dur": [
+    0.041,
+    0.04,
+    0.041
+   ],
+   "cat": "ui",
+   "loop": false,
+   "ch": 1,
+   "desc": "hit confirm tick",
+   "aliases": []
+  },
+  "ui.hover": {
+   "files": [
+    "ui/ui_hover_1.ogg",
+    "ui/ui_hover_2.ogg"
+   ],
+   "dur": [
+    0.04,
+    0.041
+   ],
+   "cat": "ui",
+   "loop": false,
+   "ch": 1,
+   "desc": "",
+   "aliases": []
+  },
+  "ui.kill": {
+   "files": [
+    "ui/ui_kill_1.ogg",
+    "ui/ui_kill_2.ogg"
+   ],
+   "dur": [
+    0.38,
+    0.38
+   ],
+   "cat": "ui",
+   "loop": false,
+   "ch": 1,
+   "desc": "kill confirm",
+   "aliases": []
+  },
+  "ui.kill_headshot": {
+   "files": [
+    "ui/ui_kill_headshot.ogg"
+   ],
+   "dur": [
+    0.6
+   ],
+   "cat": "ui",
+   "loop": false,
+   "ch": 1,
+   "desc": "headshot kill confirm",
+   "aliases": []
+  },
+  "ui.open": {
+   "files": [
+    "ui/ui_open.ogg"
+   ],
+   "dur": [
+    0.321
+   ],
+   "cat": "ui",
+   "loop": false,
+   "ch": 1,
+   "desc": "",
+   "aliases": []
+  },
+  "ui.slider": {
+   "files": [
+    "ui/ui_slider.ogg"
+   ],
+   "dur": [
+    0.037
+   ],
+   "cat": "ui",
+   "loop": false,
+   "ch": 1,
+   "desc": "",
+   "aliases": []
+  },
+  "ui.toggle": {
+   "files": [
+    "ui/ui_toggle.ogg"
+   ],
+   "dur": [
+    0.055
+   ],
+   "cat": "ui",
+   "loop": false,
+   "ch": 1,
+   "desc": "",
+   "aliases": []
+  },
+  "wpn.ads_in": {
+   "files": [
+    "mechanics/wpn_ads_in_1.ogg",
+    "mechanics/wpn_ads_in_2.ogg",
+    "mechanics/wpn_ads_in_3.ogg"
+   ],
+   "dur": [
+    0.216,
+    0.202,
+    0.243
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "",
+   "aliases": [
+    "ads_in"
+   ]
+  },
+  "wpn.ads_out": {
+   "files": [
+    "mechanics/wpn_ads_out_1.ogg",
+    "mechanics/wpn_ads_out_2.ogg",
+    "mechanics/wpn_ads_out_3.ogg"
+   ],
+   "dur": [
+    0.201,
+    0.244,
+    0.259
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "",
+   "aliases": [
+    "ads_out"
+   ]
+  },
+  "wpn.draw_knife": {
+   "files": [
+    "mechanics/wpn_draw_knife_1.ogg",
+    "mechanics/wpn_draw_knife_2.ogg",
+    "mechanics/wpn_draw_knife_3.ogg"
+   ],
+   "dur": [
+    0.335,
+    0.437,
+    0.37
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "knife out of its sheath (recorded)",
+   "aliases": [
+    "draw_knife"
+   ]
+  },
+  "wpn.draw_pistol": {
+   "files": [
+    "mechanics/wpn_draw_pistol_1.ogg",
+    "mechanics/wpn_draw_pistol_2.ogg"
+   ],
+   "dur": [
+    0.245,
+    0.268
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "",
+   "aliases": [
+    "draw_pistol"
+   ]
+  },
+  "wpn.draw_rifle": {
+   "files": [
+    "mechanics/wpn_draw_rifle_1.ogg",
+    "mechanics/wpn_draw_rifle_2.ogg",
+    "mechanics/wpn_draw_rifle_3.ogg"
+   ],
+   "dur": [
+    0.468,
+    0.464,
+    0.467
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "weapon switch / raise (cloth + metal)",
+   "aliases": [
+    "draw_rifle",
+    "wpn.switch"
+   ]
+  },
+  "wpn.dryfire": {
+   "files": [
+    "mechanics/wpn_dryfire_1.ogg",
+    "mechanics/wpn_dryfire_2.ogg"
+   ],
+   "dur": [
+    0.107,
+    0.15
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "",
+   "aliases": [
+    "dryfire_rifle"
+   ]
+  },
+  "wpn.dryfire_pistol": {
+   "files": [
+    "mechanics/wpn_dryfire_pistol_1.ogg",
+    "mechanics/wpn_dryfire_pistol_2.ogg"
+   ],
+   "dur": [
+    0.094,
+    0.128
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "",
+   "aliases": [
+    "dryfire_pistol"
+   ]
+  },
+  "wpn.exhale": {
+   "files": [
+    "mechanics/wpn_exhale.ogg"
+   ],
+   "dur": [
+    0.72
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "release held breath",
+   "aliases": []
+  },
+  "wpn.firemode": {
+   "files": [
+    "mechanics/wpn_firemode_1.ogg",
+    "mechanics/wpn_firemode_2.ogg"
+   ],
+   "dur": [
+    0.13,
+    0.169
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "",
+   "aliases": [
+    "firemode"
+   ]
+  },
+  "wpn.hold_breath": {
+   "files": [
+    "mechanics/wpn_hold_breath.ogg"
+   ],
+   "dur": [
+    0.44
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "",
+   "aliases": [
+    "hold_breath"
+   ]
+  },
+  "wpn.holster": {
+   "files": [
+    "mechanics/wpn_holster_1.ogg",
+    "mechanics/wpn_holster_2.ogg"
+   ],
+   "dur": [
+    0.396,
+    0.391
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "",
+   "aliases": [
+    "holster"
+   ]
+  },
+  "wpn.inspect": {
+   "files": [
+    "mechanics/wpn_inspect_1.ogg",
+    "mechanics/wpn_inspect_2.ogg"
+   ],
+   "dur": [
+    1.64,
+    1.64
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "weapon inspection foley",
+   "aliases": [
+    "inspect"
+   ]
+  },
+  "wpn.scope_in": {
+   "files": [
+    "mechanics/wpn_scope_in_1.ogg",
+    "mechanics/wpn_scope_in_2.ogg"
+   ],
+   "dur": [
+    0.209,
+    0.217
+   ],
+   "cat": "mechanics",
+   "loop": false,
+   "ch": 1,
+   "desc": "",
+   "aliases": [
+    "scope_in"
+   ]
+  }
+ },
+ "aliases": {
+  "amb.pilar": "amb.alb.fountain",
+  "bravo_far": "bravo_pistol.far",
+  "bravo_fire": "bravo_pistol.fire",
+  "pistol_mag_in": "bravo_pistol.mag_in",
+  "pistol_mag_out": "bravo_pistol.mag_out",
+  "pistol_slide": "bravo_pistol.slide",
+  "pistol_tail": "bravo_pistol.tail",
+  "smg_bolt": "chispa_smg.bolt",
+  "chispa_far": "chispa_smg.far",
+  "chispa_fire": "chispa_smg.fire",
+  "smg_mag_in": "chispa_smg.mag_in",
+  "smg_mag_out": "chispa_smg.mag_out",
+  "smg_tail": "chispa_smg.tail",
+  "explosion_mortar": "explosion.big",
+  "explosion_frag": "explosion.close",
+  "grenade_bounce": "grenade.bounce",
+  "grenade_pin": "grenade.pin",
+  "grenade_throw": "grenade.throw",
+  "sr_bolt": "halcon_sr.bolt",
+  "halcon_far": "halcon_sr.far",
+  "halcon_fire": "halcon_sr.fire",
+  "sr_mag_in": "halcon_sr.mag_in",
+  "sr_mag_out": "halcon_sr.mag_out",
+  "sniper_tail": "halcon_sr.tail",
+  "knife_hit": "melee.hit",
+  "knife_hit_world": "melee.hit_world",
+  "knife_swing": "melee.swing",
+  "ar_bolt": "toro_ar.bolt",
+  "toro_far": "toro_ar.far",
+  "toro_fire": "toro_ar.fire",
+  "ar_mag_in": "toro_ar.mag_in",
+  "ar_mag_out": "toro_ar.mag_out",
+  "rifle_tail": "toro_ar.tail",
+  "trueno_far": "trueno_sg.far",
+  "trueno_fire": "trueno_sg.fire",
+  "sg_pump": "trueno_sg.pump",
+  "sg_shell_in": "trueno_sg.shell_in",
+  "shotgun_tail": "trueno_sg.tail",
+  "ads_in": "wpn.ads_in",
+  "ads_out": "wpn.ads_out",
+  "draw_knife": "wpn.draw_knife",
+  "draw_pistol": "wpn.draw_pistol",
+  "draw_rifle": "wpn.draw_rifle",
+  "wpn.switch": "wpn.draw_rifle",
+  "dryfire_rifle": "wpn.dryfire",
+  "dryfire_pistol": "wpn.dryfire_pistol",
+  "firemode": "wpn.firemode",
+  "hold_breath": "wpn.hold_breath",
+  "holster": "wpn.holster",
+  "inspect": "wpn.inspect",
+  "scope_in": "wpn.scope_in"
+ }
+}

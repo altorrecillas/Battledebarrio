@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Battle de Barrio</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="description" content="Battle de Barrio — shooter en primera persona en el navegador" />
+    <style>
+      html, body { margin: 0; height: 100%; background: #07080a; overflow: hidden; color: #e9e4da; font-family: system-ui, sans-serif; }
+      #app { position: fixed; inset: 0; }
+      #app canvas { display: block; width: 100%; height: 100%; outline: none; }
+      #ui-root { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+      #ui-root > * { pointer-events: auto; }
+      #loading { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+        background: radial-gradient(ellipse at 50% 60%, #2a1d12 0%, #0b0907 70%); transition: opacity .6s ease; }
+      #loading.hidden { opacity: 0; pointer-events: none; }
+      #loading .title { font-size: clamp(32px, 6vw, 84px); font-weight: 800; letter-spacing: .08em; font-stretch: condensed; text-transform: uppercase;
+        color: #f3e6cf; text-shadow: 0 4px 30px rgba(255, 140, 40, .35); }
+      #loading .title span { color: #ff8a3d; }
+      #loading .bar { width: min(420px, 70vw); height: 3px; background: #ffffff1a; overflow: hidden; }
+      #loading .bar i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, #ff8a3d, #ffd28a); transition: width .25s; }
+      #loading .msg { font-size: 13px; letter-spacing: .2em; text-transform: uppercase; color: #cbb89c; }
+      #dev-error { position: fixed; left: 50%; top: 92px; transform: translateX(-50%); max-width: 60vw; z-index: 99; cursor: pointer; font: 12px/1.4 monospace; color: #ffd0d0;
+        background: #400c; padding: 8px 10px; white-space: pre-wrap; display: none; }
+      #fps { position: fixed; right: 8px; top: 8px; z-index: 60; font: 12px monospace; color: #d6ffd6; background: #0008; padding: 4px 6px; display: none; }
+      #click-to-play { position: fixed; inset: 0; z-index: 40; display: none; align-items: center; justify-content: center; background: #0006;
+        font-size: 20px; letter-spacing: .25em; text-transform: uppercase; color: #fff; cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="ui-root"></div>
+    <div id="click-to-play">Haz clic para jugar</div>
+    <div id="loading">
+      <div class="title">Battle de <span>Barrio</span></div>
+      <div class="bar"><i id="loading-bar"></i></div>
+      <div class="msg" id="loading-msg">Cargando…</div>
+    </div>
+    <div id="fps"></div>
+    <div id="dev-error"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

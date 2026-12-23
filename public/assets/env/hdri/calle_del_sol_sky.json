@@ -1,0 +1,48 @@
+{
+ "source": "Poly Haven qwantani_late_afternoon_puresky (CC0)",
+ "sunAzimuthDeg": 245.0,
+ "sunElevationDeg": 22.0,
+ "hdriSunElevationDeg": 19.08,
+ "sunDirection": [
+  -0.84031,
+  0.37461,
+  0.39184
+ ],
+ "sunColorHdri": [
+  1.0,
+  0.8049,
+  0.5713
+ ],
+ "sunIrradiance": [
+  9.213,
+  7.415,
+  5.263
+ ],
+ "skyIrradianceHorizontal": [
+  1.0258,
+  1.3397,
+  1.8031
+ ],
+ "sunToSkyRatio": 2.191,
+ "columnShift": 676,
+ "horizon": [
+  0.8388,
+  0.7903,
+  0.7024
+ ],
+ "zenith": [
+  0.1339,
+  0.1989,
+  0.3171
+ ],
+ "fondo": {
+  "source": "Poly Haven table_mountain_1_puresky (CC0)",
+  "file": "calle_del_sol_fondo_8k.jpg",
+  "log2": [
+   -5.0,
+   3.5
+  ],
+  "bajo": 2.0,
+  "ganancia": 1.846
+ }
+}

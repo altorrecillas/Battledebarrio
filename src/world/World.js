@@ -1,0 +1,293 @@
+// Mundo "calle_del_sol": barrio mediterráneo a la hora dorada (TDM 3 calles).
+// Contrato: docs/ARCHITECTURE.md → createWorld(engine, { mapId, quality }) → World.
+// Pipeline de contenido: tools/world (Blender 5 headless como editor de niveles por script) → docs/assets/WORLD.md
+import * as THREE from 'three/webgpu';
+import { AmbientProbe } from './AmbientProbe.js';
+import { MaterialLibrary } from './materials.js';
+import { createSky } from './sky.js';
+import { mapInfo } from './maps.js';
+import { buildGameplay } from './gameplay.js';
+import { loadKitProps } from './props.js';
+import { splitMesh } from './cells.js';
+import { splitWater } from './water.js';
+import { LightGrid } from '../render/LightGrid.js';
+
+const BASE = import.meta.env.BASE_URL || '/';
+const MAPS = BASE + 'assets/env/maps/';
+
+// Materiales con colisión de movimiento (suelo transitable). Los nuevos lo declaran en materials.json: "ground": true.
+// Una malla con la propiedad `backdrop` (horizonte lejano) solo se ve: ni colisión, ni navmesh, ni sombras.
+const GROUND_MATS = new Set(['cobble', 'paving', 'sidewalk', 'asphalt', 'curb', 'gravel', 'dirt', 'tile_checker', 'tile_floor', 'concrete_floor']);
+// De los suelos, los que tienen canto (bordillos, peldaños, bordes) sí proyectan sombra; los planos no la necesitan.
+const GROUND_CASTS = new Set(['curb', 'tile_floor', 'concrete_floor']);
+// Detalles finos que no bloquean balas ni visión (barandillas, cables, tela, plantas...)
+const NO_SHOOT = new Set(['flat', 'foliage', 'fabric', 'signs', 'interior', 'decals', 'scrim', 'netting']);
+// Dirección artística de la luz indirecta horneada (lightmaps + luz por vértice):
+//  giGain  — multiplicador de la irradiancia indirecta (como IndirectLightingIntensity de Lightmass):
+//            la sombra de una calle estrecha a la hora dorada recibe mucho rebote de las fachadas al sol;
+//            el bake físico se queda corto frente a la exposición de una cámara, así que se realza.
+//  giFloor — irradiancia mínima sumada (los interiores nunca quedan negros, pero más oscuros que la calle).
+//  propsEnv — IBL difusa de los props del kit (no horneados) para igualar el suelo horneado.
+//  giGamma — <1 comprime la luz indirecta: levanta más la sombra profunda que las zonas abiertas (giRef = E de referencia)
+//  soRef  — oclusión especular del IBL desde la irradiancia horneada (sin el cielo azulado reflejado en la sombra)
+// Ajuste en caliente: ?gi=1.5&gigamma=0.6&gifloor=0.06&propenv=1.3&soref=1
+const LIGHT = { giGain: 1.75, giRef: 1.4, giGamma: 0.56, giFloor: [0.035, 0.04, 0.05], propsEnv: 1.25, soRef: 0.9 };
+// Calibración absoluta de la escena (EV): sol, cielo, IBL, niebla, luz horneada y luces del mapa se escalan por
+// igual (la luminancia HDR de una calle en sombra ≈ 0.1, plaza al sol ≈ 0.33) y postFX.exposure lo compensa.
+const SCENE_EV = 0.68;
+const S = 2 ** SCENE_EV;
+export { LIGHT, S as SCENE_SCALE }; // los usa también el banco de materiales (MaterialLab.js)
+const NO_SHADOW_CAST = new Set(['glass', 'interior', 'cobble', 'paving', 'sidewalk', 'asphalt', 'gravel', 'dirt', 'tile_checker', 'terrace', 'signs', 'decals', 'water', 'shopglass']);
+
+export async function createWorld(engine, { mapId = 'calle_del_sol', quality } = {}) {
+  const t0 = performance.now();
+  const { scene, assets, collision } = engine;
+  // el id del mapa elige public/assets/env/maps/<id>.json / <id>.glb (docs/assets/WORLD.md → mapa nuevo);
+  // si no existe se carga calle_del_sol
+  let id = /^[a-z0-9_]+$/.test(mapId || '') ? mapId : 'calle_del_sol';
+  let data;
+  try {
+    data = await assets.json(MAPS + id + '.json');
+  } catch (e) {
+    console.warn(`[world] mapa "${id}" desconocido (${e.message}); se carga calle_del_sol`);
+    id = 'calle_del_sol';
+    data = await assets.json(MAPS + id + '.json');
+  }
+  const look = mapInfo(id).look || {}; // aspecto propio del mapa (src/world/maps.js)
+  const root = new THREE.Group();
+  root.name = 'world:' + id;
+  scene.add(root);
+
+  const [defs, gltf, sky] = await Promise.all([
+    assets.json(BASE + 'assets/env/textures/materials.json'),
+    assets.gltf(MAPS + id + '.glb'),
+    createSky(engine, root, { scale: S, ...look.sky, mapId: id }),
+  ]);
+  const bakeInfo = data.bake || null;
+  const lib = new MaterialLibrary(engine, defs, { bake: bakeInfo });
+  lib.flatGround = look.flatGround ?? true;
+
+  // lightmaps
+  const lightmaps = [];
+  if (bakeInfo?.lightmaps) {
+    // 'log2': códigos lineales (se decodifican en el shader); si no, sRGB legado (E / lmScale)
+    const logLm = bakeInfo.lmEncoding === 'log2';
+    for (const lm of bakeInfo.lightmaps) {
+      const t = await assets.texture(MAPS + lm.file, { srgb: !logLm, flipY: false, wrap: THREE.ClampToEdgeWrapping, raw: true });
+      t.channel = 1;
+      t.anisotropy = 1;
+      lightmaps.push(t);
+    }
+    const qs = new URLSearchParams(globalThis.location?.search || '');
+    const num = (k, d) => (qs.has(k) && Number.isFinite(Number(qs.get(k))) ? Number(qs.get(k)) : d);
+    lib.u.lmScale.value = bakeInfo.lmScale ?? 1;
+    lib.u.lmLogMin.value = bakeInfo.lmLogMin ?? -12;
+    lib.u.lmLogStops.value = bakeInfo.lmLogStops ?? 15;
+    lib.u.vcScale.value = bakeInfo.vcScale ?? 1;
+    lib.u.giGain.value = num('gi', LIGHT.giGain) * S;
+    lib.u.giRef.value = num('giref', LIGHT.giRef);
+    lib.u.giGamma.value = num('gigamma', LIGHT.giGamma);
+    const fl = num('gifloor', 0) / 0.04;
+    lib.u.giFloor.value.setRGB(...LIGHT.giFloor.map((c) => (qs.has('gifloor') ? c * fl : c) * S));
+    lib.u.soRef.value = num('soref', LIGHT.soRef);
+    lib.u.envDiffuseProps.value = num('propenv', LIGHT.propsEnv);
+    lib.u.interiorGain.value = S;
+  }
+
+  // rejilla de luz indirecta para lo que no va horneado: coches, árboles, soldados y arma (?grid=0 la quita)
+  let lightGrid = null;
+  const qGrid = new URLSearchParams(globalThis.location?.search || '');
+  if (bakeInfo?.grid && qGrid.get('grid') !== '0') {
+    try {
+      lightGrid = await LightGrid.load(bakeInfo.grid, MAPS + bakeInfo.grid.file, lib.u);
+      if (!qGrid.has('propenv')) lib.u.envDiffuseProps.value = 1; // propsEnv igualaba el cielo con el suelo horneado: ya no hace falta
+    } catch (e) {
+      console.warn('[world] sin rejilla de luz', e);
+    }
+  }
+
+  // ---------------- geometría del nivel
+  const level = gltf.scene;
+  level.name = 'level';
+  const meshes = [];
+  level.traverse((o) => { if (o.isMesh) meshes.push(o); });
+  const dbgShadowSide = new URLSearchParams(globalThis.location?.search || '').get('shadowside');
+  await Promise.all(meshes.map(async (mesh) => {
+    const ud = mesh.userData || {};
+    const mname = mesh.material?.name || `${ud.mat}.${ud.mode}`;
+    const [mat, mode] = mname.split('.');
+    const lm = mode === 'lm' && ud.lightmap !== undefined ? lightmaps[ud.lightmap] : null;
+    mesh.material = await lib.get(mname, lm);
+    const kin = defs[mat]?.like || mat; // material del que hereda el comportamiento (matlib.py)
+    mesh.userData.surface = ud.surface || defs[mat]?.surface || 'concrete';
+    mesh.userData.mat = mat;
+    mesh.userData.kin = kin;
+    mesh.userData.mode = mode;
+    mesh.userData.ground = !ud.backdrop && (GROUND_MATS.has(kin) || defs[mat]?.ground === true);
+    mesh.castShadow = !ud.backdrop && !NO_SHADOW_CAST.has(kin) && (!mesh.userData.ground || GROUND_CASTS.has(kin));
+    if (dbgShadowSide === '2' && mesh.material.side === THREE.FrontSide) mesh.material.shadowSide = THREE.DoubleSide;
+    mesh.receiveShadow = true;
+    mesh.matrixAutoUpdate = false;
+    mesh.updateMatrix();
+    if (kin === 'water') { // chorros de las fuentes: transparentes, aparte del vaso
+      const chorros = splitWater(mesh, await lib.get('water_jet.nb'));
+      if (chorros) mesh.parent.add(chorros);
+    }
+  }));
+  root.add(level);
+  level.updateMatrixWorld(true);
+
+  // ---------------- colisión
+  for (const mesh of meshes) {
+    if (mesh.userData.backdrop) continue;
+    if (mesh.userData.ground) collision.addMesh(mesh, { surface: mesh.userData.surface, solid: true, shootable: true });
+    else if (!NO_SHOOT.has(mesh.userData.kin)) collision.addMesh(mesh, { surface: mesh.userData.surface, solid: false, shootable: true });
+  }
+  // sonda de luz ambiente para soldados y arma (lee el suelo horneado bajo cada uno; ver AmbientProbe.js)
+  let ambientProbe = null;
+  if (lightmaps.length && new URLSearchParams(globalThis.location?.search || '').get('probe') !== '0') {
+    const u = lib.u;
+    const fl = u.giFloor.value;
+    const floorL = fl.r * 0.2126 + fl.g * 0.7152 + fl.b * 0.0722;
+    const curve = (l) => {
+      const lc = Math.max(l, 1e-4);
+      return lc * u.giGain.value * (lc / u.giRef.value) ** (u.giGamma.value - 1) + floorL;
+    };
+    try {
+      ambientProbe = await AmbientProbe.build({ meshes, lightmaps, bake: bakeInfo, curve, url: (i) => MAPS + bakeInfo.lightmaps[i].file });
+      if (ambientProbe) console.info(`[world] sonda de luz ambiente: ${ambientProbe.tris} tris de suelo, ${ambientProbe.buildMs} ms, referencia ${ambientProbe.ref.toFixed(3)} (p10 ${ambientProbe.refP10?.toFixed(3)}, p90 ${ambientProbe.refP90?.toFixed(3)}, ${ambientProbe.samples} muestras)`);
+    } catch (e) {
+      console.warn('[world] sonda de luz ambiente desactivada', e);
+    }
+  }
+  // luces propias del mapa (interiores: bar, zaguanes, mercado, metro). Sin sombras, ≤ 12.
+  const lights = new THREE.Group();
+  lights.name = 'map-lights';
+  for (const L of (data.lights || []).slice(0, 12)) {
+    const pl = new THREE.PointLight(new THREE.Color(L.color[0], L.color[1], L.color[2]), L.intensity * S, L.distance, 2);
+    pl.position.set(L.p[0], L.p[1], L.p[2]);
+    pl.castShadow = false;
+    lights.add(pl);
+  }
+  root.add(lights);
+
+  const kit = await loadKitProps(engine, root, data.props || [], { envDiffuse: lib.u.envDiffuseProps, arboles: data.arboles, sol: sky.sunDir, zona: data.play, escalaLuz: S });
+  const gp = buildGameplay(engine, root, data);
+  if (kit.navMesh) gp.navMeshSources.push(kit.navMesh);
+
+  // mallas grandes, en trozos: la física, la navmesh y la sonda de luz siguen con la malla entera, esto es solo lo que se dibuja
+  const troceadas = [];
+  for (const mesh of meshes) {
+    if (mesh.userData.backdrop || mesh.userData.mode === 'lm') continue;
+    const trozos = splitMesh(mesh);
+    if (!trozos) continue;
+    troceadas.push({ mesh, trozos, parent: mesh.parent });
+    mesh.parent.add(...trozos);
+    mesh.removeFromParent();
+    for (const t of trozos) t.updateMatrixWorld(true);
+  }
+  if (sky.csm?.setCasters) {
+    const caja = new THREE.Box3();
+    root.traverse((o) => { if (o.isMesh && o.castShadow) caja.expandByObject(o); });
+    sky.csm.setCasters(caja);
+  }
+
+  // ---------------- cámaras de menú
+  const v = (a) => new THREE.Vector3(a[0], a[1], a[2]);
+  const menuCameras = (data.menuCameras || []).map((c) => ({ from: v(c.frm), to: v(c.to), target: v(c.target) }));
+
+  // audio posicional (docs/requests/audio.md): emisores en bucle y volúmenes de interior
+  const audio = data.audio || {};
+  const audioEmitters = (audio.emitters || []).map((e) => ({
+    sound: e.sound,
+    position: new THREE.Vector3(e.p[0], e.p[1], e.p[2]),
+    volume: e.volume ?? 1,
+    ...(e.radius ? { radius: e.radius } : {}),
+  }));
+  const indoorVolumes = (audio.indoor || []).map((b) => new THREE.Box3(new THREE.Vector3(b[0], b[1], b[2]), new THREE.Vector3(b[3], b[4], b[5])));
+  // zonas de reflexión (docs/requests/world.md): salas interiores + tramos de calle / plazas, con punto de captura
+  const rooms = (data.rooms || []).map((r) => ({
+    id: r.id,
+    kind: r.kind,
+    box: new THREE.Box3(v(r.min), v(r.max)),
+    probe: v(r.probe),
+    openings: (r.openings || []).map(v), // huecos de paso (puertas, arcos) para el audio: centro a 1,2 m
+  }));
+
+  // ajuste en caliente de la exposición (desarrollo): ?expo=1&aeref=0.2&aestr=0.4&aemin=0.7&aemax=1.6
+  const qsx = new URLSearchParams(globalThis.location?.search || '');
+  const qn = (k, d) => (qsx.has(k) && Number.isFinite(Number(qsx.get(k))) ? Number(qsx.get(k)) : d);
+  const world = {
+    id,
+    name: mapInfo(id).name || data.name,
+    look,
+    root,
+    sun: sky.sun,
+    environment: scene.environment,
+    spawnPoints: gp.spawnPoints,
+    navMeshSources: gp.navMeshSources,
+    coverPoints: gp.coverPoints,
+    bounds: gp.bounds,
+    minimap: gp.minimap,
+    menuCameras,
+    audioEmitters,
+    indoorVolumes,
+    rooms,
+    ambientProbe,
+    lightGrid,
+    materials: lib,
+    sky,
+    // escala absoluta de la luz de la escena (sol, cielo, IBL, luz horneada, luces del mapa): efectos emisivos
+    // calibrados para una escena de escala 1 pueden multiplicar su intensidad por este valor
+    sceneScale: S,
+    postFX: {
+      // luz indirecta horneada (lightmaps + luz por vértice): el pipeline usa GTAO en vez de SSGI en Ultra
+      bakedGI: lightmaps.length > 0,
+      toneMapping: 'aces',
+      exposure: qn('expo', 0.85),
+      // autoexposición propia del mapa: algo más fuerte que la de serie, la sombra profunda (calles estrechas,
+      // interiores) se levanta más sin quemar las fachadas al sol
+      autoExposure: { refLum: qn('aeref', 0.22), strength: qn('aestr', 0.42), min: qn('aemin', 0.65), max: qn('aemax', 1.7) },
+      contrast: 1.08,
+      saturation: 1.08,
+      vignette: 0.28,
+      grain: 0.018,
+      aoStrength: 1.0,
+      giStrength: 1.0,
+      shadowTint: [0.92, 0.97, 1.08],
+      highlightTint: [1.06, 1.0, 0.92],
+      // el umbral deja fuera las paredes blancas al sol (~2·S): el velo que les añadía lavaba letras y sombras
+      bloom: { strength: qn('bloom', 0.05), radius: 0.45, threshold: qn('bloomth', 3.4) * S },
+      ...look.postFX,
+    },
+    surfaceAt(point) {
+      return gp.surfaceAt(point);
+    },
+    update(dt) {
+      kit.update(dt, engine.camera);
+      gp.update?.(dt);
+    },
+    dispose() {
+      sky.dispose();
+      root.removeFromParent();
+      lib.dispose();
+      kit.dispose();
+      level.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
+      // el GLB se queda en caché para la próxima visita: con sus mallas enteras
+      for (const { mesh, trozos, parent } of troceadas) {
+        for (const t of trozos) t.removeFromParent();
+        parent.add(mesh);
+      }
+      for (const t of lightmaps) t.dispose();
+      ambientProbe?.dispose();
+      lightGrid?.dispose();
+      if (scene.environment === sky.envRT.texture) scene.environment = null;
+      scene.backgroundNode = null;
+      scene.fogNode = null;
+    },
+  };
+  window.__BDB_WORLD = world;
+  const tris = meshes.reduce((a, m) => a + (m.geometry.index ? m.geometry.index.count / 3 : m.geometry.attributes.position.count / 3), 0);
+  console.info(`[world] ${id} cargado en ${(performance.now() - t0).toFixed(0)} ms: ${meshes.length} mallas, ${Math.round(tris / 1000)}k tris, ${lightmaps.length} lightmaps, ${kit.count} props del kit, ${lights.children.length} luces`);
+  return world;
+}

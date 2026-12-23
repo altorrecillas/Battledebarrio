@@ -1,0 +1,376 @@
+// Menú principal de Battle de Barrio (DOM). El mundo se ve detrás (cámara cinemática de main.js).
+//   const menu = new MainMenu({ engine, bus, settings });
+//   menu.onPlay(({ mode, map, loadout }) => ...); menu.onSettingsChange((partial) => ...); menu.show(); menu.hide();
+import { el, uiRoot, uiSound, esc } from './dom.js';
+import { icon, weaponIcon } from './icons.js';
+import { SettingsPanel } from './SettingsPanel.js';
+import { buildFootprint } from './hud/Minimap.js';
+import { WEAPONS, PRIMARY_IDS, SECONDARY_IDS, DEFAULT_LOADOUT, FRAG, KNIFE, weaponStats } from '../weapons/WeaponDefs.js';
+import { MAPS, mapInfo, mapAvailable } from '../world/maps.js';
+
+const BASE = import.meta.env.BASE_URL || '/';
+
+const LOADOUT_KEY = 'bdb.loadout.v1';
+
+const MODES = [
+  { id: 'tdm', k: 'EQUIPOS', t: 'Duelo por equipos', d: 'Los Lobos contra los Cuervos. El primer equipo en llegar a 75 bajas gana.', m: '6 contra 6 · 10 min' },
+  { id: 'ffa', k: 'LIBRE', t: 'Todos contra todos', d: 'Sin aliados. El primero en llegar a 30 bajas se lleva la partida.', m: '8 jugadores · 10 min' },
+  { id: 'practice', k: 'ENTRENAMIENTO', t: 'Práctica', d: 'Calienta contra cuatro Cuervos, sin límite de tiempo ni de bajas.', m: 'Sin límite' },
+];
+
+export function loadLoadout() {
+  try {
+    const l = JSON.parse(localStorage.getItem(LOADOUT_KEY) || 'null');
+    if (l && WEAPONS[l.primary] && WEAPONS[l.secondary]) return { ...DEFAULT_LOADOUT, ...l };
+  } catch (e) { /* nada */ }
+  return { ...DEFAULT_LOADOUT };
+}
+
+function saveLoadout(l) {
+  try { localStorage.setItem(LOADOUT_KEY, JSON.stringify({ primary: l.primary, secondary: l.secondary })); } catch (e) { /* nada */ }
+}
+
+export class MainMenu {
+  constructor({ engine, bus, settings }) {
+    this.engine = engine;
+    this.bus = bus || engine?.bus;
+    this.settings = settings || engine?.settings || {};
+    this._play = [];
+    this._settingsCbs = [];
+    this.mode = 'tdm';
+    this.map = this.engine?.world?.id || 'calle_del_sol';
+    this.loadout = loadLoadout();
+    this.panel = null;
+    this._build();
+    this._onKey = (e) => {
+      if (!this.root.classList.contains('open')) return;
+      if (e.code === 'Escape' && this.panel) {
+        e.preventDefault();
+        this._closePanel();
+      }
+    };
+    window.addEventListener('keydown', this._onKey);
+  }
+
+  onPlay(cb) { this._play.push(cb); }
+
+  onSettingsChange(cb) { this._settingsCbs.push(cb); }
+
+  _build() {
+    const root = el('div.bdb-ui.bdb-menu');
+    root.append(el('div.m-shade'), el('div.m-grain'));
+    if (!this.engine) root.append(el('div.m-fallback'));
+    const left = el('div.m-left');
+    left.append(
+      (this.tag = el('div.m-tag', { text: `Operación ${this._worldName()}` })),
+      el('h1.m-title', { html: 'Battle<b>de Barrio</b>' }),
+      el('div.m-sub', { text: 'Combate urbano · Lobos contra Cuervos' }),
+    );
+    const nav = el('div.m-nav');
+    const items = [
+      ['play', 'Jugar', 'Elegir modo', true],
+      ['loadout', 'Armamento', this._loadoutSummary()],
+      ['settings', 'Ajustes', 'Controles, vídeo, audio'],
+      ['credits', 'Créditos', ''],
+      ['quit', 'Salir', ''],
+    ];
+    this.navItems = {};
+    for (const [id, label, small, primary] of items) {
+      const b = el('button.m-item', { type: 'button', class: `m-item${primary ? ' primary' : ''}` }, [el('i'), el('span', { text: label }), el('small', { text: small })]);
+      b.addEventListener('mouseenter', () => uiSound(this.bus, 'hover'));
+      b.addEventListener('click', () => {
+        uiSound(this.bus, 'click');
+        this._open(id);
+      });
+      this.navItems[id] = b;
+      nav.append(b);
+    }
+    left.append(nav);
+    root.append(left);
+    const foot = el('div.m-foot', { html: this._footHTML() });
+    root.append(foot);
+    this.root = root;
+    this.foot = foot;
+    uiRoot().appendChild(root);
+  }
+
+  _worldName() { return this.engine?.world?.name || mapInfo(this.map).name; }
+
+  _footHTML() {
+    return `<span><b>${esc(this._worldName())}</b> · Mapa</span><span>Motor <b>${esc(this._backendName())}</b></span><span>v0.9</span>`;
+  }
+
+  _backendName() {
+    const r = this.engine?.renderer;
+    if (!r) return '—';
+    const isGPU = r.backend?.isWebGPUBackend;
+    return isGPU ? 'WebGPU' : 'WebGL2';
+  }
+
+  _loadoutSummary() {
+    const p = WEAPONS[this.loadout.primary];
+    const s = WEAPONS[this.loadout.secondary];
+    return `${p?.name || ''} · ${s?.name || ''}`;
+  }
+
+  _setSel(id) {
+    for (const [k, b] of Object.entries(this.navItems)) b.classList.toggle('sel', k === id);
+  }
+
+  _closePanel() {
+    if (this.panel) this.panel.remove();
+    this.panel = null;
+    this._setSel(null);
+  }
+
+  _panel(title, hint) {
+    this._closePanel();
+    const p = el('div.bdb-panel');
+    const close = el('button.p-close', { type: 'button', text: 'Cerrar ✕' });
+    close.addEventListener('click', () => this._closePanel());
+    p.append(close, el('h2', { text: title }));
+    if (hint) p.append(el('div.p-hint', { text: hint }));
+    this.root.append(p);
+    this.panel = p;
+    return p;
+  }
+
+  _open(id) {
+    this._setSel(id);
+    if (id === 'play') this._openPlay();
+    else if (id === 'loadout') this._openLoadout();
+    else if (id === 'settings') this._openSettings();
+    else if (id === 'credits') this._openCredits();
+    else if (id === 'quit') this._openQuit();
+  }
+
+  _openPlay() {
+    const p = this._panel('Jugar', 'Elige modo y mapa, y a la calle');
+    p.append(el('h3', { text: 'Modo de juego' }));
+    const grid = el('div.bdb-modes');
+    for (const m of MODES) {
+      const c = el('button.bdb-card', { type: 'button', class: `bdb-card${m.id === this.mode ? ' sel' : ''}` }, [
+        el('div.c-k', { text: m.k }), el('div.c-t', { text: m.t }), el('div.c-d', { text: m.d }), el('div.c-m', { text: m.m }),
+      ]);
+      c.addEventListener('click', () => {
+        this.mode = m.id;
+        for (const x of grid.children) x.classList.remove('sel');
+        c.classList.add('sel');
+        uiSound(this.bus, 'click');
+      });
+      c.addEventListener('dblclick', () => this._go());
+      grid.append(c);
+    }
+    p.append(grid);
+    p.append(el('h3', { text: 'Mapa' }));
+    p.append(this._mapCards());
+    p.append(el('h3', { text: 'Tu equipo' }));
+    const lo = el('div.bdb-equip');
+    lo.append(
+      el('div', null, [el('div', { html: weaponIcon(this.loadout.primary) }), el('div', null, [el('b', { text: WEAPONS[this.loadout.primary].name }), el('span', { text: WEAPONS[this.loadout.primary].type })])]),
+      el('div', null, [el('div', { html: weaponIcon(this.loadout.secondary) }), el('div', null, [el('b', { text: WEAPONS[this.loadout.secondary].name }), el('span', { text: 'Secundaria' })])]),
+    );
+    p.append(lo);
+    const go = el('button.bdb-go', { type: 'button', html: 'Desplegar <span>Entrar en combate ▸</span>' });
+    go.addEventListener('click', () => this._go());
+    p.append(go);
+  }
+
+  /** Tarjetas de mapa: foto del mapa en el juego (public/assets/ui/maps/<id>.jpg), nombre, lugar y rasgos. */
+  _mapCards() {
+    const grid = el('div.bdb-maps');
+    for (const m of Object.values(MAPS)) {
+      const pic = el('div.mp-pic');
+      const img = el('img', { src: `${BASE}assets/ui/maps/${m.id}.jpg`, alt: '', loading: 'lazy' });
+      img.addEventListener('error', () => { img.remove(); if (m.id === this.engine?.world?.id) pic.append(this._mapThumb()); });
+      pic.append(img);
+      const c = el('button.bdb-mapcard', { type: 'button', class: `bdb-mapcard${m.id === this.map ? ' sel' : ''}` }, [
+        pic,
+        el('div.mp-body', null, [
+          el('div.mp-k', { text: m.place }), el('div.mp-n', { text: m.name }), el('div.mp-d', { text: m.desc }),
+          el('div.mp-t', null, m.traits.map((t) => el('span', { text: t }))),
+        ]),
+      ]);
+      c.addEventListener('click', () => {
+        this.map = m.id;
+        for (const x of grid.children) x.classList.toggle('sel', x === c);
+        uiSound(this.bus, 'click');
+      });
+      c.addEventListener('dblclick', () => this._go());
+      mapAvailable(m.id).then((ok) => {
+        if (ok) return;
+        c.disabled = true;
+        c.classList.add('soon');
+        pic.append(el('div.mp-soon', { text: 'Próximamente' }));
+      });
+      grid.append(c);
+    }
+    return grid;
+  }
+
+  /** Planta del mapa cargado (respaldo si no hay foto). */
+  _mapThumb() {
+    const t = el('div.mp-thumb');
+    const world = this.engine?.world || window.__BDB?.world;
+    if (this._thumbOf !== world) { this._thumbURL = null; this._thumbOf = world; }
+    if (world?.root) {
+      try {
+        if (!this._thumbURL) {
+          const fp = buildFootprint(world);
+          // recorta al contenido y gira a apaisado si el mapa es vertical
+          const src = fp.canvas;
+          const portrait = src.height > src.width;
+          const c = document.createElement('canvas');
+          c.width = 264;
+          c.height = 168;
+          const g = c.getContext('2d');
+          g.fillStyle = '#1d2023';
+          g.fillRect(0, 0, c.width, c.height);
+          g.save();
+          g.translate(c.width / 2, c.height / 2);
+          if (portrait) g.rotate(-Math.PI / 2);
+          const sw = portrait ? src.height : src.width;
+          const sh = portrait ? src.width : src.height;
+          const k = Math.max(c.width / sw, c.height / sh);
+          g.scale(k, k);
+          g.drawImage(src, -src.width / 2, -src.height / 2);
+          g.restore();
+          this._thumbURL = c.toDataURL('image/png');
+        }
+        const img = el('img', { src: this._thumbURL, alt: '' });
+        t.append(img);
+        t.classList.add('has-img');
+      } catch (e) { /* miniatura opcional */ }
+    }
+    return t;
+  }
+
+  _go() {
+    uiSound(this.bus, 'confirm');
+    const opts = { mode: this.mode, map: this.map, loadout: { primary: this.loadout.primary, secondary: this.loadout.secondary, grenades: FRAG.count } };
+    this._closePanel();
+    for (const cb of this._play) cb(opts);
+  }
+
+  _statBars(def) {
+    const st = weaponStats(def);
+    const rows = [['Daño', st.damage], ['Cadencia', st.fireRate], ['Alcance', st.range], ['Precisión', st.accuracy], ['Control', st.control], ['Movilidad', st.mobility]];
+    const box = el('div.bdb-stats');
+    for (const [n, v] of rows) box.append(el('span', { text: n }), el('div.bar', null, [el('i', { style: { width: `${Math.round(v * 100)}%` } })]));
+    return box;
+  }
+
+  _openLoadout() {
+    const p = this._panel('Armamento', 'Se guarda automáticamente para las próximas partidas');
+    const list = (ids, slot, title) => {
+      p.append(el('h3', { text: title }));
+      const box = el('div.bdb-loadout');
+      for (const id of ids) {
+        const d = WEAPONS[id];
+        const row = el('button.bdb-wpn', { type: 'button', class: `bdb-wpn${this.loadout[slot] === id ? ' sel' : ''}` }, [
+          el('div.w-ico', { html: weaponIcon(id) }),
+          el('div', null, [el('div.w-t', { text: d.type }), el('div.w-n', { text: d.name }), el('div.w-d', { text: d.description })]),
+          this._statBars(d),
+        ]);
+        row.addEventListener('click', () => {
+          this.loadout[slot] = id;
+          saveLoadout(this.loadout);
+          for (const x of box.children) x.classList.remove('sel');
+          row.classList.add('sel');
+          uiSound(this.bus, 'equip');
+          const sm = this.navItems.loadout?.querySelector('small');
+          if (sm) sm.textContent = this._loadoutSummary();
+        });
+        box.append(row);
+      }
+      p.append(box);
+    };
+    list(PRIMARY_IDS, 'primary', 'Principal');
+    list(SECONDARY_IDS, 'secondary', 'Secundaria');
+    p.append(el('h3', { text: 'Equipo' }));
+    p.append(el('div.bdb-equip', null, [
+      el('div', null, [el('div', { html: icon('frag') }), el('div', null, [el('b', { text: `${FRAG.count} × ${FRAG.name}` }), el('span', { text: 'G · mantén para cocinar' })])]),
+      el('div', null, [el('div', { html: icon('knife') }), el('div', null, [el('b', { text: KNIFE.name }), el('span', { text: 'V · ataque rápido' })])]),
+    ]));
+  }
+
+  _openSettings() {
+    const p = this._panel('Ajustes', 'Los cambios se guardan al instante');
+    const sp = new SettingsPanel({
+      settings: this.settings,
+      bus: this.bus,
+      onChange: this._settingsCbs.length ? (partial) => { for (const cb of this._settingsCbs) cb(partial); } : null,
+    });
+    p.append(sp.el);
+  }
+
+  _openCredits() {
+    const p = this._panel('Créditos', 'Un juego original');
+    p.append(el('div.bdb-credits', { html: `
+      <p><b>Battle de Barrio</b> es un juego de disparos en primera persona original: armas, mapas, personajes, interfaz y efectos se han creado para este proyecto.</p>
+      <h3>Hecho para el juego</h3>
+      <p>Armas, brazos y kit de entorno modelados en Blender para el juego.<br>
+      Mapa <b>Calle del Sol</b> generado y horneado en Blender, con rótulos propios.<br>
+      Mapa <b>Albanchez</b>: reconstrucción propia del pueblo (Almería) en Blender a partir de datos abiertos.<br>
+      Música y parte de los sonidos: síntesis propia.<br>
+      Efectos visuales (humo, fogonazos, chispas, impactos y casquillos) generados por código.</p>
+      <h3>Recursos CC0 (dominio público)</h3>
+      <p><b>Poly Haven</b> (polyhaven.com) — texturas, HDRI y modelos de atrezo.<br>
+      <b>Quaternius</b> — cuerpo base de los soldados (Universal Base Characters).<br>
+      <b>Mesh2Motion</b> — animaciones de los soldados.<br>
+      <b>The Free Firearm Sound Library, BigSoundBank, Kenney</b> y otros autores — grabaciones de sonido.</p>
+      <h3>Datos abiertos (mapa Albanchez)</h3>
+      <p>Edificios: <b>Dirección General del Catastro</b>.<br>
+      Terreno y arbolado: derivado del LiDAR PNOA 2020-21, <b>REDIAM, Junta de Andalucía</b> (CC BY 4.0).<br>
+      Relieve lejano: derivado de MDT05 y MDT25 <b>CC-BY 4.0 scne.es</b>.<br>
+      Color de la sierra: <b>Obra derivada de PNOA 2022 CC-BY 4.0 scne.es</b>.<br>
+      Calles: © colaboradores de <b>OpenStreetMap</b> (ODbL).</p>
+      <h3>Tecnología</h3>
+      <p><b>three.js</b> (MIT) con WebGPU y WebGL2 · <b>Vite</b> (MIT) · <b>three-mesh-bvh</b> (MIT) · <b>recast-navigation</b> (MIT)</p>
+      <h3>Tipografías</h3>
+      <p><b>Barlow Condensed</b> de Jeremy Tribby y <b>Teko</b> de Indian Type Foundry — SIL Open Font License 1.1, vía Fontsource.</p>
+      <p class="cr-more">Lista completa de recursos y licencias en <code>docs/CREDITS.md</code>.</p>
+      <h3>Agradecimientos</h3>
+      <p>A todo el barrio. Nadie ha resultado herido en la Calle del Sol… fuera del juego.</p>` }));
+  }
+
+  _openQuit() {
+    const p = this._panel('Salir', '');
+    p.append(el('p', { class: 'bdb-credits', html: '<p>¿Seguro que quieres salir del juego?</p>' }));
+    const row = el('div.cf-b', { style: { display: 'flex', gap: '10px' } });
+    const yes = el('button.bdb-btn.danger', { type: 'button', text: 'Salir' });
+    const no = el('button.bdb-btn', { type: 'button', text: 'Cancelar' });
+    no.addEventListener('click', () => this._closePanel());
+    yes.addEventListener('click', () => {
+      this.bus?.emit?.('ui:quit', {});
+      try { window.close(); } catch (e) { /* nada */ }
+      // Si el navegador no deja cerrar la pestaña, despedida.
+      setTimeout(() => {
+        this._closePanel();
+        this.root.querySelector('.m-left').innerHTML = '<div class="m-tag">Hasta la próxima</div><h1 class="m-title">Gracias<b>por jugar</b></h1><div class="m-sub">Ya puedes cerrar esta pestaña</div>';
+        this.engine?.stop?.();
+      }, 150);
+    });
+    row.append(yes, no);
+    p.append(row);
+  }
+
+  show() {
+    this.root.classList.add('open');
+    this.engine?.input?.exitLock?.();
+    const f = this.foot;
+    if (f) f.innerHTML = this._footHTML();
+    if (this.engine?.world?.id) this.map = this.engine.world.id;
+    if (this.tag) this.tag.textContent = `Operación ${this._worldName()}`;
+  }
+
+  hide() {
+    this._closePanel();
+    this.root.classList.remove('open');
+  }
+
+  dispose() {
+    window.removeEventListener('keydown', this._onKey);
+    this.root.remove();
+  }
+}

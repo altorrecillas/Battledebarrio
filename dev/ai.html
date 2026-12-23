@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>Battle de Barrio — AI Lab</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:," />
+  <style>
+    html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+    #app { position: fixed; inset: 0; }
+    #app canvas { width: 100% !important; height: 100% !important; display: block; }
+    #hud { position: fixed; left: 8px; top: 8px; z-index: 5; color: #e3ecef; font: 12px/1.35 ui-monospace, monospace;
+      background: #0009; padding: 6px 9px; border-radius: 4px; white-space: pre; pointer-events: none; }
+    #help { position: fixed; right: 8px; bottom: 8px; z-index: 5; color: #9aa; font: 11px ui-monospace, monospace;
+      background: #0008; padding: 5px 8px; border-radius: 4px; white-space: pre; pointer-events: none; }
+    .nohud #hud, .nohud #help { display: none; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <div id="hud">cargando…</div>
+  <div id="help">view=battle|lineup|anim · cam=orbit|follow|fp|top · bots=12 · difficulty=recluta|regular|veterano
+[C] cámara  [N]/[B] bot siguiente/anterior  [P] pausa  [H] ocultar HUD  [K] matar bot seguido</div>
+  <script type="module" src="/src/ai/dev/aiLab.js"></script>
+</body>
+</html>

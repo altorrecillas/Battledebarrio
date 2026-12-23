@@ -1,0 +1,2995 @@
+{
+ "bsb_0085": {
+  "kind": "file",
+  "files": [
+   "0085.wav"
+  ],
+  "sha256": "7c079413e32fe6f93225aa8d3a15f538c2c5c4f38c7c07f9b957bc30f26e254e",
+  "bytes": 697404,
+  "page": "https://bigsoundbank.com/step-on-gravel-s0085.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/0085.wav",
+  "title": "Step on gravels",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "checked": "2026-12-22",
+  "decodes": true
+ },
+ "bsb_0104": {
+  "kind": "file",
+  "files": [
+   "0104.wav"
+  ],
+  "sha256": "4fc85c39c45e6f4398625f04c7bacb507ec9105566239ea54025c972fa60fb37",
+  "bytes": 1056074,
+  "page": "https://bigsoundbank.com/rooster-s0104.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/0104.wav",
+  "title": "Rooster",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_0135": {
+  "kind": "file",
+  "files": [
+   "0135.wav"
+  ],
+  "sha256": "8b9ee0a7de39fb599dde1cf06ac2f1a030c2361986526f38eb575536c027abba",
+  "bytes": 1537436,
+  "page": "https://bigsoundbank.com/church-bell-s0135.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/0135.wav",
+  "title": "Church Bell",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_0147": {
+  "kind": "file",
+  "files": [
+   "0147.wav"
+  ],
+  "sha256": "b30aa107a7503cac3b294f422405ea7dfff9fc5352d3a0891bee1aa614a3636b",
+  "bytes": 9262178,
+  "page": "https://bigsoundbank.com/whistling-of-the-wind-1-s0147.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/0147.wav",
+  "title": "Whistling of the Wind #1",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_0148": {
+  "kind": "file",
+  "files": [
+   "0148.wav"
+  ],
+  "sha256": "b74772d5350981eae4fd94ca3900d28eb625cd0098b39dea13dfa2e43162fd03",
+  "bytes": 161054,
+  "page": "https://bigsoundbank.com/glass-burst-s0148.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/0148.wav",
+  "title": "Glass Burst",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "checked": "2026-12-22",
+  "decodes": true
+ },
+ "bsb_0165": {
+  "kind": "file",
+  "files": [
+   "0165.wav"
+  ],
+  "sha256": "ed4009d9d94b0aa8d87b2ec6209c72edbe8d1ae45b667f2e9a723d3096addad8",
+  "bytes": 763722,
+  "page": "https://bigsoundbank.com/man-footsteps-on-the-wooden-floor-s0165.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/0165.wav",
+  "title": "Man Footsteps on the Wooden Floor",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "checked": "2026-12-22",
+  "decodes": true
+ },
+ "bsb_0246": {
+  "kind": "file",
+  "files": [
+   "0246.wav"
+  ],
+  "sha256": "388a1b930abaf248c7c4b1665bbf5d10ebfa6f864f2a250bb709a8e8fb82bf7d",
+  "bytes": 389146,
+  "page": "https://bigsoundbank.com/tin-1-s0246.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/0246.wav",
+  "title": "Tin can #1",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "checked": "2026-12-22",
+  "decodes": true
+ },
+ "bsb_0247": {
+  "kind": "file",
+  "files": [
+   "0247.wav"
+  ],
+  "sha256": "b27d11dcf0c3c46e3bc81bb21028aa2c27a33f58781dce893086e2d91f8369a7",
+  "bytes": 373122,
+  "page": "https://bigsoundbank.com/tin-can-2-s0247.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/0247.wav",
+  "title": "Tin can #2",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "checked": "2026-12-22",
+  "decodes": true
+ },
+ "bsb_0248": {
+  "kind": "file",
+  "files": [
+   "0248.wav"
+  ],
+  "sha256": "60b67f3a0e05483740e9038cb74752f8669a114eec48a51d9e5cb4d086b6d3eb",
+  "bytes": 361498,
+  "page": "https://bigsoundbank.com/tin-can-3-s0248.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/0248.wav",
+  "title": "Tin can #3",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "checked": "2026-12-22",
+  "decodes": true
+ },
+ "bsb_0249": {
+  "kind": "file",
+  "files": [
+   "0249.wav"
+  ],
+  "sha256": "6738d6b08e44ff9d87bae2fa8e797f3ae382a341e45f02ab895aae9419b9376e",
+  "bytes": 189978,
+  "page": "https://bigsoundbank.com/tin-can-4-s0249.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/0249.wav",
+  "title": "Tin can #4",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "checked": "2026-12-22",
+  "decodes": true
+ },
+ "bsb_0283": {
+  "kind": "file",
+  "files": [
+   "0283.wav"
+  ],
+  "sha256": "7eec012d5a884fc6950ba28b48fdbfba61986e4e18183603b9f45bba9c031d3d",
+  "bytes": 403614,
+  "page": "https://bigsoundbank.com/song-of-rooster-s0283.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/0283.wav",
+  "title": "Rooster Song",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_0327": {
+  "kind": "file",
+  "files": [
+   "0327.wav"
+  ],
+  "sha256": "94a45de5794e9d954eb5c94f3d454343b02548d6f66cba32472b6d15a8f003ff",
+  "bytes": 116200,
+  "page": "https://bigsoundbank.com/knife-blade-scraped-on-a-stone-1-s0327.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/0327.wav",
+  "title": "Knife blade scraped on a stone #1",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "checked": "2026-12-22",
+  "decodes": true
+ },
+ "bsb_0328": {
+  "kind": "file",
+  "files": [
+   "0328.wav"
+  ],
+  "sha256": "3408258bfdcb4321acfedde0309c6b0de6d05559dced178c7e9f09374e4029aa",
+  "bytes": 102380,
+  "page": "https://bigsoundbank.com/knife-blade-scraped-on-a-stone-2-s0328.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/0328.wav",
+  "title": "Knife blade scraped on a stone #2",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "checked": "2026-12-22",
+  "decodes": true
+ },
+ "bsb_0329": {
+  "kind": "file",
+  "files": [
+   "0329.wav"
+  ],
+  "sha256": "af88886cf7a99ac6612134e4efa5a6d2b10048c2b888e1e587f24506e46acdd6",
+  "bytes": 143848,
+  "page": "https://bigsoundbank.com/knife-blade-scraped-on-a-stone-3-s0329.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/0329.wav",
+  "title": "Knife blade scraped on a stone #3",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "checked": "2026-12-22",
+  "decodes": true
+ },
+ "bsb_0387": {
+  "kind": "file",
+  "files": [
+   "0387.wav"
+  ],
+  "sha256": "54567de24967f81ba5131b0997190468865353d0e0d36b519d40b1f44f6f2673",
+  "bytes": 138256,
+  "page": "https://bigsoundbank.com/mirror-explodes-s0387.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/0387.wav",
+  "title": "A Mirror Explodes",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "checked": "2026-12-22",
+  "decodes": true
+ },
+ "bsb_0474": {
+  "kind": "file",
+  "files": [
+   "0474.wav"
+  ],
+  "sha256": "477645bfead5138ea128626b74862c58115a3d45477fa3d73b0832d8b7476b80",
+  "bytes": 1987200,
+  "page": "https://bigsoundbank.com/song-of-a-rooster-s0474.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/0474.wav",
+  "title": "Song of a Rooster",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_0510": {
+  "kind": "file",
+  "files": [
+   "0510.wav"
+  ],
+  "sha256": "346f52d1529a960a849d480aba5de9fb0819936aeb85238c58cdb90a504bdbb8",
+  "bytes": 957522,
+  "page": "https://bigsoundbank.com/steps-on-gravels-s0510.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/0510.wav",
+  "title": "Footsteps on gravels #1",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "checked": "2026-12-22",
+  "decodes": true
+ },
+ "bsb_0514": {
+  "kind": "file",
+  "files": [
+   "0514.wav"
+  ],
+  "sha256": "e424c7d07c7197f0d9aa5e3570de72d2572c1930984a92254013fa5e8fa76397",
+  "bytes": 961932,
+  "page": "https://bigsoundbank.com/footsteps-shoe-on-concrete-s0514.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/0514.wav",
+  "title": "Footsteps, Shoe on Concrete",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_0532": {
+  "kind": "file",
+  "files": [
+   "0532.wav"
+  ],
+  "sha256": "4322f0a746d93be63afd46065b5b0857f5aacceaacc06d96e477805fc9ad0281",
+  "bytes": 557816,
+  "page": "https://bigsoundbank.com/shotgun-shots-s0532.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/0532.wav",
+  "title": "Shotgun: Shots",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "checked": "2026-12-22",
+  "decodes": true
+ },
+ "bsb_0575": {
+  "kind": "file",
+  "files": [
+   "0575.wav"
+  ],
+  "sha256": "f2cb81370e2336a27e9ae5b7c161c962c9a8135d4855f728e8124a4d18530a0e",
+  "bytes": 587618,
+  "page": "https://bigsoundbank.com/belt-buckle-s0575.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/0575.wav",
+  "title": "Belt buckle",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "checked": "2026-12-22",
+  "decodes": true
+ },
+ "bsb_0576": {
+  "kind": "file",
+  "files": [
+   "0576.wav"
+  ],
+  "sha256": "90ee960a18cc96ca29bc97ad9ca724fd81cb13189e3483e8b587a0a8e82ef8a9",
+  "bytes": 700438,
+  "page": "https://bigsoundbank.com/canvas-bag-on-floor-s0576.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/0576.wav",
+  "title": "Canvas bag on floor",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "checked": "2026-12-22",
+  "decodes": true
+ },
+ "bsb_0606": {
+  "kind": "file",
+  "files": [
+   "0606.wav"
+  ],
+  "sha256": "0a1291ca97d6c63ea00777d20e27ff39cd48093c6a3a0da74dc47b21b9a56bf0",
+  "bytes": 2545950,
+  "page": "https://bigsoundbank.com/step-shoe-on-stone-staircase-s0606.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/0606.wav",
+  "title": "Step, Shoe on Stone Staircase",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_0612": {
+  "kind": "file",
+  "files": [
+   "0612.wav"
+  ],
+  "sha256": "7142f9075991823c7bc7622ef8c5f4aaa0ed0d83a13785f6a4cbe8d060f204bc",
+  "bytes": 4527142,
+  "page": "https://bigsoundbank.com/small-dog-barking-s0612.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/0612.wav",
+  "title": "Small dog barking",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_0625": {
+  "kind": "file",
+  "files": [
+   "0625.wav"
+  ],
+  "sha256": "fcfe75fd9eda5b678c84eeec817cadfe8a93d0848374d144bd5187599cb5fce2",
+  "bytes": 17425270,
+  "page": "https://bigsoundbank.com/strong-wind-in-a-village-s0625.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/0625.wav",
+  "title": "Strong Wind in a Village",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_0690": {
+  "kind": "file",
+  "files": [
+   "0690.wav"
+  ],
+  "sha256": "69b9672d3d4a62d930c404383c41112310be461b4ec0ee58fc1550a79ac2239b",
+  "bytes": 5036654,
+  "page": "https://bigsoundbank.com/shoes-in-the-water-s0690.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/0690.wav",
+  "title": "Shoes in the Water",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "checked": "2026-12-22",
+  "decodes": true
+ },
+ "bsb_0705": {
+  "kind": "file",
+  "files": [
+   "0705.wav"
+  ],
+  "sha256": "e726087850da66823849af599dc951b4b7b433bb76e46579c55be47682fb15f9",
+  "bytes": 2285608,
+  "page": "https://bigsoundbank.com/ax-on-log-s0705.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/0705.wav",
+  "title": "Ax on log",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "checked": "2026-12-22",
+  "decodes": true
+ },
+ "bsb_0854": {
+  "kind": "file",
+  "files": [
+   "0854.wav"
+  ],
+  "sha256": "cc34d25dda9c0cba1cb881bba0ab837e3cdb12d0aef1fcbeeb51705af7d0353d",
+  "bytes": 2894298,
+  "page": "https://bigsoundbank.com/steps-in-the-short-grass-s0854.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/0854.wav",
+  "title": "Steps in the short grass",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "checked": "2026-12-22",
+  "decodes": true
+ },
+ "bsb_0907": {
+  "kind": "file",
+  "files": [
+   "0907.wav"
+  ],
+  "sha256": "b475ae35034865ecfdf1468886a0618adc960155c8a66924ed9b10025f3236c9",
+  "bytes": 34582104,
+  "page": "https://bigsoundbank.com/wind-in-shrub-s0907.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/0907.wav",
+  "title": "Wind in shrub",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_0913": {
+  "kind": "file",
+  "files": [
+   "0913.wav"
+  ],
+  "sha256": "59fb578c0dc589b6813239991d5747916caafa0ef7d84be993df834cb3def266",
+  "bytes": 11839218,
+  "page": "https://bigsoundbank.com/fountain-of-a-japanese-temple-s0913.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/0913.wav",
+  "title": "Fountain of a Japanese Temple",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1015": {
+  "kind": "file",
+  "files": [
+   "1015.flac"
+  ],
+  "sha256": "44fb62b3a3719cb4181deff526dae65f9978fc509791d1937c4a2bdf2230e907",
+  "bytes": 3692907,
+  "page": "https://bigsoundbank.com/swallows-1-s1015.html",
+  "url": "https://bigsoundbank.com/UPLOAD/flac/1015.flac",
+  "title": "Swallows #1",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1020": {
+  "kind": "file",
+  "files": [
+   "1020.wav"
+  ],
+  "sha256": "1a5d7f026c9fbc3bd56d2e4d4e4accfafdc6846db8e4698d896afc02744850f6",
+  "bytes": 3530460,
+  "page": "https://bigsoundbank.com/field-cricket-s1020.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1020.wav",
+  "title": "Field cricket",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1022": {
+  "kind": "file",
+  "files": [
+   "1022.wav"
+  ],
+  "sha256": "f27b9cc4d8bfd2417eb474a508ae8623ddc6cb0e43f03badecf738d7bfeb3203",
+  "bytes": 2814072,
+  "page": "https://bigsoundbank.com/fall-of-stone-s1022.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1022.wav",
+  "title": "Fall of Stone",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1023": {
+  "kind": "file",
+  "files": [
+   "1023.wav"
+  ],
+  "sha256": "9b77f30f6a27b2e7a32dce4a39ed14d4c19933341bcbcc01350c225a90a5f700",
+  "bytes": 436220,
+  "page": "https://bigsoundbank.com/explosion-far-away-s1023.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1023.wav",
+  "title": "Explosion far Away #1",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1061": {
+  "kind": "file",
+  "files": [
+   "1061.flac"
+  ],
+  "sha256": "574ce74bcad979d82f77066e8a18829bc06e77b047968c00eabb302b83613abf",
+  "bytes": 3457557,
+  "page": "https://bigsoundbank.com/small-dogs-bark-growl-2-s1061.html",
+  "url": "https://bigsoundbank.com/UPLOAD/flac/1061.flac",
+  "title": "2 small dogs bark and growl #2",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1067": {
+  "kind": "file",
+  "files": [
+   "1067.wav"
+  ],
+  "sha256": "88a135663c17677f5d5e44053cd84c59ffa6bd621c891b7262eb6749f496b1d9",
+  "bytes": 2089056,
+  "page": "https://bigsoundbank.com/50-birds-fly-away-s1067.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1067.wav",
+  "title": "50 Birds Fly Away",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1068": {
+  "kind": "file",
+  "files": [
+   "1068.wav"
+  ],
+  "sha256": "ad9c6d0c2a6e6ba2d41fb1fd44078fa92328094bb7505b368c4a8d9d36fc7959",
+  "bytes": 5014376,
+  "page": "https://bigsoundbank.com/50-birds-are-sleeping-s1068.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1068.wav",
+  "title": "50 birds are sleeping",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1104": {
+  "kind": "file",
+  "files": [
+   "1104.wav"
+  ],
+  "sha256": "83083dc075bac4a17955604f096dd07db40a048cd3ea1ab0aebdd84e93d17ef6",
+  "bytes": 806994,
+  "page": "https://bigsoundbank.com/synthetic-coat-rubbed-s1104.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1104.wav",
+  "title": "Synthetic Coat Rubbed",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1117": {
+  "kind": "file",
+  "files": [
+   "1117.wav"
+  ],
+  "sha256": "44237b5bb27a5e5690acb8b816a0a737d51cf6cdc47adcedcf27e3b1499c88f3",
+  "bytes": 8810524,
+  "page": "https://bigsoundbank.com/footsteps-on-gravels-2-s1117.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1117.wav",
+  "title": "Footsteps on gravels #2",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1137": {
+  "kind": "file",
+  "files": [
+   "1137.wav"
+  ],
+  "sha256": "aba4b462849799a6441c24131d1027bb9e95fddbf30aca5ba973ddd3a4339cd4",
+  "bytes": 156332,
+  "page": "https://bigsoundbank.com/firecracker-with-wick-1-s1137.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1137.wav",
+  "title": "Firecracker with wick #1",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1138": {
+  "kind": "file",
+  "files": [
+   "1138.wav"
+  ],
+  "sha256": "dbbc5582b50022d0e9170a44b3d53f957dd932c10677192e95b0dd1d082c289b",
+  "bytes": 160586,
+  "page": "https://bigsoundbank.com/firecracker-with-wick-2-s1138.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1138.wav",
+  "title": "Firecracker with wick #2",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1139": {
+  "kind": "file",
+  "files": [
+   "1139.wav"
+  ],
+  "sha256": "182905a477f950d943e47d54560879fd3bd470bac3a2cd0d2d2b0ed5f503e214",
+  "bytes": 162680,
+  "page": "https://bigsoundbank.com/firecracker-with-wick-3-s1139.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1139.wav",
+  "title": "Firecracker with wick #3",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1140": {
+  "kind": "file",
+  "files": [
+   "1140.wav"
+  ],
+  "sha256": "634054e6498a23768ba85525e53b8c1c865d098a9635515c44fc5078db850852",
+  "bytes": 144538,
+  "page": "https://bigsoundbank.com/firecracker-with-wick-4-s1140.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1140.wav",
+  "title": "Firecracker with wick #4",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1237": {
+  "kind": "file",
+  "files": [
+   "1237.wav"
+  ],
+  "sha256": "0e50253fdf24b2d5964fdc78c94e836280c9ea836b2880b80abf6bcdf8635060",
+  "bytes": 136348,
+  "page": "https://bigsoundbank.com/climbing-carabiner-1-s1237.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1237.wav",
+  "title": "Climbing carabiner #1",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1238": {
+  "kind": "file",
+  "files": [
+   "1238.wav"
+  ],
+  "sha256": "5d52cdfbe67f25a1ae41099a2699d25f95f56cfa626e5391167c009bfabc1598",
+  "bytes": 143108,
+  "page": "https://bigsoundbank.com/climbing-carabiner-2-s1238.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1238.wav",
+  "title": "Climbing carabiner #2",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1239": {
+  "kind": "file",
+  "files": [
+   "1239.wav"
+  ],
+  "sha256": "9081cf3890dfcb395ecb64586958afb8324bc97ba3969edbd9d866e983a22d1b",
+  "bytes": 149870,
+  "page": "https://bigsoundbank.com/climbing-carabiner-3-s1239.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1239.wav",
+  "title": "Climbing carabiner #3",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1240": {
+  "kind": "file",
+  "files": [
+   "1240.wav"
+  ],
+  "sha256": "d359d09ee487d005652e7126b966f27b13702c06976dcf7a8850f13865c85afd",
+  "bytes": 183676,
+  "page": "https://bigsoundbank.com/climbing-carabiner-4-s1240.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1240.wav",
+  "title": "Climbing carabiner #4",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1241": {
+  "kind": "file",
+  "files": [
+   "1241.wav"
+  ],
+  "sha256": "a28e9410e5235bb411ae5c6697aa49aedbc938552e898893ef66766b599705c0",
+  "bytes": 143108,
+  "page": "https://bigsoundbank.com/climbing-carabiner-5-s1241.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1241.wav",
+  "title": "Climbing carabiner #5",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1254": {
+  "kind": "file",
+  "files": [
+   "1254.wav"
+  ],
+  "sha256": "0fa3038b37556f3e9744d081b31347d64176fb4ff2a70ed106bab93f6d5e770b",
+  "bytes": 3888652,
+  "page": "https://bigsoundbank.com/steps-in-the-grass-quick-s1254.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1254.wav",
+  "title": "Steps in the grass, quick",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1305": {
+  "kind": "file",
+  "files": [
+   "1305.wav"
+  ],
+  "sha256": "034fc52802ec109897c75da84e246fae88d2671192fee610aafe86d8bf0a48bd",
+  "bytes": 10238042,
+  "page": "https://bigsoundbank.com/dig-with-a-shovel-s1305.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1305.wav",
+  "title": "Dig With a Shovel",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1318": {
+  "kind": "file",
+  "files": [
+   "1318.wav"
+  ],
+  "sha256": "2bf4901cf4e2e1352f34246fbaaed1bdec8b8362ae9dd36022abbeea35267b55",
+  "bytes": 8863310,
+  "page": "https://bigsoundbank.com/fast-steps-on-concrete-s1318.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1318.wav",
+  "title": "Fast Steps on Concrete",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1319": {
+  "kind": "file",
+  "files": [
+   "1319.wav"
+  ],
+  "sha256": "e8e5f3ec44b81332cb62de13ec7fdbc57436ab37d3e0395d3b7c010c4c20a1b5",
+  "bytes": 5539294,
+  "page": "https://bigsoundbank.com/fast-steps-on-concrete-s1319.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1319.wav",
+  "title": "Fast Steps on Concrete",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1355": {
+  "kind": "file",
+  "files": [
+   "1355.wav"
+  ],
+  "sha256": "f6e057a50a6a1c6bc81107bfc449be7f2072fe278d4b9d8a899e5b461d5d9acc",
+  "bytes": 133444,
+  "page": "https://bigsoundbank.com/bullet-case-9-mm-on-concrete-1-s1355.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1355.wav",
+  "title": "Cartridge case 9 mm on concrete #1",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1356": {
+  "kind": "file",
+  "files": [
+   "1356.wav"
+  ],
+  "sha256": "8bf6f53e79ca157a82d4d5dd442a13cab4ca1625c9a9a50e71919f91ac15f5fe",
+  "bytes": 128962,
+  "page": "https://bigsoundbank.com/bullet-case-9-mm-on-concrete-2-s1356.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1356.wav",
+  "title": "Cartridge case 9 mm on concrete #2",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1357": {
+  "kind": "file",
+  "files": [
+   "1357.wav"
+  ],
+  "sha256": "df79b847b27711e4f2d907fa5d9b79537732ded79086568764d88c569d60e7eb",
+  "bytes": 113272,
+  "page": "https://bigsoundbank.com/bullet-case-9-mm-on-concrete-3-s1357.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1357.wav",
+  "title": "Cartridge case 9 mm on concrete #3",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1358": {
+  "kind": "file",
+  "files": [
+   "1358.wav"
+  ],
+  "sha256": "a305c72a1a1512a01aebf651b38503aad6e653c72d0c7d7349686812ff2e753c",
+  "bytes": 155860,
+  "page": "https://bigsoundbank.com/bullet-case-9-mm-on-concrete-4-s1358.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1358.wav",
+  "title": "Cartridge case 9 mm on concrete #4",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1359": {
+  "kind": "file",
+  "files": [
+   "1359.wav"
+  ],
+  "sha256": "3f2668afa20a67e6ac79db3572c583800332de9bd62944c33947155e116bd0e3",
+  "bytes": 131204,
+  "page": "https://bigsoundbank.com/bullet-case-9-mm-on-concrete-5-s1359.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1359.wav",
+  "title": "Cartridge case 9 mm on concrete #5",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1360": {
+  "kind": "file",
+  "files": [
+   "1360.wav"
+  ],
+  "sha256": "913f0f8798136af8faf7c5d9261e2fd4a23ed2c334ccc66286f099d2c762aa22",
+  "bytes": 154312,
+  "page": "https://bigsoundbank.com/bullet-case-9-mm-on-concrete-6-s1360.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1360.wav",
+  "title": "Cartridge case 9 mm on concrete #6",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1361": {
+  "kind": "file",
+  "files": [
+   "1361.wav"
+  ],
+  "sha256": "428c7ab473228139dc16968f8417ef941701580582767676add22e04864f8c06",
+  "bytes": 144104,
+  "page": "https://bigsoundbank.com/bullet-case-5-56mm-on-concrete-1-s1361.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1361.wav",
+  "title": "Cartridge case 5.56mm on concrete #1",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1362": {
+  "kind": "file",
+  "files": [
+   "1362.wav"
+  ],
+  "sha256": "9f511c981ba39326f36d8262a100b74e9672aa1d33a66bfb3aa07225a9ce4879",
+  "bytes": 134894,
+  "page": "https://bigsoundbank.com/bullet-case-5-56mm-on-concrete-2-s1362.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1362.wav",
+  "title": "Cartridge case 5.56mm on concrete #2",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1363": {
+  "kind": "file",
+  "files": [
+   "1363.wav"
+  ],
+  "sha256": "2ada86a7876b8405783372b913c2e1a95fe05ed532cb0e6a5fe374f1d8c0a457",
+  "bytes": 142796,
+  "page": "https://bigsoundbank.com/bullet-case-5-56mm-on-concrete-3-s1363.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1363.wav",
+  "title": "Cartridge case 5.56mm on concrete #3",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1364": {
+  "kind": "file",
+  "files": [
+   "1364.wav"
+  ],
+  "sha256": "a18699eeb9b868d2425f455b9f89520e67a034b2012dfeda6f191fb08fc646b3",
+  "bytes": 144232,
+  "page": "https://bigsoundbank.com/bullet-case-5-56mm-on-concrete-4-s1364.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1364.wav",
+  "title": "Cartridge case 5.56mm on concrete #4",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1365": {
+  "kind": "file",
+  "files": [
+   "1365.wav"
+  ],
+  "sha256": "d2efff833a06d8f36fc54bd996d7f57e11ceccbd2ec68052d4a7ba5969d898a8",
+  "bytes": 115106,
+  "page": "https://bigsoundbank.com/bullet-case-5-56mm-on-concrete-5-s1365.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1365.wav",
+  "title": "Cartridge case 5.56mm on concrete #5",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1366": {
+  "kind": "file",
+  "files": [
+   "1366.wav"
+  ],
+  "sha256": "33f2febfb77674c24791325b223de7c9d7b92f3eb72d0a2c2270bf5e88ac4704",
+  "bytes": 144680,
+  "page": "https://bigsoundbank.com/bullet-case-5-56mm-on-concrete-6-s1366.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1366.wav",
+  "title": "Cartridge case 5.56mm on concrete #6",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1367": {
+  "kind": "file",
+  "files": [
+   "1367.wav"
+  ],
+  "sha256": "32b91f41785d61b68a5174a231314d8912c7065f263bd13ff30260dbd7f770df",
+  "bytes": 145004,
+  "page": "https://bigsoundbank.com/bullet-case-7-62mm-on-concrete-1-s1367.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1367.wav",
+  "title": "Cartridge case 7.62mm on concrete #1",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1368": {
+  "kind": "file",
+  "files": [
+   "1368.wav"
+  ],
+  "sha256": "a03d377323bfd1ad2f3d453ebcf78e016aa5b2588655e793a6687a38d559f4ab",
+  "bytes": 156332,
+  "page": "https://bigsoundbank.com/bullet-case-7-62mm-on-concrete-2-s1368.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1368.wav",
+  "title": "Cartridge case 7.62mm on concrete #2",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1369": {
+  "kind": "file",
+  "files": [
+   "1369.wav"
+  ],
+  "sha256": "1f0562d2586df55f3719976b6dc82ab6b80e3dc99183ed6a260cf504fcf5f1cb",
+  "bytes": 157690,
+  "page": "https://bigsoundbank.com/bullet-case-7-62mm-on-concrete-3-s1369.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1369.wav",
+  "title": "Cartridge case 7.62mm on concrete #3",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1370": {
+  "kind": "file",
+  "files": [
+   "1370.wav"
+  ],
+  "sha256": "e62360c88b12a0bdcf6b07ab63c19b68bae0b0d7213561566ef9bb7e3b5f96c9",
+  "bytes": 180038,
+  "page": "https://bigsoundbank.com/bullet-case-7-62mm-on-concrete-4-s1370.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1370.wav",
+  "title": "Cartridge case 7.62mm on concrete #4",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1371": {
+  "kind": "file",
+  "files": [
+   "1371.wav"
+  ],
+  "sha256": "c1898ca88e0431aa257e614c6ed7ad0f5838a520124f7f4fd9baceeecee115a6",
+  "bytes": 155636,
+  "page": "https://bigsoundbank.com/bullet-case-7-62mm-on-concrete-5-s1371.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1371.wav",
+  "title": "Cartridge Case 7.62mm on Concrete #5",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1515": {
+  "kind": "file",
+  "files": [
+   "1515.wav"
+  ],
+  "sha256": "6eb1d02a41ab76a53a883c2ac4497bafd0b8bfc8e66a4615d373818c7adf5127",
+  "bytes": 5388570,
+  "page": "https://bigsoundbank.com/steps-on-a-wooden-floor-1-s1515.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1515.wav",
+  "title": "Steps on a Wooden Floor #1",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1516": {
+  "kind": "file",
+  "files": [
+   "1516.wav"
+  ],
+  "sha256": "ec9d7af3dd06f4353ff1ea9c9277acb8ffa77f5ce8342ae13921f95ae677e18a",
+  "bytes": 3766446,
+  "page": "https://bigsoundbank.com/steps-on-a-wooden-floor-2-s1516.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1516.wav",
+  "title": "Steps on a wooden floor #2",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1517": {
+  "kind": "file",
+  "files": [
+   "1517.wav"
+  ],
+  "sha256": "028315eb67bcd9c19dc7b969cdcb311fd0573ae730350ace6fa24dceccb1d51d",
+  "bytes": 3356856,
+  "page": "https://bigsoundbank.com/steps-on-a-wooden-floor-3-s1517.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1517.wav",
+  "title": "Steps on a wooden floor #3",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1518": {
+  "kind": "file",
+  "files": [
+   "1518.wav"
+  ],
+  "sha256": "accb0552bf3f9762702507bf53dc76036b93d5832f3e349f3191e3ee5d6777ea",
+  "bytes": 5516784,
+  "page": "https://bigsoundbank.com/steps-on-a-wooden-floor-4-s1518.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1518.wav",
+  "title": "Steps on a wooden floor #4",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1519": {
+  "kind": "file",
+  "files": [
+   "1519.wav"
+  ],
+  "sha256": "7b95e7ad63da72be37ac9879d932512f55bc129632ed75711277d9564fe17212",
+  "bytes": 471616,
+  "page": "https://bigsoundbank.com/splash-big-1-s1519.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1519.wav",
+  "title": "Splash, Big #1",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1529": {
+  "kind": "file",
+  "files": [
+   "1529.wav"
+  ],
+  "sha256": "fd7504403d6c176b598c0023cb7f6e5dcbbf6176b5ad9742fece4ef07237244f",
+  "bytes": 378626,
+  "page": "https://bigsoundbank.com/splash-small-1-s1529.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1529.wav",
+  "title": "Splash, Small #1",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1530": {
+  "kind": "file",
+  "files": [
+   "1530.wav"
+  ],
+  "sha256": "bb9e400265237ae909fbad1623433423cb5cef647e7f04d381361f6cb65fb773",
+  "bytes": 341978,
+  "page": "https://bigsoundbank.com/splash-small-2-s1530.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1530.wav",
+  "title": "Splash, small #2",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1531": {
+  "kind": "file",
+  "files": [
+   "1531.wav"
+  ],
+  "sha256": "ac3ccb7e910a71e7298f29eeb33166166b1e83ce1ba61861b2d07a1fcb4acc04",
+  "bytes": 297998,
+  "page": "https://bigsoundbank.com/splash-small-3-s1531.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1531.wav",
+  "title": "Splash, small #3",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1532": {
+  "kind": "file",
+  "files": [
+   "1532.wav"
+  ],
+  "sha256": "1361474a52a9907247a93c233fe3ff3d03ba52950edf6dcda2773f0238cefaea",
+  "bytes": 338312,
+  "page": "https://bigsoundbank.com/splash-small-4-s1532.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1532.wav",
+  "title": "Splash, small #4",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1533": {
+  "kind": "file",
+  "files": [
+   "1533.wav"
+  ],
+  "sha256": "81a973ee9bc380fb16b325e7837a29a1cac628955be0970103bb49073a8bb204",
+  "bytes": 306038,
+  "page": "https://bigsoundbank.com/splash-small-5-s1533.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1533.wav",
+  "title": "Splash, small #5",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1534": {
+  "kind": "file",
+  "files": [
+   "1534.wav"
+  ],
+  "sha256": "abc547867935109ae7e91e6d0b43f27b2427e749e4b90932532f1f57b8959c82",
+  "bytes": 181508,
+  "page": "https://bigsoundbank.com/splash-small-6-s1534.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1534.wav",
+  "title": "Splash, small #6",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1773": {
+  "kind": "file",
+  "files": [
+   "1773.wav"
+  ],
+  "sha256": "43931bf9e038e30a6d00d404660a44fba6d171fc39faefaf51578453f6640f00",
+  "bytes": 229166,
+  "page": "https://bigsoundbank.com/falling-sheet-steel-bar-3-s1773.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1773.wav",
+  "title": "Falling sheet steel bar #3",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1777": {
+  "kind": "file",
+  "files": [
+   "1777.wav"
+  ],
+  "sha256": "6fbac114556dc26258f2b87204fc62d17b204b2e3b35b174de7421a946a640fc",
+  "bytes": 311630,
+  "page": "https://bigsoundbank.com/fall-2-sheet-steel-bars-2-s1777.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1777.wav",
+  "title": "Fall 2 sheet steel bars #2",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1795": {
+  "kind": "file",
+  "files": [
+   "1795.wav"
+  ],
+  "sha256": "09117c6e7d1f5c9a6fc30c0be573ab715fb5c65e006650a3f9a19f4d8b7372ef",
+  "bytes": 264458,
+  "page": "https://bigsoundbank.com/whoosh-3-s1795.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1795.wav",
+  "title": "Whoosh #3",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1796": {
+  "kind": "file",
+  "files": [
+   "1796.wav"
+  ],
+  "sha256": "e0f841b5f734daccbab4def7103872399c9ab59e21efda705e5465047229e6b5",
+  "bytes": 299762,
+  "page": "https://bigsoundbank.com/whoosh-4-s1796.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1796.wav",
+  "title": "Whoosh #4",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1797": {
+  "kind": "file",
+  "files": [
+   "1797.wav"
+  ],
+  "sha256": "c0e71fd98dcde43e674092f967b32458b6fd827ec32d78395c9f498538dbc5c7",
+  "bytes": 155780,
+  "page": "https://bigsoundbank.com/whoosh-5-s1797.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1797.wav",
+  "title": "Whoosh #5",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1798": {
+  "kind": "file",
+  "files": [
+   "1798.wav"
+  ],
+  "sha256": "4fe8240ba612cd613f04a646169198bb3c1458238237d4f4398a47e97c3c9bcb",
+  "bytes": 133974,
+  "page": "https://bigsoundbank.com/whoosh-10-s1798.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1798.wav",
+  "title": "Whoosh #10",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1799": {
+  "kind": "file",
+  "files": [
+   "1799.wav"
+  ],
+  "sha256": "0ccc87ea2ee12102e1c8fae9e9282433030c4b15a81e97241cd112203d99ea93",
+  "bytes": 150164,
+  "page": "https://bigsoundbank.com/whoosh-6-s1799.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1799.wav",
+  "title": "Whoosh #6",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1800": {
+  "kind": "file",
+  "files": [
+   "1800.wav"
+  ],
+  "sha256": "971a524690a44b5bdf4dd8c75807ea8d692a6d1475055bb84c08aa96568c7242",
+  "bytes": 256730,
+  "page": "https://bigsoundbank.com/whoosh-7-s1800.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1800.wav",
+  "title": "Whoosh #7",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1801": {
+  "kind": "file",
+  "files": [
+   "1801.wav"
+  ],
+  "sha256": "a7bb0997bf98a94073d39c8afea8ff8da04f86df2d683635c70d1c44826a2a98",
+  "bytes": 233258,
+  "page": "https://bigsoundbank.com/whoosh-8-s1801.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1801.wav",
+  "title": "Whoosh #8",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1802": {
+  "kind": "file",
+  "files": [
+   "1802.wav"
+  ],
+  "sha256": "581566e4d9781c54191dbe97eb59c87ff4fe3df96d76c3acda6beefa96166576",
+  "bytes": 112682,
+  "page": "https://bigsoundbank.com/whoosh-9-s1802.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1802.wav",
+  "title": "Whoosh #9",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1806": {
+  "kind": "file",
+  "files": [
+   "1806.wav"
+  ],
+  "sha256": "2c01b9edaa220e0332ae7bdfdb1aa0b064e4636357e3575df950176474a0cbbb",
+  "bytes": 100766,
+  "page": "https://bigsoundbank.com/explosion-far-away-2-s1806.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1806.wav",
+  "title": "Explosion far away #2",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1807": {
+  "kind": "file",
+  "files": [
+   "1807.wav"
+  ],
+  "sha256": "d9e569e5d75bfdd1b48a0d15e81cd9cd63855e356a8964b34ec44caa5ed98433",
+  "bytes": 31516,
+  "page": "https://bigsoundbank.com/explosion-1-s1807.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1807.wav",
+  "title": "Explosion #1",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1808": {
+  "kind": "file",
+  "files": [
+   "1808.wav"
+  ],
+  "sha256": "d0c74f7c01ab4bebc45f346696be1167af9b6e6c932528215aa0df9932a639bb",
+  "bytes": 47992,
+  "page": "https://bigsoundbank.com/explosion-2-s1808.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1808.wav",
+  "title": "Explosion #2",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1835": {
+  "kind": "file",
+  "files": [
+   "1835.wav"
+  ],
+  "sha256": "8c91c09a52230d0589bdd2147ba61f877d682ea05d65bac1b0469e6f25f47d2c",
+  "bytes": 243026,
+  "page": "https://bigsoundbank.com/jumping-on-concrete-1-s1835.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1835.wav",
+  "title": "Jumping on concrete #1",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1836": {
+  "kind": "file",
+  "files": [
+   "1836.wav"
+  ],
+  "sha256": "1db4b86b82adeefef4c87e235c1a0ef10474fc5c4c1d89714bd628fb6e767d76",
+  "bytes": 129788,
+  "page": "https://bigsoundbank.com/jumping-on-concrete-2-s1836.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1836.wav",
+  "title": "Jumping on Concrete #2",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1838": {
+  "kind": "file",
+  "files": [
+   "1838.wav"
+  ],
+  "sha256": "becfc2e8bdfc8d910d732169157045d94556d310298d00a5c6d2ef056f1b87fe",
+  "bytes": 217286,
+  "page": "https://bigsoundbank.com/jumping-on-dirt-road-2-s1838.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1838.wav",
+  "title": "Jumping on dirt road #2",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1839": {
+  "kind": "file",
+  "files": [
+   "1839.wav"
+  ],
+  "sha256": "d34efc5a59e719879e228239ab19f76bb2879a6ee9efab727ec89ffa40c7ebea",
+  "bytes": 189844,
+  "page": "https://bigsoundbank.com/jumping-on-grass-1-s1839.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1839.wav",
+  "title": "Jumping on Grass #1",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1841": {
+  "kind": "file",
+  "files": [
+   "1841.wav"
+  ],
+  "sha256": "c2d31a189daa0f79c4d2dec55b612849c2074bd445d026d529093282598b2cd2",
+  "bytes": 158970,
+  "page": "https://bigsoundbank.com/jumping-on-wooden-pontoon-1-s1841.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1841.wav",
+  "title": "Jumping on wooden pontoon #1",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1842": {
+  "kind": "file",
+  "files": [
+   "1842.wav"
+  ],
+  "sha256": "f0c80731f0b68a0e99fcf01815f847b186d09c6b6fc18cc63c98611e20a18be5",
+  "bytes": 170978,
+  "page": "https://bigsoundbank.com/jumping-on-wooden-pontoon-2-s1842.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1842.wav",
+  "title": "Jumping on wooden pontoon #2",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1911": {
+  "kind": "file",
+  "files": [
+   "1911.wav"
+  ],
+  "sha256": "58627970071ccaf6fe3d285fa97cc8e7378c6a384d620e11ad68486e109ede13",
+  "bytes": 30115494,
+  "page": "https://bigsoundbank.com/countryside-3-s1911.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1911.wav",
+  "title": "Countryside #3",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1984": {
+  "kind": "file",
+  "files": [
+   "1984.wav"
+  ],
+  "sha256": "e017942eaeb58280dec5e0d55e6d8cb7ec150ffe658b866a6af002905d98549c",
+  "bytes": 274934,
+  "page": "https://bigsoundbank.com/pistol-cocking-1-s1984.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1984.wav",
+  "title": "Pistol, cocking #1",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1985": {
+  "kind": "file",
+  "files": [
+   "1985.wav"
+  ],
+  "sha256": "36bd10b656553a253801a25ce63b4135564b422fce2a834e1eb00398fe4eec05",
+  "bytes": 69824,
+  "page": "https://bigsoundbank.com/pistol-cocking-2-s1985.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1985.wav",
+  "title": "Pistol, cocking #2",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1986": {
+  "kind": "file",
+  "files": [
+   "1986.wav"
+  ],
+  "sha256": "fb5a05f2cb04d43794ae42b632ccfed23105221eaad54384537fead41f4f8220",
+  "bytes": 66566,
+  "page": "https://bigsoundbank.com/pistol-cocking-3-s1986.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1986.wav",
+  "title": "Pistol, cocking #3",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1988": {
+  "kind": "file",
+  "files": [
+   "1988.wav"
+  ],
+  "sha256": "4f752adea78fc7a3aa6c06a13dbd563eadb7c0a5e4d083748306f79b8a963265",
+  "bytes": 112320,
+  "page": "https://bigsoundbank.com/gun-loading-1-s1988.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1988.wav",
+  "title": "Gun, loading #1",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1989": {
+  "kind": "file",
+  "files": [
+   "1989.wav"
+  ],
+  "sha256": "f80578e199b122f322bb9f4d8b737cc5cf19df918b47b65854b9496a7bb728c0",
+  "bytes": 111209,
+  "page": "https://bigsoundbank.com/gun-loading-2-s1989.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1989.wav",
+  "title": "Gun, loading #2",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1990": {
+  "kind": "file",
+  "files": [
+   "1990.wav"
+  ],
+  "sha256": "f57dd15cce786688bd9705fe71c5330a3804c2b647e727467fa1d4d72629bc7c",
+  "bytes": 122120,
+  "page": "https://bigsoundbank.com/gun-loading-3-s1990.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1990.wav",
+  "title": "Gun, loading #3",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1991": {
+  "kind": "file",
+  "files": [
+   "1991.wav"
+  ],
+  "sha256": "6041ad0cc69b61c214648964706c7dc0805b14bbb6a974be85d8a94712906e18",
+  "bytes": 131928,
+  "page": "https://bigsoundbank.com/gun-loading-4-s1991.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1991.wav",
+  "title": "Gun, loading #4",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1992": {
+  "kind": "file",
+  "files": [
+   "1992.wav"
+  ],
+  "sha256": "0bf6b3896226e2bf5a7b52e024782bd28aca70627f455086497b06286ebad185",
+  "bytes": 40386,
+  "page": "https://bigsoundbank.com/pistol-cocking-hammer-1-s1992.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1992.wav",
+  "title": "Pistol, cocking hammer #1",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1993": {
+  "kind": "file",
+  "files": [
+   "1993.wav"
+  ],
+  "sha256": "ee7c591eb833d671fe6c75533556decdae9e816a36a904587fabf2aba08844fd",
+  "bytes": 37126,
+  "page": "https://bigsoundbank.com/pistol-cocking-hammer-2-s1993.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1993.wav",
+  "title": "Pistol, cocking hammer #2",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1994": {
+  "kind": "file",
+  "files": [
+   "1994.wav"
+  ],
+  "sha256": "35127006f22b12be93eca1de7cf5776e13fe21b3fb328d88ded4c04d99e8f7f1",
+  "bytes": 40418,
+  "page": "https://bigsoundbank.com/pistol-disarming-hammer-1-s1994.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1994.wav",
+  "title": "Pistol, disarming hammer #1",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_1995": {
+  "kind": "file",
+  "files": [
+   "1995.wav"
+  ],
+  "sha256": "b942568e1f2b26e3d713cfcd385f34104832e1aed3dec61f2be950fb538f0d63",
+  "bytes": 63326,
+  "page": "https://bigsoundbank.com/pistol-disarming-hammer-2-s1995.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1995.wav",
+  "title": "Pistol, disarming hammer #2",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2039": {
+  "kind": "file",
+  "files": [
+   "2039.wav"
+  ],
+  "sha256": "29766911789b59660aa5cc034f1f4ed287bf36f30f1a812b4bf5b06820a2fc85",
+  "bytes": 113558,
+  "page": "https://bigsoundbank.com/bulb-bursting-1-s2039.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2039.wav",
+  "title": "Bulb bursting #1",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2040": {
+  "kind": "file",
+  "files": [
+   "2040.wav"
+  ],
+  "sha256": "f7177c83a2eee96d40f0153696c7f96ef03b8ef52a098b7ad7bf64a2a07c2fde",
+  "bytes": 167492,
+  "page": "https://bigsoundbank.com/bulb-bursting-2-s2040.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2040.wav",
+  "title": "Bulb bursting #2",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2041": {
+  "kind": "file",
+  "files": [
+   "2041.wav"
+  ],
+  "sha256": "e52d589bb41f4d49d119fd3c441220b1852cf54b138e665e691fa191d617ea13",
+  "bytes": 206992,
+  "page": "https://bigsoundbank.com/bulb-bursting-3-s2041.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2041.wav",
+  "title": "Bulb bursting #3",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2042": {
+  "kind": "file",
+  "files": [
+   "2042.wav"
+  ],
+  "sha256": "387fde680e1d803ef448485afafb2507d68efb76e235a0bd87e7e8013e199dfb",
+  "bytes": 250724,
+  "page": "https://bigsoundbank.com/bulb-bursting-4-s2042.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2042.wav",
+  "title": "Bulb bursting #4",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2043": {
+  "kind": "file",
+  "files": [
+   "2043.wav"
+  ],
+  "sha256": "f820e0bc16168069a5114cda86c484405dad2d01b05120da1bf9ea9995f73de0",
+  "bytes": 154162,
+  "page": "https://bigsoundbank.com/bulb-bursting-5-s2043.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2043.wav",
+  "title": "Bulb bursting #5",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2044": {
+  "kind": "file",
+  "files": [
+   "2044.wav"
+  ],
+  "sha256": "d80a29665bd5d8792f0d4d5b39fc18a63f7e83b63ca3e75b3d1baaa0f20d633e",
+  "bytes": 157882,
+  "page": "https://bigsoundbank.com/bulb-bursting-6-s2044.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2044.wav",
+  "title": "Bulb bursting #6",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2045": {
+  "kind": "file",
+  "files": [
+   "2045.wav"
+  ],
+  "sha256": "7fbafdc870c4cd061f02d067c482c02f6c77db2cd6a3c6061662ecefae348c62",
+  "bytes": 181180,
+  "page": "https://bigsoundbank.com/bulb-bursting-7-s2045.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2045.wav",
+  "title": "Bulb bursting #7",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2242": {
+  "kind": "file",
+  "files": [
+   "2242.wav"
+  ],
+  "sha256": "b1f6ebf8df2c90774b3d79a0427ba65a35983a7c1fd406c27408312286df14e4",
+  "bytes": 511928,
+  "page": "https://bigsoundbank.com/metal-ball-bounce-1-s2242.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2242.wav",
+  "title": "Metal ball, bounce #1",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2243": {
+  "kind": "file",
+  "files": [
+   "2243.wav"
+  ],
+  "sha256": "18137e3721c671814ce97846fadf49cbd30c7b8fe28bd772268ab81657cee5f7",
+  "bytes": 473318,
+  "page": "https://bigsoundbank.com/metal-ball-bounce-2-s2243.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2243.wav",
+  "title": "Metal ball, bounce #2",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2244": {
+  "kind": "file",
+  "files": [
+   "2244.wav"
+  ],
+  "sha256": "7a4a7f461b0c0521923c79769cca5db55e591f914027b2f042cc05f350f3f3a3",
+  "bytes": 455514,
+  "page": "https://bigsoundbank.com/metal-ball-bounce-3-s2244.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2244.wav",
+  "title": "Metal ball, bounce #3",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2245": {
+  "kind": "file",
+  "files": [
+   "2245.wav"
+  ],
+  "sha256": "5f1585c5a439f63d984ba83a99ae98578e0a795c9e1f6596e5e171cfa573a470",
+  "bytes": 568358,
+  "page": "https://bigsoundbank.com/metal-ball-bounce-4-s2245.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2245.wav",
+  "title": "Metal ball, bounce #4",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2352": {
+  "kind": "file",
+  "files": [
+   "2352.wav"
+  ],
+  "sha256": "8d2f36c7247cb3f25dead9ef016b30b814517053b87dd4e4d4850f92545fc135",
+  "bytes": 817426,
+  "page": "https://bigsoundbank.com/old-dog-barking-1-s2352.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2352.wav",
+  "title": "Old dog barking #1",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2353": {
+  "kind": "file",
+  "files": [
+   "2353.wav"
+  ],
+  "sha256": "e44970b8df56cdb0a8bc73ce8ce8d85a55a9e324434e7ef5554d5e5b3750bda8",
+  "bytes": 1999470,
+  "page": "https://bigsoundbank.com/old-dog-barking-2-s2353.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2353.wav",
+  "title": "Old dog barking #2",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2354": {
+  "kind": "file",
+  "files": [
+   "2354.wav"
+  ],
+  "sha256": "c4a2422aaa2fb8fdd498ab2e68d7045b255ff3e48025d835acb58488f2b54fdb",
+  "bytes": 1057380,
+  "page": "https://bigsoundbank.com/old-dog-barking-3-s2354.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2354.wav",
+  "title": "Old dog barking #3",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2397": {
+  "kind": "file",
+  "files": [
+   "2397.wav"
+  ],
+  "sha256": "ddbfb60939d9366e551588f382ab227c4c4597eb99ada45ca3845dd61ac3871a",
+  "bytes": 10787020,
+  "page": "https://bigsoundbank.com/cicada-1-long-s2397.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2397.wav",
+  "title": "Cicada 1, Long",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2459": {
+  "kind": "file",
+  "files": [
+   "2459.wav"
+  ],
+  "sha256": "140e2b97f610d3b5035d17b70fbdd39e207da7dc289dda89417d4c13eff2f851",
+  "bytes": 123806,
+  "page": "https://bigsoundbank.com/punch-4-s2459.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2459.wav",
+  "title": "Punch #4",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2460": {
+  "kind": "file",
+  "files": [
+   "2460.wav"
+  ],
+  "sha256": "2c40a361dbaa2f01971448215df2e5ff2925d4b7ccfd8d390e5ed073610e3db3",
+  "bytes": 123770,
+  "page": "https://bigsoundbank.com/punch-5-s2460.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2460.wav",
+  "title": "Punch #5",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2461": {
+  "kind": "file",
+  "files": [
+   "2461.wav"
+  ],
+  "sha256": "3ce4c0be524362ec90d6a5591dba940ed88c3b5e5f392f0783031246f48389dd",
+  "bytes": 128938,
+  "page": "https://bigsoundbank.com/punch-6-s2461.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2461.wav",
+  "title": "Punch #6",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2462": {
+  "kind": "file",
+  "files": [
+   "2462.wav"
+  ],
+  "sha256": "37d4ffe3a9c953b6eb5a8318b5783f3a40a149117be181efb7a2a79c85659c53",
+  "bytes": 98510,
+  "page": "https://bigsoundbank.com/punch-7-s2462.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2462.wav",
+  "title": "Punch #7",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2463": {
+  "kind": "file",
+  "files": [
+   "2463.wav"
+  ],
+  "sha256": "338c14568c0e8e49a34f20c826d2260bce38c67b1bfbe74a4b73c68f07933c90",
+  "bytes": 137518,
+  "page": "https://bigsoundbank.com/punch-8-s2463.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2463.wav",
+  "title": "Punch #8",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2464": {
+  "kind": "file",
+  "files": [
+   "2464.wav"
+  ],
+  "sha256": "519e58c2f719fd80bd67b85b50fcbed88ce710e8248c44dca2515ad3c6eed85d",
+  "bytes": 106856,
+  "page": "https://bigsoundbank.com/punch-9-s2464.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2464.wav",
+  "title": "Punch #9",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2465": {
+  "kind": "file",
+  "files": [
+   "2465.wav"
+  ],
+  "sha256": "049ce0074a7f779b5fbf9aad0389fcf7b7a84ca8551d12206c80a0de8a814d2f",
+  "bytes": 129284,
+  "page": "https://bigsoundbank.com/punch-10-s2465.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2465.wav",
+  "title": "Punch #10",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2466": {
+  "kind": "file",
+  "files": [
+   "2466.wav"
+  ],
+  "sha256": "8b7da28fbb95c4a0097619e9aa752e8748a88dd97a630b0d5a241c2febb67e6d",
+  "bytes": 95630,
+  "page": "https://bigsoundbank.com/punch-11-s2466.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2466.wav",
+  "title": "Punch #11",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2467": {
+  "kind": "file",
+  "files": [
+   "2467.wav"
+  ],
+  "sha256": "ad8facc4c662883a3b2b5e68b3ca43a0798cb32c7ac2a2f26353f07d35de5480",
+  "bytes": 129410,
+  "page": "https://bigsoundbank.com/punch-12-s2467.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2467.wav",
+  "title": "Punch #12",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2468": {
+  "kind": "file",
+  "files": [
+   "2468.wav"
+  ],
+  "sha256": "a7bcb01147d21adcd9efcea027f2cd25b5c1d4507a7b31295bd45c07b502d136",
+  "bytes": 109730,
+  "page": "https://bigsoundbank.com/punch-13-s2468.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2468.wav",
+  "title": "Punch #13",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2556": {
+  "kind": "file",
+  "files": [
+   "2556.wav"
+  ],
+  "sha256": "22feefb7be61de0bcbfa3d3bc1689aaca0c42b6e4c326e94697d063c900eae12",
+  "bytes": 199164,
+  "page": "https://bigsoundbank.com/metal-handcuffs-1-s2556.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2556.wav",
+  "title": "Metal handcuffs #1",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2557": {
+  "kind": "file",
+  "files": [
+   "2557.wav"
+  ],
+  "sha256": "947ffb8ef1e6ee0ffbf31be7d1f7340311e6cdc37812433f320690e1579c9065",
+  "bytes": 174398,
+  "page": "https://bigsoundbank.com/metal-handcuffs-2-s2557.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2557.wav",
+  "title": "Metal handcuffs #2",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2558": {
+  "kind": "file",
+  "files": [
+   "2558.wav"
+  ],
+  "sha256": "cb65b2f8939d1b20b60a3c6cd2dd923cb7c8b149a5809877511d2a3f85bab682",
+  "bytes": 188548,
+  "page": "https://bigsoundbank.com/metal-handcuffs-3-s2558.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2558.wav",
+  "title": "Metal handcuffs #3",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2559": {
+  "kind": "file",
+  "files": [
+   "2559.wav"
+  ],
+  "sha256": "3c8a765e5282edce278d88df3e71953b5b3b53594c3fba037fc69e0ff00b7375",
+  "bytes": 321406,
+  "page": "https://bigsoundbank.com/metal-handcuffs-4-s2559.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2559.wav",
+  "title": "Metal handcuffs #4",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2560": {
+  "kind": "file",
+  "files": [
+   "2560.wav"
+  ],
+  "sha256": "fbe462bbfadc1b42c3273b2f7b60df378ae356120bac8b4b3d666f782d5186c2",
+  "bytes": 321408,
+  "page": "https://bigsoundbank.com/metal-handcuffs-5-s2560.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2560.wav",
+  "title": "Metal handcuffs #5",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2574": {
+  "kind": "file",
+  "files": [
+   "2574.wav"
+  ],
+  "sha256": "4675454cb6f0f784d58c981e03a77be99a0876ca6e82c75af14d5bc1e24c9da7",
+  "bytes": 172812,
+  "page": "https://bigsoundbank.com/knife-blade-1-s2574.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2574.wav",
+  "title": "Knife blade #1",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2575": {
+  "kind": "file",
+  "files": [
+   "2575.wav"
+  ],
+  "sha256": "c14e81fa6d1caa5039f637490cc62774b1487876ac36e868dfee0189c13dfc3f",
+  "bytes": 199864,
+  "page": "https://bigsoundbank.com/knife-blade-2-s2575.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2575.wav",
+  "title": "Knife blade #2",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2576": {
+  "kind": "file",
+  "files": [
+   "2576.wav"
+  ],
+  "sha256": "a809ca64cd30f6b78424b01ff0145dddc36c5aa7094289e7c3820095dd7eb28e",
+  "bytes": 234712,
+  "page": "https://bigsoundbank.com/knife-blade-3-s2576.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2576.wav",
+  "title": "Knife blade #3",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2577": {
+  "kind": "file",
+  "files": [
+   "2577.wav"
+  ],
+  "sha256": "16f9eeb06bc3515eb52530b5ed95de4b95a10c7ab57d070ee1eb805dd6271254",
+  "bytes": 342856,
+  "page": "https://bigsoundbank.com/knife-blade-4-s2577.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2577.wav",
+  "title": "Knife blade #4",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2578": {
+  "kind": "file",
+  "files": [
+   "2578.wav"
+  ],
+  "sha256": "62f4bb22145d6e1e048340bd124d04bc0d68211a83cc3a8403c943196dca438d",
+  "bytes": 157374,
+  "page": "https://bigsoundbank.com/knife-blade-5-s2578.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2578.wav",
+  "title": "Knife blade #5",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2579": {
+  "kind": "file",
+  "files": [
+   "2579.wav"
+  ],
+  "sha256": "e98e70b1bca5feab1076d301f765e31a250b6e6aff675b09e66e99f3560bd4e2",
+  "bytes": 211488,
+  "page": "https://bigsoundbank.com/knife-blade-6-s2579.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2579.wav",
+  "title": "Knife blade #6",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2580": {
+  "kind": "file",
+  "files": [
+   "2580.wav"
+  ],
+  "sha256": "3dafccd2639d72b2b28d7abdeea46b10da7f08e8b9f06047df02ff33b7be3d82",
+  "bytes": 242376,
+  "page": "https://bigsoundbank.com/knife-blade-7-s2580.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2580.wav",
+  "title": "Knife blade #7",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2581": {
+  "kind": "file",
+  "files": [
+   "2581.wav"
+  ],
+  "sha256": "05a664a139d795c9c7560cf2cc4dca9bf1db91685579f41607dd86d3a9a27cf1",
+  "bytes": 199880,
+  "page": "https://bigsoundbank.com/knife-blade-8-s2581.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2581.wav",
+  "title": "Knife blade #8",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2853": {
+  "kind": "file",
+  "files": [
+   "2853.wav"
+  ],
+  "sha256": "e521fdb2c48ba54b7ba1e51b864891b70e2f64724dac5575fb36c36a42a8cd11",
+  "bytes": 167788,
+  "page": "https://bigsoundbank.com/rifle-shot-1-s2853.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2853.wav",
+  "title": "Rifle: Shot #1",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2854": {
+  "kind": "file",
+  "files": [
+   "2854.wav"
+  ],
+  "sha256": "55baf467d3e5b1a9faded470d538aaebe213aae402f47fbc409a640261a238df",
+  "bytes": 167790,
+  "page": "https://bigsoundbank.com/rifle-shot-2-s2854.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2854.wav",
+  "title": "Rifle: Shot #2",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2949": {
+  "kind": "file",
+  "files": [
+   "2949.wav"
+  ],
+  "sha256": "4f2b666177ad1024bb50228f0afd6f660e6e11de040c8cb181a769c2598f90a5",
+  "bytes": 11389508,
+  "page": "https://bigsoundbank.com/whip-crack-1-s2949.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2949.wav",
+  "title": "Whip crack #1",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2950": {
+  "kind": "file",
+  "files": [
+   "2950.wav"
+  ],
+  "sha256": "0917b1d14c42c7363b3c7a62511c4082f83086be44e58e2df1f1eb7378435e60",
+  "bytes": 298632,
+  "page": "https://bigsoundbank.com/whip-crack-2-s2950.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2950.wav",
+  "title": "Whip crack #2",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2951": {
+  "kind": "file",
+  "files": [
+   "2951.wav"
+  ],
+  "sha256": "1e170e72c59751e788a18653e48bbc3fc556fa93e87b5a599cc3a771e03c9c69",
+  "bytes": 289094,
+  "page": "https://bigsoundbank.com/whip-crack-3-s2951.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2951.wav",
+  "title": "Whip crack #3",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_2952": {
+  "kind": "file",
+  "files": [
+   "2952.wav"
+  ],
+  "sha256": "01651786d3d0acd9612c7701ead5f8de25c363f145756f3f13d4d1bc94daa106",
+  "bytes": 294768,
+  "page": "https://bigsoundbank.com/whip-crack-4-s2952.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/2952.wav",
+  "title": "Whip crack #4",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_3002": {
+  "kind": "file",
+  "files": [
+   "3002.wav"
+  ],
+  "sha256": "6604bf85f17a5b88f68c64b71a48917d9679b96ec4a7d3aac984b73bea0f3261",
+  "bytes": 13962754,
+  "page": "https://bigsoundbank.com/cicadas-s3002.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/3002.wav",
+  "title": "Cicadas",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_3216": {
+  "kind": "file",
+  "files": [
+   "3216.wav"
+  ],
+  "sha256": "8e7f5bdecf9729c32e040a08027dcb9735d3eab34b49535bcd2852d8bd6daf18",
+  "bytes": 6802382,
+  "page": "https://bigsoundbank.com/footsteps-on-gravels-4-s3216.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/3216.wav",
+  "title": "Footsteps on Gravels #4",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_3445": {
+  "kind": "file",
+  "files": [
+   "3445.wav"
+  ],
+  "sha256": "95a3b850e82a0340da4eb1dc0fadf5b32c4de23a6af957923d7f4885cbfa4371",
+  "bytes": 1833980,
+  "page": "https://bigsoundbank.com/bell-5-o-clock-s3445.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/3445.wav",
+  "title": "Bell 5 O'clock",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_3446": {
+  "kind": "file",
+  "files": [
+   "3446.wav"
+  ],
+  "sha256": "f9f598a9236b709d4560cb9ce2067172a3eac8ec2189a26185c65d990251764a",
+  "bytes": 1062698,
+  "page": "https://bigsoundbank.com/bell-1-o-clock-s3446.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/3446.wav",
+  "title": "Bell 1 O'clock",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "bsb_3572": {
+  "kind": "file",
+  "files": [
+   "3572.flac"
+  ],
+  "sha256": "ccb07378245dae60131a76b093a3c6af8df6c20abcc2304dc8b9be81f29dfc19",
+  "bytes": 10690421,
+  "page": "https://bigsoundbank.com/barn-swallows-in-the-city-1-s3572.html",
+  "url": "https://bigsoundbank.com/UPLOAD/flac/3572.flac",
+  "title": "Barn Swallows in the City #1",
+  "author": "Joseph Sardin",
+  "license": "CC0 1.0 (BigSoundBank: CC0 / WTFPL / dominio público)",
+  "license_seen": "JSON-LD license=https://bigsoundbank.com/licenses.html + FAQ CC0",
+  "license_ok": true,
+  "decodes": true,
+  "checked": "2026-12-22"
+ },
+ "kenney_impact-sounds": {
+  "kind": "archive",
+  "files": [
+   "kenney_impact-sounds.zip"
+  ],
+  "sha256": {
+   "kenney_impact-sounds.zip": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+  },
+  "bytes": {
+   "kenney_impact-sounds.zip": 800850
+  },
+  "page": "https://kenney.nl/assets/impact-sounds",
+  "url": "https://kenney.nl/assets/impact-sounds",
+  "author": "Kenney (www.kenney.nl)",
+  "license": "CC0 1.0",
+  "license_seen": "Creative Commons Zero, CC0",
+  "license_ok": true,
+  "checked": "2026-12-22"
+ },
+ "kenney_rpg-audio": {
+  "kind": "archive",
+  "files": [
+   "kenney_rpg-audio.zip"
+  ],
+  "sha256": {
+   "kenney_rpg-audio.zip": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+  },
+  "bytes": {
+   "kenney_rpg-audio.zip": 964837
+  },
+  "page": "https://kenney.nl/assets/rpg-audio",
+  "url": "https://kenney.nl/assets/rpg-audio",
+  "author": "Kenney (www.kenney.nl)",
+  "license": "CC0 1.0",
+  "license_seen": "Creative Commons Zero, CC0",
+  "license_ok": true,
+  "checked": "2026-12-22"
+ },
+ "oga_breaking_rubberduck": {
+  "kind": "archive",
+  "files": [
+   "sfx_breaking_and_falling.zip"
+  ],
+  "sha256": {
+   "sfx_breaking_and_falling.zip": "e6ee04d91c5f4d30cfda1260d2c9d1faf96fda36319287215fbd07bcb1a80451"
+  },
+  "bytes": {
+   "sfx_breaking_and_falling.zip": 1624406
+  },
+  "page": "https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx",
+  "url": "https://opengameart.org/sites/default/files/sfx_breaking_and_falling.zip",
+  "author": "rubberduck",
+  "license": "CC0 1.0",
+  "license_seen": "CC0",
+  "license_ok": true,
+  "checked": "2026-12-22"
+ },
+ "oga_corsica_gravel": {
+  "kind": "archive",
+  "files": [
+   "corsica_s-walking_in_snow.7z"
+  ],
+  "sha256": {
+   "corsica_s-walking_in_snow.7z": "206306b51f8eeedf82043d6628174ec8ff9b16230dffb5192a5c74688e62abd4"
+  },
+  "bytes": {
+   "corsica_s-walking_in_snow.7z": 4041779
+  },
+  "page": "https://opengameart.org/content/42-snow-and-gravel-footsteps",
+  "url": "https://opengameart.org/sites/default/files/corsica_s-walking_in_snow.7z",
+  "author": "Corsica_S (extraídos por Iwan Gabovitch)",
+  "license": "CC0 1.0",
+  "license_seen": "CC0",
+  "license_ok": true,
+  "checked": "2026-12-22"
+ },
+ "oga_equipment_clicks2": {
+  "kind": "file",
+  "files": [
+   "equipmentclicks.wav"
+  ],
+  "sha256": {
+   "equipmentclicks.wav": "42d40e4970fcee45b86088dab9c6a6e7f87b6dc29a6dd9dbbf4d98da7a4e3a47"
+  },
+  "bytes": {
+   "equipmentclicks.wav": 499332
+  },
+  "page": "https://opengameart.org/content/equipment-clicks-ii",
+  "url": "https://opengameart.org/sites/default/files/equipmentclicks.wav",
+  "author": "LFA",
+  "license": "CC0 1.0",
+  "license_seen": "CC0",
+  "license_ok": true,
+  "checked": "2026-12-22"
+ },
+ "oga_equipment_clicks3": {
+  "kind": "file",
+  "files": [
+   "equipment_clicks3.wav"
+  ],
+  "sha256": {
+   "equipment_clicks3.wav": "1cd2612f226886a7c0badbe26e9732e097a448e97cbea72a3e3cd2c8aa91ace8"
+  },
+  "bytes": {
+   "equipment_clicks3.wav": 2021420
+  },
+  "page": "https://opengameart.org/content/equipment-clicks-iii",
+  "url": "https://opengameart.org/sites/default/files/equipment_clicks3.wav",
+  "author": "LFA",
+  "license": "CC0 1.0",
+  "license_seen": "CC0",
+  "license_ok": true,
+  "checked": "2026-12-22"
+ },
+ "oga_fantozzi_steps": {
+  "kind": "archive",
+  "files": [
+   "Fantozzi-footsteps.7z"
+  ],
+  "sha256": {
+   "Fantozzi-footsteps.7z": "415d360e0911c1c1c5355ee94023b772e6f4044f59b9b580610e7dbffd1840fd"
+  },
+  "bytes": {
+   "Fantozzi-footsteps.7z": 476363
+  },
+  "page": "https://opengameart.org/content/fantozzis-footsteps-grasssand-stone",
+  "url": "https://opengameart.org/sites/default/files/Fantozzi-footsteps.7z",
+  "author": "Fantozzi (subido por qubodup)",
+  "license": "CC0 1.0",
+  "license_seen": "CC0",
+  "license_ok": true,
+  "checked": "2026-12-22"
+ },
+ "oga_ffsl": {
+  "kind": "archive",
+  "files": [
+   "Prepared_SFX_Library.7z"
+  ],
+  "sha256": {
+   "Prepared_SFX_Library.7z": "cc1ab5a99a0a365105c7c5dd783f4b0b1fe90938114d3ceec53856bfe005f7d6"
+  },
+  "bytes": {
+   "Prepared_SFX_Library.7z": 193954738
+  },
+  "page": "https://opengameart.org/content/the-free-firearm-sound-library",
+  "url": "https://opengameart.org/sites/default/files/Prepared%20SFX%20Library.7z",
+  "author": "Ben Jaszczak, Brian Nelson, Kevin Heras y Matthew Nanney (Kickstarter 2013); réplica en OGA subida por bart",
+  "license": "CC0 1.0",
+  "license_seen": "CC0",
+  "license_ok": true,
+  "checked": "2026-12-22"
+ },
+ "oga_gun_reload_bmac": {
+  "kind": "files",
+  "files": [
+   "clipload1/clipload1.wav",
+   "clipload2/clipload2.wav",
+   "singlebullet1/singlebullet1.wav"
+  ],
+  "sha256": {
+   "clipload1/clipload1.wav": "1cdc10c50a26834ce7562a5f2925b9aa1118e3bb58a86fea80f34558bf2c5101",
+   "clipload2/clipload2.wav": "a5441641e7e9ede24f3ac311642e06265c6f480e3b1ba4b92c19c81c3a5e4d86",
+   "singlebullet1/singlebullet1.wav": "422bb2b92072cf8ecb77fda83e70d27bdcb7fa8cee33415ef66985a8cc14dde2"
+  },
+  "bytes": {
+   "clipload1/clipload1.wav": 22572,
+   "clipload2/clipload2.wav": 18476,
+   "singlebullet1/singlebullet1.wav": 26668
+  },
+  "page": "https://opengameart.org/content/gun-reload-sound-effects",
+  "url": "https://opengameart.org/sites/default/files/",
+  "author": "BMacZero (Brian MacIntosh)",
+  "license": "CC0 1.0",
+  "license_seen": "CC0",
+  "license_ok": true,
+  "checked": "2026-12-22"
+ },
+ "oga_handgun_reload": {
+  "kind": "file",
+  "files": [
+   "reload.wav"
+  ],
+  "sha256": {
+   "reload.wav": "091399145b174ac3b2e0df245b4712a13ce85df072e37256b0fc32658718be53"
+  },
+  "bytes": {
+   "reload.wav": 280620
+  },
+  "page": "https://opengameart.org/content/handgun-reload-sound-effect",
+  "url": "https://opengameart.org/sites/default/files/reload.wav",
+  "author": "zer0_sol",
+  "license": "CC0 1.0",
+  "license_seen": "CC0",
+  "license_ok": true,
+  "checked": "2026-12-22"
+ },
+ "oga_metal_impacts_bmac": {
+  "kind": "files",
+  "files": [
+   "bing1/bing1.wav",
+   "bong1/bong1.wav",
+   "clink1_0/clink1_0.wav",
+   "clink2/clink2.wav",
+   "clink3/clink3.wav",
+   "thud2/thud2.wav",
+   "thud3/thud3.wav"
+  ],
+  "sha256": {
+   "bing1/bing1.wav": "d14941ce27e6b409e0cd941eaad7201d613070a4c3eb9c3627fec4cf3ae686e4",
+   "bong1/bong1.wav": "a6558d186f2843aefa212d567963b0ad79a6f78614bcf650f519620fc1549a6d",
+   "clink1_0/clink1_0.wav": "0d439cd2b1f36f501b94c39661e39f91d160affe25c79f77dff7a2cd0ed7eadd",
+   "clink2/clink2.wav": "ecbf5a221f2aff32376b8584eea875d0b7d9963d22f6c16e237f5e7b63f51dc2",
+   "clink3/clink3.wav": "dd07516e51e9092efc36d13668de7d29d096955a437894cedeb5064933e2650f",
+   "thud2/thud2.wav": "5fb5c1b37a95cb6716d0bb529a0b9fe1ae9f3e2228b8f30c5c3dcbb1b570a3af",
+   "thud3/thud3.wav": "3aa636679ffdc9602d27655ca59a7c7342ae137b68e54c61aad0fb3c414506ca"
+  },
+  "bytes": {
+   "bing1/bing1.wav": 63532,
+   "bong1/bong1.wav": 186412,
+   "clink1_0/clink1_0.wav": 27692,
+   "clink2/clink2.wav": 22572,
+   "clink3/clink3.wav": 25644,
+   "thud2/thud2.wav": 51244,
+   "thud3/thud3.wav": 36908
+  },
+  "page": "https://opengameart.org/content/metal-impact-sounds",
+  "url": "https://opengameart.org/sites/default/files/",
+  "author": "BMacZero (Brian MacIntosh)",
+  "license": "CC0 1.0",
+  "license_seen": "CC0",
+  "license_ok": true,
+  "checked": "2026-12-22"
+ },
+ "oga_metal_steps": {
+  "kind": "archive",
+  "files": [
+   "metal_steps_48k24b.7z"
+  ],
+  "sha256": {
+   "metal_steps_48k24b.7z": "3df6f81f669dd2f5bf83b8dab46cd0942bd86e7d33cc4409f1ba8470a9df488d"
+  },
+  "bytes": {
+   "metal_steps_48k24b.7z": 672381
+  },
+  "page": "https://opengameart.org/content/metal-footsteps-on-concrete",
+  "url": "https://opengameart.org/sites/default/files/metal_steps_48k24b.7z",
+  "author": "Thimras",
+  "license": "CC0 1.0",
+  "license_seen": "CC0",
+  "license_ok": true,
+  "checked": "2026-12-22"
+ },
+ "oga_shotgun_reload": {
+  "kind": "archive",
+  "files": [
+   "shotgunsounds.zip"
+  ],
+  "sha256": {
+   "shotgunsounds.zip": "31128a93eee729cadcd1cdeabca6b6b1f655578101109b59c0fb5dd4b96e6079"
+  },
+  "bytes": {
+   "shotgunsounds.zip": 324193
+  },
+  "page": "https://opengameart.org/content/shotgun-reload-sound-effects",
+  "url": "https://opengameart.org/sites/default/files/shotgunsounds.zip",
+  "author": "zer0_sol",
+  "license": "CC0 1.0",
+  "license_seen": "CC0",
+  "license_ok": true,
+  "checked": "2026-12-22"
+ },
+ "oga_wood_cracks": {
+  "kind": "archive",
+  "files": [
+   "independent_nu_ljudbank-wood_crack_hit_destruction.7z"
+  ],
+  "sha256": {
+   "independent_nu_ljudbank-wood_crack_hit_destruction.7z": "2f9723be0147c32ea07db8ef7406229fb8f1a6ce8feabdf0dbf2dc5ee2aacd1a"
+  },
+  "bytes": {
+   "independent_nu_ljudbank-wood_crack_hit_destruction.7z": 3855318
+  },
+  "page": "https://opengameart.org/content/35-wooden-crackshitsdestructions",
+  "url": "https://opengameart.org/sites/default/files/independent_nu_ljudbank-wood_crack_hit_destruction.7z",
+  "author": "Independent.nu (subido por qubodup)",
+  "license": "CC0 1.0",
+  "license_seen": "CC0",
+  "license_ok": true,
+  "checked": "2026-12-22"
+ }
+}

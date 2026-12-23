@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>Battle de Barrio — Audio Lab</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:," />
+  <style>
+    :root { color-scheme: dark; --bg: #121417; --panel: #1b1f24; --line: #2a3038; --txt: #d7dde4; --dim: #8b95a1; --acc: #f0a830; --acc2: #4fb3ff; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--txt); font: 13px/1.35 system-ui, sans-serif; }
+    header { display: flex; gap: 12px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 2; flex-wrap: wrap; }
+    header h1 { font-size: 16px; margin: 0 8px 0 0; letter-spacing: .5px; }
+    button { background: #262c34; color: var(--txt); border: 1px solid #353d48; border-radius: 4px; padding: 3px 8px; cursor: pointer; font: inherit; }
+    button:hover { border-color: var(--acc); }
+    button.big { background: var(--acc); color: #111; font-weight: 700; padding: 6px 14px; border: 0; }
+    button.on { background: #3b4a2a; border-color: #8bc34a; }
+    #status { color: var(--dim); font-family: ui-monospace, monospace; font-size: 12px; }
+    main { display: grid; grid-template-columns: minmax(420px, 1fr) 560px; gap: 12px; padding: 12px; }
+    section { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px; }
+    h2 { font-size: 13px; margin: 0 0 8px; color: var(--acc); text-transform: uppercase; letter-spacing: 1px; }
+    h3 { font-size: 12px; margin: 10px 0 4px; color: var(--acc2); }
+    .row { display: flex; align-items: center; gap: 6px; padding: 2px 0; border-bottom: 1px solid #20252c; }
+    .row .n { flex: 1; font-family: ui-monospace, monospace; font-size: 12px; }
+    .row .d { color: var(--dim); font-size: 11px; width: 120px; text-align: right; }
+    .row button { padding: 1px 6px; font-size: 11px; }
+    .vols label, .ctl label { display: inline-flex; align-items: center; gap: 4px; margin-right: 10px; }
+    input[type=range] { width: 110px; }
+    canvas { background: #0d0f12; border: 1px solid var(--line); border-radius: 4px; display: block; cursor: crosshair; }
+    .grid { display: flex; flex-wrap: wrap; gap: 4px; }
+    #filter { background: #0d0f12; color: var(--txt); border: 1px solid var(--line); border-radius: 4px; padding: 4px 8px; width: 220px; }
+    pre { margin: 0; font-size: 11px; color: var(--dim); white-space: pre-wrap; }
+    .cat { margin-bottom: 8px; }
+    #sounds { max-height: calc(100vh - 120px); overflow: auto; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>AUDIO LAB</h1>
+    <button id="unlock" class="big">Activar audio</button>
+    <span class="vols" id="vols"></span>
+    <span id="status">bloqueado</span>
+  </header>
+  <main>
+    <section>
+      <h2>Sonidos <input id="filter" placeholder="filtrar (p. ej. toro, foot.metal, impact)" /></h2>
+      <div class="ctl"><label><input type="checkbox" id="at3d" checked /> reproducir en la posición de la fuente (3D)</label></div>
+      <div id="sounds"></div>
+    </section>
+    <section>
+      <h2>Prueba posicional 3D</h2>
+      <canvas id="map" width="536" height="400"></canvas>
+      <div class="ctl" style="margin-top:6px">
+        <label>escala <input type="range" id="scale" min="10" max="400" value="60" /> <span id="scaleV"></span></label>
+        <label>altura <input type="range" id="height" min="-5" max="40" value="0" step="0.5" /> <span id="heightV"></span></label>
+        <label>giro oyente <input type="range" id="yaw" min="-180" max="180" value="0" /></label>
+      </div>
+      <div class="ctl">
+        <label><input type="checkbox" id="orbit" /> órbita</label>
+        <label><input type="checkbox" id="occl" /> muro (oclusión)</label>
+        <label><input type="checkbox" id="indoor" /> interior</label>
+        <label><input type="checkbox" id="emitters" /> emisores del mundo</label>
+        <button id="loopSel">bucle: (elige un sonido)</button>
+      </div>
+      <h3>Simulación de eventos (fuente = punto naranja)</h3>
+      <div class="grid" id="sim"></div>
+      <h3>Estado</h3>
+      <pre id="stats"></pre>
+    </section>
+  </main>
+  <script type="module" src="../src/audio/dev/AudioLab.js"></script>
+</body>
+</html>

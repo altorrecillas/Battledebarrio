@@ -1,0 +1,25 @@
+{
+  "name": "battle-de-barrio",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Battle de Barrio - shooter en primera persona con Three.js",
+  "scripts": {
+    "dev": "node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5173 --strictPort --bypass-lock",
+    "build": "node node_modules/vite/bin/vite.js build",
+    "preview": "node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4173"
+  },
+  "dependencies": {
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/teko": "^5.3.1",
+    "@recast-navigation/core": "^0.44.0",
+    "@recast-navigation/generators": "^0.44.0",
+    "@recast-navigation/three": "^0.44.0",
+    "three": "^0.188.0",
+    "three-mesh-bvh": "^0.10.1",
+    "vite": "^8.4.5"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^26.3.0"
+  }
+}

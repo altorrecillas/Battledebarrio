@@ -1,0 +1,246 @@
+{
+ "fps": 24.0,
+ "clips": {
+  "idle": {
+   "duration": 1.9167,
+   "loop": true,
+   "kind": "stance",
+   "source": "mesh2motion:rifle-idle"
+  },
+  "walk_fwd": {
+   "duration": 1.2917,
+   "loop": true,
+   "kind": "loco",
+   "source": "mesh2motion:rifle-walk",
+   "speed": 1.065,
+   "phase0": 0.0,
+   "dir": [
+    -0.001,
+    1.0
+   ]
+  },
+  "run_fwd": {
+   "duration": 0.7917,
+   "loop": true,
+   "kind": "loco",
+   "source": "mesh2motion:rifle-run",
+   "speed": 2.762,
+   "phase0": 0.0,
+   "dir": [
+    0.0,
+    1.0
+   ]
+  },
+  "sprint": {
+   "duration": 0.7917,
+   "loop": true,
+   "kind": "loco",
+   "source": "mesh2motion:sprint",
+   "speed": 0.73,
+   "phase0": 0.895,
+   "dir": [
+    -0.004,
+    1.0
+   ]
+  },
+  "strafe_l": {
+   "duration": 0.9583,
+   "loop": true,
+   "kind": "loco",
+   "source": "mesh2motion:strafe-left",
+   "speed": 0.868,
+   "phase0": 0.0,
+   "dir": [
+    0.991,
+    0.137
+   ]
+  },
+  "strafe_r": {
+   "duration": 0.9583,
+   "loop": true,
+   "kind": "loco",
+   "source": "mesh2motion:strafe-right",
+   "speed": 0.817,
+   "phase0": 0.522,
+   "dir": [
+    -0.991,
+    0.136
+   ]
+  },
+  "walk_back": {
+   "duration": 0.9583,
+   "loop": true,
+   "kind": "loco",
+   "source": "mesh2motion:walk-backwards",
+   "speed": 1.215,
+   "phase0": 0.522,
+   "dir": [
+    -0.002,
+    -1.0
+   ]
+  },
+  "crouch_idle": {
+   "duration": 3.625,
+   "loop": true,
+   "kind": "stance",
+   "source": "mesh2motion:crouch-idle"
+  },
+  "crouch_fwd": {
+   "duration": 2.4583,
+   "loop": true,
+   "kind": "loco",
+   "source": "mesh2motion:crouch-walk",
+   "speed": 0.525,
+   "phase0": 0.0,
+   "dir": [
+    0.009,
+    1.0
+   ]
+  },
+  "fire": {
+   "duration": 1.2083,
+   "loop": false,
+   "kind": "action",
+   "source": "mesh2motion:rifle-fire"
+  },
+  "reload": {
+   "duration": 2.7083,
+   "loop": false,
+   "kind": "action",
+   "source": "mesh2motion:rifle-reload"
+  },
+  "jump_start": {
+   "duration": 1.6667,
+   "loop": false,
+   "kind": "action",
+   "source": "mesh2motion:jump-start"
+  },
+  "jump_air": {
+   "duration": 3.0833,
+   "loop": true,
+   "kind": "stance",
+   "source": "mesh2motion:jump-air"
+  },
+  "jump_land": {
+   "duration": 1.5833,
+   "loop": false,
+   "kind": "action",
+   "source": "mesh2motion:jump-land"
+  },
+  "hit_chest": {
+   "duration": 0.375,
+   "loop": false,
+   "kind": "action",
+   "source": "mesh2motion:hit-chest"
+  },
+  "hit_head": {
+   "duration": 0.5,
+   "loop": false,
+   "kind": "action",
+   "source": "mesh2motion:hit-head"
+  },
+  "hit_knock": {
+   "duration": 0.7917,
+   "loop": false,
+   "kind": "action",
+   "source": "mesh2motion:hit-knockback"
+  },
+  "death_a": {
+   "duration": 4.5833,
+   "loop": false,
+   "kind": "death",
+   "source": "mesh2motion:death-a"
+  },
+  "death_b": {
+   "duration": 2.0,
+   "loop": false,
+   "kind": "death",
+   "source": "mesh2motion:death-b"
+  },
+  "death_c": {
+   "duration": 2.5,
+   "loop": false,
+   "kind": "death",
+   "source": "mesh2motion:death-c"
+  },
+  "death_d": {
+   "duration": 2.1667,
+   "loop": false,
+   "kind": "death",
+   "source": "mesh2motion:death-d"
+  },
+  "grenade": {
+   "duration": 1.9167,
+   "loop": false,
+   "kind": "action",
+   "source": "mesh2motion:grenade-throw"
+  },
+  "pistol_idle": {
+   "duration": 2.0417,
+   "loop": true,
+   "kind": "stance",
+   "source": "mesh2motion:pistol-idle"
+  },
+  "pistol_walk": {
+   "duration": 1.2917,
+   "loop": true,
+   "kind": "loco",
+   "source": "mesh2motion:pistol-walk",
+   "speed": 1.125,
+   "phase0": 0.0,
+   "dir": [
+    -0.004,
+    1.0
+   ]
+  },
+  "pistol_fire": {
+   "duration": 0.9583,
+   "loop": false,
+   "kind": "action",
+   "source": "mesh2motion:pistol-fire"
+  },
+  "pistol_reload": {
+   "duration": 2.5,
+   "loop": false,
+   "kind": "action",
+   "source": "mesh2motion:pistol-reload"
+  },
+  "turn_l": {
+   "duration": 2.0,
+   "loop": false,
+   "kind": "action",
+   "source": "mesh2motion:turn-left-90"
+  },
+  "turn_r": {
+   "duration": 2.0,
+   "loop": false,
+   "kind": "action",
+   "source": "mesh2motion:turn-right-90"
+  },
+  "walk_plain": {
+   "duration": 1.625,
+   "loop": true,
+   "kind": "loco",
+   "source": "mesh2motion:walk",
+   "speed": 0.776,
+   "phase0": 0.0,
+   "dir": [
+    -0.0,
+    1.0
+   ]
+  },
+  "jog": {
+   "duration": 1.1667,
+   "loop": true,
+   "kind": "loco",
+   "source": "mesh2motion:jog",
+   "speed": 4.429,
+   "phase0": 0.964,
+   "dir": [
+    -0.001,
+    1.0
+   ]
+  }
+ },
+ "credits": "Animations: Mesh2Motion (CC0, github.com/Mesh2Motion/mesh2motion-app), retargeted."
+}

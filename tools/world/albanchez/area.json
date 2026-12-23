@@ -1,0 +1,770 @@
+{
+  "nombre": "Albanchez",
+  "descripcion": "Casco de Albánchez (Almería), Sierra de los Filabres. Área de trabajo del mapa jugable, centrada en el cruce de la Cuesta de los Caños con las calles Punta de la Era y San Gil. Los campos calculados (UTM, lat/lon, cotas) los rellena scripts/completar_area.py; los de diseño (centro.latlon, zona_jugable.lado_m, local_m de hitos y salidas) se editan a mano.",
+  "fecha": "2026-12-22",
+  "crs": {
+    "geografico": "ETRS89 (EPSG:4258); a efectos del juego igual a WGS84 (diferencia < 1 m)",
+    "proyectado": "ETRS89 / UTM huso 30N (EPSG:25830)",
+    "alturas": "ortométricas en m sobre el nivel medio del mar en Alicante (REDNAP), del MDT05 del IGN por WCS"
+  },
+  "vista_centro": {
+    "latlon": [
+      37.2877922,
+      -2.1807015
+    ],
+    "rumbo_camara_grados": 195.58,
+    "campo_visual_grados": 75,
+    "que_es": "Cruce de la Calle Cuesta de los Caños (Catastro: CL CUESTA DE LOS CAÑOS; OSM: «Calle de la Caños») con Calle Punta de la Era y Calle San Gil. Vista de referencia al SSO, cuesta arriba, hacia la iglesia de la Encarnación (rumbo 194° y 110 m hasta su centroide)."
+  },
+  "centro": {
+    "latlon": [
+      37.2877922,
+      -2.1807015
+    ],
+    "utm_25830": [
+      572622.96,
+      4127113.45
+    ],
+    "cota_m": 470.54
+  },
+  "coordenadas_locales": {
+    "origen": "centro",
+    "x": "E - E0, metros hacia el este",
+    "y": "N - N0, metros hacia el norte",
+    "z": "cota - cota del centro, metros",
+    "sugerencia_threejs": "three.x = x; three.y = z; three.z = -y (Y arriba, el norte hacia -Z)"
+  },
+  "cajas_datos": {
+    "mdt05_wcs": {
+      "bbox_utm_25830": [
+        572017.5,
+        4126507.5,
+        573222.5,
+        4127712.5
+      ],
+      "lado_m": 1205,
+      "nota": "bordes de celda de la rejilla nativa de 5 m; centros en múltiplos de 5 m",
+      "bbox_latlon_swne": [
+        37.2822838,
+        -2.1875901,
+        37.2932386,
+        -2.1738794
+      ]
+    },
+    "mdt25_wcs_fondo": {
+      "bbox_utm_25830": [
+        562612.5,
+        4117087.5,
+        582637.5,
+        4137112.5
+      ],
+      "lado_m": 20025,
+      "nota": "para el horizonte y la sierra",
+      "bbox_latlon_swne": [
+        37.1965938,
+        -2.2944693,
+        37.3786438,
+        -2.0666206
+      ]
+    },
+    "pnoa_025m": {
+      "bbox_utm_25830": [
+        572370.0,
+        4126860.0,
+        572870.0,
+        4127360.0
+      ],
+      "lado_m": 500,
+      "bbox_latlon_swne": [
+        37.2854886,
+        -2.1835797,
+        37.2900341,
+        -2.1778906
+      ]
+    },
+    "osm_overpass": {
+      "bbox_utm_25830": [
+        572220.0,
+        4126710.0,
+        573020.0,
+        4127510.0
+      ],
+      "lado_m": 800,
+      "bbox_latlon_swne": [
+        37.2841248,
+        -2.1852863,
+        37.2913978,
+        -2.1761837
+      ]
+    },
+    "catastro_geojson": {
+      "bbox_utm_25830": [
+        572020.46,
+        4126510.95,
+        573225.46,
+        4127715.95
+      ],
+      "lado_m": 1205,
+      "nota": "recorte por centroide de los GeoJSON de derived/",
+      "bbox_latlon_swne": [
+        37.2823146,
+        -2.1875564,
+        37.2932695,
+        -2.1738457
+      ]
+    }
+  },
+  "zona_jugable": {
+    "lado_m": [
+      200,
+      260
+    ],
+    "limites": {
+      "norte": "Fuente de los Caños, lavadero y tramo de la carretera de Cantoria (y = +130); al otro lado de la carretera, la rambla queda fuera",
+      "sur": "Calle Puerta Vera, Calle Molina Alonso y Calle Real (y = -130); cerrar con vallas o escombros las calles que siguen al sur",
+      "este": "Final de las calles San Gil, San Fernando, la Parba y de la Virgen (x = +100); más allá, bancales de olivo fuera de juego",
+      "oeste": "Avenida de Andalucía, glorieta y carretera (x = -100); la rambla y el campo de fútbol quedan fuera"
+    },
+    "bbox_utm_25830": [
+      572522.96,
+      4126983.45,
+      572722.96,
+      4127243.45
+    ],
+    "bbox_latlon_swne": [
+      37.2866127,
+      -2.1818422,
+      37.2889717,
+      -2.1795607
+    ],
+    "cota_min_max_m": [
+      450.0,
+      488.0
+    ]
+  },
+  "hitos": [
+    {
+      "id": "H01",
+      "etiqueta": "Centro del mapa",
+      "nombre": "Cruce de la Cuesta de los Caños (centro del mapa)",
+      "local_m": [
+        0.0,
+        0.0
+      ],
+      "fuente": "Catastro AD",
+      "utm_25830": [
+        572622.96,
+        4127113.45
+      ],
+      "latlon": [
+        37.2877922,
+        -2.1807015
+      ],
+      "cota_m": 470.5
+    },
+    {
+      "id": "H02",
+      "etiqueta": "Iglesia",
+      "nombre": "Iglesia de la Encarnación (torre cuadrada al sur de la fachada)",
+      "local_m": [
+        -29.5,
+        -107.2
+      ],
+      "fuente": "OSM way/441957700 (centroide); IAPH i1154",
+      "utm_25830": [
+        572593.46,
+        4127006.25
+      ],
+      "latlon": [
+        37.2868283,
+        -2.1810447
+      ],
+      "cota_m": 485.9
+    },
+    {
+      "id": "H03",
+      "etiqueta": "Ayuntamiento",
+      "nombre": "Casa consistorial (Ayuntamiento), con arco de paso",
+      "local_m": [
+        -34.9,
+        -68.2
+      ],
+      "fuente": "OSM way/867064116 (centroide)",
+      "utm_25830": [
+        572588.06,
+        4127045.25
+      ],
+      "latlon": [
+        37.2871802,
+        -2.1811019
+      ],
+      "cota_m": 484.9
+    },
+    {
+      "id": "H04",
+      "etiqueta": "Pl. de España",
+      "nombre": "Plaza de España (arbolado, farolas, barandillas)",
+      "local_m": [
+        -54.8,
+        -75.3
+      ],
+      "fuente": "OSM way/441888064 (centroide del área peatonal)",
+      "utm_25830": [
+        572568.16,
+        4127038.15
+      ],
+      "latlon": [
+        37.2871178,
+        -2.181327
+      ],
+      "cota_m": 486.0
+    },
+    {
+      "id": "H05",
+      "etiqueta": "Fuente de los Caños",
+      "nombre": "Fuente de los Caños (1880, cuatro caños y lápida de mármol)",
+      "local_m": [
+        -35.3,
+        84.7
+      ],
+      "fuente": "OSM node/8207756725; IAPH i1153",
+      "utm_25830": [
+        572587.66,
+        4127198.15
+      ],
+      "latlon": [
+        37.2885584,
+        -2.1810914
+      ],
+      "cota_m": 456.3
+    },
+    {
+      "id": "H06",
+      "etiqueta": "Lavadero",
+      "nombre": "Lavadero (1950)",
+      "local_m": [
+        -39.9,
+        95.7
+      ],
+      "fuente": "OSM way/882573098 (centroide)",
+      "utm_25830": [
+        572583.06,
+        4127209.15
+      ],
+      "latlon": [
+        37.2886579,
+        -2.1811422
+      ],
+      "cota_m": 453.2
+    },
+    {
+      "id": "H07",
+      "etiqueta": "Escalinata",
+      "nombre": "Escalinata entre Calle Punta de la Era y la Cuesta",
+      "local_m": [
+        -8.0,
+        17.0
+      ],
+      "fuente": "OSM way/441957705 (highway=steps)",
+      "utm_25830": [
+        572614.96,
+        4127130.45
+      ],
+      "latlon": [
+        37.287946,
+        -2.1807901
+      ],
+      "cota_m": 470.0
+    },
+    {
+      "id": "H08",
+      "etiqueta": "Glorieta",
+      "nombre": "Glorieta de entrada con letras «Albánchez»",
+      "local_m": [
+        -66.0,
+        45.0
+      ],
+      "fuente": "OSM way/175936211; foto Commons «Albanchez 20210724.jpg»",
+      "utm_25830": [
+        572556.96,
+        4127158.45
+      ],
+      "latlon": [
+        37.2882029,
+        -2.1814416
+      ],
+      "cota_m": 459.1
+    },
+    {
+      "id": "H09",
+      "etiqueta": "Bar",
+      "nombre": "Bar de la cuesta (en OSM, «Capri»; no reproducir el rótulo real)",
+      "local_m": [
+        -32.2,
+        64.4
+      ],
+      "fuente": "OSM node/4396434225",
+      "utm_25830": [
+        572590.76,
+        4127177.85
+      ],
+      "latlon": [
+        37.2883752,
+        -2.1810584
+      ],
+      "cota_m": 461.4
+    },
+    {
+      "id": "H10",
+      "etiqueta": "Recinto circular",
+      "nombre": "Recinto circular con baranda junto a la Calle Punta de la Era (¿era, pozo o balsa? sin confirmar)",
+      "local_m": [
+        37.5,
+        60.5
+      ],
+      "fuente": "ortofoto PNOA 2022; parcela catastral 04004A00300530",
+      "utm_25830": [
+        572660.46,
+        4127173.95
+      ],
+      "latlon": [
+        37.2883346,
+        -2.1802726
+      ],
+      "cota_m": 452.2
+    },
+    {
+      "id": "H11",
+      "etiqueta": "Nave sin catastrar",
+      "nombre": "Nave grande con cubierta de teja, sin edificio en el Catastro",
+      "local_m": [
+        17.5,
+        75.0
+      ],
+      "fuente": "ortofoto PNOA 2022; parcela catastral 04004A00300540",
+      "utm_25830": [
+        572640.46,
+        4127188.45
+      ],
+      "latlon": [
+        37.2884668,
+        -2.1804968
+      ],
+      "cota_m": 454.0
+    },
+    {
+      "id": "H12",
+      "etiqueta": "Fuente de ladrillo",
+      "nombre": "Fuente decorativa de ladrillo con cántaros (posición aproximada, ±10 m)",
+      "local_m": [
+        -24.1,
+        -65.6
+      ],
+      "fuente": "posición de cámara de la foto Commons «Paseo por Albanchez 20210724 08.jpg»",
+      "utm_25830": [
+        572598.86,
+        4127047.85
+      ],
+      "latlon": [
+        37.2872028,
+        -2.1809798
+      ],
+      "cota_m": 483.0
+    }
+  ],
+  "salidas": [
+    {
+      "id": "A1",
+      "equipo": "A",
+      "nombre": "Los Caños: delante de la fuente",
+      "local_m": [
+        -33.0,
+        80.0
+      ],
+      "utm_25830": [
+        572589.96,
+        4127193.45
+      ],
+      "latlon": [
+        37.2885158,
+        -2.1810659
+      ],
+      "cota_m": 457.6,
+      "dentro_de_edificio": false
+    },
+    {
+      "id": "A2",
+      "equipo": "A",
+      "nombre": "Los Caños: lavadero",
+      "local_m": [
+        -45.0,
+        96.0
+      ],
+      "utm_25830": [
+        572577.96,
+        4127209.45
+      ],
+      "latlon": [
+        37.288661,
+        -2.1811997
+      ],
+      "cota_m": 452.5,
+      "dentro_de_edificio": false
+    },
+    {
+      "id": "A3",
+      "equipo": "A",
+      "nombre": "Los Caños: arranque de la Cuesta junto a la Calle Norte",
+      "local_m": [
+        -17.3,
+        53.3
+      ],
+      "utm_25830": [
+        572605.66,
+        4127166.75
+      ],
+      "latlon": [
+        37.2882739,
+        -2.1808914
+      ],
+      "cota_m": 462.3,
+      "dentro_de_edificio": false
+    },
+    {
+      "id": "B1",
+      "equipo": "B",
+      "nombre": "La Iglesia: centro de la Plaza de España",
+      "local_m": [
+        -54.8,
+        -75.3
+      ],
+      "utm_25830": [
+        572568.16,
+        4127038.15
+      ],
+      "latlon": [
+        37.2871178,
+        -2.181327
+      ],
+      "cota_m": 486.0,
+      "dentro_de_edificio": false
+    },
+    {
+      "id": "B2",
+      "equipo": "B",
+      "nombre": "La Iglesia: final de la Cuesta, junto a la Calle Iglesia",
+      "local_m": [
+        -14.4,
+        -95.4
+      ],
+      "utm_25830": [
+        572608.56,
+        4127018.05
+      ],
+      "latlon": [
+        37.2869335,
+        -2.1808733
+      ],
+      "cota_m": 482.4,
+      "dentro_de_edificio": false
+    },
+    {
+      "id": "B3",
+      "equipo": "B",
+      "nombre": "La Iglesia: Calle de la Virgen (tramo oeste)",
+      "local_m": [
+        20.2,
+        -92.7
+      ],
+      "utm_25830": [
+        572643.16,
+        4127020.75
+      ],
+      "latlon": [
+        37.2869551,
+        -2.1804827
+      ],
+      "cota_m": 476.3,
+      "dentro_de_edificio": false
+    },
+    {
+      "id": "F01",
+      "equipo": "FFA",
+      "nombre": "Calle Sin Salida",
+      "local_m": [
+        42.3,
+        6.8
+      ],
+      "utm_25830": [
+        572665.26,
+        4127120.25
+      ],
+      "latlon": [
+        37.2878502,
+        -2.1802237
+      ],
+      "cota_m": 462.0,
+      "dentro_de_edificio": false
+    },
+    {
+      "id": "F02",
+      "equipo": "FFA",
+      "nombre": "Calle San Gil, extremo este",
+      "local_m": [
+        50.5,
+        -4.5
+      ],
+      "utm_25830": [
+        572673.46,
+        4127108.95
+      ],
+      "latlon": [
+        37.2877477,
+        -2.1801323
+      ],
+      "cota_m": 463.1,
+      "dentro_de_edificio": false
+    },
+    {
+      "id": "F03",
+      "equipo": "FFA",
+      "nombre": "Calle San Fernando, extremo este",
+      "local_m": [
+        67.1,
+        -32.9
+      ],
+      "utm_25830": [
+        572690.06,
+        4127080.55
+      ],
+      "latlon": [
+        37.2874904,
+        -2.1799478
+      ],
+      "cota_m": 464.0,
+      "dentro_de_edificio": false
+    },
+    {
+      "id": "F04",
+      "equipo": "FFA",
+      "nombre": "Calle la Parba, extremo este",
+      "local_m": [
+        76.6,
+        -55.4
+      ],
+      "utm_25830": [
+        572699.56,
+        4127058.05
+      ],
+      "latlon": [
+        37.2872869,
+        -2.1798428
+      ],
+      "cota_m": 462.9,
+      "dentro_de_edificio": false
+    },
+    {
+      "id": "F05",
+      "equipo": "FFA",
+      "nombre": "Calle de la Virgen, extremo este",
+      "local_m": [
+        70.7,
+        -104.2
+      ],
+      "utm_25830": [
+        572693.66,
+        4127009.25
+      ],
+      "latlon": [
+        37.2868475,
+        -2.1799142
+      ],
+      "cota_m": 461.7,
+      "dentro_de_edificio": false
+    },
+    {
+      "id": "F06",
+      "equipo": "FFA",
+      "nombre": "Calle Puerta Vera",
+      "local_m": [
+        21.3,
+        -124.2
+      ],
+      "utm_25830": [
+        572644.26,
+        4126989.25
+      ],
+      "latlon": [
+        37.2866711,
+        -2.1804734
+      ],
+      "cota_m": 470.6,
+      "dentro_de_edificio": false
+    },
+    {
+      "id": "F07",
+      "equipo": "FFA",
+      "nombre": "Plaza de España, lado oeste",
+      "local_m": [
+        -66.9,
+        -80.2
+      ],
+      "utm_25830": [
+        572556.06,
+        4127033.25
+      ],
+      "latlon": [
+        37.2870746,
+        -2.181464
+      ],
+      "cota_m": 486.1,
+      "dentro_de_edificio": false
+    },
+    {
+      "id": "F08",
+      "equipo": "FFA",
+      "nombre": "Calle García López, tramo medio",
+      "local_m": [
+        -41.0,
+        -30.0
+      ],
+      "utm_25830": [
+        572581.96,
+        4127083.45
+      ],
+      "latlon": [
+        37.287525,
+        -2.1811669
+      ],
+      "cota_m": 483.7,
+      "dentro_de_edificio": false
+    },
+    {
+      "id": "F09",
+      "equipo": "FFA",
+      "nombre": "Calle Norte",
+      "local_m": [
+        -31.8,
+        39.9
+      ],
+      "utm_25830": [
+        572591.16,
+        4127153.35
+      ],
+      "latlon": [
+        37.2881543,
+        -2.1810563
+      ],
+      "cota_m": 472.3,
+      "dentro_de_edificio": false
+    },
+    {
+      "id": "F10",
+      "equipo": "FFA",
+      "nombre": "Calle Naranjo",
+      "local_m": [
+        21.3,
+        45.6
+      ],
+      "utm_25830": [
+        572644.26,
+        4127159.05
+      ],
+      "latlon": [
+        37.2882015,
+        -2.1804568
+      ],
+      "cota_m": 459.4,
+      "dentro_de_edificio": false
+    },
+    {
+      "id": "F11",
+      "equipo": "FFA",
+      "nombre": "Fuente de los Caños",
+      "local_m": [
+        -33.0,
+        80.0
+      ],
+      "utm_25830": [
+        572589.96,
+        4127193.45
+      ],
+      "latlon": [
+        37.2885158,
+        -2.1810659
+      ],
+      "cota_m": 457.6,
+      "dentro_de_edificio": false
+    },
+    {
+      "id": "F12",
+      "equipo": "FFA",
+      "nombre": "Calle San Fernando, tramo oeste",
+      "local_m": [
+        14.1,
+        -47.2
+      ],
+      "utm_25830": [
+        572637.06,
+        4127066.25
+      ],
+      "latlon": [
+        37.2873657,
+        -2.1805471
+      ],
+      "cota_m": 471.6,
+      "dentro_de_edificio": false
+    },
+    {
+      "id": "F13",
+      "equipo": "FFA",
+      "nombre": "Calle Molina Alonso",
+      "local_m": [
+        -35.0,
+        -126.4
+      ],
+      "utm_25830": [
+        572587.96,
+        4126987.05
+      ],
+      "latlon": [
+        37.2866557,
+        -2.1811087
+      ],
+      "cota_m": 487.0,
+      "dentro_de_edificio": false
+    }
+  ],
+  "modos": {
+    "6c6": {
+      "equipo_A": [
+        "A1",
+        "A2",
+        "A3"
+      ],
+      "equipo_B": [
+        "B1",
+        "B2",
+        "B3"
+      ],
+      "nota": "Eje N-S de la Cuesta de los Caños con dos carriles paralelos (García López al oeste; San Gil, San Juan, San Fernando y la Parba al este). B sale unos 25 m más alto que A: compensarlo con coberturas en la Cuesta o con salidas de A más altas si el equilibrio lo pide."
+    },
+    "todos_contra_todos": {
+      "salidas": [
+        "F01",
+        "F02",
+        "F03",
+        "F04",
+        "F05",
+        "F06",
+        "F07",
+        "F08",
+        "F09",
+        "F10",
+        "F11",
+        "F12",
+        "F13"
+      ]
+    }
+  }
+}

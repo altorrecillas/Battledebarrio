@@ -1,0 +1,508 @@
+{
+  "toro_ar": {
+    "file": "toro_ar.glb",
+    "name": "TORO-7",
+    "tris": 123532,
+    "trisWeapon": 64314,
+    "trisArms": 59218,
+    "sizeKB": 5866.8,
+    "nodes": [
+      "ADS",
+      "Arm_L",
+      "Arm_R",
+      "Arms",
+      "Body",
+      "Bolt",
+      "ChargingHandle",
+      "Eject",
+      "LeftHand",
+      "Lens",
+      "Mag",
+      "Muzzle",
+      "Optic",
+      "Reticle",
+      "Trigger",
+      "toro_ar"
+    ],
+    "points": {
+      "Muzzle": [
+        0.0,
+        0.07749,
+        -0.57598
+      ],
+      "ADS": [
+        0.0,
+        0.14149,
+        0.03672
+      ],
+      "Eject": [
+        0.0135,
+        0.08049,
+        -0.08378
+      ],
+      "LeftHand": [
+        -0.02542,
+        0.07375,
+        -0.30321
+      ]
+    },
+    "animParts": [
+      "Mag",
+      "Bolt",
+      "Trigger"
+    ],
+    "materials": [
+      "M_arms",
+      "M_toro_ar",
+      "M_Lens",
+      "M_Reticle"
+    ],
+    "textures": {
+      "atlas": "4096 base/normal/ORM (webp)",
+      "lens": "512 RGBA (webp)",
+      "arms": "shared: arms.glb"
+    },
+    "checks": "ok",
+    "notes": "Assault rifle. Bolt = bolt carrier (visible in ejection port, slides -Z ~0.075 m); ChargingHandle = extra animatable part (pull -Z ~0.06 m); Mag pivot at magwell mouth; Trigger pivot at trigger pin (rotate about X). Reticle = emissive ring+dot inside the HX-1 holographic-style sight; ADS 8 cm behind the rear lens on the sight line. Lens = two single-sided panes: M_Lens (eye side, RGBA glass map) and M_LensCoat (front coating).",
+    "tp": {
+      "file": "tp/toro_ar_tp.glb",
+      "tris": 4975,
+      "sizeKB": 792.3,
+      "nodes": [
+        "Eject",
+        "LeftHand",
+        "Muzzle",
+        "TP",
+        "toro_ar_tp"
+      ],
+      "texture": "1024 base/normal/ORM (webp), 1 material",
+      "checks": "ok"
+    }
+  },
+  "bravo_pistol": {
+    "file": "bravo_pistol.glb",
+    "name": "BRAVO-45",
+    "tris": 76960,
+    "trisWeapon": 17742,
+    "trisArms": 59218,
+    "sizeKB": 2665.0,
+    "nodes": [
+      "ADS",
+      "Arm_L",
+      "Arm_R",
+      "Arms",
+      "Body",
+      "SightDots",
+      "Bolt",
+      "Eject",
+      "LeftHand",
+      "Mag",
+      "Muzzle",
+      "Trigger",
+      "bravo_pistol"
+    ],
+    "points": {
+      "Muzzle": [
+        0.0,
+        0.05638,
+        -0.15497
+      ],
+      "ADS": [
+        0.0,
+        0.07898,
+        0.11523
+      ],
+      "Eject": [
+        0.0135,
+        0.06238,
+        -0.06427
+      ],
+      "LeftHand": [
+        -0.02478,
+        -0.02055,
+        0.01986
+      ]
+    },
+    "animParts": [
+      "Mag",
+      "Bolt",
+      "Trigger"
+    ],
+    "materials": [
+      "M_arms",
+      "M_bravo_pistol",
+      "M_SightDots"
+    ],
+    "textures": {
+      "atlas": "2048 base/normal/ORM (webp)",
+      "arms": "shared: arms.glb"
+    },
+    "checks": "ok",
+    "notes": "Pistol. Bolt = slide (recoil: translate +Z glTF ~0.030 m, child SightDots moves with it); barrel stays in Body. Mag pivot at the magwell mouth, drops along the grip axis (glTF dir (0, 0.951, -0.309)). Trigger pivot at its pin (rotate about X). SightDots = emissive three-dot night sights (front dot on the sight line). No optic: ADS 8 cm behind the rear sight, front dot centred.",
+    "tp": {
+      "file": "tp/bravo_pistol_tp.glb",
+      "tris": 1988,
+      "sizeKB": 388.0,
+      "nodes": [
+        "Eject",
+        "LeftHand",
+        "Muzzle",
+        "TP",
+        "bravo_pistol_tp"
+      ],
+      "texture": "1024 base/normal/ORM (webp), 1 material",
+      "checks": "ok"
+    }
+  },
+  "chispa_smg": {
+    "file": "chispa_smg.glb",
+    "name": "CHISPA-9",
+    "tris": 91376,
+    "trisWeapon": 32158,
+    "trisArms": 59218,
+    "sizeKB": 4403.8,
+    "nodes": [
+      "ADS",
+      "Arm_L",
+      "Arm_R",
+      "Arms",
+      "Body",
+      "Bolt",
+      "ChargingHandle",
+      "Eject",
+      "LeftHand",
+      "Lens",
+      "Mag",
+      "Muzzle",
+      "Optic",
+      "Reticle",
+      "Trigger",
+      "chispa_smg"
+    ],
+    "points": {
+      "Muzzle": [
+        0.0,
+        0.06864,
+        -0.32569
+      ],
+      "ADS": [
+        0.0,
+        0.12064,
+        0.01481
+      ],
+      "Eject": [
+        0.016,
+        0.07164,
+        -0.06369
+      ],
+      "LeftHand": [
+        -0.00701,
+        -0.01232,
+        -0.20922
+      ]
+    },
+    "animParts": [
+      "Mag",
+      "Bolt",
+      "Trigger"
+    ],
+    "materials": [
+      "M_arms",
+      "M_chispa_smg",
+      "M_Lens",
+      "M_Reticle"
+    ],
+    "textures": {
+      "atlas": "4096 base/normal/ORM (webp)",
+      "lens": "512 RGBA (webp)",
+      "arms": "shared: arms.glb"
+    },
+    "checks": "ok",
+    "notes": "SMG. Bolt visible in the ejection port (blowback, slides +Z glTF ~0.045 m); ChargingHandle = left side-charger with orange knob (pull +Z glTF ~0.09 m along its slot); Mag pivot at the magwell mouth (drops -Y glTF); Trigger pivot at its pin. Vertical foregrip in Body (left hand). Reticle = emissive dot+ring in the CHISPA-DOT open reflex; ADS 8 cm behind its window.",
+    "tp": {
+      "file": "tp/chispa_smg_tp.glb",
+      "tris": 4974,
+      "sizeKB": 642.8,
+      "nodes": [
+        "Eject",
+        "LeftHand",
+        "Muzzle",
+        "TP",
+        "chispa_smg_tp"
+      ],
+      "texture": "1024 base/normal/ORM (webp), 1 material",
+      "checks": "ok"
+    }
+  },
+  "trueno_sg": {
+    "file": "trueno_sg.glb",
+    "name": "TRUENO-12",
+    "tris": 85236,
+    "trisWeapon": 26018,
+    "trisArms": 59218,
+    "sizeKB": 3953.6,
+    "nodes": [
+      "ADS",
+      "Arm_L",
+      "Arm_R",
+      "Arms",
+      "Body",
+      "Bolt",
+      "Eject",
+      "LeftHand",
+      "Muzzle",
+      "Pump",
+      "Shell",
+      "SightDots",
+      "Trigger",
+      "trueno_sg"
+    ],
+    "points": {
+      "Muzzle": [
+        0.0,
+        0.038,
+        -0.7
+      ],
+      "ADS": [
+        0.0,
+        0.076,
+        0.027
+      ],
+      "Eject": [
+        0.015,
+        0.04,
+        -0.173
+      ],
+      "LeftHand": [
+        -0.01709,
+        -0.00808,
+        -0.43819
+      ]
+    },
+    "animParts": [
+      "Bolt",
+      "Trigger",
+      "Pump"
+    ],
+    "materials": [
+      "M_arms",
+      "M_trueno_sg",
+      "M_SightDots"
+    ],
+    "textures": {
+      "atlas": "4096 base/normal/ORM (webp)",
+      "arms": "shared: arms.glb"
+    },
+    "checks": "ok",
+    "notes": "Pump shotgun. Pump = walnut forend + action bars (cycle: translate +Z glTF 0.085 m and back); Bolt moves with it (same offset). Shell = loose red shell in the side-saddle (front slot) for the reload animation (move it into the loading port under the receiver, ~0.18 m ahead of the grip point). Right hand holds the semi-pistol-grip wrist of the classic stock (= origin). Trigger pivot at its pin. SightDots = emissive fibre-optic front sight; ADS 8 cm behind the ghost ring, fibre centred in the aperture. No detachable magazine (tube).",
+    "tp": {
+      "file": "tp/trueno_sg_tp.glb",
+      "tris": 4975,
+      "sizeKB": 722.5,
+      "nodes": [
+        "Eject",
+        "LeftHand",
+        "Muzzle",
+        "TP",
+        "trueno_sg_tp"
+      ],
+      "texture": "1024 base/normal/ORM (webp), 1 material",
+      "checks": "ok"
+    }
+  },
+  "halcon_sr": {
+    "file": "halcon_sr.glb",
+    "name": "HALC\u00d3N-338",
+    "tris": 138259,
+    "trisWeapon": 49514,
+    "trisArms": 59218,
+    "trisArmVariants": {
+      "Arm_R_Bolt": 29527
+    },
+    "sizeKB": 5715.5,
+    "nodes": [
+      "ADS",
+      "Arm_L",
+      "Arm_R",
+      "Arm_R_Bolt",
+      "Arms",
+      "Body",
+      "Bolt",
+      "Eject",
+      "LeftHand",
+      "Lens",
+      "Mag",
+      "Muzzle",
+      "Optic",
+      "Reticle",
+      "Trigger",
+      "halcon_sr"
+    ],
+    "points": {
+      "Muzzle": [
+        0.0,
+        0.08475,
+        -0.87986
+      ],
+      "ADS": [
+        0.0,
+        0.14475,
+        0.11814
+      ],
+      "Eject": [
+        0.0175,
+        0.08975,
+        -0.13386
+      ],
+      "LeftHand": [
+        -0.05739,
+        0.06226,
+        -0.40518
+      ]
+    },
+    "animParts": [
+      "Mag",
+      "Bolt",
+      "Trigger"
+    ],
+    "materials": [
+      "M_arms",
+      "M_halcon_sr",
+      "M_Lens",
+      "M_Reticle"
+    ],
+    "textures": {
+      "atlas": "4096 base/normal/ORM (webp)",
+      "lens": "512 RGBA (webp)",
+      "arms": "shared: arms.glb"
+    },
+    "checks": "ok",
+    "notes": "Bolt-action. Bolt = bolt body + shroud + handle, pivot on the bore axis: cycle = rotate the handle up ~65 deg about local Z (glTF bore axis), translate +Z 0.095 m, then reverse. Mag pivot at the magwell mouth (drops -Y glTF). Trigger pivot at its top. Optic = 5-25x56 scope on a cantilever mount; the tube is hollow: Lens = ocular + objective glass, Reticle = illuminated mil-dot crosshair inside the tube 11 cm ahead of the ocular; ADS 8 cm behind the ocular. Bipod folded (in Body). Arm_R_Bolt = right-arm variant with the hand closed on the bolt knob (designed for the handle lifted 65 deg and pulled 0.095 m), same origin as Arm_R (palm centre at the grip point, identical rest transform): hide it at load and show it instead of Arm_R while the hand is on the knob; with vm.parts.knobGrip = [0.0166, -0.01, 0.0257] the palm lands where this fist closes on the knob.",
+    "armVariants": {
+      "Arm_R_Bolt": {
+        "replaces": "Arm_R",
+        "use": "bolt cycle (hand on the knob)",
+        "knobGrip": [
+          0.0166,
+          -0.01,
+          0.0257
+        ],
+        "designLift": 65.0,
+        "designTravel": 0.095,
+        "bakedFor": {
+          "transform": "same as Arm_R from _poseArm",
+          "follow": 0.6,
+          "anchor": 0.4,
+          "boltPoseRot": [
+            -8.0,
+            2.5,
+            28.5
+          ],
+          "boltPosePos": [
+            0.0,
+            0.035,
+            -0.09
+          ],
+          "hipRot": [
+            2.0,
+            -3.0,
+            3.5
+          ],
+          "armTurnDeg": 17.6
+        }
+      }
+    },
+    "tp": {
+      "file": "tp/halcon_sr_tp.glb",
+      "tris": 5970,
+      "sizeKB": 776.0,
+      "nodes": [
+        "Eject",
+        "LeftHand",
+        "Muzzle",
+        "TP",
+        "halcon_sr_tp"
+      ],
+      "texture": "1024 base/normal/ORM (webp), 1 material",
+      "checks": "ok"
+    }
+  },
+  "knife": {
+    "file": "knife.glb",
+    "name": "COLMILLO",
+    "tris": 42639,
+    "trisWeapon": 13112,
+    "trisArms": 29527,
+    "sizeKB": 1462.9,
+    "nodes": [
+      "Arm_R",
+      "Arms",
+      "Tip",
+      "Blade",
+      "Body",
+      "knife"
+    ],
+    "points": {
+      "Tip": [
+        -0.17214,
+        0.07465,
+        -0.11488
+      ]
+    },
+    "animParts": [
+      "Blade"
+    ],
+    "materials": [
+      "M_arms",
+      "M_knife"
+    ],
+    "textures": {
+      "atlas": "2048 base/normal/ORM (webp)",
+      "arms": "shared: arms.glb"
+    },
+    "checks": "ok",
+    "notes": "Combat knife in the first-person ready pose (blade yawed 56 deg left, pitched 20 deg up). Root origin = right-hand grip point (palm, like the weapons). Blade = blade mesh, origin at the guard face on the handle axis, local axes = knife axes (glTF local -Z toward the tip, +Y spine, +X right flat); Tip = point of the blade (child of Blade). Arms -> Arm_R only (one-handed).",
+    "kind": "melee"
+  },
+  "frag": {
+    "file": "frag.glb",
+    "name": "PI\u00d1A-5",
+    "tris": 75906,
+    "trisWeapon": 16688,
+    "trisArms": 59218,
+    "sizeKB": 2184.4,
+    "nodes": [
+      "Arm_L",
+      "Arm_R",
+      "Arms",
+      "Body",
+      "LeftHand",
+      "Ring",
+      "Pin",
+      "Spoon",
+      "frag"
+    ],
+    "points": {
+      "LeftHand": [
+        -0.11608,
+        -0.02201,
+        0.00339
+      ]
+    },
+    "animParts": [
+      "Pin",
+      "Spoon"
+    ],
+    "materials": [
+      "M_arms",
+      "M_frag"
+    ],
+    "textures": {
+      "atlas": "2048 base/normal/ORM (webp)",
+      "arms": "shared: arms.glb"
+    },
+    "checks": "ok",
+    "notes": "Fragmentation hand grenade held upright in the right hand (spoon under the palm), left index through the pull ring. Root origin = right palm centre. Pin = split pin + eye + pull ring, origin where the pin leaves the outer lug; pull along local -X (glTF), 0.011 m clears both lugs, then it follows the left hand (Ring = ring centre, child of Pin). Spoon = safety lever, origin at its hinge hook in the lug block; release = rotation about local +Z (glTF), positive angle swings the lever up and out to the right, then over the top. LeftHand = left palm centre (= Arm_L origin).",
+    "kind": "throwable"
+  }
+}

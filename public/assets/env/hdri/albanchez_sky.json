@@ -1,0 +1,48 @@
+{
+ "source": "Poly Haven kloofendal_43d_clear_puresky (CC0)",
+ "sunAzimuthDeg": 245.0,
+ "sunElevationDeg": 40.0,
+ "hdriSunElevationDeg": 42.93,
+ "sunDirection": [
+  -0.69427,
+  0.64279,
+  0.32374
+ ],
+ "sunColorHdri": [
+  1.0,
+  0.9428,
+  0.8636
+ ],
+ "sunIrradiance": [
+  6.468,
+  6.098,
+  5.586
+ ],
+ "skyIrradianceHorizontal": [
+  0.947,
+  1.2788,
+  1.8621
+ ],
+ "sunToSkyRatio": 3.156,
+ "columnShift": 676,
+ "horizon": [
+  0.6066,
+  0.6438,
+  0.705
+ ],
+ "zenith": [
+  0.126,
+  0.189,
+  0.3227
+ ],
+ "fondo": {
+  "source": "Poly Haven kloofendal_38d_partly_cloudy_puresky (CC0)",
+  "file": "albanchez_fondo_8k.jpg",
+  "log2": [
+   -5.0,
+   3.5
+  ],
+  "bajo": 2.0,
+  "ganancia": 0.868
+ }
+}

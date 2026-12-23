@@ -1,0 +1,3915 @@
+{
+ "props": {
+  "ac_unit_01": {
+   "id": "ac_unit_01",
+   "file": "ac_unit_01.glb",
+   "node": "ac_unit_01",
+   "size": [
+    0.894,
+    0.702,
+    0.42
+   ],
+   "tris": 2320,
+   "sizeKB": 307,
+   "surface": "metal",
+   "category": "building",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "ac_unit_01_LOD1",
+   "lod1Tris": 806,
+   "materials": [
+    "ac_unit_01"
+   ],
+   "pivot": "wall",
+   "notes": "Outdoor AC condenser (fictional brand FRESKAIR) on wall brackets, 0.88 x 0.66 x 0.42 m. Pivot 'wall': back face at z=0 (glTF), bottom of the brackets at y=0; unit faces +Z."
+  },
+  "agave_01": {
+   "id": "agave_01",
+   "file": "agave_01.glb",
+   "node": "agave_01",
+   "size": [
+    2.408,
+    0.985,
+    2.426
+   ],
+   "tris": 3068,
+   "sizeKB": 633,
+   "surface": "grass",
+   "category": "vegetation",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "agave_01_LOD1",
+   "lod1Tris": 1066,
+   "materials": [
+    "agave_01"
+   ],
+   "pivot": "origin",
+   "notes": "Agave americana (pita) rosette ~2.2 m wide, 1.1 m tall, blue-grey, a few dry outer leaves. Solid geometry (no alpha). Pivot = rosette centre on the ground. COL = coarse hull of the rosette."
+  },
+  "agave_02": {
+   "id": "agave_02",
+   "file": "agave_02.glb",
+   "node": "agave_02",
+   "size": [
+    2.099,
+    5.465,
+    2.016
+   ],
+   "tris": 4276,
+   "sizeKB": 672,
+   "surface": "grass",
+   "category": "vegetation",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "agave_02_LOD1",
+   "lod1Tris": 1473,
+   "materials": [
+    "agave_02"
+   ],
+   "pivot": "origin",
+   "notes": "Agave americana that has flowered: drying rosette + dry 5.2 m flower stalk (quiote). Solid geometry (no alpha). Pivot = rosette centre on the ground. COL = coarse hull of the rosette."
+  },
+  "agave_pot_01": {
+   "id": "agave_pot_01",
+   "file": "agave_pot_01.glb",
+   "node": "agave_pot_01",
+   "size": [
+    0.928,
+    0.571,
+    0.849
+   ],
+   "tris": 1792,
+   "sizeKB": 351,
+   "surface": "concrete",
+   "category": "vegetation",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "agave_pot_01_LOD1",
+   "lod1Tris": 627,
+   "materials": [
+    "agave_pot_01"
+   ],
+   "pivot": "origin",
+   "notes": "Variegated agave (yellow-margined Agave americana) in a terracotta pot (dia 0.4 m, 0.34 m): rigid solid rosette ~0.9 m wide, ~0.57 m tall in all, with terminal spines. Church garden, doorsteps, pot corners. Pivot = pot base centre. Box collider = the pot."
+  },
+  "almond_tree_01": {
+   "id": "almond_tree_01",
+   "file": "almond_tree_01.glb",
+   "node": "almond_tree_01",
+   "size": [
+    5.551,
+    4.472,
+    4.882
+   ],
+   "tris": 14398,
+   "sizeKB": 1645,
+   "surface": "wood",
+   "category": "vegetation",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "almond_tree_01_LOD1",
+   "lod1Tris": 4170,
+   "materials": [
+    "almond_tree_01",
+    "almond_tree_01_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "Almond tree (~4.2 m, crown ~4.4 m), open irregular crown, summer leaves with a few green almonds. Pivot = trunk base on the ground (no tree pit). COL = trunk(s) only. Leaf cards: alpha atlas of scanned CC0 leaves, bent normals, _wind/_veg (foliage.js)."
+  },
+  "almond_tree_02": {
+   "id": "almond_tree_02",
+   "file": "almond_tree_02.glb",
+   "node": "almond_tree_02",
+   "size": [
+    4.345,
+    4.094,
+    4.146
+   ],
+   "tris": 8394,
+   "sizeKB": 1254,
+   "surface": "wood",
+   "category": "vegetation",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "almond_tree_02_LOD1",
+   "lod1Tris": 2638,
+   "materials": [
+    "almond_tree_02",
+    "almond_tree_02_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "Smaller leaning almond tree (~3.6 m) of a dry terrace. Pivot = trunk base on the ground (no tree pit). COL = trunk(s) only. Leaf cards: alpha atlas of scanned CC0 leaves, bent normals, _wind/_veg (foliage.js)."
+  },
+  "armchair_old_01": {
+   "id": "armchair_old_01",
+   "file": "armchair_old_01.glb",
+   "node": "armchair_old_01",
+   "size": [
+    0.771,
+    0.961,
+    0.927
+   ],
+   "tris": 4124,
+   "sizeKB": 396,
+   "surface": "fabric",
+   "category": "interior",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "armchair_old_01_LOD1",
+   "lod1Tris": 1402,
+   "materials": [
+    "armchair_old_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Sill\u00f3n de los 70 de escay marr\u00f3n con brazos y patas de madera. Modelo CC0 \u00abModern Arm Chair 01\u00bb de Vibrant Nordic, Poly Haven (https://polyhaven.com/a/modern_arm_chair_01)."
+  },
+  "aspidistra_pot_01": {
+   "id": "aspidistra_pot_01",
+   "file": "aspidistra_pot_01.glb",
+   "node": "aspidistra_pot_01",
+   "size": [
+    0.839,
+    0.871,
+    0.683
+   ],
+   "tris": 1106,
+   "sizeKB": 407,
+   "surface": "concrete",
+   "category": "vegetation",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "aspidistra_pot_01_LOD1",
+   "lod1Tris": 326,
+   "materials": [
+    "aspidistra_pot_01",
+    "aspidistra_pot_01_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "Aspidistra (cast-iron plant) in a terracotta pot (dia 0.38 m): 20 dark glossy blades ~0.42 m on petioles straight from the soil, arching out; ~0.85 m tall, ~0.8 m wide. Shady corners, church garden, doorsteps. Pivot = pot base centre. No collider."
+  },
+  "barrel_oil_01": {
+   "id": "barrel_oil_01",
+   "file": "barrel_oil_01.glb",
+   "node": "barrel_oil_01",
+   "size": [
+    0.595,
+    0.882,
+    0.595
+   ],
+   "tris": 2416,
+   "sizeKB": 203,
+   "surface": "metal",
+   "category": "combat",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "barrel_oil_01_LOD1",
+   "lod1Tris": 844,
+   "materials": [
+    "barrel_oil_01"
+   ],
+   "pivot": "bottom",
+   "notes": "208 l steel drum, 0.6 m dia x 0.88 m. Stackable cover, blocks bullets (thin steel - level agent may choose penetrable)."
+  },
+  "barrel_oil_02": {
+   "id": "barrel_oil_02",
+   "file": "barrel_oil_02.glb",
+   "node": "barrel_oil_02",
+   "size": [
+    0.595,
+    0.882,
+    0.595
+   ],
+   "tris": 2416,
+   "sizeKB": 193,
+   "surface": "metal",
+   "category": "combat",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "barrel_oil_02_LOD1",
+   "lod1Tris": 844,
+   "materials": [
+    "barrel_oil_02"
+   ],
+   "pivot": "bottom",
+   "notes": "208 l steel drum, 0.6 m dia x 0.88 m. Stackable cover, blocks bullets (thin steel - level agent may choose penetrable)."
+  },
+  "barrel_oil_03": {
+   "id": "barrel_oil_03",
+   "file": "barrel_oil_03.glb",
+   "node": "barrel_oil_03",
+   "size": [
+    0.595,
+    0.882,
+    0.595
+   ],
+   "tris": 2416,
+   "sizeKB": 196,
+   "surface": "metal",
+   "category": "combat",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "barrel_oil_03_LOD1",
+   "lod1Tris": 844,
+   "materials": [
+    "barrel_oil_03"
+   ],
+   "pivot": "bottom",
+   "notes": "208 l steel drum, 0.6 m dia x 0.88 m. Stackable cover, blocks bullets (thin steel - level agent may choose penetrable)."
+  },
+  "barrel_wine_01": {
+   "id": "barrel_wine_01",
+   "file": "barrel_wine_01.glb",
+   "node": "barrel_wine_01",
+   "size": [
+    0.742,
+    0.871,
+    0.756
+   ],
+   "tris": 4999,
+   "sizeKB": 695,
+   "surface": "wood",
+   "category": "interior",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "barrel_wine_01_LOD1",
+   "lod1Tris": 1398,
+   "materials": [
+    "barrel_wine_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Barril de vino de roble con aros, 0,74 x 0,87 m, de pie (sirve de mesa alta). Modelo CC0 \u00abWine Barrel 01\u00bb de James Ray Cock, Poly Haven (https://polyhaven.com/a/wine_barrel_01)."
+  },
+  "basket_wicker_01": {
+   "id": "basket_wicker_01",
+   "file": "basket_wicker_01.glb",
+   "node": "basket_wicker_01",
+   "size": [
+    0.442,
+    0.16,
+    0.339
+   ],
+   "tris": 5944,
+   "sizeKB": 751,
+   "surface": "wood",
+   "category": "interior",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "basket_wicker_01_LOD1",
+   "lod1Tris": 2242,
+   "materials": [
+    "basket_wicker_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Cesta baja de mimbre, 0,44 x 0,34 x 0,16 m, vac\u00eda. Sin colisi\u00f3n. Modelo CC0 \u00abWicker Basket 01\u00bb de Kuutti Siitonen, Poly Haven (https://polyhaven.com/a/wicker_basket_01)."
+  },
+  "bed_old_01": {
+   "id": "bed_old_01",
+   "file": "bed_old_01.glb",
+   "node": "bed_old_01",
+   "size": [
+    0.959,
+    1.156,
+    2.038
+   ],
+   "tris": 5256,
+   "sizeKB": 952,
+   "surface": "fabric",
+   "category": "interior",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "bed_old_01_LOD1",
+   "lod1Tris": 1786,
+   "materials": [
+    "bed_old_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Cama individual de hierro blanco desconchado, deshecha: colch\u00f3n de terliz, s\u00e1bana, almohada y manta de cuadros revuelta (tela simulada). 0,95 x 2,02 x 1,14 m; cabecero en -Z, pies en +Z. Modelo propio."
+  },
+  "bench_park_01": {
+   "id": "bench_park_01",
+   "file": "bench_park_01.glb",
+   "node": "bench_park_01",
+   "size": [
+    1.84,
+    0.893,
+    0.652
+   ],
+   "tris": 1912,
+   "sizeKB": 409,
+   "surface": "wood",
+   "category": "street",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "bench_park_01_LOD1",
+   "lod1Tris": 668,
+   "materials": [
+    "bench_park_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Park bench, cast-iron frames + weathered wooden slats, 1.86 x 0.88 x 0.6 m. Seat faces +Z. COL = 2 boxes (seat + backrest)."
+  },
+  "bin_container_blue": {
+   "id": "bin_container_blue",
+   "file": "bin_container_blue.glb",
+   "node": "bin_container_blue",
+   "size": [
+    1.47,
+    1.383,
+    1.205
+   ],
+   "tris": 3400,
+   "sizeKB": 381,
+   "surface": "plastic",
+   "category": "street",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "bin_container_blue_LOD1",
+   "lod1Tris": 1190,
+   "materials": [
+    "bin_container_blue"
+   ],
+   "pivot": "bottom",
+   "notes": "Municipal 1100 l waste container (papel), 4 casters, lid closed. ~1.38 x 1.44 x 1.12 m. Front (sticker) faces +Z. COL = box."
+  },
+  "bin_container_green": {
+   "id": "bin_container_green",
+   "file": "bin_container_green.glb",
+   "node": "bin_container_green",
+   "size": [
+    1.47,
+    1.351,
+    1.205
+   ],
+   "tris": 3356,
+   "sizeKB": 372,
+   "surface": "plastic",
+   "category": "street",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "bin_container_green_LOD1",
+   "lod1Tris": 1174,
+   "materials": [
+    "bin_container_green"
+   ],
+   "pivot": "bottom",
+   "notes": "Municipal 1100 l waste container (resto), 4 casters, lid closed. ~1.38 x 1.44 x 1.12 m. Front (sticker) faces +Z. COL = box."
+  },
+  "bin_container_yellow": {
+   "id": "bin_container_yellow",
+   "file": "bin_container_yellow.glb",
+   "node": "bin_container_yellow",
+   "size": [
+    1.47,
+    1.351,
+    1.205
+   ],
+   "tris": 3356,
+   "sizeKB": 389,
+   "surface": "plastic",
+   "category": "street",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "bin_container_yellow_LOD1",
+   "lod1Tris": 1174,
+   "materials": [
+    "bin_container_yellow"
+   ],
+   "pivot": "bottom",
+   "notes": "Municipal 1100 l waste container (envases), 4 casters, lid closed. ~1.38 x 1.44 x 1.12 m. Front (sticker) faces +Z. COL = box."
+  },
+  "bollard_iron_01": {
+   "id": "bollard_iron_01",
+   "file": "bollard_iron_01.glb",
+   "node": "bollard_iron_01",
+   "size": [
+    0.21,
+    0.955,
+    0.21
+   ],
+   "tris": 1152,
+   "sizeKB": 158,
+   "surface": "metal",
+   "category": "street",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "bollard_iron_01_LOD1",
+   "lod1Tris": 402,
+   "materials": [
+    "bollard_iron_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Cast-iron bollard 0.95 m (dia 0.21 m base) with a brass band, dents and chipped black paint."
+  },
+  "books_stack_01": {
+   "id": "books_stack_01",
+   "file": "books_stack_01.glb",
+   "node": "books_stack_01",
+   "size": [
+    0.264,
+    0.224,
+    0.212
+   ],
+   "tris": 844,
+   "sizeKB": 208,
+   "surface": "paper",
+   "category": "interior",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "books_stack_01_LOD1",
+   "lod1Tris": 336,
+   "materials": [
+    "books_stack_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Siete libros viejos apilados (lomos a +Z, t\u00edtulos inventados), 0,25 x 0,19 x 0,22 m. Sin colisi\u00f3n. Modelo propio."
+  },
+  "botijo_01": {
+   "id": "botijo_01",
+   "file": "botijo_01.glb",
+   "node": "botijo_01",
+   "size": [
+    0.251,
+    0.268,
+    0.224
+   ],
+   "tris": 1998,
+   "sizeKB": 149,
+   "surface": "ceramic",
+   "category": "interior",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "botijo_01_LOD1",
+   "lod1Tris": 678,
+   "materials": [
+    "botijo_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Botijo de barro, 0,24 x 0,22 x 0,27 m, pitorro hacia +X. Sin colisi\u00f3n. Modelo propio."
+  },
+  "bougainvillea_wall_01": {
+   "id": "bougainvillea_wall_01",
+   "file": "bougainvillea_wall_01.glb",
+   "node": "bougainvillea_wall_01",
+   "size": [
+    4.087,
+    4.029,
+    0.524
+   ],
+   "tris": 6806,
+   "sizeKB": 1172,
+   "surface": "wood",
+   "category": "vegetation",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "bougainvillea_wall_01_LOD1",
+   "lod1Tris": 3240,
+   "materials": [
+    "bougainvillea_wall_01",
+    "bougainvillea_wall_01_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "Bougainvillea on a whitewashed facade: 4 twisted stems from the wall foot fanning to ~3.3 m x 3.7 m, 15-40 cm deep, magenta bracts, shoots hanging from the top, gaps. Wall plane = local z 0 (glTF), the plant grows toward +Z, flat against the wall; pivot = foot of the stems at the wall. No collider."
+  },
+  "bougainvillea_wall_02": {
+   "id": "bougainvillea_wall_02",
+   "file": "bougainvillea_wall_02.glb",
+   "node": "bougainvillea_wall_02",
+   "size": [
+    2.903,
+    3.174,
+    0.451
+   ],
+   "tris": 4390,
+   "sizeKB": 952,
+   "surface": "wood",
+   "category": "vegetation",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "bougainvillea_wall_02_LOD1",
+   "lod1Tris": 2196,
+   "materials": [
+    "bougainvillea_wall_02",
+    "bougainvillea_wall_02_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "Smaller bougainvillea (~2.4 m x 2.9 m, 30 cm deep), 3 stems, more open. Wall plane = local z 0 (glTF), the plant grows toward +Z, flat against the wall; pivot = foot of the stems at the wall. No collider."
+  },
+  "butane_bottle_01": {
+   "id": "butane_bottle_01",
+   "file": "butane_bottle_01.glb",
+   "node": "butane_bottle_01",
+   "size": [
+    0.304,
+    0.615,
+    0.304
+   ],
+   "tris": 1738,
+   "sizeKB": 157,
+   "surface": "metal",
+   "category": "building",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "butane_bottle_01_LOD1",
+   "lod1Tris": 607,
+   "materials": [
+    "butane_bottle_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Orange 12.5 kg butane bottle (generic 'GASUR' marking), dia 0.3 x 0.6 m. Typical on balconies."
+  },
+  "cabinet_glass_01": {
+   "id": "cabinet_glass_01",
+   "file": "cabinet_glass_01.glb",
+   "node": "cabinet_glass_01",
+   "size": [
+    1.697,
+    2.011,
+    0.576
+   ],
+   "tris": 5539,
+   "sizeKB": 861,
+   "surface": "wood",
+   "category": "interior",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "cabinet_glass_01_LOD1",
+   "lod1Tris": 1883,
+   "materials": [
+    "cabinet_glass_01",
+    "cabinet_glass_01_glass"
+   ],
+   "pivot": "bottom",
+   "notes": "El aparador cabinet_old_01 con su alzado de vitrina (encimera a 0,82 m; baldas tras el cristal a 1,23 y 1,44 m; cristal en el material 'cabinet_glass_01_glass'). Modelo CC0 \u00abVintage Cabinet 01\u00bb de Rico Cilliers, Poly Haven (https://polyhaven.com/a/vintage_cabinet_01)."
+  },
+  "cabinet_old_01": {
+   "id": "cabinet_old_01",
+   "file": "cabinet_old_01.glb",
+   "node": "cabinet_old_01",
+   "size": [
+    1.698,
+    0.821,
+    0.575
+   ],
+   "tris": 5101,
+   "sizeKB": 640,
+   "surface": "wood",
+   "category": "interior",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "cabinet_old_01_LOD1",
+   "lod1Tris": 1734,
+   "materials": [
+    "cabinet_old_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Aparador de comedor de cuatro puertas, madera oscura barnizada; encimera a 0,82 m para poner cosas. Modelo CC0 \u00abVintage Cabinet 01\u00bb de Rico Cilliers, Poly Haven (https://polyhaven.com/a/vintage_cabinet_01)."
+  },
+  "cable_bundle_1m_01": {
+   "id": "cable_bundle_1m_01",
+   "file": "cable_bundle_1m_01.glb",
+   "node": "cable_bundle_1m_01",
+   "size": [
+    1.011,
+    0.07,
+    0.055
+   ],
+   "tris": 1012,
+   "sizeKB": 69,
+   "surface": "plastic",
+   "category": "building",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "cable_bundle_1m_01_LOD1",
+   "lod1Tris": 218,
+   "materials": [
+    "cable_bundle_1m_01"
+   ],
+   "pivot": "origin",
+   "notes": "Tramo recto de 1 m de mazo trenzado negro (tres conductores, 3.2 cm de grueso, paso 0.6 m) con cable fino de telefono colgando debajo y 2 grapas de collar. Pivot = punto del muro donde EMPIEZA el tramo, a la altura del eje del mazo; corre hacia +X local 1 m y el eje va a 3.4 cm del muro (+Z). Los extremos casan entre tramos (misma fase de trenzado, una grapa en x=0 de cada tramo). En vertical o en cuesta: `up` = normal al cable dentro del plano del muro. Sin colision."
+  },
+  "cable_bundle_2m_01": {
+   "id": "cable_bundle_2m_01",
+   "file": "cable_bundle_2m_01.glb",
+   "node": "cable_bundle_2m_01",
+   "size": [
+    2.011,
+    0.082,
+    0.055
+   ],
+   "tris": 1438,
+   "sizeKB": 106,
+   "surface": "plastic",
+   "category": "building",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "cable_bundle_2m_01_LOD1",
+   "lod1Tris": 310,
+   "materials": [
+    "cable_bundle_2m_01"
+   ],
+   "pivot": "origin",
+   "notes": "Tramo recto de 2 m de mazo trenzado negro (tres conductores, 3.2 cm de grueso, paso 0.6 m) con cable fino de telefono colgando debajo y 3 grapas de collar. Pivot = punto del muro donde EMPIEZA el tramo, a la altura del eje del mazo; corre hacia +X local 2 m y el eje va a 3.4 cm del muro (+Z). Los extremos casan entre tramos (misma fase de trenzado, una grapa en x=0 de cada tramo). En vertical o en cuesta: `up` = normal al cable dentro del plano del muro. Sin colision."
+  },
+  "cable_bundle_4m_01": {
+   "id": "cable_bundle_4m_01",
+   "file": "cable_bundle_4m_01.glb",
+   "node": "cable_bundle_4m_01",
+   "size": [
+    4.011,
+    0.099,
+    0.055
+   ],
+   "tris": 1486,
+   "sizeKB": 134,
+   "surface": "plastic",
+   "category": "building",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "cable_bundle_4m_01_LOD1",
+   "lod1Tris": 322,
+   "materials": [
+    "cable_bundle_4m_01"
+   ],
+   "pivot": "origin",
+   "notes": "Tramo recto de 4 m de mazo trenzado negro (tres conductores, 3.2 cm de grueso, paso 0.6 m) con cable fino de telefono colgando debajo y 4 grapas de collar. Pivot = punto del muro donde EMPIEZA el tramo, a la altura del eje del mazo; corre hacia +X local 4 m y el eje va a 3.4 cm del muro (+Z). Los extremos casan entre tramos (misma fase de trenzado, una grapa en x=0 de cada tramo). En vertical o en cuesta: `up` = normal al cable dentro del plano del muro. Sin colision."
+  },
+  "cable_bundle_junction_01": {
+   "id": "cable_bundle_junction_01",
+   "file": "cable_bundle_junction_01.glb",
+   "node": "cable_bundle_junction_01",
+   "size": [
+    0.611,
+    0.427,
+    0.08
+   ],
+   "tris": 1470,
+   "sizeKB": 124,
+   "surface": "plastic",
+   "category": "building",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "cable_bundle_junction_01_LOD1",
+   "lod1Tris": 436,
+   "materials": [
+    "cable_bundle_junction_01"
+   ],
+   "pivot": "origin",
+   "notes": "Caja de empalme gris (15.6 x 11 x 7 cm) intercalada en el mazo: tramo de 0.6 m con los mismos extremos que cable_bundle_*, prensaestopas, cable fino que entra por abajo y tres vueltas de cable sobrante colgadas de una alcayata (cuelgan hasta 0.38 m por debajo del eje). Pivot = punto del muro donde empieza el tramo, a la altura del eje del mazo; corre hacia +X local 0.6 m; mira a +Z. Sin colision."
+  },
+  "cable_reel_01": {
+   "id": "cable_reel_01",
+   "file": "cable_reel_01.glb",
+   "node": "cable_reel_01",
+   "size": [
+    0.942,
+    1.002,
+    1.62
+   ],
+   "tris": 1840,
+   "sizeKB": 351,
+   "surface": "wood",
+   "category": "combat",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "cable_reel_01_LOD1",
+   "lod1Tris": 643,
+   "materials": [
+    "cable_reel_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Wooden cable drum (dia 1.0 x 0.62 m) standing on edge, black cable with a loose end. Cover."
+  },
+  "canna_01": {
+   "id": "canna_01",
+   "file": "canna_01.glb",
+   "node": "canna_01",
+   "size": [
+    0.87,
+    1.281,
+    0.882
+   ],
+   "tris": 1808,
+   "sizeKB": 500,
+   "surface": "grass",
+   "category": "vegetation",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "canna_01_LOD1",
+   "lod1Tris": 472,
+   "materials": [
+    "canna_01",
+    "canna_01_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "Canna (cana de Indias) clump in the ground: 6 stems ~1.05 m (~1.3 m with the flowers), big paddle leaves (multi-segment cards), 4 spikes of red flowers (solid petals); ~0.9 m wide. Garden beds (church garden, railing edges). Pivot = clump centre on the soil. No collider."
+  },
+  "car_hatch_01": {
+   "id": "car_hatch_01",
+   "file": "car_hatch_01.glb",
+   "node": "car_hatch_01",
+   "size": [
+    1.88,
+    1.617,
+    3.846
+   ],
+   "tris": 86007,
+   "sizeKB": 4081,
+   "surface": "metal",
+   "category": "vehicle",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "car_hatch_01_LOD1",
+   "lod1Tris": 15648,
+   "materials": [
+    "car_hatch_01_paint",
+    "car_hatch_01",
+    "car_hatch_01_glass",
+    "car_hatch_01_wheel",
+    "car_hatch_01_int"
+   ],
+   "pivot": "bottom",
+   "notes": "5-door supermini, front faces +Z. Paint = material 'car_hatch_01_paint' (baked neutral: instance colour = car colour; KHR_materials_clearcoat). Glass + lamp lenses = 'car_hatch_01_glass' (alpha blend, cabin visible). Wheels 'car_hatch_01_wheel', cabin 'car_hatch_01_int'. Extra node car_hatch_01_LOD2 (~3k tris, extras.lod2_dist). COL = convex hull.",
+   "tint": {
+    "default": [
+     0.62,
+     0.06,
+     0.05
+    ],
+    "suggested": {
+     "red": [
+      0.62,
+      0.06,
+      0.05
+     ],
+     "white": [
+      0.86,
+      0.86,
+      0.83
+     ],
+     "silver": [
+      0.55,
+      0.57,
+      0.59
+     ],
+     "navy": [
+      0.05,
+      0.09,
+      0.2
+     ],
+     "yellow": [
+      0.8,
+      0.56,
+      0.08
+     ],
+     "green": [
+      0.1,
+      0.24,
+      0.14
+     ],
+     "sky": [
+      0.35,
+      0.55,
+      0.7
+     ],
+     "black": [
+      0.03,
+      0.03,
+      0.035
+     ]
+    }
+   },
+   "meshopt": true
+  },
+  "car_hatch_02": {
+   "id": "car_hatch_02",
+   "file": "car_hatch_02.glb",
+   "node": "car_hatch_02",
+   "size": [
+    1.88,
+    1.617,
+    3.846
+   ],
+   "tris": 83746,
+   "sizeKB": 4087,
+   "surface": "metal",
+   "category": "vehicle",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "car_hatch_02_LOD1",
+   "lod1Tris": 15588,
+   "materials": [
+    "car_hatch_02_paint",
+    "car_hatch_02",
+    "car_hatch_02_glass",
+    "car_hatch_02_wheel",
+    "car_hatch_02_int"
+   ],
+   "pivot": "bottom",
+   "notes": "3-door version of car_hatch_01 in worse shape (sun-burnt lacquer, dust, rust, roof bars, alloy wheels, other plate): same footprint and pivot, front faces +Z. Paint = material 'car_hatch_02_paint' (baked neutral: instance colour = car colour; KHR_materials_clearcoat). Glass + lamp lenses = 'car_hatch_02_glass' (alpha blend, cabin visible). Wheels 'car_hatch_02_wheel', cabin 'car_hatch_02_int'. Extra node car_hatch_02_LOD2 (~3k tris). COL = convex hull.",
+   "tint": {
+    "default": [
+     0.8,
+     0.56,
+     0.08
+    ],
+    "suggested": {
+     "red": [
+      0.62,
+      0.06,
+      0.05
+     ],
+     "white": [
+      0.86,
+      0.86,
+      0.83
+     ],
+     "silver": [
+      0.55,
+      0.57,
+      0.59
+     ],
+     "navy": [
+      0.05,
+      0.09,
+      0.2
+     ],
+     "yellow": [
+      0.8,
+      0.56,
+      0.08
+     ],
+     "green": [
+      0.1,
+      0.24,
+      0.14
+     ],
+     "sky": [
+      0.35,
+      0.55,
+      0.7
+     ],
+     "black": [
+      0.03,
+      0.03,
+      0.035
+     ]
+    }
+   },
+   "meshopt": true
+  },
+  "car_offroad_01": {
+   "id": "car_offroad_01",
+   "file": "car_offroad_01.glb",
+   "node": "car_offroad_01",
+   "size": [
+    2.019,
+    1.821,
+    4.025
+   ],
+   "tris": 78497,
+   "sizeKB": 4068,
+   "surface": "metal",
+   "category": "vehicle",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "car_offroad_01_LOD1",
+   "lod1Tris": 15205,
+   "materials": [
+    "car_offroad_01_paint",
+    "car_offroad_01",
+    "car_offroad_01_glass",
+    "car_offroad_01_wheel",
+    "car_offroad_01_int"
+   ],
+   "pivot": "bottom",
+   "notes": "Short boxy 3-door off-roader of the 80s, a dusty farm hack (spare wheel under a vinyl cover on the back door): front faces +Z. Paint = material 'car_offroad_01_paint' (baked neutral: instance colour = body colour; KHR_materials_clearcoat). Glass + lamp lenses = 'car_offroad_01_glass'. Wheels 'car_offroad_01_wheel', cabin 'car_offroad_01_int'. Extra node car_offroad_01_LOD2 (~3k tris). COL = convex hull.",
+   "tint": {
+    "default": [
+     0.2,
+     0.27,
+     0.16
+    ],
+    "suggested": {
+     "red": [
+      0.62,
+      0.06,
+      0.05
+     ],
+     "white": [
+      0.86,
+      0.86,
+      0.83
+     ],
+     "silver": [
+      0.55,
+      0.57,
+      0.59
+     ],
+     "navy": [
+      0.05,
+      0.09,
+      0.2
+     ],
+     "yellow": [
+      0.8,
+      0.56,
+      0.08
+     ],
+     "green": [
+      0.1,
+      0.24,
+      0.14
+     ],
+     "sky": [
+      0.35,
+      0.55,
+      0.7
+     ],
+     "black": [
+      0.03,
+      0.03,
+      0.035
+     ]
+    }
+   },
+   "meshopt": true
+  },
+  "car_sedan_01": {
+   "id": "car_sedan_01",
+   "file": "car_sedan_01.glb",
+   "node": "car_sedan_01",
+   "size": [
+    1.936,
+    1.412,
+    4.502
+   ],
+   "tris": 82525,
+   "sizeKB": 3936,
+   "surface": "metal",
+   "category": "vehicle",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "car_sedan_01_LOD1",
+   "lod1Tris": 15254,
+   "materials": [
+    "car_sedan_01_paint",
+    "car_sedan_01",
+    "car_sedan_01_glass",
+    "car_sedan_01_wheel",
+    "car_sedan_01_int"
+   ],
+   "pivot": "bottom",
+   "notes": "4-door three-box saloon, front faces +Z. Paint = material 'car_sedan_01_paint' (baked neutral: instance colour = car colour; KHR_materials_clearcoat). Glass + lamp lenses = 'car_sedan_01_glass' (alpha blend, cabin visible). Wheels 'car_sedan_01_wheel', cabin 'car_sedan_01_int'. Extra node car_sedan_01_LOD2 (~3k tris, extras.lod2_dist). COL = convex hull.",
+   "tint": {
+    "default": [
+     0.75,
+     0.6,
+     0.35
+    ],
+    "suggested": {
+     "red": [
+      0.62,
+      0.06,
+      0.05
+     ],
+     "white": [
+      0.86,
+      0.86,
+      0.83
+     ],
+     "silver": [
+      0.55,
+      0.57,
+      0.59
+     ],
+     "navy": [
+      0.05,
+      0.09,
+      0.2
+     ],
+     "yellow": [
+      0.8,
+      0.56,
+      0.08
+     ],
+     "green": [
+      0.1,
+      0.24,
+      0.14
+     ],
+     "sky": [
+      0.35,
+      0.55,
+      0.7
+     ],
+     "black": [
+      0.03,
+      0.03,
+      0.035
+     ]
+    }
+   },
+   "meshopt": true
+  },
+  "car_sedan_02": {
+   "id": "car_sedan_02",
+   "file": "car_sedan_02.glb",
+   "node": "car_sedan_02",
+   "size": [
+    1.936,
+    1.412,
+    4.504
+   ],
+   "tris": 82573,
+   "sizeKB": 4099,
+   "surface": "metal",
+   "category": "vehicle",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "car_sedan_02_LOD1",
+   "lod1Tris": 15261,
+   "materials": [
+    "car_sedan_02_paint",
+    "car_sedan_02",
+    "car_sedan_02_glass",
+    "car_sedan_02_wheel",
+    "car_sedan_02_int"
+   ],
+   "pivot": "bottom",
+   "notes": "car_sedan_01 in worse shape (bare black steel wheels, burnt lacquer, rust, dust, other plate): same footprint and pivot, front faces +Z. Paint = material 'car_sedan_02_paint' (baked neutral: instance colour = car colour; KHR_materials_clearcoat). Glass + lamp lenses = 'car_sedan_02_glass' (alpha blend, cabin visible). Wheels 'car_sedan_02_wheel', cabin 'car_sedan_02_int'. Extra node car_sedan_02_LOD2 (~3k tris). COL = convex hull.",
+   "tint": {
+    "default": [
+     0.12,
+     0.2,
+     0.36
+    ],
+    "suggested": {
+     "red": [
+      0.62,
+      0.06,
+      0.05
+     ],
+     "white": [
+      0.86,
+      0.86,
+      0.83
+     ],
+     "silver": [
+      0.55,
+      0.57,
+      0.59
+     ],
+     "navy": [
+      0.05,
+      0.09,
+      0.2
+     ],
+     "yellow": [
+      0.8,
+      0.56,
+      0.08
+     ],
+     "green": [
+      0.1,
+      0.24,
+      0.14
+     ],
+     "sky": [
+      0.35,
+      0.55,
+      0.7
+     ],
+     "black": [
+      0.03,
+      0.03,
+      0.035
+     ]
+    }
+   },
+   "meshopt": true
+  },
+  "car_wreck_burned_01": {
+   "id": "car_wreck_burned_01",
+   "file": "car_wreck_burned_01.glb",
+   "node": "car_wreck_burned_01",
+   "size": [
+    1.715,
+    1.381,
+    4.529
+   ],
+   "tris": 22816,
+   "sizeKB": 1785,
+   "surface": "metal",
+   "category": "vehicle",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "car_wreck_burned_01_LOD1",
+   "lod1Tris": 7985,
+   "materials": [
+    "car_wreck_burned_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Burned-out saloon shell (same body as car_sedan_01): no glass, no tyres (rims on the ground), charred/rusted metal, ash, seat frames. Front faces +Z."
+  },
+  "cardboard_boxes_01": {
+   "id": "cardboard_boxes_01",
+   "file": "cardboard_boxes_01.glb",
+   "node": "cardboard_boxes_01",
+   "size": [
+    1.192,
+    0.703,
+    0.951
+   ],
+   "tris": 1200,
+   "sizeKB": 145,
+   "surface": "wood",
+   "category": "combat",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "cardboard_boxes_01_LOD1",
+   "lod1Tris": 480,
+   "materials": [
+    "cardboard_boxes_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Pile of 4 taped cardboard boxes (~1.1 x 0.7 x 0.95 m). Soft cover: does not stop bullets."
+  },
+  "cement_sacks_01": {
+   "id": "cement_sacks_01",
+   "file": "cement_sacks_01.glb",
+   "node": "cement_sacks_01",
+   "size": [
+    1.223,
+    0.613,
+    0.817
+   ],
+   "tris": 3512,
+   "sizeKB": 496,
+   "surface": "fabric",
+   "category": "combat",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "cement_sacks_01_LOD1",
+   "lod1Tris": 1404,
+   "materials": [
+    "cement_sacks_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Pallet with 4 layers of 25 kg cement sacks (fictional 'CEMENTOS LA PE\u00d1A'), 1.2 x 0.8 x 0.6 m. Cover."
+  },
+  "chair_folding_01": {
+   "id": "chair_folding_01",
+   "file": "chair_folding_01.glb",
+   "node": "chair_folding_01",
+   "size": [
+    0.574,
+    0.896,
+    0.637
+   ],
+   "tris": 1396,
+   "sizeKB": 168,
+   "surface": "metal",
+   "category": "street",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "chair_folding_01_LOD1",
+   "lod1Tris": 488,
+   "materials": [
+    "chair_folding_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Silla plegable de tubo esmaltado en blanco con asiento y respaldo de lona a rayas descolorida (crema, verde azulado, teja y ocre) y apoyabrazos de plastico: 0.57 x 0.60 x 0.90 m, asiento a 0.40 m. Pivot = centro de la huella en el suelo; el asiento mira a +Z (la espalda queda en -Z)."
+  },
+  "chair_rush_01": {
+   "id": "chair_rush_01",
+   "file": "chair_rush_01.glb",
+   "node": "chair_rush_01",
+   "size": [
+    0.458,
+    0.942,
+    0.487
+   ],
+   "tris": 1668,
+   "sizeKB": 439,
+   "surface": "wood",
+   "category": "interior",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "chair_rush_01_LOD1",
+   "lod1Tris": 564,
+   "materials": [
+    "chair_rush_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Silla de enea de respaldo de tablillas, patas torneadas, 0,46 x 0,49 x 0,94 m, asiento a 0,45 m. Modelo propio."
+  },
+  "chimney_01": {
+   "id": "chimney_01",
+   "file": "chimney_01.glb",
+   "node": "chimney_01",
+   "size": [
+    0.64,
+    1.692,
+    0.752
+   ],
+   "tris": 868,
+   "sizeKB": 133,
+   "surface": "concrete",
+   "category": "building",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "chimney_01_LOD1",
+   "lod1Tris": 346,
+   "materials": [
+    "chimney_01"
+   ],
+   "pivot": "origin",
+   "notes": "Chimenea encalada de obra (fuste 0.46 x 0.46 m, 1.25 m sobre el pivot) con cornisa, cabeza de ocho machones con bocas de humo tiznadas y sombrerete a dos aguas de teja arabe (tres cobijas por agua, caballete y bocas tomadas con mortero). Pivot = centro del fuste a ras de tejado; el fuste baja 0.4 m mas para apoyar en tejados en pendiente. Caballete a lo largo de X."
+  },
+  "chimney_02": {
+   "id": "chimney_02",
+   "file": "chimney_02.glb",
+   "node": "chimney_02",
+   "size": [
+    0.47,
+    1.895,
+    0.47
+   ],
+   "tris": 882,
+   "sizeKB": 102,
+   "surface": "concrete",
+   "category": "building",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "chimney_02_LOD1",
+   "lod1Tris": 346,
+   "materials": [
+    "chimney_02"
+   ],
+   "pivot": "origin",
+   "notes": "Chimenea encalada esbelta (fuste 0.38 x 0.38 m, 1.5 m sobre el pivot) con corona, tubo de chapa galvanizada oxidada y sombrerete conico de chapa sobre tres pletinas; churretes de oxido y hollin en el encalado. Pivot = centro del fuste a ras de tejado; el fuste baja 0.4 m mas."
+  },
+  "coat_rack_01": {
+   "id": "coat_rack_01",
+   "file": "coat_rack_01.glb",
+   "node": "coat_rack_01",
+   "size": [
+    0.431,
+    1.773,
+    0.418
+   ],
+   "tris": 5899,
+   "sizeKB": 368,
+   "surface": "wood",
+   "category": "interior",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "coat_rack_01_LOD1",
+   "lod1Tris": 2004,
+   "materials": [
+    "coat_rack_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Perchero de pie de madera curvada con un paraguas colgado, 0,43 x 0,42 x 1,77 m. Modelo propio."
+  },
+  "concrete_mixer_01": {
+   "id": "concrete_mixer_01",
+   "file": "concrete_mixer_01.glb",
+   "node": "concrete_mixer_01",
+   "size": [
+    1.34,
+    1.458,
+    1.927
+   ],
+   "tris": 4080,
+   "sizeKB": 480,
+   "surface": "metal",
+   "category": "combat",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "concrete_mixer_01_LOD1",
+   "lod1Tris": 1622,
+   "materials": [
+    "concrete_mixer_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Site concrete mixer (orange drum tilted 38 deg, A-frame, wheels, handwheel, motor, trailing cable), ~1.3 x 1.4 x 1.5 m, dried concrete splashes. Fictional brand 'MEZCLAS PACO'."
+  },
+  "crate_fruit_01": {
+   "id": "crate_fruit_01",
+   "file": "crate_fruit_01.glb",
+   "node": "crate_fruit_01",
+   "size": [
+    0.5,
+    0.303,
+    0.322
+   ],
+   "tris": 2544,
+   "sizeKB": 299,
+   "surface": "wood",
+   "category": "combat",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "crate_fruit_01_LOD1",
+   "lod1Tris": 996,
+   "materials": [
+    "crate_fruit_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Wooden fruit crate (0.5 x 0.3 x 0.27 m) full of oranges, printed end label. Stackable."
+  },
+  "crate_fruit_02": {
+   "id": "crate_fruit_02",
+   "file": "crate_fruit_02.glb",
+   "node": "crate_fruit_02",
+   "size": [
+    0.5,
+    0.27,
+    0.322
+   ],
+   "tris": 704,
+   "sizeKB": 194,
+   "surface": "wood",
+   "category": "combat",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "crate_fruit_02_LOD1",
+   "lod1Tris": 280,
+   "materials": [
+    "crate_fruit_02"
+   ],
+   "pivot": "bottom",
+   "notes": "Empty wooden fruit crate (0.5 x 0.3 x 0.27 m). Stackable."
+  },
+  "door_curtain_01": {
+   "id": "door_curtain_01",
+   "file": "door_curtain_01.glb",
+   "node": "door_curtain_01",
+   "size": [
+    0.929,
+    2.13,
+    0.044
+   ],
+   "tris": 1224,
+   "sizeKB": 232,
+   "surface": "fabric",
+   "category": "building",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "door_curtain_01_LOD1",
+   "lod1Tris": 634,
+   "materials": [
+    "door_curtain_01"
+   ],
+   "pivot": "origin",
+   "notes": "Cortina de canutillo marron de puerta: liston de 0.91 m y 118 ristras en dos filas (canutillos de 3 cm, cuatro tonos de marron y nudo entre ellos; cada ristra es una cinta de 8.5 mm con la seccion redonda horneada) que cuelgan 2.10 a 2.13 m, algo movidas por el aire y con alguna cruzada. Ancho util 0.88 m. Material a dos caras. Pivot = centro del canto superior trasero del liston (se cuelga bajo el dintel, con la trasera en el plano z=0 del prop); cuelga hacia -Y y mira a +Z. Sin colision (se atraviesa). El LOD1 deja una ristra de cada dos, el doble de ancha."
+  },
+  "downpipe_01": {
+   "id": "downpipe_01",
+   "file": "downpipe_01.glb",
+   "node": "downpipe_01",
+   "size": [
+    0.212,
+    3.317,
+    0.324
+   ],
+   "tris": 1028,
+   "sizeKB": 106,
+   "surface": "metal",
+   "category": "building",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "downpipe_01_LOD1",
+   "lod1Tris": 410,
+   "materials": [
+    "downpipe_01"
+   ],
+   "pivot": "wall",
+   "notes": "Painted zinc downpipe with hopper head, swan neck, sockets, wall clamps and a shoe; 3.3 m tall (one storey + eaves). Pivot 'wall' (back at z=0, base at y=0)."
+  },
+  "dry_shrub_01": {
+   "id": "dry_shrub_01",
+   "file": "dry_shrub_01.glb",
+   "node": "dry_shrub_01",
+   "size": [
+    1.072,
+    0.83,
+    1.113
+   ],
+   "tris": 1292,
+   "sizeKB": 487,
+   "surface": "grass",
+   "category": "vegetation",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "dry_shrub_01_LOD1",
+   "lod1Tris": 542,
+   "materials": [
+    "dry_shrub_01",
+    "dry_shrub_01_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "Rosemary-like dry scrub (~0.95 x 0.85 m, 0.65 m tall), dusty grey-green needle leaves. Pivot = centre on the ground. Alpha cards (foliage.js). No collider."
+  },
+  "dry_shrub_02": {
+   "id": "dry_shrub_02",
+   "file": "dry_shrub_02.glb",
+   "node": "dry_shrub_02",
+   "size": [
+    0.837,
+    0.533,
+    0.761
+   ],
+   "tris": 704,
+   "sizeKB": 401,
+   "surface": "grass",
+   "category": "vegetation",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "dry_shrub_02_LOD1",
+   "lod1Tris": 296,
+   "materials": [
+    "dry_shrub_02",
+    "dry_shrub_02_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "Low thyme / albaida-like cushion (~0.6 m, 0.35 m tall). Pivot = centre on the ground. Alpha cards (foliage.js). No collider."
+  },
+  "esparto_01": {
+   "id": "esparto_01",
+   "file": "esparto_01.glb",
+   "node": "esparto_01",
+   "size": [
+    1.314,
+    0.954,
+    1.157
+   ],
+   "tris": 272,
+   "sizeKB": 426,
+   "surface": "grass",
+   "category": "vegetation",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "esparto_01_LOD1",
+   "lod1Tris": 104,
+   "materials": [
+    "esparto_01",
+    "esparto_01_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "Esparto tussock (Stipa tenacissima, ~0.9 m wide, 0.7 m tall): cards with rolled wiry blades (procedural atlas), a third dry/straw, a few seed heads. Pivot = centre on the ground. No collider."
+  },
+  "extinguisher_01": {
+   "id": "extinguisher_01",
+   "file": "extinguisher_01.glb",
+   "node": "extinguisher_01",
+   "size": [
+    0.193,
+    0.566,
+    0.219
+   ],
+   "tris": 1342,
+   "sizeKB": 141,
+   "surface": "metal",
+   "category": "interior",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "extinguisher_01_LOD1",
+   "lod1Tris": 456,
+   "materials": [
+    "extinguisher_01"
+   ],
+   "pivot": "wall",
+   "notes": "Extintor de polvo colgado de su soporte, con etiqueta inventada (\u00abExtintores La Pe\u00f1a\u00bb), 0,21 x 0,56 m. Pivote de pared: espalda en z = 0, y = 0 en la base del extintor (col\u00f3calo a 0,9-1,1 m). Modelo propio."
+  },
+  "fan_desk_01": {
+   "id": "fan_desk_01",
+   "file": "fan_desk_01.glb",
+   "node": "fan_desk_01",
+   "size": [
+    0.338,
+    0.469,
+    0.306
+   ],
+   "tris": 3154,
+   "sizeKB": 301,
+   "surface": "metal",
+   "category": "interior",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "fan_desk_01_LOD1",
+   "lod1Tris": 1101,
+   "materials": [
+    "fan_desk_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Ventilador de mesa de los 60, chapa verde con jaula cromada, 0,33 x 0,47 m, quieto. Modelo propio."
+  },
+  "fence_panel_01": {
+   "id": "fence_panel_01",
+   "file": "fence_panel_01.glb",
+   "node": "fence_panel_01",
+   "size": [
+    3.69,
+    2.134,
+    0.7
+   ],
+   "tris": 724,
+   "sizeKB": 202,
+   "surface": "metal",
+   "category": "combat",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "fence_panel_01_LOD1",
+   "lod1Tris": 319,
+   "materials": [
+    "fence_panel_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Temporary construction fence panel 3.45 x 2.12 m (welded mesh, galvanised tube) on red feet, with a 'PROHIBIDO EL PASO' sign. Mesh is see-through: level may let bullets pass (COL blocks movement)."
+  },
+  "fig_tree_01": {
+   "id": "fig_tree_01",
+   "file": "fig_tree_01.glb",
+   "node": "fig_tree_01",
+   "size": [
+    6.002,
+    4.419,
+    6.045
+   ],
+   "tris": 11178,
+   "sizeKB": 1134,
+   "surface": "wood",
+   "category": "vegetation",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "fig_tree_01_LOD1",
+   "lod1Tris": 3114,
+   "materials": [
+    "fig_tree_01",
+    "fig_tree_01_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "Fig tree (~3.7 m, crown ~5.2 m): low multi-stem, smooth grey bark, big lobed leaves. Pivot = trunk base on the ground (no tree pit). COL = trunk(s) only. Leaf cards: alpha atlas of scanned CC0 leaves, bent normals, _wind/_veg (foliage.js)."
+  },
+  "fridge_old_01": {
+   "id": "fridge_old_01",
+   "file": "fridge_old_01.glb",
+   "node": "fridge_old_01",
+   "size": [
+    0.606,
+    1.36,
+    0.672
+   ],
+   "tris": 3597,
+   "sizeKB": 430,
+   "surface": "metal",
+   "category": "interior",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "fridge_old_01_LOD1",
+   "lod1Tris": 1222,
+   "materials": [
+    "fridge_old_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Nevera de los 60 de una puerta, esmalte crema con \u00f3xido y roces, tirador cromado y anagrama inventado \u00abNevasol\u00bb; nota de la compra con un im\u00e1n. 0,60 x 0,62 x 1,36 m. Modelo propio."
+  },
+  "grapevine_pergola_01": {
+   "id": "grapevine_pergola_01",
+   "file": "grapevine_pergola_01.glb",
+   "node": "grapevine_pergola_01",
+   "size": [
+    4.073,
+    3.338,
+    3.954
+   ],
+   "tris": 7688,
+   "sizeKB": 1179,
+   "surface": "wood",
+   "category": "vegetation",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "grapevine_pergola_01_LOD1",
+   "lod1Tris": 3609,
+   "materials": [
+    "grapevine_pergola_01",
+    "grapevine_pergola_01_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "Emparrado: grapevine trained over horizontal wires (2.45 m) on two galvanised posts, ~3.4 m wide x 3.1 m out from the wall; flat leaf canopy with gaps (dappled shade), 18 hanging bunches. Wall plane = local z 0 (glTF), the pergola extends toward +Z; pivot = trunk foot at the wall. No collider (posts 6 cm)."
+  },
+  "grapevine_wall_01": {
+   "id": "grapevine_wall_01",
+   "file": "grapevine_wall_01.glb",
+   "node": "grapevine_wall_01",
+   "size": [
+    4.819,
+    3.776,
+    0.628
+   ],
+   "tris": 6316,
+   "sizeKB": 1001,
+   "surface": "wood",
+   "category": "vegetation",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "grapevine_wall_01_LOD1",
+   "lod1Tris": 2686,
+   "materials": [
+    "grapevine_wall_01",
+    "grapevine_wall_01_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "Grapevine (parra) trained on a facade: 2 twisted trunks from the wall foot fanning to ~4 m x 3.3 m, 40 cm deep, 10 hanging bunches, canes hanging over the top. Wall plane = local z 0 (glTF), the plant grows toward +Z, flat against the wall; pivot = foot of the stems at the wall. No collider."
+  },
+  "grapevine_wall_02": {
+   "id": "grapevine_wall_02",
+   "file": "grapevine_wall_02.glb",
+   "node": "grapevine_wall_02",
+   "size": [
+    4.237,
+    3.367,
+    0.525
+   ],
+   "tris": 4404,
+   "sizeKB": 792,
+   "surface": "wood",
+   "category": "vegetation",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "grapevine_wall_02_LOD1",
+   "lod1Tris": 1941,
+   "materials": [
+    "grapevine_wall_02",
+    "grapevine_wall_02_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "Grapevine trained as a T on a facade (parra en cord\u00f3n, typical over a door): one twisted trunk to ~1.9 m, two horizontal cordons along the wall, leafy band ~3.2 m x 1.7 m, 30 cm deep, canes hanging, 7 bunches. Wall plane = local z 0 (glTF), the plant grows toward +Z, flat against the wall; pivot = foot of the stems at the wall. No collider."
+  },
+  "grass_joint_01": {
+   "id": "grass_joint_01",
+   "file": "grass_joint_01.glb",
+   "node": "grass_joint_01",
+   "size": [
+    0.394,
+    0.104,
+    0.102
+   ],
+   "tris": 78,
+   "sizeKB": 323,
+   "surface": "grass",
+   "category": "vegetation",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "grass_joint_01_LOD1",
+   "lod1Tris": 38,
+   "materials": [
+    "grass_joint_01",
+    "grass_joint_01_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "Line of short mixed grass ~0.08 m tall along 0.4 m (cobble joints, step and wall edges; long axis X). 9 alpha cards (tuft atlas) + a 6-tri dirt fan hidden under the blades; meant to be scattered by the hundred (instanced, LOD1 at 10 m, culled at 70 m by props.js TINY_CULL). Pivot = centre on the ground. No collider."
+  },
+  "grass_tuft_01": {
+   "id": "grass_tuft_01",
+   "file": "grass_tuft_01.glb",
+   "node": "grass_tuft_01",
+   "size": [
+    0.232,
+    0.181,
+    0.225
+   ],
+   "tris": 70,
+   "sizeKB": 325,
+   "surface": "grass",
+   "category": "vegetation",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "grass_tuft_01_LOD1",
+   "lod1Tris": 38,
+   "materials": [
+    "grass_tuft_01",
+    "grass_tuft_01_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "Green grass tuft ~0.15 m tall, ~0.23 m wide (wall feet, step edges, damp corners). 8 alpha cards (tuft atlas) + a 6-tri dirt fan hidden under the blades; meant to be scattered by the hundred (instanced, LOD1 at 10 m, culled at 70 m by props.js TINY_CULL). Pivot = centre on the ground. No collider."
+  },
+  "grass_tuft_02": {
+   "id": "grass_tuft_02",
+   "file": "grass_tuft_02.glb",
+   "node": "grass_tuft_02",
+   "size": [
+    0.305,
+    0.301,
+    0.328
+   ],
+   "tris": 110,
+   "sizeKB": 332,
+   "surface": "grass",
+   "category": "vegetation",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "grass_tuft_02_LOD1",
+   "lod1Tris": 54,
+   "materials": [
+    "grass_tuft_02",
+    "grass_tuft_02_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "Dry grass tuft with seed heads ~0.26 m tall, ~0.32 m wide (sunny wall feet, verges). 13 alpha cards (tuft atlas) + a 6-tri dirt fan hidden under the blades; meant to be scattered by the hundred (instanced, LOD1 at 10 m, culled at 70 m by props.js TINY_CULL). Pivot = centre on the ground. No collider."
+  },
+  "hand_truck_01": {
+   "id": "hand_truck_01",
+   "file": "hand_truck_01.glb",
+   "node": "hand_truck_01",
+   "size": [
+    0.593,
+    1.402,
+    0.692
+   ],
+   "tris": 3600,
+   "sizeKB": 402,
+   "surface": "metal",
+   "category": "interior",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "hand_truck_01_LOD1",
+   "lod1Tris": 1223,
+   "materials": [
+    "hand_truck_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Carretilla de almac\u00e9n roja, desconchada, 0,59 x 0,69 x 1,40 m. Modelo CC0 \u00abHand Truck\u00bb de Mutanzom3D, Poly Haven (https://polyhaven.com/a/hand_truck)."
+  },
+  "igloo_glass_01": {
+   "id": "igloo_glass_01",
+   "file": "igloo_glass_01.glb",
+   "node": "igloo_glass_01",
+   "size": [
+    1.569,
+    1.828,
+    1.578
+   ],
+   "tris": 2608,
+   "sizeKB": 302,
+   "surface": "plastic",
+   "category": "street",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "igloo_glass_01_LOD1",
+   "lod1Tris": 1042,
+   "materials": [
+    "igloo_glass_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Green fibreglass glass-recycling igloo (dia 1.56 x 1.81 m incl. lifting hook), 'VIDRIO' sticker, tag. Good waist-high-plus cover."
+  },
+  "jersey_barrier_01": {
+   "id": "jersey_barrier_01",
+   "file": "jersey_barrier_01.glb",
+   "node": "jersey_barrier_01",
+   "size": [
+    2.161,
+    0.81,
+    0.61
+   ],
+   "tris": 468,
+   "sizeKB": 176,
+   "surface": "concrete",
+   "category": "combat",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "jersey_barrier_01_LOD1",
+   "lod1Tris": 186,
+   "materials": [
+    "jersey_barrier_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Precast concrete New-Jersey barrier 2.0 x 0.81 x 0.61 m with forklift slots, steel end loops, painted chevron band and a tag. Long axis = X."
+  },
+  "jug_ceramic_01": {
+   "id": "jug_ceramic_01",
+   "file": "jug_ceramic_01.glb",
+   "node": "jug_ceramic_01",
+   "size": [
+    0.275,
+    0.211,
+    0.168
+   ],
+   "tris": 1900,
+   "sizeKB": 121,
+   "surface": "ceramic",
+   "category": "interior",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "jug_ceramic_01_LOD1",
+   "lod1Tris": 570,
+   "materials": [
+    "jug_ceramic_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Jarra de loza con ramo de tulipanes, 0,28 x 0,21 m. Sin colisi\u00f3n. Modelo CC0 \u00abJug 01\u00bb de Kuutti Siitonen, Poly Haven (https://polyhaven.com/a/jug_01)."
+  },
+  "ladder_wood_01": {
+   "id": "ladder_wood_01",
+   "file": "ladder_wood_01.glb",
+   "node": "ladder_wood_01",
+   "size": [
+    0.5,
+    1.495,
+    0.959
+   ],
+   "tris": 3200,
+   "sizeKB": 346,
+   "surface": "wood",
+   "category": "interior",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "ladder_wood_01_LOD1",
+   "lod1Tris": 1088,
+   "materials": [
+    "ladder_wood_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Escalera de tijera de madera vieja, abierta, 1,5 m de alto; los pelda\u00f1os miran a +Z. Modelo CC0 \u00abWooden Ladder\u00bb de Miroslav Turura, Poly Haven (https://polyhaven.com/a/wooden_ladder)."
+  },
+  "lamp_floor_01": {
+   "id": "lamp_floor_01",
+   "file": "lamp_floor_01.glb",
+   "node": "lamp_floor_01",
+   "size": [
+    0.458,
+    1.539,
+    0.481
+   ],
+   "tris": 2070,
+   "sizeKB": 202,
+   "surface": "metal",
+   "category": "interior",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "lamp_floor_01_LOD1",
+   "lod1Tris": 702,
+   "materials": [
+    "lamp_floor_01"
+   ],
+   "pivot": "bottom",
+   "notes": "L\u00e1mpara de pie torneada con pantalla plisada y flecos, 0,46 x 1,54 m, apagada (la bombilla est\u00e1 a y = 1,40). Modelo propio.",
+   "lights": [
+    {
+     "type": "point",
+     "pos": [
+      0,
+      1.4,
+      0
+     ],
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity": 7,
+     "distance": 6
+    }
+   ]
+  },
+  "lamp_table_01": {
+   "id": "lamp_table_01",
+   "file": "lamp_table_01.glb",
+   "node": "lamp_table_01",
+   "size": [
+    0.338,
+    0.489,
+    0.338
+   ],
+   "tris": 1718,
+   "sizeKB": 174,
+   "surface": "ceramic",
+   "category": "interior",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "lamp_table_01_LOD1",
+   "lod1Tris": 584,
+   "materials": [
+    "lamp_table_01"
+   ],
+   "pivot": "bottom",
+   "notes": "L\u00e1mpara de mesilla de loza pintada con pantalla plisada, 0,33 x 0,49 m, apagada (la bombilla est\u00e1 a y = 0,41). Sin colisi\u00f3n. Modelo propio.",
+   "lights": [
+    {
+     "type": "point",
+     "pos": [
+      0,
+      0.41,
+      0
+     ],
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity": 4,
+     "distance": 4
+    }
+   ]
+  },
+  "laundry_line_01": {
+   "id": "laundry_line_01",
+   "file": "laundry_line_01.glb",
+   "node": "laundry_line_01",
+   "size": [
+    1.7,
+    0.992,
+    0.605
+   ],
+   "tris": 7056,
+   "sizeKB": 1121,
+   "surface": "fabric",
+   "category": "building",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "laundry_line_01_LOD1",
+   "lod1Tris": 2822,
+   "materials": [
+    "laundry_line_01"
+   ],
+   "pivot": "wall",
+   "notes": "Wall-mounted clothes line (5 cords, 1.64 m wide, 0.6 m deep) with laundry: T-shirts, jeans, towels, a gingham sheet, socks, pegs. Pivot 'wall': back at z=0; the cords are at y=0 (clothes hang ~0.95 m below). Mount under a window/balcony. No collider."
+  },
+  "litter_bin_01": {
+   "id": "litter_bin_01",
+   "file": "litter_bin_01.glb",
+   "node": "litter_bin_01",
+   "size": [
+    0.43,
+    1.055,
+    0.522
+   ],
+   "tris": 2824,
+   "sizeKB": 419,
+   "surface": "metal",
+   "category": "street",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "litter_bin_01_LOD1",
+   "lod1Tris": 1129,
+   "materials": [
+    "litter_bin_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Perforated steel litter bin (dia 0.4 m) hung on a 1.05 m post, black bag over the rim, some trash. Pivot = post base; the bin hangs toward +Z."
+  },
+  "mailbox_wall_01": {
+   "id": "mailbox_wall_01",
+   "file": "mailbox_wall_01.glb",
+   "node": "mailbox_wall_01",
+   "size": [
+    0.274,
+    0.459,
+    0.134
+   ],
+   "tris": 767,
+   "sizeKB": 119,
+   "surface": "metal",
+   "category": "building",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "mailbox_wall_01_LOD1",
+   "lod1Tris": 225,
+   "materials": [
+    "mailbox_wall_01"
+   ],
+   "pivot": "origin",
+   "notes": "Buzon de pared de chapa verde oscuro comido por el sol (0.26 x 0.34 x 0.10 m): tapa almohadillada con bisagra, trampilla y ranura, tarjetero con cartulina en blanco, puerta con cerradura y portaperiodicos de varilla debajo (cuelga 9 cm). Sin marcas ni emblemas. Pivot = centro de la cara trasera del cuerpo en el plano del muro; mira a +Z."
+  },
+  "manhole_cover_01": {
+   "id": "manhole_cover_01",
+   "file": "manhole_cover_01.glb",
+   "node": "manhole_cover_01",
+   "size": [
+    0.756,
+    0.012,
+    0.756
+   ],
+   "tris": 768,
+   "sizeKB": 279,
+   "surface": "metal",
+   "category": "street",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "manhole_cover_01_LOD1",
+   "lod1Tris": 384,
+   "materials": [
+    "manhole_cover_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Cast-iron sewer manhole cover with frame, dia 0.76 m, 12 mm high (sits on the road, no z-fight). No collider."
+  },
+  "market_stall_01": {
+   "id": "market_stall_01",
+   "file": "market_stall_01.glb",
+   "node": "market_stall_01",
+   "size": [
+    2.6,
+    2.385,
+    1.586
+   ],
+   "tris": 12424,
+   "sizeKB": 1197,
+   "surface": "wood",
+   "category": "combat",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "market_stall_01_LOD1",
+   "lod1Tris": 4193,
+   "materials": [
+    "market_stall_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Street-market fruit & veg stall: trestle table 2.4 x 1.1 m with green display mat, 7 crates of fruit (oranges, lemons, tomatoes, apples, peppers, potatoes), price tags, scale, striped awning on 4 poles (2.15-2.35 m). COL = table block only (awning is walk-under)."
+  },
+  "meter_box_01": {
+   "id": "meter_box_01",
+   "file": "meter_box_01.glb",
+   "node": "meter_box_01",
+   "size": [
+    0.229,
+    1.044,
+    0.14
+   ],
+   "tris": 1191,
+   "sizeKB": 114,
+   "surface": "plastic",
+   "category": "building",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "meter_box_01_LOD1",
+   "lod1Tris": 357,
+   "materials": [
+    "meter_box_01"
+   ],
+   "pivot": "origin",
+   "notes": "Armario de contador estrecho de poliester blanco roto (0.215 x 0.50 x 0.115 m): tapa con mirilla amarillenta, cerradura de triangulo, bisagras, pegatina de riesgo comida por el sol, churretes de oxido de los tornillos, tubo corrugado que sube (0.33 m) y otro que baja (0.19 m) hasta el muro. Pivot = centro de la cara trasera del armario en el plano del muro; mira a +Z."
+  },
+  "meter_box_02": {
+   "id": "meter_box_02",
+   "file": "meter_box_02.glb",
+   "node": "meter_box_02",
+   "size": [
+    0.456,
+    1.293,
+    0.178
+   ],
+   "tris": 1456,
+   "sizeKB": 152,
+   "surface": "plastic",
+   "category": "building",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "meter_box_02_LOD1",
+   "lod1Tris": 432,
+   "materials": [
+    "meter_box_02"
+   ],
+   "pivot": "origin",
+   "notes": "Armario de contador ancho y mas castigado (0.285 x 0.385 x 0.15 m) con caja de fusibles lateral de tapa ahumada (a la derecha, +X), cierres de cuarto de vuelta, tubo rigido gris que baja 0.46 m con abrazadera, corrugado que sube de la caja pequena y acometida negra vieja por arriba (0.43 m). Pivot = centro de la cara trasera del armario grande en el plano del muro; mira a +Z."
+  },
+  "mirror_old_01": {
+   "id": "mirror_old_01",
+   "file": "mirror_old_01.glb",
+   "node": "mirror_old_01",
+   "size": [
+    0.559,
+    0.855,
+    0.03
+   ],
+   "tris": 2599,
+   "sizeKB": 246,
+   "surface": "glass",
+   "category": "interior",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "mirror_old_01_LOD1",
+   "lod1Tris": 882,
+   "materials": [
+    "mirror_old_01"
+   ],
+   "pivot": "wall",
+   "notes": "Espejo de pared con marco dorado de medio punto, 0,56 x 0,86 m, luna picada (metal pulido: refleja la sonda de la sala). Pivote de pared: espalda en z = 0, y = 0 abajo. Modelo CC0 \u00abOrnate Mirror 01\u00bb de James Ray Cock, Poly Haven (https://polyhaven.com/a/ornate_mirror_01)."
+  },
+  "mulberry_tree_01": {
+   "id": "mulberry_tree_01",
+   "file": "mulberry_tree_01.glb",
+   "node": "mulberry_tree_01",
+   "size": [
+    7.911,
+    5.879,
+    7.216
+   ],
+   "tris": 20924,
+   "sizeKB": 2025,
+   "surface": "wood",
+   "category": "vegetation",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "mulberry_tree_01_LOD1",
+   "lod1Tris": 6080,
+   "materials": [
+    "mulberry_tree_01",
+    "mulberry_tree_01_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "Old shade mulberry (~5.3 m, crown ~6.6 m): short pollarded trunk, wide low crown of big glossy leaves hanging to ~1.3 m (by the fountain). Pivot = trunk base on the ground (no tree pit). COL = trunk(s) only. Leaf cards: alpha atlas of scanned CC0 leaves, bent normals, _wind/_veg (foliage.js)."
+  },
+  "olive_tree_01": {
+   "id": "olive_tree_01",
+   "file": "olive_tree_01.glb",
+   "node": "olive_tree_01",
+   "size": [
+    4.966,
+    4.551,
+    5.008
+   ],
+   "tris": 16104,
+   "sizeKB": 1811,
+   "surface": "wood",
+   "category": "vegetation",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "olive_tree_01_LOD1",
+   "lod1Tris": 4968,
+   "materials": [
+    "olive_tree_01",
+    "olive_tree_01_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "Old olive tree (~4.0 m, crown ~4.6 m): twin gnarled trunk, dense silvery crown. Pivot = trunk base on the ground (no tree pit). COL = trunk(s) only. Leaf cards: alpha atlas of scanned CC0 leaves, bent normals, _wind/_veg (foliage.js)."
+  },
+  "olive_tree_02": {
+   "id": "olive_tree_02",
+   "file": "olive_tree_02.glb",
+   "node": "olive_tree_02",
+   "size": [
+    4.061,
+    4.08,
+    3.724
+   ],
+   "tris": 8500,
+   "sizeKB": 1320,
+   "surface": "wood",
+   "category": "vegetation",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "olive_tree_02_LOD1",
+   "lod1Tris": 2926,
+   "materials": [
+    "olive_tree_02",
+    "olive_tree_02_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "Medium olive tree (~3.7 m, crown ~3.4 m). Pivot = trunk base on the ground (no tree pit). COL = trunk(s) only. Leaf cards: alpha atlas of scanned CC0 leaves, bent normals, _wind/_veg (foliage.js)."
+  },
+  "orange_tree_01": {
+   "id": "orange_tree_01",
+   "file": "orange_tree_01.glb",
+   "node": "orange_tree_01",
+   "size": [
+    4.108,
+    4.568,
+    3.882
+   ],
+   "tris": 13688,
+   "sizeKB": 1672,
+   "surface": "wood",
+   "category": "vegetation",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "orange_tree_01_LOD1",
+   "lod1Tris": 4141,
+   "materials": [
+    "orange_tree_01",
+    "orange_tree_01_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "Pruned street orange tree (~4.0 m, crown 3.1 m), lime-washed trunk, ~48 oranges. Leaves = alpha cards (material *_leaves, MASK 0.5, double-sided, extras.foliage) with crown-bent normals; vertex attributes _wind (main, branch, flutter) and _veg (phase, AO) drive wind/AO in src/world/foliage.js. COL = trunk only (crown not solid). Pivot = trunk base = centre of the 1.2 m granite pit (pit included: remove the map's own tree pit)."
+  },
+  "orange_tree_02": {
+   "id": "orange_tree_02",
+   "file": "orange_tree_02.glb",
+   "node": "orange_tree_02",
+   "size": [
+    3.651,
+    5.02,
+    3.541
+   ],
+   "tris": 12978,
+   "sizeKB": 1676,
+   "surface": "wood",
+   "category": "vegetation",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "orange_tree_02_LOD1",
+   "lod1Tris": 4039,
+   "materials": [
+    "orange_tree_02",
+    "orange_tree_02_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "Taller orange tree (~4.5 m), bare trunk, fewer oranges. Leaves = alpha cards (material *_leaves, MASK 0.5, double-sided, extras.foliage) with crown-bent normals; vertex attributes _wind (main, branch, flutter) and _veg (phase, AO) drive wind/AO in src/world/foliage.js. COL = trunk only (crown not solid). Pivot = trunk base = centre of the 1.2 m granite pit (pit included: remove the map's own tree pit)."
+  },
+  "orange_tree_03": {
+   "id": "orange_tree_03",
+   "file": "orange_tree_03.glb",
+   "node": "orange_tree_03",
+   "size": [
+    3.029,
+    3.69,
+    3.052
+   ],
+   "tris": 7554,
+   "sizeKB": 1223,
+   "surface": "wood",
+   "category": "vegetation",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "orange_tree_03_LOD1",
+   "lod1Tris": 2453,
+   "materials": [
+    "orange_tree_03",
+    "orange_tree_03_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "Young / small orange tree (~3.3 m, crown 2.3 m), lime-washed trunk. Leaves = alpha cards (material *_leaves, MASK 0.5, double-sided, extras.foliage) with crown-bent normals; vertex attributes _wind (main, branch, flutter) and _veg (phase, AO) drive wind/AO in src/world/foliage.js. COL = trunk only (crown not solid). Pivot = trunk base = centre of the 1.2 m granite pit (pit included: remove the map's own tree pit)."
+  },
+  "pallet_wood_01": {
+   "id": "pallet_wood_01",
+   "file": "pallet_wood_01.glb",
+   "node": "pallet_wood_01",
+   "size": [
+    1.212,
+    0.144,
+    0.8
+   ],
+   "tris": 880,
+   "sizeKB": 365,
+   "surface": "wood",
+   "category": "combat",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "pallet_wood_01_LOD1",
+   "lod1Tris": 440,
+   "materials": [
+    "pallet_wood_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Standard 1200 x 800 x 144 mm wooden pallet (generic HT stamp)."
+  },
+  "palm_pot_01": {
+   "id": "palm_pot_01",
+   "file": "palm_pot_01.glb",
+   "node": "palm_pot_01",
+   "size": [
+    1.705,
+    1.281,
+    1.766
+   ],
+   "tris": 916,
+   "sizeKB": 325,
+   "surface": "concrete",
+   "category": "vegetation",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "palm_pot_01_LOD1",
+   "lod1Tris": 240,
+   "materials": [
+    "palm_pot_01",
+    "palm_pot_01_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "Small feather palm (pygmy-date-like) in a big terracotta pot (dia 0.44 m, 0.4 m): 18 arching fronds of ~0.9 m (multi-segment cards, V-folded) on a short fibrous trunk; ~1.3 m tall, ~1.7 m wide. Church garden, patios, pot corners. Pivot = pot base centre. Box collider = the pot."
+  },
+  "pan_brass_01": {
+   "id": "pan_brass_01",
+   "file": "pan_brass_01.glb",
+   "node": "pan_brass_01",
+   "size": [
+    0.239,
+    0.066,
+    0.562
+   ],
+   "tris": 1600,
+   "sizeKB": 157,
+   "surface": "metal",
+   "category": "interior",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "pan_brass_01_LOD1",
+   "lod1Tris": 480,
+   "materials": [
+    "pan_brass_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Sart\u00e9n de lat\u00f3n con mango de madera hacia -Z, 0,24 x 0,56 m. Sin colisi\u00f3n. Modelo CC0 \u00abBrass Pan 01\u00bb de Rico Cilliers, Poly Haven (https://polyhaven.com/a/brass_pan_01)."
+  },
+  "parasol_01": {
+   "id": "parasol_01",
+   "file": "parasol_01.glb",
+   "node": "parasol_01",
+   "size": [
+    2.685,
+    2.74,
+    2.685
+   ],
+   "tris": 2408,
+   "sizeKB": 396,
+   "surface": "fabric",
+   "category": "street",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "parasol_01_LOD1",
+   "lod1Tris": 842,
+   "materials": [
+    "parasol_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Bar-terrace parasol (dia 2.9 m, 2.7 m high) with the fictional brand 'CERVEZAS LA PARRA' on the valance and logo panels. Weighted base 0.5 m. COL = pole + base only (canopy not solid)."
+  },
+  "phone_booth_01": {
+   "id": "phone_booth_01",
+   "file": "phone_booth_01.glb",
+   "node": "phone_booth_01",
+   "size": [
+    0.98,
+    2.23,
+    0.765
+   ],
+   "tris": 1454,
+   "sizeKB": 505,
+   "surface": "metal",
+   "category": "street",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "phone_booth_01_LOD1",
+   "lod1Tris": 654,
+   "materials": [
+    "phone_booth_01",
+    "phone_booth_01_glass"
+   ],
+   "pivot": "bottom",
+   "notes": "Public phone booth (0.98 x 2.28 x 0.76 m): back panel with phone unit, glass side wind-breaks, roof with 'TEL\u00c9FONO' sign. Open toward +Z. Glass is a separate transparent material."
+  },
+  "pine_tree_01": {
+   "id": "pine_tree_01",
+   "file": "pine_tree_01.glb",
+   "node": "pine_tree_01",
+   "size": [
+    10.639,
+    10.194,
+    8.587
+   ],
+   "tris": 34078,
+   "sizeKB": 4490,
+   "surface": "wood",
+   "category": "vegetation",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "pine_tree_01_LOD1",
+   "lod1Tris": 11056,
+   "materials": [
+    "pine_tree_01",
+    "pine_tree_01_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "Adult Aleppo pine (pino carrasco, ~10 m, crown ~10 m): leaning trunk, wide irregular crown in flat tiers with gaps (village entrance, road edges, slopes). Pivot = trunk base on the ground (no tree pit). COL = trunk(s) only. Leaf cards: alpha atlas of scanned CC0 leaves, bent normals, _wind/_veg (foliage.js)."
+  },
+  "pine_tree_02": {
+   "id": "pine_tree_02",
+   "file": "pine_tree_02.glb",
+   "node": "pine_tree_02",
+   "size": [
+    8.355,
+    7.971,
+    7.517
+   ],
+   "tris": 20864,
+   "sizeKB": 3516,
+   "surface": "wood",
+   "category": "vegetation",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "pine_tree_02_LOD1",
+   "lod1Tris": 7230,
+   "materials": [
+    "pine_tree_02",
+    "pine_tree_02_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "Younger Aleppo pine (~7.5 m, crown ~7 m): irregular tiered crown with gaps. Pivot = trunk base on the ground (no tree pit). COL = trunk(s) only. Leaf cards: alpha atlas of scanned CC0 leaves, bent normals, _wind/_veg (foliage.js)."
+  },
+  "planter_concrete_01": {
+   "id": "planter_concrete_01",
+   "file": "planter_concrete_01.glb",
+   "node": "planter_concrete_01",
+   "size": [
+    1.248,
+    1.374,
+    1.249
+   ],
+   "tris": 816,
+   "sizeKB": 515,
+   "surface": "concrete",
+   "category": "street",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "planter_concrete_01_LOD1",
+   "lod1Tris": 326,
+   "materials": [
+    "planter_concrete_01",
+    "planter_concrete_01_leaves"
+   ],
+   "pivot": "bottom",
+   "notes": "Precast concrete planter 1.0 x 1.0 x 0.55 m with an evergreen shrub (alpha cards, ~1.3 m total). COL = planter box only (blocks bullets/movement)."
+  },
+  "plaza_tree_01": {
+   "id": "plaza_tree_01",
+   "file": "plaza_tree_01.glb",
+   "node": "plaza_tree_01",
+   "size": [
+    4.536,
+    5.297,
+    4.478
+   ],
+   "tris": 14774,
+   "sizeKB": 1904,
+   "surface": "wood",
+   "category": "vegetation",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "plaza_tree_01_LOD1",
+   "lod1Tris": 4938,
+   "materials": [
+    "plaza_tree_01",
+    "plaza_tree_01_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "Round-pruned plaza tree (~4.9 m, crown ~4 m): clear trunk 2 m, 5 thick scaffold limbs visible up to ~2.7 m, rounded crown; warm grey-brown cracked bark. Pivot = trunk base on the ground (no tree pit). COL = trunk(s) only. Leaf cards: alpha atlas of scanned CC0 leaves, bent normals, _wind/_veg (foliage.js)."
+  },
+  "plaza_tree_02": {
+   "id": "plaza_tree_02",
+   "file": "plaza_tree_02.glb",
+   "node": "plaza_tree_02",
+   "size": [
+    3.752,
+    4.607,
+    3.57
+   ],
+   "tris": 8880,
+   "sizeKB": 1378,
+   "surface": "wood",
+   "category": "vegetation",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "plaza_tree_02_LOD1",
+   "lod1Tris": 3135,
+   "materials": [
+    "plaza_tree_02",
+    "plaza_tree_02_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "Younger round-pruned plaza tree (~4.3 m, crown ~3.2 m), limbs visible below the crown, for the same row. Pivot = trunk base on the ground (no tree pit). COL = trunk(s) only. Leaf cards: alpha atlas of scanned CC0 leaves, bent normals, _wind/_veg (foliage.js)."
+  },
+  "pot_basil_01": {
+   "id": "pot_basil_01",
+   "file": "pot_basil_01.glb",
+   "node": "pot_basil_01",
+   "size": [
+    0.487,
+    0.54,
+    0.494
+   ],
+   "tris": 936,
+   "sizeKB": 448,
+   "surface": "concrete",
+   "category": "vegetation",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "pot_basil_01_LOD1",
+   "lod1Tris": 340,
+   "materials": [
+    "pot_basil_01",
+    "pot_basil_01_leaves"
+   ],
+   "pivot": "bottom",
+   "notes": "Terracotta pot (dia 0.26 m) with a clipped ball of bushy basil (albahaca), ~0.5 m tall in all. Doorsteps, window sills, patios (pair it with pot_geraniums_01). Pivot = pot base. Leaves = alpha cards (foliage.js). No collider."
+  },
+  "pot_cluster_01": {
+   "id": "pot_cluster_01",
+   "file": "pot_cluster_01.glb",
+   "node": "pot_cluster_01",
+   "size": [
+    1.782,
+    0.797,
+    0.955
+   ],
+   "tris": 5876,
+   "sizeKB": 1322,
+   "surface": "concrete",
+   "category": "vegetation",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "pot_cluster_01_LOD1",
+   "lod1Tris": 1720,
+   "materials": [
+    "pot_cluster_01",
+    "pot_cluster_01_g_leaves",
+    "pot_cluster_01_ger_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "Dense corner of 10 terracotta (and one blue) pots, 1.5 x 0.8 m (agave, aspid, empty, geranium, palm, succ): reuses the kit's geranium pot plants and the garden atlas (aspidistra / palm / canna) plus solid succulents and small variegated agaves. Pivot = back centre on the ground, wall plane = local z 0, pots toward +Z (same yaw rule as the wall climbers). Box collider 1.5 x 0.8 x 0.34 m."
+  },
+  "pot_cluster_02": {
+   "id": "pot_cluster_02",
+   "file": "pot_cluster_02.glb",
+   "node": "pot_cluster_02",
+   "size": [
+    1.436,
+    1.449,
+    0.927
+   ],
+   "tris": 6338,
+   "sizeKB": 1404,
+   "surface": "concrete",
+   "category": "vegetation",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "pot_cluster_02_LOD1",
+   "lod1Tris": 1803,
+   "materials": [
+    "pot_cluster_02",
+    "pot_cluster_02_g_leaves",
+    "pot_cluster_02_git_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "Dense corner of 10 terracotta (and one blue) pots, 1.5 x 0.8 m (agave, aspid, canna, empty, gitanilla, stand, succ): reuses the kit's gitanilla pot plants and the garden atlas (aspidistra / palm / canna) plus solid succulents and small variegated agaves. Pivot = back centre on the ground, wall plane = local z 0, pots toward +Z (same yaw rule as the wall climbers). Box collider 1.5 x 0.8 x 0.34 m."
+  },
+  "pot_enamel_01": {
+   "id": "pot_enamel_01",
+   "file": "pot_enamel_01.glb",
+   "node": "pot_enamel_01",
+   "size": [
+    0.263,
+    0.178,
+    0.18
+   ],
+   "tris": 2399,
+   "sizeKB": 169,
+   "surface": "metal",
+   "category": "interior",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "pot_enamel_01_LOD1",
+   "lod1Tris": 598,
+   "materials": [
+    "pot_enamel_01.001"
+   ],
+   "pivot": "bottom",
+   "notes": "Olla de porcelana marr\u00f3n con tapa y dibujo de llamas, 0,26 x 0,18 m. Sin colisi\u00f3n. Modelo CC0 \u00abPot Enamel 01\u00bb de Kuutti Siitonen, Poly Haven (https://polyhaven.com/a/pot_enamel_01)."
+  },
+  "pot_geraniums_01": {
+   "id": "pot_geraniums_01",
+   "file": "pot_geraniums_01.glb",
+   "node": "pot_geraniums_01",
+   "size": [
+    0.507,
+    0.505,
+    0.506
+   ],
+   "tris": 840,
+   "sizeKB": 399,
+   "surface": "concrete",
+   "category": "vegetation",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "pot_geraniums_01_LOD1",
+   "lod1Tris": 292,
+   "materials": [
+    "pot_geraniums_01",
+    "pot_geraniums_01_leaves"
+   ],
+   "pivot": "bottom",
+   "notes": "Terracotta pot (dia 0.3 m) with red geraniums in flower, ~0.5 m tall. Balconies / window sills / patios. Pivot = pot base. Leaves and umbels = alpha cards (foliage.js). No collider."
+  },
+  "pot_geraniums_wall_01": {
+   "id": "pot_geraniums_wall_01",
+   "file": "pot_geraniums_wall_01.glb",
+   "node": "pot_geraniums_wall_01",
+   "size": [
+    0.474,
+    0.446,
+    0.439
+   ],
+   "tris": 1006,
+   "sizeKB": 421,
+   "surface": "concrete",
+   "category": "vegetation",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "pot_geraniums_wall_01_LOD1",
+   "lod1Tris": 346,
+   "materials": [
+    "pot_geraniums_wall_01",
+    "pot_geraniums_wall_01_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "Blue-painted pot with red geraniums hung on a wall ring (patios / whitewashed facades). Pivot = wall anchor of the iron bar (wall plane = local z 0, pot toward +Z, rim at the anchor height). No collider."
+  },
+  "pot_gitanilla_01": {
+   "id": "pot_gitanilla_01",
+   "file": "pot_gitanilla_01.glb",
+   "node": "pot_gitanilla_01",
+   "size": [
+    0.657,
+    0.961,
+    0.669
+   ],
+   "tris": 1168,
+   "sizeKB": 395,
+   "surface": "concrete",
+   "category": "vegetation",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "pot_gitanilla_01_LOD1",
+   "lod1Tris": 420,
+   "materials": [
+    "pot_gitanilla_01",
+    "pot_gitanilla_01_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "Terracotta pot (dia 0.28 m) with a trailing ivy-leaved geranium (gitanilla), pink flowers; the strands hang ~0.5 m, mostly toward +Z (front). Pivot = pot base centre (strands go below y=0). For balcony edges / railings. No collider."
+  },
+  "pot_gitanilla_wall_01": {
+   "id": "pot_gitanilla_wall_01",
+   "file": "pot_gitanilla_wall_01.glb",
+   "node": "pot_gitanilla_wall_01",
+   "size": [
+    0.547,
+    0.895,
+    0.567
+   ],
+   "tris": 1254,
+   "sizeKB": 390,
+   "surface": "concrete",
+   "category": "vegetation",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "pot_gitanilla_wall_01_LOD1",
+   "lod1Tris": 522,
+   "materials": [
+    "pot_gitanilla_wall_01",
+    "pot_gitanilla_wall_01_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "Terracotta pot with trailing pink gitanillas hung on a wall ring. Pivot = wall anchor (wall plane = local z 0, pot toward +Z, strands hang ~0.5 m below the rim). No collider."
+  },
+  "prickly_pear_01": {
+   "id": "prickly_pear_01",
+   "file": "prickly_pear_01.glb",
+   "node": "prickly_pear_01",
+   "size": [
+    1.59,
+    1.787,
+    1.454
+   ],
+   "tris": 11760,
+   "sizeKB": 1421,
+   "surface": "grass",
+   "category": "vegetation",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "prickly_pear_01_LOD1",
+   "lod1Tris": 3528,
+   "materials": [
+    "prickly_pear_01"
+   ],
+   "pivot": "origin",
+   "notes": "Large prickly-pear clump (chumbera, ~2.6 x 2.1 m), corky old pads at the base, red-orange fruits (tunas). Solid pads (no alpha), rigid (no wind). Pivot = clump centre on the ground. COL = coarse hull (a thorny obstacle)."
+  },
+  "prickly_pear_02": {
+   "id": "prickly_pear_02",
+   "file": "prickly_pear_02.glb",
+   "node": "prickly_pear_02",
+   "size": [
+    0.748,
+    1.136,
+    1.229
+   ],
+   "tris": 3360,
+   "sizeKB": 391,
+   "surface": "grass",
+   "category": "vegetation",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "prickly_pear_02_LOD1",
+   "lod1Tris": 1008,
+   "materials": [
+    "prickly_pear_02"
+   ],
+   "pivot": "origin",
+   "notes": "Small prickly-pear clump (~1.4 x 1.2 m). Solid pads (no alpha), rigid (no wind). Pivot = clump centre on the ground. COL = coarse hull (a thorny obstacle)."
+  },
+  "radio_old_01": {
+   "id": "radio_old_01",
+   "file": "radio_old_01.glb",
+   "node": "radio_old_01",
+   "size": [
+    0.46,
+    0.29,
+    0.229
+   ],
+   "tris": 2173,
+   "sizeKB": 377,
+   "surface": "wood",
+   "category": "interior",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "radio_old_01_LOD1",
+   "lod1Tris": 737,
+   "materials": [
+    "radio_old_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Radio de v\u00e1lvulas de los 50 en mueble de madera, dial con emisoras y anagrama inventado \u00abOndalba\u00bb. 0,46 x 0,21 x 0,29 m, para encima de un mueble. Modelo propio."
+  },
+  "reja_ivy_01": {
+   "id": "reja_ivy_01",
+   "file": "reja_ivy_01.glb",
+   "node": "reja_ivy_01",
+   "size": [
+    1.327,
+    1.976,
+    0.413
+   ],
+   "tris": 1892,
+   "sizeKB": 575,
+   "surface": "metal",
+   "category": "vegetation",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "reja_ivy_01_LOD1",
+   "lod1Tris": 934,
+   "materials": [
+    "reja_ivy_01",
+    "reja_ivy_01_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "Black wrought-iron window reja (volada: 1.04 x 1.34 m, 0.13 m off the wall, 4 wall anchors, pot tray) with ivy climbing from a small terracotta pot on the tray, along the cross bars and over the top (one strand hangs ~0.3 m below the tray), plus a pot with a succulent. For a 0.9 x 1.2 m window hole. Pivot = bottom centre of the reja on the wall plane (wall = local z 0, reja toward +Z): put it at the sill height of the window. Box collider."
+  },
+  "rocking_chair_01": {
+   "id": "rocking_chair_01",
+   "file": "rocking_chair_01.glb",
+   "node": "rocking_chair_01",
+   "size": [
+    0.708,
+    0.995,
+    0.834
+   ],
+   "tris": 5200,
+   "sizeKB": 379,
+   "surface": "wood",
+   "category": "interior",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "rocking_chair_01_LOD1",
+   "lod1Tris": 1456,
+   "materials": [
+    "rocking_chair_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Mecedora de madera oscura, 0,71 x 0,83 x 1,0 m. Modelo CC0 \u00abRockingchair 01\u00bb de Jorge Camacho, Poly Haven (https://polyhaven.com/a/Rockingchair_01)."
+  },
+  "sandbag_wall_01": {
+   "id": "sandbag_wall_01",
+   "file": "sandbag_wall_01.glb",
+   "node": "sandbag_wall_01",
+   "size": [
+    2.359,
+    0.8,
+    0.704
+   ],
+   "tris": 8192,
+   "sizeKB": 873,
+   "surface": "fabric",
+   "category": "combat",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "sandbag_wall_01_LOD1",
+   "lod1Tris": 2456,
+   "materials": [
+    "sandbag_wall_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Sandbag cover wall ~2.35 x 0.70 x 0.80 m (2 bags deep at the base, 6 courses). Crouch cover; blocks bullets."
+  },
+  "satellite_dish_01": {
+   "id": "satellite_dish_01",
+   "file": "satellite_dish_01.glb",
+   "node": "satellite_dish_01",
+   "size": [
+    0.811,
+    0.718,
+    0.827
+   ],
+   "tris": 2542,
+   "sizeKB": 146,
+   "surface": "metal",
+   "category": "building",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "satellite_dish_01_LOD1",
+   "lod1Tris": 888,
+   "materials": [
+    "satellite_dish_01"
+   ],
+   "pivot": "wall",
+   "notes": "Wall-mounted satellite dish (dia 0.8 m) with LNB arm. Pivot 'wall' (back at z=0, faces +Z)."
+  },
+  "scooter_01": {
+   "id": "scooter_01",
+   "file": "scooter_01.glb",
+   "node": "scooter_01",
+   "size": [
+    0.724,
+    1.337,
+    1.878
+   ],
+   "tris": 41114,
+   "sizeKB": 1662,
+   "surface": "metal",
+   "category": "vehicle",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "scooter_01_LOD1",
+   "lod1Tris": 5035,
+   "materials": [
+    "scooter_01_paint",
+    "scooter_01",
+    "scooter_01_glass",
+    "scooter_01_wheel"
+   ],
+   "pivot": "bottom",
+   "notes": "50 cc city scooter on its centre stand with a top case, ~1.9 x 1.3 x 0.73 m, front toward +Z. Panels = material 'scooter_01_paint' (baked neutral: instance `color` = scooter colour, off-white without it; KHR_materials_clearcoat), headlamp lens = 'scooter_01_glass' (alpha blend), both wheels share 'scooter_01_wheel'. Invented badge TERRAL 50 and invented plate.",
+   "tint": {
+    "default": [
+     0.95,
+     0.95,
+     0.92
+    ],
+    "suggested": {
+     "teal": [
+      0.05,
+      0.33,
+      0.36
+     ],
+     "red": [
+      0.55,
+      0.05,
+      0.04
+     ],
+     "white": [
+      0.95,
+      0.95,
+      0.92
+     ],
+     "black": [
+      0.04,
+      0.04,
+      0.045
+     ],
+     "cream": [
+      0.9,
+      0.8,
+      0.58
+     ],
+     "blue": [
+      0.1,
+      0.27,
+      0.55
+     ],
+     "yellow": [
+      0.85,
+      0.6,
+      0.06
+     ],
+     "grey": [
+      0.45,
+      0.46,
+      0.48
+     ]
+    }
+   },
+   "meshopt": true
+  },
+  "shelf_metal_01": {
+   "id": "shelf_metal_01",
+   "file": "shelf_metal_01.glb",
+   "node": "shelf_metal_01",
+   "size": [
+    0.915,
+    1.9,
+    0.6
+   ],
+   "tris": 3000,
+   "sizeKB": 510,
+   "surface": "metal",
+   "category": "interior",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "shelf_metal_01_LOD1",
+   "lod1Tris": 1020,
+   "materials": [
+    "shelf_metal_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Estanter\u00eda met\u00e1lica de almac\u00e9n, 0,92 x 0,60 x 1,90 m. Baldas (para poner cosas) a 0,43, 0,92, 1,41 y 1,90 m, \u00fatiles 0,86 x 0,56 m. Modelo CC0 \u00abWorn Metal Rack\u00bb de Luca B, Poly Haven (https://polyhaven.com/a/worn_metal_rack)."
+  },
+  "shelf_wood_01": {
+   "id": "shelf_wood_01",
+   "file": "shelf_wood_01.glb",
+   "node": "shelf_wood_01",
+   "size": [
+    1.182,
+    1.94,
+    0.395
+   ],
+   "tris": 3199,
+   "sizeKB": 832,
+   "surface": "wood",
+   "category": "interior",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "shelf_wood_01_LOD1",
+   "lod1Tris": 1087,
+   "materials": [
+    "shelf_wood_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Estanter\u00eda de madera gastada, 1,18 x 0,40 x 1,94 m. Baldas a 0,10, 0,37, 0,63, 0,90, 1,20 y 1,56 m, \u00fatiles 1,05 x 0,34 m. Modelo CC0 \u00abWooden Bookshelf Worn\u00bb de Ulan Cabanilla, Poly Haven (https://polyhaven.com/a/wooden_bookshelf_worn)."
+  },
+  "shrub_planter_05x15": {
+   "id": "shrub_planter_05x15",
+   "file": "shrub_planter_05x15.glb",
+   "node": "shrub_planter_05x15",
+   "size": [
+    0.777,
+    0.695,
+    1.73
+   ],
+   "tris": 1860,
+   "sizeKB": 637,
+   "surface": "grass",
+   "category": "vegetation",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "shrub_planter_05x15_LOD1",
+   "lod1Tris": 762,
+   "materials": [
+    "shrub_planter_05x15",
+    "shrub_planter_05x15_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "0.5 x 1.5 m terrace planter: low clipped boxwood hedge (long axis Z). Plant only: place it on the planter soil (pivot = footprint centre at the soil surface), same yaw as the planter. Alpha cards with bent normals + _wind/_veg attributes (src/world/foliage.js). No collider (the planter has one)."
+  },
+  "shrub_planter_08x08": {
+   "id": "shrub_planter_08x08",
+   "file": "shrub_planter_08x08.glb",
+   "node": "shrub_planter_08x08",
+   "size": [
+    1.027,
+    0.801,
+    1.002
+   ],
+   "tris": 1388,
+   "sizeKB": 566,
+   "surface": "grass",
+   "category": "vegetation",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "shrub_planter_08x08_LOD1",
+   "lod1Tris": 566,
+   "materials": [
+    "shrub_planter_08x08",
+    "shrub_planter_08x08_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "0.8 x 0.8 m planter: clipped boxwood ball. Plant only: place it on the planter soil (pivot = footprint centre at the soil surface), same yaw as the planter. Alpha cards with bent normals + _wind/_veg attributes (src/world/foliage.js). No collider (the planter has one)."
+  },
+  "shrub_planter_10x10": {
+   "id": "shrub_planter_10x10",
+   "file": "shrub_planter_10x10.glb",
+   "node": "shrub_planter_10x10",
+   "size": [
+    1.349,
+    0.877,
+    1.31
+   ],
+   "tris": 916,
+   "sizeKB": 403,
+   "surface": "grass",
+   "category": "vegetation",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "shrub_planter_10x10_LOD1",
+   "lod1Tris": 378,
+   "materials": [
+    "shrub_planter_10x10",
+    "shrub_planter_10x10_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "1.0 x 1.0 m planter (patio). Plant only: place it on the planter soil (pivot = footprint centre at the soil surface), same yaw as the planter. Alpha cards with bent normals + _wind/_veg attributes (src/world/foliage.js). No collider (the planter has one)."
+  },
+  "shrub_planter_16x16": {
+   "id": "shrub_planter_16x16",
+   "file": "shrub_planter_16x16.glb",
+   "node": "shrub_planter_16x16",
+   "size": [
+    1.992,
+    1.059,
+    1.947
+   ],
+   "tris": 1648,
+   "sizeKB": 507,
+   "surface": "grass",
+   "category": "vegetation",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "shrub_planter_16x16_LOD1",
+   "lod1Tris": 688,
+   "materials": [
+    "shrub_planter_16x16",
+    "shrub_planter_16x16_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "1.6 x 1.6 m planter (plaza). Plant only: place it on the planter soil (pivot = footprint centre at the soil surface), same yaw as the planter. Alpha cards with bent normals + _wind/_veg attributes (src/world/foliage.js). No collider (the planter has one)."
+  },
+  "shrub_planter_22x12": {
+   "id": "shrub_planter_22x12",
+   "file": "shrub_planter_22x12.glb",
+   "node": "shrub_planter_22x12",
+   "size": [
+    2.538,
+    1.003,
+    1.613
+   ],
+   "tris": 1768,
+   "sizeKB": 525,
+   "surface": "grass",
+   "category": "vegetation",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "shrub_planter_22x12_LOD1",
+   "lod1Tris": 736,
+   "materials": [
+    "shrub_planter_22x12",
+    "shrub_planter_22x12_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "2.2 x 1.2 m planter (long axis X). Plant only: place it on the planter soil (pivot = footprint centre at the soil surface), same yaw as the planter. Alpha cards with bent normals + _wind/_veg attributes (src/world/foliage.js). No collider (the planter has one)."
+  },
+  "shrub_planter_24x12": {
+   "id": "shrub_planter_24x12",
+   "file": "shrub_planter_24x12.glb",
+   "node": "shrub_planter_24x12",
+   "size": [
+    2.724,
+    1.023,
+    1.615
+   ],
+   "tris": 1884,
+   "sizeKB": 540,
+   "surface": "grass",
+   "category": "vegetation",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "shrub_planter_24x12_LOD1",
+   "lod1Tris": 786,
+   "materials": [
+    "shrub_planter_24x12",
+    "shrub_planter_24x12_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "2.4 x 1.2 m planter (long axis X; rotate 90 deg for 1.2 x 2.4). Plant only: place it on the planter soil (pivot = footprint centre at the soil surface), same yaw as the planter. Alpha cards with bent normals + _wind/_veg attributes (src/world/foliage.js). No collider (the planter has one)."
+  },
+  "shrub_pot_045": {
+   "id": "shrub_pot_045",
+   "file": "shrub_pot_045.glb",
+   "node": "shrub_pot_045",
+   "size": [
+    0.61,
+    0.502,
+    0.616
+   ],
+   "tris": 644,
+   "sizeKB": 336,
+   "surface": "grass",
+   "category": "vegetation",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "shrub_pot_045_LOD1",
+   "lod1Tris": 222,
+   "materials": [
+    "shrub_pot_045",
+    "shrub_pot_045_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "0.45 m square patio pot: geraniums in flower (red). Plant only: place it on the planter soil (pivot = footprint centre at the soil surface), same yaw as the planter. Alpha cards with bent normals + _wind/_veg attributes (src/world/foliage.js). No collider (the planter has one)."
+  },
+  "sign_no_entry_01": {
+   "id": "sign_no_entry_01",
+   "file": "sign_no_entry_01.glb",
+   "node": "sign_no_entry_01",
+   "size": [
+    0.615,
+    2.9,
+    0.093
+   ],
+   "tris": 1308,
+   "sizeKB": 178,
+   "surface": "metal",
+   "category": "street",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "sign_no_entry_01_LOD1",
+   "lod1Tris": 587,
+   "materials": [
+    "sign_no_entry_01"
+   ],
+   "pivot": "bottom",
+   "notes": "No-entry sign (dia 0.6 m) on a 2.9 m galvanised post; face toward +Z."
+  },
+  "sign_one_way_01": {
+   "id": "sign_one_way_01",
+   "file": "sign_one_way_01.glb",
+   "node": "sign_one_way_01",
+   "size": [
+    0.615,
+    2.9,
+    0.093
+   ],
+   "tris": 988,
+   "sizeKB": 132,
+   "surface": "metal",
+   "category": "street",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "sign_one_way_01_LOD1",
+   "lod1Tris": 443,
+   "materials": [
+    "sign_one_way_01"
+   ],
+   "pivot": "bottom",
+   "notes": "One-way street sign (blue square 0.6 m, arrow up) on a 2.9 m galvanised post; face toward +Z."
+  },
+  "sign_stop_01": {
+   "id": "sign_stop_01",
+   "file": "sign_stop_01.glb",
+   "node": "sign_stop_01",
+   "size": [
+    0.568,
+    2.9,
+    0.093
+   ],
+   "tris": 796,
+   "sizeKB": 139,
+   "surface": "metal",
+   "category": "street",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "sign_stop_01_LOD1",
+   "lod1Tris": 357,
+   "materials": [
+    "sign_stop_01"
+   ],
+   "pivot": "bottom",
+   "notes": "STOP sign (octagon 0.6 m) on a 2.9 m galvanised post; face toward +Z, sticker on the face, tag on the back."
+  },
+  "skip_rubble_01": {
+   "id": "skip_rubble_01",
+   "file": "skip_rubble_01.glb",
+   "node": "skip_rubble_01",
+   "size": [
+    2.09,
+    1.479,
+    3.959
+   ],
+   "tris": 7480,
+   "sizeKB": 1046,
+   "surface": "metal",
+   "category": "street",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "skip_rubble_01_LOD1",
+   "lod1Tris": 2244,
+   "materials": [
+    "skip_rubble_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Steel builder's skip (cuba de escombros) full of rubble, ~3.9 x 1.25 x 1.7 m, reflective chevrons at both ends. Long axis = Z. COL = convex hull."
+  },
+  "sofa_old_01": {
+   "id": "sofa_old_01",
+   "file": "sofa_old_01.glb",
+   "node": "sofa_old_01",
+   "size": [
+    1.924,
+    0.963,
+    1.259
+   ],
+   "tris": 3680,
+   "sizeKB": 545,
+   "surface": "fabric",
+   "category": "combat",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "sofa_old_01_LOD1",
+   "lod1Tris": 1288,
+   "materials": [
+    "sofa_old_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Abandoned, torn 3-seat sofa (1.9 x 0.86 x 0.9 m): stained fabric, exposed foam, one seat cushion on the ground, broken leg. Soft cover (does not stop bullets)."
+  },
+  "solar_heater_01": {
+   "id": "solar_heater_01",
+   "file": "solar_heater_01.glb",
+   "node": "solar_heater_01",
+   "size": [
+    1.246,
+    1.922,
+    2.456
+   ],
+   "tris": 1312,
+   "sizeKB": 312,
+   "surface": "metal",
+   "category": "building",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "solar_heater_01_LOD1",
+   "lod1Tris": 516,
+   "materials": [
+    "solar_heater_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Rooftop thermosiphon solar water heater: 1.0 x 2.0 m collector tilted 38 deg toward +Z (south), 200 l tank behind, aluminium frame on concrete blocks. Fictional brand HELIOSUR."
+  },
+  "stove_old_01": {
+   "id": "stove_old_01",
+   "file": "stove_old_01.glb",
+   "node": "stove_old_01",
+   "size": [
+    0.503,
+    0.859,
+    0.648
+   ],
+   "tris": 4600,
+   "sizeKB": 495,
+   "surface": "metal",
+   "category": "interior",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "stove_old_01_LOD1",
+   "lod1Tris": 1563,
+   "materials": [
+    "stove_old_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Cocina de cuatro fuegos con horno, esmalte blanco con \u00f3xido, 0,50 x 0,65 x 0,86 m. Modelo CC0 \u00abElectric Stove\u00bb de Kuutti Siitonen, Poly Haven (https://polyhaven.com/a/electric_stove)."
+  },
+  "street_lamp_01": {
+   "id": "street_lamp_01",
+   "file": "street_lamp_01.glb",
+   "node": "street_lamp_01",
+   "size": [
+    0.42,
+    3.84,
+    0.42
+   ],
+   "tris": 3408,
+   "sizeKB": 359,
+   "surface": "metal",
+   "category": "street",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "street_lamp_01_LOD1",
+   "lod1Tris": 1022,
+   "materials": [
+    "street_lamp_01",
+    "street_lamp_01_emit"
+   ],
+   "pivot": "bottom",
+   "notes": "Classic black cast-iron street lamp (~4.1 m) with fluted shaft and 4-sided lantern. Lantern panes = emissive material (*_glass, KHR_materials_emissive_strength) - scale emissiveIntensity for day/night. 'lights' = suggested point light (glTF coords).",
+   "lights": [
+    {
+     "type": "point",
+     "pos": [
+      0.0,
+      3.337,
+      0.0
+     ],
+     "color": [
+      1.0,
+      0.72,
+      0.4
+     ],
+     "intensity": 30.0,
+     "distance": 14.0
+    }
+   ]
+  },
+  "suitcase_old_01": {
+   "id": "suitcase_old_01",
+   "file": "suitcase_old_01.glb",
+   "node": "suitcase_old_01",
+   "size": [
+    0.693,
+    0.567,
+    0.238
+   ],
+   "tris": 2407,
+   "sizeKB": 313,
+   "surface": "leather",
+   "category": "interior",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "suitcase_old_01_LOD1",
+   "lod1Tris": 818,
+   "materials": [
+    "suitcase_old_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Maleta vieja de cuero, de pie y cerrada, 0,69 x 0,24 x 0,57 m. Modelo CC0 \u00abVintage Suitcase\u00bb de Maximilian Schuster, Poly Haven (https://polyhaven.com/a/vintage_suitcase)."
+  },
+  "table_camilla_01": {
+   "id": "table_camilla_01",
+   "file": "table_camilla_01.glb",
+   "node": "table_camilla_01",
+   "size": [
+    1.07,
+    0.734,
+    1.073
+   ],
+   "tris": 2628,
+   "sizeKB": 269,
+   "surface": "fabric",
+   "category": "interior",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "table_camilla_01_LOD1",
+   "lod1Tris": 892,
+   "materials": [
+    "table_camilla_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Mesa camilla con faldas de cretona floreada y tapete de ganchillo, 1,07 m de di\u00e1metro con las faldas, tablero a 0,73 m. Modelo propio."
+  },
+  "terrace_chair_01": {
+   "id": "terrace_chair_01",
+   "file": "terrace_chair_01.glb",
+   "node": "terrace_chair_01",
+   "size": [
+    0.466,
+    0.873,
+    0.574
+   ],
+   "tris": 1040,
+   "sizeKB": 159,
+   "surface": "metal",
+   "category": "street",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "terrace_chair_01_LOD1",
+   "lod1Tris": 364,
+   "materials": [
+    "terrace_chair_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Stackable aluminium bar-terrace chair with slatted seat/back, 0.46 x 0.86 x 0.56 m. Seat faces +Z."
+  },
+  "terrace_table_01": {
+   "id": "terrace_table_01",
+   "file": "terrace_table_01.glb",
+   "node": "terrace_table_01",
+   "size": [
+    0.6,
+    0.724,
+    0.6
+   ],
+   "tris": 1616,
+   "sizeKB": 151,
+   "surface": "metal",
+   "category": "street",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "terrace_table_01_LOD1",
+   "lod1Tris": 565,
+   "materials": [
+    "terrace_table_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Round aluminium bar-terrace table, dia 0.6 m x 0.72 m."
+  },
+  "tire_stack_01": {
+   "id": "tire_stack_01",
+   "file": "tire_stack_01.glb",
+   "node": "tire_stack_01",
+   "size": [
+    0.667,
+    0.76,
+    0.89
+   ],
+   "tris": 2880,
+   "sizeKB": 215,
+   "surface": "fabric",
+   "category": "combat",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "tire_stack_01_LOD1",
+   "lod1Tris": 1008,
+   "materials": [
+    "tire_stack_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Stack of 4 worn car tyres + one leaning (dia 0.6 m, 0.75 m high). Low cover."
+  },
+  "toolbox_01": {
+   "id": "toolbox_01",
+   "file": "toolbox_01.glb",
+   "node": "toolbox_01",
+   "size": [
+    0.448,
+    0.341,
+    0.303
+   ],
+   "tris": 4199,
+   "sizeKB": 426,
+   "surface": "metal",
+   "category": "interior",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "toolbox_01_LOD1",
+   "lod1Tris": 1427,
+   "materials": [
+    "toolbox_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Caja de herramientas de chapa verde, abierta y con su bandeja, 0,45 m de ancho. Modelo CC0 \u00abMetal Toolbox\u00bb de Mateusz Sadek, Poly Haven (https://polyhaven.com/a/metal_toolbox)."
+  },
+  "tv_antenna_01": {
+   "id": "tv_antenna_01",
+   "file": "tv_antenna_01.glb",
+   "node": "tv_antenna_01",
+   "size": [
+    1.3,
+    2.44,
+    1.249
+   ],
+   "tris": 830,
+   "sizeKB": 148,
+   "surface": "metal",
+   "category": "building",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "tv_antenna_01_LOD1",
+   "lod1Tris": 328,
+   "materials": [
+    "tv_antenna_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Rooftop TV antenna: 2.3 m galvanised mast on a tripod, UHF yagi + VHF dipole, coax cable."
+  },
+  "tv_antenna_02": {
+   "id": "tv_antenna_02",
+   "file": "tv_antenna_02.glb",
+   "node": "tv_antenna_02",
+   "size": [
+    1.574,
+    3.336,
+    1.149
+   ],
+   "tris": 1442,
+   "sizeKB": 176,
+   "surface": "metal",
+   "category": "building",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "tv_antenna_02_LOD1",
+   "lod1Tris": 476,
+   "materials": [
+    "tv_antenna_02"
+   ],
+   "pivot": "origin",
+   "notes": "Antena yagi vieja y torcida: mastil galvanizado oxidado de 2.75 m, inclinado, abrazado con dos garras a un murete encalado (0.26 x 0.26 x 0.6 m sobre el pivot, y 0.3 m mas por debajo para apoyar en tejados en pendiente); yagi UHF de 1.7 m caida de morro, con elementos doblados y perdidos y el reflector de abajo descolgado; antena VHF mas baja, girada, con un elemento doblado; coaxial que baja por el mastil. Pivot = centro del murete a ras de tejado; la yagi apunta a +X girada 24 grados."
+  },
+  "tv_old_01": {
+   "id": "tv_old_01",
+   "file": "tv_old_01.glb",
+   "node": "tv_old_01",
+   "size": [
+    0.6,
+    0.457,
+    0.471
+   ],
+   "tris": 1918,
+   "sizeKB": 385,
+   "surface": "plastic",
+   "category": "interior",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "tv_old_01_LOD1",
+   "lod1Tris": 767,
+   "materials": [
+    "tv_old_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Televisor de tubo de los 70, chapa imitaci\u00f3n madera, dos mandos; anagrama inventado \u00abTelbarrio\u00bb (se borr\u00f3 el original). 0,60 x 0,46 x 0,47 m. Modelo CC0 \u00abTelevision 01\u00bb de Gabriel Radi\u0107, Poly Haven (https://polyhaven.com/a/Television_01)."
+  },
+  "van_delivery_01": {
+   "id": "van_delivery_01",
+   "file": "van_delivery_01.glb",
+   "node": "van_delivery_01",
+   "size": [
+    2.314,
+    2.084,
+    5.021
+   ],
+   "tris": 79873,
+   "sizeKB": 3777,
+   "surface": "metal",
+   "category": "vehicle",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "van_delivery_01_LOD1",
+   "lod1Tris": 14848,
+   "materials": [
+    "van_delivery_01_paint",
+    "van_delivery_01",
+    "van_delivery_01_glass",
+    "van_delivery_01_wheel",
+    "van_delivery_01_int"
+   ],
+   "pivot": "bottom",
+   "notes": "Panel van with a sliding door on the kerb (right) side and barn doors, front faces +Z. Paint = material 'van_delivery_01_paint' (baked neutral: instance colour = van colour; KHR_materials_clearcoat). The yellow courier band (invented firm REPARTOS EL RAYO) lives in the untinted main material, so it keeps its colour on any body colour. Glass + lamp lenses = 'van_delivery_01_glass' (alpha blend, cab visible). Wheels 'van_delivery_01_wheel', cab + load bulkhead 'van_delivery_01_int'. Extra node van_delivery_01_LOD2 (~3k tris). COL = convex hull.",
+   "tint": {
+    "default": [
+     0.9,
+     0.9,
+     0.88
+    ],
+    "suggested": {
+     "red": [
+      0.62,
+      0.06,
+      0.05
+     ],
+     "white": [
+      0.86,
+      0.86,
+      0.83
+     ],
+     "silver": [
+      0.55,
+      0.57,
+      0.59
+     ],
+     "navy": [
+      0.05,
+      0.09,
+      0.2
+     ],
+     "yellow": [
+      0.8,
+      0.56,
+      0.08
+     ],
+     "green": [
+      0.1,
+      0.24,
+      0.14
+     ],
+     "sky": [
+      0.35,
+      0.55,
+      0.7
+     ],
+     "black": [
+      0.03,
+      0.03,
+      0.035
+     ]
+    }
+   },
+   "meshopt": true
+  },
+  "van_rural_01": {
+   "id": "van_rural_01",
+   "file": "van_rural_01.glb",
+   "node": "van_rural_01",
+   "size": [
+    2.314,
+    2.203,
+    5.021
+   ],
+   "tris": 80139,
+   "sizeKB": 4717,
+   "surface": "metal",
+   "category": "vehicle",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "van_rural_01_LOD1",
+   "lod1Tris": 14787,
+   "materials": [
+    "van_rural_01_paint",
+    "van_rural_01",
+    "van_rural_01_glass",
+    "van_rural_01_wheel",
+    "van_rural_01_int"
+   ],
+   "pivot": "bottom",
+   "notes": "van_delivery_01 without lettering, dusty and rusty, with a tubular roof rack (village van): same footprint and pivot (0.11 m taller with the rack), front faces +Z. Paint = material 'van_rural_01_paint' (baked neutral: instance colour = body colour; use light colours, the dust is in the same texture). Glass + lamp lenses = 'van_rural_01_glass'. Wheels 'van_rural_01_wheel', cab 'van_rural_01_int'. Extra node van_rural_01_LOD2 (~3k tris). COL = convex hull.",
+   "tint": {
+    "default": [
+     0.86,
+     0.84,
+     0.78
+    ],
+    "suggested": {
+     "red": [
+      0.62,
+      0.06,
+      0.05
+     ],
+     "white": [
+      0.86,
+      0.86,
+      0.83
+     ],
+     "silver": [
+      0.55,
+      0.57,
+      0.59
+     ],
+     "navy": [
+      0.05,
+      0.09,
+      0.2
+     ],
+     "yellow": [
+      0.8,
+      0.56,
+      0.08
+     ],
+     "green": [
+      0.1,
+      0.24,
+      0.14
+     ],
+     "sky": [
+      0.35,
+      0.55,
+      0.7
+     ],
+     "black": [
+      0.03,
+      0.03,
+      0.035
+     ]
+    }
+   },
+   "meshopt": true
+  },
+  "wall_lantern_01": {
+   "id": "wall_lantern_01",
+   "file": "wall_lantern_01.glb",
+   "node": "wall_lantern_01",
+   "size": [
+    0.283,
+    0.725,
+    0.692
+   ],
+   "tris": 936,
+   "sizeKB": 151,
+   "surface": "metal",
+   "category": "building",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "wall_lantern_01_LOD1",
+   "lod1Tris": 324,
+   "materials": [
+    "wall_lantern_01",
+    "wall_lantern_01_emit"
+   ],
+   "pivot": "origin",
+   "notes": "Wall-mounted lantern hanging from a scroll arm (0.6 m projection, 0.75 m tall). Pivot = centre of the wall plate (back face at z=0, arm points to +Z): mount at ~3 m on a facade.",
+   "lights": [
+    {
+     "type": "point",
+     "pos": [
+      0.0,
+      -0.305,
+      0.55
+     ],
+     "color": [
+      1.0,
+      0.72,
+      0.4
+     ],
+     "intensity": 12.0,
+     "distance": 8.0
+    }
+   ]
+  },
+  "wall_lantern_forja_01": {
+   "id": "wall_lantern_forja_01",
+   "file": "wall_lantern_forja_01.glb",
+   "node": "wall_lantern_forja_01",
+   "size": [
+    0.418,
+    1.199,
+    0.652
+   ],
+   "tris": 3992,
+   "sizeKB": 548,
+   "surface": "metal",
+   "category": "building",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "wall_lantern_forja_01_LOD1",
+   "lod1Tris": 1192,
+   "materials": [
+    "wall_lantern_forja_01",
+    "wall_lantern_forja_01_glass"
+   ],
+   "pivot": "origin",
+   "notes": "Farol fernandino de fundicion negra sobre brazo de roleos (vuelo 0.64 m, alto 1.23 m): placa con nervio y tornillos, brazo en cuello de cisne, anillo y cuatro volutas, linterna hexagonal de vidrios sucios (material _glass, BLEND), galeria calada de 18 palmetas, cupulin y corona, cable de alimentacion que sale del muro y baja por el brazo. Pivot = centro de la placa en el plano del muro (z=0 glTF), mira a +Z; misma convencion que wall_lantern_01 (la placa va de -0.33 a +0.29 m). El punto de luz propuesto esta en el manifiesto (lights).",
+   "lights": [
+    {
+     "type": "point",
+     "pos": [
+      0.0,
+      0.467,
+      0.44
+     ],
+     "color": [
+      1.0,
+      0.72,
+      0.4
+     ],
+     "intensity": 12.0,
+     "distance": 8.0
+    }
+   ]
+  },
+  "wardrobe_old_01": {
+   "id": "wardrobe_old_01",
+   "file": "wardrobe_old_01.glb",
+   "node": "wardrobe_old_01",
+   "size": [
+    1.37,
+    2.015,
+    0.603
+   ],
+   "tris": 3077,
+   "sizeKB": 441,
+   "surface": "wood",
+   "category": "interior",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "wardrobe_old_01_LOD1",
+   "lod1Tris": 1045,
+   "materials": [
+    "wardrobe_old_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Armario de luna de los a\u00f1os 40-50: puerta central con espejo picado, dos hojas de cuarterones, caj\u00f3n de z\u00f3calo y copete, 1,37 x 0,60 x 2,0 m. Modelo propio."
+  },
+  "water_tank_roof_01": {
+   "id": "water_tank_roof_01",
+   "file": "water_tank_roof_01.glb",
+   "node": "water_tank_roof_01",
+   "size": [
+    1.271,
+    1.39,
+    1.235
+   ],
+   "tris": 1804,
+   "sizeKB": 281,
+   "surface": "concrete",
+   "category": "building",
+   "collider": "mesh",
+   "colliderNode": "COL",
+   "lod1": "water_tank_roof_01_LOD1",
+   "lod1Tris": 629,
+   "materials": [
+    "water_tank_roof_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Rooftop fibre-cement water tank (~1000 l, dia 1.05 x 1.37 m) on concrete blocks, galvanised pipes."
+  },
+  "weed_tuft_01": {
+   "id": "weed_tuft_01",
+   "file": "weed_tuft_01.glb",
+   "node": "weed_tuft_01",
+   "size": [
+    0.26,
+    0.229,
+    0.263
+   ],
+   "tris": 78,
+   "sizeKB": 325,
+   "surface": "grass",
+   "category": "vegetation",
+   "collider": null,
+   "colliderNode": null,
+   "lod1": "weed_tuft_01_LOD1",
+   "lod1Tris": 38,
+   "materials": [
+    "weed_tuft_01",
+    "weed_tuft_01_leaves"
+   ],
+   "pivot": "origin",
+   "notes": "Jaramago-like weed with small yellow flowers ~0.2 m tall (wall feet, cracks, abandoned corners). 9 alpha cards (tuft atlas) + a 6-tri dirt fan hidden under the blades; meant to be scattered by the hundred (instanced, LOD1 at 10 m, culled at 70 m by props.js TINY_CULL). Pivot = centre on the ground. No collider."
+  },
+  "workbench_01": {
+   "id": "workbench_01",
+   "file": "workbench_01.glb",
+   "node": "workbench_01",
+   "size": [
+    1.711,
+    1.112,
+    0.748
+   ],
+   "tris": 2789,
+   "sizeKB": 467,
+   "surface": "wood",
+   "category": "interior",
+   "collider": "box",
+   "colliderNode": "COL",
+   "lod1": "workbench_01_LOD1",
+   "lod1Tris": 947,
+   "materials": [
+    "workbench_01"
+   ],
+   "pivot": "bottom",
+   "notes": "Banco de trabajo de tablones, 1,70 x 0,68 m, tapa a 0,88 m, con tornillo de banco, caj\u00f3n, balda baja, bote de brochas y martillo. Modelo propio; tornillo: Modelo CC0 \u00abBench Vice 01\u00bb de Yann Kervran y Antanas Kep, Poly Haven (https://polyhaven.com/a/bench_vice_01)."
+  }
+ },
+ "generated": "2026-12-23 08:55",
+ "conventions": {
+  "units": "meters",
+  "up": "+Y",
+  "front": "+Z (props face +Z; wall props: back plane at z=0, protruding to +Z)",
+  "hierarchy": "root(<name>, extras) > <name>_LOD0, <name>_LOD1 (optional), COL (optional collision proxy, hide it)",
+  "textures": "embedded WebP (EXT_texture_webp): baseColor sRGB, normal (OpenGL), ORM (R=AO, G=rough, B=metal)",
+  "tint": "materials named *_paint have a neutral baked base; recolor via material.color (or instanceColor)"
+ }
+}

@@ -1,0 +1,5214 @@
+{
+"version": "1",
+"descripcion": "Cubierta de cada parte del Catastro (id de catastro_partes.geojson) con algun punto dentro de x -130..130, z -160..160.",
+"metodo": "Clasificador de color y grano sobre la ortofoto de 25 cm (PNOA), con el contorno corrido al tejado (0,9 m al norte con 1 planta, 1,5 con 2, 2,1 con 3), y revision a ojo de las 466 partes en ortofoto ampliada; hileras de la Cuesta de los Canos, plaza, ayuntamiento, iglesia y Calle de la Virgen contrastadas con las fotos.",
+"campos": {
+"cubierta": "teja | azotea | chapa (chapa, panel o fibrocemento) | patio (a cielo abierto, corral o zona en sombra sin cubierta a la vista): la dominante",
+"aguas": "1, 2, 3 o 4 (solo teja y chapa)",
+"cumbrera": "rumbo de la cumbrera en grados, 0-180 (0 = norte-sur, 90 = este-oeste); con un agua, el del borde alto",
+"caidas": "rumbo hacia donde baja cada agua, 0-360 (0 = norte, 90 = este, 180 = sur, 270 = oeste). Con 1 agua y sin cumbrera a la vista esta deducido: hacia la fachada a la calle",
+"linea_cumbrera": "[[x, z], [x, z]] de la cumbrera en planta, en coordenadas del juego, ya corregido el corrimiento de la ortofoto (error de unos 0,5 m)",
+"color": "sRGB mediano de la zona iluminada en la ortofoto, tomado al sol: elige familia y tinte, no es un albedo",
+"mezcla": "fraccion de la planta de la parte con cada cubierta cuando hay varias",
+"confianza": "alta | media | baja"
+},
+"rumbo_a_vector": "rumbo r: direccion (dx, dz) = (sin r, -cos r); yaw del juego = -r",
+"detalles": "Cumbreras a menudo encaladas: banda blanca de 0,3 a 0,6 m (partes con nota \"cumbrera encalada\"). Partes contiguas de una misma casa comparten cumbrera: prolongar linea_cumbrera entre ellas. Ver estilo.json, tejados.",
+"resumen": {
+"partes": {
+"teja": 252,
+"azotea": 132,
+"chapa": 28,
+"patio": 54
+},
+"aguas_teja": {
+"1": 192,
+"2": 57,
+"3": 1,
+"4": 2
+},
+"confianza": {
+"alta": 144,
+"baja": 116,
+"media": 206
+},
+"m2_planta": {
+"teja": 11873,
+"azotea": 4866,
+"chapa": 1873,
+"patio": 2941
+}
+},
+"partes": {
+"04004A00100435_part1": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 26.0,
+"caidas": [
+116.0,
+296.0
+],
+"linea_cumbrera": [
+[
+-41.81,
+-90.11
+],
+[
+-35.8,
+-102.47
+]
+],
+"color": "#b09988",
+"confianza": "alta",
+"nota": "lavadero o caseta junto a la fuente: teja clara nueva"
+},
+"04004A00100437_part1": {
+"cubierta": "azotea",
+"color": "#9e7c79",
+"confianza": "baja",
+"nota": "rojo pardo, a dos niveles"
+},
+"04004A00300004_part1": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 66.1,
+"caidas": [
+156.1,
+336.1
+],
+"linea_cumbrera": [
+[
+122.91,
+-106.1
+],
+[
+132.83,
+-110.49
+]
+],
+"color": "#d5b69a",
+"confianza": "media",
+"nota": "teja melocoton"
+},
+"04004A00300006_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 12.8,
+"caidas": [
+282.8
+],
+"color": "#ac988e",
+"confianza": "media",
+"nota": "parda"
+},
+"04004A00300043_part1": {
+"cubierta": "chapa",
+"aguas": 1,
+"cumbrera": 31.0,
+"caidas": [
+301.0
+],
+"color": "#b3bab4",
+"confianza": "alta",
+"nota": "plancha clara con placas solares"
+},
+"04004A00100093_part2": {
+"cubierta": "chapa",
+"aguas": 2,
+"cumbrera": 108.1,
+"caidas": [
+18.1,
+198.1
+],
+"linea_cumbrera": [
+[
+-124.83,
+-150.73
+],
+[
+-110.77,
+-146.14
+]
+],
+"color": "#b0bab8",
+"confianza": "alta",
+"nota": "nave"
+},
+"04004A00300004_part2": {
+"cubierta": "azotea",
+"color": "#c1948c",
+"confianza": "media"
+},
+"04004A00300006_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 12.7,
+"caidas": [
+102.7
+],
+"color": "#99887e",
+"confianza": "media",
+"nota": "parda"
+},
+"04004A00300004_part3": {
+"cubierta": "chapa",
+"aguas": 1,
+"cumbrera": 67.2,
+"caidas": [
+337.2
+],
+"color": "#697484",
+"confianza": "media",
+"nota": "cubierta de placas solares"
+},
+"04004A00300006_part3": {
+"cubierta": "azotea",
+"color": "#caa696",
+"confianza": "media",
+"nota": "rojiza"
+},
+"04004A00100093_part4": {
+"cubierta": "azotea",
+"color": "#afb0a7",
+"confianza": "baja"
+},
+"04004A00100093_part5": {
+"cubierta": "chapa",
+"aguas": 1,
+"cumbrera": 111.4,
+"caidas": [
+201.4
+],
+"color": "#b7bfbc",
+"confianza": "media"
+},
+"04004A00300004_part5": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 66.1,
+"caidas": [
+336.1
+],
+"color": "#d9ba9e",
+"confianza": "media"
+},
+"04004A00300006_part5": {
+"cubierta": "patio",
+"confianza": "baja"
+},
+"04004A00100093_part6": {
+"cubierta": "chapa",
+"aguas": 1,
+"cumbrera": 112.5,
+"caidas": [
+22.5
+],
+"color": "#b4bfb9",
+"confianza": "media"
+},
+"2572520WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#9c8c87",
+"confianza": "baja"
+},
+"2572520WG7227S_part2": {
+"cubierta": "chapa",
+"aguas": 1,
+"cumbrera": 20.4,
+"caidas": [
+290.4
+],
+"color": "#a0a69e",
+"confianza": "baja",
+"nota": "clara verdosa"
+},
+"2572520WG7227S_part3": {
+"cubierta": "azotea",
+"color": "#dbd4c4",
+"confianza": "alta",
+"nota": "crema blanca, grande"
+},
+"2671101WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 106.9,
+"caidas": [
+16.9
+],
+"color": "#a89687",
+"mezcla": {
+"teja": 0.65,
+"patio": 0.35
+},
+"confianza": "media"
+},
+"2671101WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 137.6,
+"caidas": [
+47.6
+],
+"color": "#9e8079",
+"mezcla": {
+"teja": 0.5,
+"azotea": 0.5
+},
+"confianza": "media",
+"nota": "mitad O teja gris vieja, mitad E terraza roja"
+},
+"2671102WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 122.1,
+"caidas": [
+32.1
+],
+"color": "#93867d",
+"mezcla": {
+"teja": 0.7,
+"patio": 0.3
+},
+"confianza": "media"
+},
+"2671102WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 40.7,
+"caidas": [
+130.7
+],
+"color": "#b3a092",
+"confianza": "alta"
+},
+"2671102WG7227S_part3": {
+"cubierta": "azotea",
+"color": "#cba8a3",
+"confianza": "alta",
+"nota": "rosa"
+},
+"2671102WG7227S_part4": {
+"cubierta": "patio",
+"confianza": "baja"
+},
+"2671103WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 32.8,
+"caidas": [
+122.8
+],
+"color": "#b6a798",
+"confianza": "media"
+},
+"2671103WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 62.9,
+"caidas": [
+152.9
+],
+"color": "#a8988c",
+"confianza": "alta",
+"nota": "grande, un solo plano gris tostado"
+},
+"2671103WG7227S_part3": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 109.0,
+"caidas": [
+19.0
+],
+"color": "#b6aca1",
+"confianza": "baja",
+"nota": "gris clara"
+},
+"2671103WG7227S_part4": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 124.3,
+"caidas": [
+34.3
+],
+"color": "#baa899",
+"confianza": "media"
+},
+"2671103WG7227S_part5": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 127.8,
+"caidas": [
+217.8
+],
+"color": "#b3a393",
+"confianza": "media"
+},
+"2671104WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 130.8,
+"caidas": [
+40.8,
+220.8
+],
+"linea_cumbrera": [
+[
+-94.4,
+126.32
+],
+[
+-87.26,
+132.48
+]
+],
+"color": "#cca495",
+"confianza": "baja",
+"nota": "melocoton y rosada, con lineas claras: teja nueva o azoteas"
+},
+"2671104WG7227S_part2": {
+"cubierta": "azotea",
+"color": "#e6c4a4",
+"mezcla": {
+"azotea": 0.7,
+"teja": 0.3
+},
+"confianza": "alta",
+"nota": "melocoton; cuadro gris oscuro al O"
+},
+"2671104WG7227S_part3": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 118.8,
+"caidas": [
+208.8
+],
+"color": "#d1b299",
+"mezcla": {
+"teja": 0.6,
+"azotea": 0.4
+},
+"confianza": "media"
+},
+"2671104WG7227S_part4": {
+"cubierta": "azotea",
+"color": "#e0b198",
+"confianza": "alta",
+"nota": "naranja asalmonada con pretil"
+},
+"2671105WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#c1928c",
+"confianza": "alta"
+},
+"2671105WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 39.4,
+"caidas": [
+309.4
+],
+"color": "#b8aa9e",
+"mezcla": {
+"teja": 0.5,
+"azotea": 0.2,
+"chapa": 0.3
+},
+"confianza": "baja",
+"nota": "gris rosada a la carretera; terraza roja pequena y plancha azulada"
+},
+"2671106WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 51.6,
+"caidas": [
+141.6
+],
+"color": "#aa998e",
+"confianza": "alta"
+},
+"2671106WG7227S_part2": {
+"cubierta": "chapa",
+"aguas": 1,
+"cumbrera": 39.1,
+"caidas": [
+309.1
+],
+"color": "#c4c9c1",
+"mezcla": {
+"chapa": 0.6,
+"teja": 0.4
+},
+"confianza": "alta",
+"nota": "plancha gris verdosa; teja crema al O"
+},
+"2671107WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#9e9190",
+"confianza": "baja"
+},
+"2671107WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 35.4,
+"caidas": [
+305.4
+],
+"color": "#c6b49e",
+"confianza": "media"
+},
+"2671107WG7227S_part3": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 48.6,
+"caidas": [
+138.6
+],
+"color": "#a7958a",
+"confianza": "media"
+},
+"2671107WG7227S_part4": {
+"cubierta": "azotea",
+"color": "#97807e",
+"confianza": "baja"
+},
+"2671108WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 37.1,
+"caidas": [
+307.1
+],
+"color": "#b19c90",
+"mezcla": {
+"teja": 0.75,
+"azotea": 0.25
+},
+"confianza": "alta",
+"nota": "terraza roja a la carretera O; gran faldon gris tostado al E"
+},
+"2671109WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 37.1,
+"caidas": [
+127.1
+],
+"color": "#b5a192",
+"mezcla": {
+"teja": 0.6,
+"azotea": 0.4
+},
+"confianza": "media"
+},
+"2671110WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 42.6,
+"caidas": [
+312.6
+],
+"color": "#b4a397",
+"mezcla": {
+"teja": 0.7,
+"patio": 0.3
+},
+"confianza": "media"
+},
+"2671110WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 122.3,
+"caidas": [
+212.3
+],
+"color": "#b3a397",
+"confianza": "alta"
+},
+"2671110WG7227S_part3": {
+"cubierta": "azotea",
+"color": "#bf8983",
+"confianza": "alta",
+"nota": "roja"
+},
+"2671111WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#d3b4a4",
+"confianza": "alta",
+"nota": "asalmonada"
+},
+"2671112WG7227S_part1": {
+"cubierta": "patio",
+"confianza": "baja",
+"nota": "oscuro, en sombra"
+},
+"2671113WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#c19f8c",
+"confianza": "media",
+"nota": "asalmonada y tostada"
+},
+"2671113WG7227S_part2": {
+"cubierta": "azotea",
+"color": "#b09287",
+"mezcla": {
+"azotea": 0.55,
+"teja": 0.45
+},
+"confianza": "media",
+"nota": "terraza roja al E; teja clara al O"
+},
+"2671201WG7227S_part1": {
+"cubierta": "azotea",
+"mezcla": {
+"patio": 0.7,
+"azotea": 0.3
+},
+"confianza": "baja"
+},
+"2671201WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 52.2,
+"caidas": [
+142.2,
+322.2
+],
+"linea_cumbrera": [
+[
+-77.06,
+135.96
+],
+[
+-70.85,
+131.14
+]
+],
+"color": "#d69e8a",
+"confianza": "media",
+"nota": "teja anaranjada nueva"
+},
+"2671202WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 44.2,
+"caidas": [
+134.2
+],
+"color": "#a89b8e",
+"mezcla": {
+"teja": 0.5,
+"patio": 0.5
+},
+"confianza": "media"
+},
+"2671202WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 138,
+"caidas": [
+228
+],
+"color": "#c5b3a4",
+"confianza": "media"
+},
+"2671202WG7227S_part3": {
+"cubierta": "azotea",
+"color": "#c1a99c",
+"confianza": "baja"
+},
+"2671203WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 39.1,
+"caidas": [
+309.1
+],
+"color": "#ae9e91",
+"confianza": "alta",
+"nota": "grande, un plano beige con chimenea"
+},
+"2671203WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 53.4,
+"caidas": [
+323.4
+],
+"color": "#94867e",
+"confianza": "media"
+},
+"2671204WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 37.3,
+"caidas": [
+127.3
+],
+"color": "#b2a295",
+"mezcla": {
+"teja": 0.75,
+"azotea": 0.25
+},
+"confianza": "media"
+},
+"2671205WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 138.9,
+"caidas": [
+48.9
+],
+"color": "#a19187",
+"confianza": "alta"
+},
+"2671210WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 144.2,
+"caidas": [
+234.2
+],
+"color": "#b6a293",
+"confianza": "alta"
+},
+"2671211WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 47.9,
+"caidas": [
+137.9,
+317.9
+],
+"linea_cumbrera": [
+[
+-102.05,
+156.71
+],
+[
+-93.02,
+148.54
+]
+],
+"color": "#dabea2",
+"confianza": "media",
+"nota": "teja melocoton"
+},
+"2671211WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 138.7,
+"caidas": [
+48.7
+],
+"color": "#978884",
+"confianza": "media"
+},
+"2671211WG7227S_part3": {
+"cubierta": "azotea",
+"color": "#dec7b2",
+"confianza": "baja"
+},
+"2671211WG7227S_part4": {
+"cubierta": "patio",
+"mezcla": {
+"patio": 0.6,
+"azotea": 0.4
+},
+"confianza": "baja"
+},
+"2671212WG7227S_part1": {
+"cubierta": "patio",
+"mezcla": {
+"patio": 0.75,
+"teja": 0.25
+},
+"confianza": "baja"
+},
+"2671212WG7227S_part2": {
+"cubierta": "azotea",
+"color": "#cf998c",
+"confianza": "alta",
+"nota": "roja asalmonada con pretil blanco"
+},
+"2671301WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 128,
+"caidas": [
+218
+],
+"color": "#b09d8f",
+"confianza": "baja"
+},
+"2671301WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 38.7,
+"caidas": [
+308.7
+],
+"color": "#b3a294",
+"confianza": "alta"
+},
+"2671301WG7227S_part3": {
+"cubierta": "azotea",
+"color": "#746a66",
+"confianza": "baja"
+},
+"2671301WG7227S_part4": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 130.8,
+"caidas": [
+40.8,
+220.8
+],
+"linea_cumbrera": [
+[
+-62.33,
+118.71
+],
+[
+-54.55,
+125.41
+]
+],
+"color": "#b09f91",
+"mezcla": {
+"teja": 0.75,
+"chapa": 0.25
+},
+"confianza": "alta",
+"nota": "losa o plancha verdosa clara en medio del faldon SO"
+},
+"2671302WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 127.3,
+"caidas": [
+37.3,
+217.3
+],
+"linea_cumbrera": [
+[
+-53.84,
+124.53
+],
+[
+-48.66,
+128.47
+]
+],
+"color": "#ac9e91",
+"confianza": "alta"
+},
+"2671302WG7227S_part2": {
+"cubierta": "azotea",
+"color": "#747070",
+"confianza": "baja",
+"nota": "gris oscura lisa"
+},
+"2671303WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#baa096",
+"mezcla": {
+"azotea": 0.7,
+"teja": 0.3
+},
+"confianza": "alta",
+"nota": "asalmonada; trozo de teja al O y losa azulada al N"
+},
+"2671303WG7227S_part2": {
+"cubierta": "chapa",
+"aguas": 1,
+"cumbrera": 130.7,
+"caidas": [
+40.7
+],
+"color": "#aaa8a8",
+"confianza": "baja"
+},
+"2671304WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 126,
+"caidas": [
+36
+],
+"color": "#968680",
+"confianza": "baja"
+},
+"2671304WG7227S_part2": {
+"cubierta": "azotea",
+"color": "#ad9c93",
+"confianza": "baja"
+},
+"2671304WG7227S_part3": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 32.5,
+"caidas": [
+122.5
+],
+"color": "#ac9c90",
+"mezcla": {
+"teja": 0.45,
+"chapa": 0.1,
+"patio": 0.45
+},
+"confianza": "media"
+},
+"2671304WG7227S_part4": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 127,
+"caidas": [
+217
+],
+"color": "#baa799",
+"confianza": "media"
+},
+"2671305WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 42.2,
+"caidas": [
+132.2,
+312.2
+],
+"linea_cumbrera": [
+[
+-57.61,
+150.39
+],
+[
+-52.49,
+144.75
+]
+],
+"color": "#ac9a8c",
+"confianza": "alta",
+"nota": "cumbrera encalada"
+},
+"2671305WG7227S_part2": {
+"cubierta": "patio",
+"confianza": "baja"
+},
+"2671306WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 40.2,
+"caidas": [
+130.2
+],
+"color": "#b3a191",
+"confianza": "alta"
+},
+"2671307WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 134.1,
+"caidas": [
+44.1,
+224.1
+],
+"linea_cumbrera": [
+[
+-73.51,
+156.17
+],
+[
+-69.0,
+160.54
+]
+],
+"color": "#baa998",
+"confianza": "alta",
+"nota": "cumbrera encalada"
+},
+"2671308WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 137.1,
+"caidas": [
+47.1,
+227.1
+],
+"linea_cumbrera": [
+[
+-77.2,
+149.79
+],
+[
+-72.4,
+154.96
+]
+],
+"color": "#b9a899",
+"confianza": "alta",
+"nota": "cuerpo crema al E"
+},
+"2671309WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 39.1,
+"caidas": [
+309.1
+],
+"color": "#baa899",
+"confianza": "media"
+},
+"2671310WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#dacbb7",
+"confianza": "alta",
+"nota": "crema blanca con pretil"
+},
+"2671311WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#cd9c93",
+"confianza": "alta",
+"nota": "rosa rojiza"
+},
+"2671401WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#cfb49b",
+"mezcla": {
+"azotea": 0.6,
+"patio": 0.4
+},
+"confianza": "media",
+"nota": "crema melocoton"
+},
+"2671401WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 94.3,
+"caidas": [
+4.3
+],
+"color": "#c09685",
+"confianza": "baja",
+"nota": "pardo rojiza lisa, tono de teja nueva"
+},
+"2671402WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 100.7,
+"caidas": [
+10.7
+],
+"color": "#c19483",
+"confianza": "baja",
+"nota": "pardo rojiza lisa, tono de teja nueva"
+},
+"2671402WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 104.8,
+"caidas": [
+194.8
+],
+"color": "#a8978b",
+"mezcla": {
+"teja": 0.65,
+"patio": 0.35
+},
+"confianza": "media"
+},
+"2671403WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 20.7,
+"caidas": [
+110.7
+],
+"color": "#a09186",
+"mezcla": {
+"teja": 0.55,
+"patio": 0.45
+},
+"confianza": "media"
+},
+"2671404WG7227S_part1": {
+"cubierta": "patio",
+"confianza": "baja",
+"nota": "en sombra"
+},
+"2671405WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 22.8,
+"caidas": [
+112.8
+],
+"color": "#95887f",
+"mezcla": {
+"teja": 0.6,
+"patio": 0.4
+},
+"confianza": "media"
+},
+"2671406WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 18.7,
+"caidas": [
+288.7
+],
+"color": "#c8b9a4",
+"confianza": "media"
+},
+"2671406WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 108.2,
+"caidas": [
+18.2,
+198.2
+],
+"linea_cumbrera": [
+[
+12.85,
+129.61
+],
+[
+22.59,
+132.82
+]
+],
+"color": "#958882",
+"mezcla": {
+"teja": 0.75,
+"azotea": 0.1,
+"patio": 0.15
+},
+"confianza": "media"
+},
+"2671408WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 152.2,
+"caidas": [
+242.2
+],
+"color": "#c7aa94",
+"confianza": "media"
+},
+"2671408WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 22.2,
+"caidas": [
+292.2
+],
+"color": "#cab197",
+"confianza": "media",
+"nota": "tostada"
+},
+"2671409WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 113.1,
+"caidas": [
+203.1
+],
+"color": "#c8af98",
+"confianza": "media",
+"nota": "tostada"
+},
+"2671410WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 85.4,
+"caidas": [
+355.4
+],
+"color": "#a49488",
+"mezcla": {
+"teja": 0.8,
+"azotea": 0.2
+},
+"confianza": "alta"
+},
+"2671411WG7227S_part1": {
+"cubierta": "patio",
+"mezcla": {
+"patio": 0.65,
+"teja": 0.35
+},
+"confianza": "baja",
+"nota": "cobertizo de teja al E"
+},
+"2671411WG7227S_part2": {
+"cubierta": "patio",
+"confianza": "baja",
+"nota": "arboles"
+},
+"2671411WG7227S_part3": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 86.5,
+"caidas": [
+356.5
+],
+"color": "#a89c90",
+"mezcla": {
+"teja": 0.7,
+"patio": 0.3
+},
+"confianza": "media"
+},
+"2671412WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 54.7,
+"caidas": [
+144.7,
+324.7
+],
+"linea_cumbrera": [
+[
+9.76,
+161.48
+],
+[
+29.1,
+147.77
+]
+],
+"color": "#c4b8ae",
+"mezcla": {
+"teja": 0.45,
+"chapa": 0.45,
+"patio": 0.1
+},
+"confianza": "media",
+"nota": "nave: mitad E teja melocoton, mitad O plancha azulada"
+},
+"2671420WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#d2a496",
+"confianza": "alta"
+},
+"2671420WG7227S_part2": {
+"cubierta": "azotea",
+"color": "#cba89a",
+"confianza": "media",
+"nota": "asalmonada y beige"
+},
+"2671420WG7227S_part3": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 57.0,
+"caidas": [
+147.0
+],
+"color": "#b0a193",
+"confianza": "media"
+},
+"2671420WG7227S_part4": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 36.7,
+"caidas": [
+306.7
+],
+"color": "#c2af9b",
+"confianza": "media"
+},
+"2671421WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#686269",
+"mezcla": {
+"azotea": 0.4,
+"patio": 0.6
+},
+"confianza": "baja"
+},
+"2671423WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 110.1,
+"caidas": [
+200.1
+],
+"color": "#af9b8f",
+"mezcla": {
+"teja": 0.4,
+"azotea": 0.35,
+"patio": 0.25
+},
+"confianza": "baja",
+"nota": "teja al N; terraza roja y cuerpo crema al O; sombra al S"
+},
+"2671423WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 29.8,
+"caidas": [
+119.8,
+299.8
+],
+"linea_cumbrera": [
+[
+-30.07,
+132.54
+],
+[
+-25.25,
+124.11
+]
+],
+"color": "#b8a898",
+"confianza": "alta"
+},
+"2671424WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 23.5,
+"caidas": [
+113.5,
+293.5
+],
+"linea_cumbrera": [
+[
+-23.69,
+124.66
+],
+[
+-21.07,
+118.61
+]
+],
+"color": "#b2a497",
+"confianza": "alta"
+},
+"2671424WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 104.3,
+"caidas": [
+14.3
+],
+"color": "#978a7e",
+"mezcla": {
+"teja": 0.5,
+"patio": 0.5
+},
+"confianza": "baja"
+},
+"2671801WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 46.9,
+"caidas": [
+316.9
+],
+"color": "#b3a096",
+"confianza": "media"
+},
+"2671801WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 133.0,
+"caidas": [
+43.0,
+223.0
+],
+"linea_cumbrera": [
+[
+-131.22,
+156.02
+],
+[
+-124.82,
+161.99
+]
+],
+"color": "#bbab9c",
+"confianza": "alta",
+"nota": "faldon N gris oscuro"
+},
+"2672401WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#808083",
+"mezcla": {
+"azotea": 0.6,
+"patio": 0.4
+},
+"confianza": "media",
+"nota": "trozo asalmonado al N y losa gris azulada al S"
+},
+"2672402WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#c29787",
+"confianza": "alta",
+"nota": "asalmonada"
+},
+"2672403WG7227S_part1": {
+"cubierta": "chapa",
+"aguas": 1,
+"cumbrera": 118,
+"caidas": [
+208
+],
+"color": "#9f9c98",
+"mezcla": {
+"chapa": 0.35,
+"teja": 0.3,
+"patio": 0.35
+},
+"confianza": "media"
+},
+"2672404WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#a48d81",
+"mezcla": {
+"azotea": 0.6,
+"teja": 0.4
+},
+"confianza": "media",
+"nota": "asalmonada al O; gris pardo al E"
+},
+"2672404WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 112.6,
+"caidas": [
+202.6
+],
+"color": "#ab9b8c",
+"confianza": "alta"
+},
+"2672404WG7227S_part3": {
+"cubierta": "patio",
+"confianza": "baja"
+},
+"2672404WG7227S_part4": {
+"cubierta": "azotea",
+"color": "#806a63",
+"confianza": "baja"
+},
+"2672405WG7227S_part1": {
+"cubierta": "patio",
+"mezcla": {
+"patio": 0.65,
+"teja": 0.35
+},
+"confianza": "baja"
+},
+"2672405WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 115.6,
+"caidas": [
+205.6
+],
+"color": "#b2a394",
+"confianza": "alta"
+},
+"2672406WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 26.9,
+"caidas": [
+116.9,
+296.9
+],
+"linea_cumbrera": [
+[
+-31.04,
+86.06
+],
+[
+-28.32,
+80.7
+]
+],
+"color": "#c5ae9e",
+"confianza": "alta",
+"nota": "vertiente O crema mas alta"
+},
+"2672406WG7227S_part2": {
+"cubierta": "patio",
+"confianza": "baja",
+"nota": "en sombra"
+},
+"2672407WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 118.8,
+"caidas": [
+28.8,
+208.8
+],
+"linea_cumbrera": [
+[
+-36.74,
+70.83
+],
+[
+-34.16,
+72.24
+]
+],
+"color": "#be867a",
+"confianza": "alta",
+"nota": "ayuntamiento: teja nueva rojiza (vista en las fotos 006, 007 y 041); faldon SO mas claro"
+},
+"2672407WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 118.8,
+"caidas": [
+28.8,
+208.8
+],
+"linea_cumbrera": [
+[
+-40.18,
+69.07
+],
+[
+-36.79,
+70.94
+]
+],
+"color": "#c68f80",
+"confianza": "alta",
+"nota": "ayuntamiento: teja nueva rojiza (vista en las fotos 006, 007 y 041); faldon SO mas claro"
+},
+"2672407WG7227S_part3": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 118.6,
+"caidas": [
+28.6,
+208.6
+],
+"linea_cumbrera": [
+[
+-34.2,
+72.31
+],
+[
+-30.26,
+74.45
+]
+],
+"color": "#c08e80",
+"confianza": "alta",
+"nota": "ayuntamiento: teja nueva rojiza (vista en las fotos 006, 007 y 041); faldon SO mas claro"
+},
+"2672408WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#9a9591",
+"confianza": "media",
+"nota": "blanca con pretiles y patio en sombra"
+},
+"2672409WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 119.2,
+"caidas": [
+209.2
+],
+"color": "#aaa098",
+"mezcla": {
+"teja": 0.6,
+"patio": 0.4
+},
+"confianza": "baja"
+},
+"2672409WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 118.0,
+"caidas": [
+28.0
+],
+"color": "#8d786f",
+"confianza": "baja"
+},
+"2672410WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#ac8e8b",
+"mezcla": {
+"azotea": 0.5,
+"patio": 0.5
+},
+"confianza": "media"
+},
+"2672410WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 3,
+"cumbrera": 29.8,
+"caidas": [
+119.8,
+299.8,
+209.8
+],
+"linea_cumbrera": [
+[
+-53.37,
+60.75
+],
+[
+-50.05,
+54.97
+]
+],
+"color": "#b4aaa0",
+"confianza": "media",
+"nota": "limatesa desde la esquina SO; gris liso"
+},
+"2672501WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 112.3,
+"caidas": [
+202.3
+],
+"color": "#d8b8a2",
+"confianza": "media",
+"nota": "iglesia, cuerpo S: teja melocoton"
+},
+"2672501WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 111.9,
+"caidas": [
+21.9
+],
+"color": "#b49f92",
+"confianza": "alta",
+"nota": "iglesia: nave a tres aguas, crucero piramidal con linterna y cabecera aparte; ver estilo.json, elemento iglesia"
+},
+"2672502WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 115.8,
+"caidas": [
+205.8
+],
+"color": "#b9a897",
+"confianza": "alta",
+"nota": "varios faldones pequenos y un cuerpo tostado"
+},
+"2672502WG7227S_part2": {
+"cubierta": "patio",
+"confianza": "baja"
+},
+"2672503WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 29.4,
+"caidas": [
+119.4
+],
+"color": "#b9aa9a",
+"mezcla": {
+"teja": 0.55,
+"patio": 0.45
+},
+"confianza": "media"
+},
+"2672503WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 32.3,
+"caidas": [
+122.3,
+302.3
+],
+"linea_cumbrera": [
+[
+-51.14,
+113.18
+],
+[
+-45.38,
+104.05
+]
+],
+"color": "#baa999",
+"confianza": "alta",
+"nota": "planta en L; muro encalado a la calle S"
+},
+"2672601WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 122.1,
+"caidas": [
+32.1,
+212.1
+],
+"linea_cumbrera": [
+[
+-82.07,
+75.94
+],
+[
+-76.18,
+79.64
+]
+],
+"color": "#b1a295",
+"confianza": "alta",
+"nota": "faldon N oscuro, cumbrera encalada; otra cumbrera baja paralela a la calle O"
+},
+"2672601WG7227S_part2": {
+"cubierta": "azotea",
+"color": "#bca79e",
+"mezcla": {
+"azotea": 0.6,
+"teja": 0.4
+},
+"confianza": "media",
+"nota": "rosada al O, tejadillo tostado al E"
+},
+"2672602WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 122,
+"caidas": [
+212
+],
+"color": "#bcaa99",
+"confianza": "media"
+},
+"2672602WG7227S_part2": {
+"cubierta": "azotea",
+"color": "#d8c7b3",
+"confianza": "media",
+"nota": "crema al O, gris tostada al E"
+},
+"2672602WG7227S_part3": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 121.0,
+"caidas": [
+31.0,
+211.0
+],
+"linea_cumbrera": [
+[
+-82.66,
+88.77
+],
+[
+-78.75,
+91.12
+]
+],
+"color": "#a8998f",
+"confianza": "alta",
+"nota": "misma cumbrera que la 139"
+},
+"2672602WG7227S_part4": {
+"cubierta": "patio",
+"confianza": "baja",
+"nota": "oscuro, en sombra"
+},
+"2672602WG7227S_part5": {
+"cubierta": "patio",
+"confianza": "baja"
+},
+"2672602WG7227S_part6": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 123,
+"caidas": [
+213
+],
+"color": "#eedac0",
+"confianza": "baja"
+},
+"2672603WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 118,
+"caidas": [
+28
+],
+"color": "#b9a89c",
+"confianza": "media"
+},
+"2672603WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 118,
+"caidas": [
+28
+],
+"color": "#b4a499",
+"confianza": "media"
+},
+"2672603WG7227S_part3": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 31.7,
+"caidas": [
+301.7
+],
+"color": "#b3a698",
+"confianza": "media"
+},
+"2672603WG7227S_part4": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 122,
+"caidas": [
+212
+],
+"color": "#b6a79b",
+"confianza": "media"
+},
+"2672603WG7227S_part5": {
+"cubierta": "patio",
+"mezcla": {
+"patio": 0.7,
+"teja": 0.3
+},
+"confianza": "baja"
+},
+"2672603WG7227S_part6": {
+"cubierta": "patio",
+"mezcla": {
+"patio": 0.7,
+"azotea": 0.3
+},
+"confianza": "baja"
+},
+"2672604WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 119.7,
+"caidas": [
+29.7,
+209.7
+],
+"linea_cumbrera": [
+[
+-57.5,
+92.43
+],
+[
+-50.69,
+96.31
+]
+],
+"color": "#bcac9e",
+"confianza": "alta",
+"nota": "cumbrera encalada; al S, faldon crema mas bajo"
+},
+"2672604WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 124,
+"caidas": [
+214
+],
+"color": "#b6a392",
+"confianza": "baja"
+},
+"2672605WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#e4d1ba",
+"confianza": "media",
+"nota": "crema con pretil"
+},
+"2672605WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 18.2,
+"caidas": [
+108.2
+],
+"color": "#beab9d",
+"mezcla": {
+"teja": 0.75,
+"patio": 0.25
+},
+"confianza": "media"
+},
+"2672605WG7227S_part3": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 119,
+"caidas": [
+209
+],
+"color": "#cdb99f",
+"confianza": "media"
+},
+"2672605WG7227S_part4": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 36.1,
+"caidas": [
+126.1,
+306.1
+],
+"linea_cumbrera": [
+[
+-65.1,
+108.28
+],
+[
+-59.35,
+100.4
+]
+],
+"color": "#c2b09f",
+"confianza": "alta",
+"nota": "teja melocoton al O, tostada al E; al N un tejado aparte gris crema"
+},
+"2672605WG7227S_part5": {
+"cubierta": "patio",
+"mezcla": {
+"patio": 0.6,
+"azotea": 0.4
+},
+"confianza": "media"
+},
+"2672606WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 45.2,
+"caidas": [
+135.2
+],
+"color": "#ab9d90",
+"confianza": "media"
+},
+"2672606WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 118.3,
+"caidas": [
+208.3
+],
+"color": "#af9e90",
+"confianza": "alta"
+},
+"2672607WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 118.3,
+"caidas": [
+208.3
+],
+"color": "#c4b2a3",
+"mezcla": {
+"teja": 0.75,
+"patio": 0.25
+},
+"confianza": "media"
+},
+"2672608WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 118.5,
+"caidas": [
+208.5
+],
+"color": "#b5a398",
+"mezcla": {
+"teja": 0.6,
+"azotea": 0.4
+},
+"confianza": "media",
+"nota": "cuerpo rosado al SO"
+},
+"2672609WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 119.3,
+"caidas": [
+209.3
+],
+"color": "#b8a69a",
+"confianza": "media"
+},
+"2672609WG7227S_part2": {
+"cubierta": "azotea",
+"color": "#d6a89c",
+"confianza": "alta",
+"nota": "rojiza"
+},
+"2672610WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#f4e6cf",
+"confianza": "media",
+"nota": "crema"
+},
+"2672610WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 121.8,
+"caidas": [
+211.8
+],
+"color": "#cfbaa6",
+"mezcla": {
+"teja": 0.5,
+"azotea": 0.5
+},
+"confianza": "media",
+"nota": "teja melocoton al N; terraza con pergola y cuerpo crema al S"
+},
+"2672610WG7227S_part3": {
+"cubierta": "patio",
+"confianza": "baja"
+},
+"2673502WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 149.5,
+"caidas": [
+59.5
+],
+"color": "#918278",
+"confianza": "alta"
+},
+"2673503WG7227S_part1": {
+"cubierta": "azotea",
+"confianza": "baja",
+"nota": "en sombra"
+},
+"2673503WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 155.4,
+"caidas": [
+65.4,
+245.4
+],
+"linea_cumbrera": [
+[
+-18.83,
+-22.61
+],
+[
+-15.17,
+-14.61
+]
+],
+"color": "#a99688",
+"confianza": "alta",
+"nota": "cuerpo O mas alto; el E baja a la Cuesta de los Canos"
+},
+"2673504WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#a38580",
+"confianza": "alta",
+"nota": "roja, con hueco de patio en medio"
+},
+"2673505WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#caa699",
+"confianza": "media"
+},
+"2673505WG7227S_part2": {
+"cubierta": "azotea",
+"color": "#c4b49e",
+"mezcla": {
+"patio": 0.6,
+"azotea": 0.4
+},
+"confianza": "media",
+"nota": "patio en sombra con cuerpo crema"
+},
+"2673505WG7227S_part3": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 80.0,
+"caidas": [
+170.0
+],
+"color": "#94887f",
+"confianza": "media"
+},
+"2673506WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 80.2,
+"caidas": [
+170.2
+],
+"color": "#c8af99",
+"mezcla": {
+"teja": 0.6,
+"patio": 0.4
+},
+"confianza": "media"
+},
+"2673507WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 6.3,
+"caidas": [
+96.3,
+276.3
+],
+"linea_cumbrera": [
+[
+-38.08,
+-19.04
+],
+[
+-37.18,
+-27.26
+]
+],
+"color": "#b7a89b",
+"confianza": "alta",
+"nota": "hastial de piedra vista al N, vertiente O mas larga (fotos 044 y L2-004)"
+},
+"2673508WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 108,
+"caidas": [
+18
+],
+"color": "#a89c91",
+"mezcla": {
+"teja": 0.8,
+"azotea": 0.2
+},
+"confianza": "media"
+},
+"2673508WG7227S_part2": {
+"cubierta": "azotea",
+"color": "#d79792",
+"confianza": "alta"
+},
+"2673508WG7227S_part3": {
+"cubierta": "azotea",
+"color": "#aa8a7c",
+"confianza": "media"
+},
+"2673508WG7227S_part4": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 2.1,
+"caidas": [
+92.1
+],
+"color": "#b2a397",
+"confianza": "media"
+},
+"2673509WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#b09385",
+"confianza": "alta"
+},
+"2673510WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#ae9086",
+"confianza": "media"
+},
+"2673510WG7227S_part2": {
+"cubierta": "azotea",
+"color": "#d4ac98",
+"confianza": "alta"
+},
+"2673511WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#e6c0aa",
+"confianza": "alta",
+"nota": "toldo o placa blanca al N"
+},
+"2673512WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 29.2,
+"caidas": [
+119.2,
+299.2
+],
+"linea_cumbrera": [
+[
+-40.84,
+12.36
+],
+[
+-38.07,
+7.41
+]
+],
+"color": "#c6ab94",
+"confianza": "alta",
+"nota": "teja clara"
+},
+"2673512WG7227S_part2": {
+"cubierta": "azotea",
+"color": "#c6b0a0",
+"confianza": "alta"
+},
+"2673513WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 31.2,
+"caidas": [
+121.2
+],
+"color": "#ae9c91",
+"mezcla": {
+"teja": 0.55,
+"azotea": 0.45
+},
+"confianza": "media",
+"nota": "teja a la calle; terraza blanca detras"
+},
+"2673513WG7227S_part2": {
+"cubierta": "azotea",
+"color": "#eadfd2",
+"confianza": "alta",
+"nota": "blanca"
+},
+"2673514WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#bfa79b",
+"mezcla": {
+"azotea": 0.55,
+"teja": 0.45
+},
+"confianza": "media",
+"nota": "terraza roja al O; teja al E"
+},
+"2673515WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#c9b0a1",
+"confianza": "media",
+"nota": "rojiza, con un trozo gris al NE"
+},
+"2673515WG7227S_part2": {
+"cubierta": "azotea",
+"color": "#c3aa9e",
+"confianza": "baja",
+"nota": "crema"
+},
+"2673515WG7227S_part3": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 30.3,
+"caidas": [
+120.3,
+300.3
+],
+"linea_cumbrera": [
+[
+-49.69,
+27.2
+],
+[
+-46.79,
+22.22
+]
+],
+"color": "#a7988d",
+"confianza": "alta",
+"nota": "cumbrera ancha encalada"
+},
+"2673516WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#bb9d8d",
+"confianza": "alta",
+"nota": "grande, pardo rojiza"
+},
+"2673516WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 29.4,
+"caidas": [
+119.4
+],
+"color": "#b5a496",
+"confianza": "alta"
+},
+"2673517WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#e3dbcc",
+"confianza": "media",
+"nota": "blanca"
+},
+"2673517WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 29.2,
+"caidas": [
+119.2,
+299.2
+],
+"linea_cumbrera": [
+[
+-59.02,
+45.52
+],
+[
+-54.69,
+37.77
+]
+],
+"color": "#9f9289",
+"confianza": "alta",
+"nota": "teja oscura"
+},
+"2673518WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#cfb9a9",
+"confianza": "baja"
+},
+"2673518WG7227S_part2": {
+"cubierta": "azotea",
+"color": "#e5d6c0",
+"confianza": "media",
+"nota": "crema lisa"
+},
+"2673518WG7227S_part3": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 30.6,
+"caidas": [
+120.6,
+300.6
+],
+"linea_cumbrera": [
+[
+-61.6,
+50.03
+],
+[
+-58.95,
+45.55
+]
+],
+"color": "#baaa99",
+"confianza": "alta"
+},
+"2673519WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#e6c6ab",
+"confianza": "alta",
+"nota": "asalmonada lisa"
+},
+"2673519WG7227S_part2": {
+"cubierta": "azotea",
+"color": "#eac8ab",
+"confianza": "alta",
+"nota": "asalmonada lisa"
+},
+"2673519WG7227S_part3": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 28.6,
+"caidas": [
+118.6
+],
+"color": "#a49288",
+"confianza": "media"
+},
+"2673520WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 25.8,
+"caidas": [
+115.8
+],
+"color": "#c4ab97",
+"confianza": "media"
+},
+"2673520WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 114.6,
+"caidas": [
+24.6
+],
+"color": "#8f8078",
+"confianza": "alta",
+"nota": "teja vieja, oscura y muy marcada"
+},
+"2673520WG7227S_part3": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 28.6,
+"caidas": [
+118.6
+],
+"color": "#b4a293",
+"confianza": "media"
+},
+"2772101WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 121.1,
+"caidas": [
+31.1
+],
+"color": "#aa9b8d",
+"confianza": "media"
+},
+"2772101WG7227S_part2": {
+"cubierta": "patio",
+"confianza": "baja",
+"nota": "en sombra: pavimento"
+},
+"2772102WG7227S_part1": {
+"cubierta": "patio",
+"confianza": "baja",
+"nota": "en sombra: pavimento y murete al E"
+},
+"2772103WG7227S_part1": {
+"cubierta": "chapa",
+"aguas": 1,
+"cumbrera": 15.4,
+"caidas": [
+105.4
+],
+"color": "#a9b1ac",
+"confianza": "alta",
+"nota": "plancha azulada"
+},
+"2772103WG7227S_part2": {
+"cubierta": "azotea",
+"color": "#7b7874",
+"confianza": "baja",
+"nota": "en sombra"
+},
+"2772104WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 13.9,
+"caidas": [
+103.9,
+283.9
+],
+"linea_cumbrera": [
+[
+-16.01,
+38.61
+],
+[
+-14.8,
+33.73
+]
+],
+"color": "#bea493",
+"confianza": "alta",
+"nota": "teja melocoton"
+},
+"2772105WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 9.3,
+"caidas": [
+99.3,
+279.3
+],
+"linea_cumbrera": [
+[
+-16.66,
+43.91
+],
+[
+-15.81,
+38.66
+]
+],
+"color": "#b09c8b",
+"confianza": "alta",
+"nota": "cumbrera encalada"
+},
+"2772106WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 7.1,
+"caidas": [
+97.1
+],
+"color": "#a2988d",
+"mezcla": {
+"teja": 0.7,
+"azotea": 0.3
+},
+"confianza": "media",
+"nota": "teja gris a la calle E; cuerpo crema al O"
+},
+"2772107WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 115.6,
+"caidas": [
+25.6,
+205.6
+],
+"linea_cumbrera": [
+[
+-19.17,
+58.96
+],
+[
+-14.32,
+61.29
+]
+],
+"color": "#ae9c8e",
+"confianza": "alta",
+"nota": "cumbrera encalada"
+},
+"2772107WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 7.6,
+"caidas": [
+97.6
+],
+"color": "#574f4c",
+"confianza": "baja"
+},
+"2772108WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 116.6,
+"caidas": [
+26.6,
+206.6
+],
+"linea_cumbrera": [
+[
+-26.65,
+55.47
+],
+[
+-19.27,
+59.17
+]
+],
+"color": "#bca998",
+"confianza": "alta"
+},
+"2772108WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 9.3,
+"caidas": [
+99.3
+],
+"color": "#aaa196",
+"confianza": "media"
+},
+"2772108WG7227S_part3": {
+"cubierta": "azotea",
+"color": "#b9aa9d",
+"mezcla": {
+"teja": 0.4,
+"azotea": 0.6
+},
+"confianza": "media",
+"nota": "teja gris clara al O, terrazas pequenas al E"
+},
+"2772108WG7227S_part4": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 8.3,
+"caidas": [
+98.3
+],
+"color": "#8e8179",
+"confianza": "baja"
+},
+"2772109WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 119.0,
+"caidas": [
+29.0,
+209.0
+],
+"linea_cumbrera": [
+[
+-34.5,
+51.21
+],
+[
+-26.69,
+55.55
+]
+],
+"color": "#9e9286",
+"confianza": "alta",
+"nota": "faldon N oscuro, faldon S (a la plaza) claro"
+},
+"2772110WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#ab9790",
+"confianza": "baja",
+"nota": "parda, en sombra"
+},
+"2772110WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 30.0,
+"caidas": [
+120.0,
+300.0
+],
+"linea_cumbrera": [
+[
+-46.36,
+50.46
+],
+[
+-43.88,
+46.17
+]
+],
+"color": "#b18d80",
+"confianza": "media",
+"nota": "teja melocoton al O y parda al E"
+},
+"2772111WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#8d766e",
+"confianza": "media"
+},
+"2772111WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 25.9,
+"caidas": [
+115.9,
+295.9
+],
+"linea_cumbrera": [
+[
+-43.42,
+46.44
+],
+[
+-41.08,
+41.65
+]
+],
+"color": "#aa847c",
+"confianza": "media",
+"nota": "teja rojiza, chimenea en el faldon E"
+},
+"2772112WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#c9b09f",
+"confianza": "alta",
+"nota": "crema asalmonada"
+},
+"2772113WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 27.9,
+"caidas": [
+117.9
+],
+"color": "#b3a596",
+"mezcla": {
+"teja": 0.75,
+"azotea": 0.25
+},
+"confianza": "media",
+"nota": "cuerpo crema al NO"
+},
+"2772113WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 30.5,
+"caidas": [
+120.5,
+300.5
+],
+"linea_cumbrera": [
+[
+-39.52,
+37.46
+],
+[
+-36.25,
+31.92
+]
+],
+"color": "#b09f91",
+"confianza": "alta"
+},
+"2772114WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 29.4,
+"caidas": [
+119.4,
+299.4
+],
+"linea_cumbrera": [
+[
+-34.74,
+32.72
+],
+[
+-32.13,
+28.08
+]
+],
+"color": "#c5a694",
+"mezcla": {
+"teja": 0.65,
+"azotea": 0.35
+},
+"confianza": "alta",
+"nota": "teja melocoton al O y tostada al E; terrazas rosas en el extremo E"
+},
+"2772115WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 28.6,
+"caidas": [
+298.6
+],
+"color": "#c0b09e",
+"confianza": "media"
+},
+"2772115WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 28.6,
+"caidas": [
+118.6
+],
+"color": "#af9e90",
+"confianza": "media"
+},
+"2772115WG7227S_part3": {
+"cubierta": "azotea",
+"color": "#d0af9e",
+"confianza": "alta"
+},
+"2772116WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#babcb0",
+"confianza": "alta"
+},
+"2772116WG7227S_part2": {
+"cubierta": "azotea",
+"color": "#d0a599",
+"confianza": "alta",
+"nota": "roja y blanca"
+},
+"2772117WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#d8ac9c",
+"confianza": "alta"
+},
+"2772117WG7227S_part2": {
+"cubierta": "patio",
+"confianza": "baja",
+"nota": "en sombra: explanada gris lisa, sin tejado a la vista"
+},
+"2772117WG7227S_part3": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 30.9,
+"caidas": [
+120.9,
+300.9
+],
+"linea_cumbrera": [
+[
+-28.57,
+19.09
+],
+[
+-24.26,
+11.9
+]
+],
+"color": "#b19f90",
+"confianza": "alta"
+},
+"2772117WG7227S_part4": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 27.7,
+"caidas": [
+297.7
+],
+"color": "#cbb59d",
+"confianza": "alta"
+},
+"2772118WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 116.6,
+"caidas": [
+26.6
+],
+"color": "#a89a8c",
+"confianza": "alta",
+"nota": "faldon N de la casa grande (cumbrera en limatesa desde (-21,6))"
+},
+"2772118WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 27.7,
+"caidas": [
+117.7
+],
+"color": "#a79689",
+"mezcla": {
+"teja": 0.55,
+"azotea": 0.45
+},
+"confianza": "media",
+"nota": "teja al O; terraza rojiza con pretil al E"
+},
+"2772120WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 10.8,
+"caidas": [
+280.8
+],
+"color": "#bfb09f",
+"mezcla": {
+"teja": 0.5,
+"patio": 0.5
+},
+"confianza": "media",
+"nota": "franja de teja al O; hueco en sombra al E"
+},
+"2772201WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 13.0,
+"caidas": [
+283.0
+],
+"color": "#b9a699",
+"mezcla": {
+"teja": 0.65,
+"azotea": 0.35
+},
+"confianza": "media",
+"nota": "tercio N rosado y hundido: terraza"
+},
+"2772202WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 99.6,
+"caidas": [
+9.6
+],
+"color": "#bca28f",
+"mezcla": {
+"teja": 0.5,
+"azotea": 0.5
+},
+"confianza": "baja",
+"nota": "cuerpo tostado liso al S"
+},
+"2772203WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#ac988c",
+"mezcla": {
+"azotea": 0.7,
+"teja": 0.3
+},
+"confianza": "baja",
+"nota": "cuerpo tostado de 2,7 m; resto terraza y patio"
+},
+"2772204WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#9e8280",
+"confianza": "alta"
+},
+"2772204WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 178.6,
+"caidas": [
+88.6,
+268.6
+],
+"linea_cumbrera": [
+[
+-1.67,
+50.14
+],
+[
+-1.51,
+56.86
+]
+],
+"color": "#b98981",
+"confianza": "media",
+"nota": "roja, con nervios y cumbrera clara: teja roja o panel que la imita"
+},
+"2772204WG7227S_part3": {
+"cubierta": "patio",
+"confianza": "baja",
+"nota": "en sombra"
+},
+"2772205WG7227S_part1": {
+"cubierta": "patio",
+"confianza": "baja",
+"nota": "en sombra"
+},
+"2772205WG7227S_part2": {
+"cubierta": "azotea",
+"color": "#f1efdd",
+"confianza": "media",
+"nota": "cuerpo blanco y sombra"
+},
+"2772205WG7227S_part3": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 166.5,
+"caidas": [
+76.5,
+256.5
+],
+"linea_cumbrera": [
+[
+13.5,
+40.44
+],
+[
+14.8,
+45.85
+]
+],
+"color": "#978d87",
+"confianza": "alta"
+},
+"2772205WG7227S_part4": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 12.6,
+"caidas": [
+282.6
+],
+"color": "#afa093",
+"confianza": "media"
+},
+"2772205WG7227S_part5": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 173.0,
+"caidas": [
+83.0
+],
+"color": "#91827a",
+"confianza": "media"
+},
+"2772205WG7227S_part6": {
+"cubierta": "azotea",
+"color": "#9c968a",
+"confianza": "baja",
+"nota": "en sombra, con casetón crema"
+},
+"2772206WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 10.8,
+"caidas": [
+280.8
+],
+"color": "#ab9e95",
+"mezcla": {
+"teja": 0.5,
+"azotea": 0.5
+},
+"confianza": "media",
+"nota": "teja gris clara al O, cuerpo blanco al E"
+},
+"2772206WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 10.8,
+"caidas": [
+280.8
+],
+"color": "#aea195",
+"confianza": "media"
+},
+"2772207WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 163.4,
+"caidas": [
+73.4
+],
+"color": "#958883",
+"confianza": "alta"
+},
+"2772207WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 10.4,
+"caidas": [
+280.4
+],
+"color": "#a3978e",
+"confianza": "media"
+},
+"2772207WG7227S_part3": {
+"cubierta": "chapa",
+"aguas": 1,
+"cumbrera": 164.2,
+"caidas": [
+74.2
+],
+"color": "#abb6b2",
+"confianza": "alta"
+},
+"2772208WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 12.9,
+"caidas": [
+282.9
+],
+"color": "#dec4a7",
+"mezcla": {
+"teja": 0.6,
+"azotea": 0.4
+},
+"confianza": "media",
+"nota": "faldon crema claro a la calle O; terraza rojiza detras"
+},
+"2772208WG7227S_part2": {
+"cubierta": "azotea",
+"color": "#a7968c",
+"confianza": "media",
+"nota": "rojiza con casetones"
+},
+"2772301WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 163.2,
+"caidas": [
+73.2
+],
+"color": "#9c8f86",
+"mezcla": {
+"teja": 0.35,
+"azotea": 0.25,
+"patio": 0.4
+},
+"confianza": "baja"
+},
+"2772302WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#998d85",
+"confianza": "baja",
+"nota": "cuerpo pequeno, crema y sombra"
+},
+"2772302WG7227S_part2": {
+"cubierta": "patio",
+"confianza": "baja"
+},
+"2772303WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 171,
+"caidas": [
+261
+],
+"color": "#ac9e91",
+"confianza": "baja"
+},
+"2772303WG7227S_part2": {
+"cubierta": "azotea",
+"color": "#a68081",
+"confianza": "media",
+"nota": "rosa rojiza al N, gris al S"
+},
+"2772303WG7227S_part3": {
+"cubierta": "azotea",
+"color": "#d5bca4",
+"confianza": "media",
+"nota": "cuerpo crema y sombra"
+},
+"2772303WG7227S_part4": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 71.6,
+"caidas": [
+341.6
+],
+"color": "#a5988e",
+"confianza": "media"
+},
+"2772303WG7227S_part5": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 82.8,
+"caidas": [
+172.8
+],
+"color": "#ae9a8d",
+"confianza": "alta"
+},
+"2772304WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 83.5,
+"caidas": [
+173.5
+],
+"color": "#9f968c",
+"mezcla": {
+"teja": 0.5,
+"azotea": 0.3,
+"patio": 0.2
+},
+"confianza": "media",
+"nota": "faldon gris oscuro en medio, terraza crema al S"
+},
+"2772304WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 72.8,
+"caidas": [
+342.8
+],
+"color": "#b6a796",
+"confianza": "media"
+},
+"2772305WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 79.0,
+"caidas": [
+349.0
+],
+"color": "#a2948a",
+"mezcla": {
+"teja": 0.65,
+"azotea": 0.35
+},
+"confianza": "alta",
+"nota": "cuerpos crema al N y al S"
+},
+"2772305WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 82.1,
+"caidas": [
+172.1
+],
+"color": "#a4988e",
+"confianza": "alta"
+},
+"2772306WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#9f8d86",
+"mezcla": {
+"azotea": 0.5,
+"patio": 0.5
+},
+"confianza": "baja",
+"nota": "cuerpos pequenos, uno blanco"
+},
+"2772306WG7227S_part2": {
+"cubierta": "azotea",
+"color": "#b18d83",
+"confianza": "alta"
+},
+"2772307WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 83.6,
+"caidas": [
+173.6
+],
+"color": "#af9b90",
+"mezcla": {
+"teja": 0.5,
+"azotea": 0.5
+},
+"confianza": "media",
+"nota": "teja al O, terraza rojiza al E"
+},
+"2772308WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 82.1,
+"caidas": [
+172.1,
+352.1
+],
+"linea_cumbrera": [
+[
+18.66,
+55.52
+],
+[
+25.61,
+54.56
+]
+],
+"color": "#a29891",
+"confianza": "alta"
+},
+"2772309WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 80.6,
+"caidas": [
+170.6
+],
+"color": "#b4a899",
+"confianza": "media"
+},
+"2772310WG7227S_part1": {
+"cubierta": "patio",
+"confianza": "media",
+"nota": "patio estrecho en sombra"
+},
+"2772310WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 80.5,
+"caidas": [
+170.5
+],
+"color": "#9f968d",
+"confianza": "media"
+},
+"2772310WG7227S_part3": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 169,
+"caidas": [
+79
+],
+"color": "#908a82",
+"mezcla": {
+"teja": 0.6,
+"patio": 0.4
+},
+"confianza": "media"
+},
+"2772311WG7227S_part1": {
+"cubierta": "chapa",
+"aguas": 1,
+"cumbrera": 163.3,
+"caidas": [
+73.3
+],
+"color": "#c2c8bb",
+"mezcla": {
+"chapa": 0.5,
+"patio": 0.5
+},
+"confianza": "media"
+},
+"2772312WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#cec3ae",
+"confianza": "alta",
+"nota": "blanca crema, grande; trozo rojizo al E"
+},
+"2772501WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 91.6,
+"caidas": [
+1.6,
+181.6
+],
+"linea_cumbrera": [
+[
+12.27,
+97.61
+],
+[
+20.63,
+97.84
+]
+],
+"color": "#aca096",
+"confianza": "alta"
+},
+"2772502WG7227S_part1": {
+"cubierta": "patio",
+"confianza": "baja",
+"nota": "en sombra"
+},
+"2772502WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 91.0,
+"caidas": [
+1.0
+],
+"color": "#aa9b8f",
+"mezcla": {
+"teja": 0.6,
+"patio": 0.4
+},
+"confianza": "media"
+},
+"2772503WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 91.1,
+"caidas": [
+1.1
+],
+"color": "#b8a496",
+"confianza": "alta"
+},
+"2772503WG7227S_part2": {
+"cubierta": "azotea",
+"color": "#a09ca4",
+"confianza": "baja"
+},
+"2772503WG7227S_part3": {
+"cubierta": "azotea",
+"color": "#ebebdf",
+"confianza": "alta",
+"nota": "blanca"
+},
+"2772504WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 90.3,
+"caidas": [
+0.3
+],
+"color": "#a19288",
+"mezcla": {
+"teja": 0.7,
+"patio": 0.3
+},
+"confianza": "media"
+},
+"2772505WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 89.2,
+"caidas": [
+359.2
+],
+"color": "#a6978b",
+"mezcla": {
+"teja": 0.7,
+"azotea": 0.3
+},
+"confianza": "media",
+"nota": "teja gris a la calle; cuerpo tostado al S"
+},
+"2772505WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 92.7,
+"caidas": [
+2.7
+],
+"color": "#98928c",
+"mezcla": {
+"teja": 0.6,
+"patio": 0.4
+},
+"confianza": "media"
+},
+"2772506WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 92.3,
+"caidas": [
+2.3,
+182.3
+],
+"linea_cumbrera": [
+[
+42.19,
+96.47
+],
+[
+52.08,
+96.86
+]
+],
+"color": "#9b8c85",
+"mezcla": {
+"teja": 0.7,
+"patio": 0.3
+},
+"confianza": "media"
+},
+"2772506WG7227S_part2": {
+"cubierta": "azotea",
+"color": "#ba8d86",
+"mezcla": {
+"azotea": 0.8,
+"patio": 0.2
+},
+"confianza": "alta"
+},
+"2772507WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 18.4,
+"caidas": [
+108.4
+],
+"color": "#9c918a",
+"mezcla": {
+"teja": 0.5,
+"patio": 0.5
+},
+"confianza": "media",
+"nota": "franja de teja al E"
+},
+"2772508WG7227S_part1": {
+"cubierta": "patio",
+"confianza": "baja"
+},
+"2772510WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 110.5,
+"caidas": [
+20.5,
+200.5
+],
+"linea_cumbrera": [
+[
+59.41,
+125.13
+],
+[
+63.79,
+126.77
+]
+],
+"color": "#a09288",
+"confianza": "alta",
+"nota": "faldon S asalmonado"
+},
+"2772510WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 20.8,
+"caidas": [
+110.8
+],
+"color": "#ae9e8e",
+"mezcla": {
+"teja": 0.5,
+"patio": 0.5
+},
+"confianza": "media"
+},
+"2772511WG7227S_part1": {
+"cubierta": "chapa",
+"aguas": 1,
+"cumbrera": 111.0,
+"caidas": [
+201.0
+],
+"color": "#acb1ae",
+"confianza": "alta"
+},
+"2772512WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 112.5,
+"caidas": [
+22.5,
+202.5
+],
+"linea_cumbrera": [
+[
+52.18,
+121.61
+],
+[
+56.47,
+123.39
+]
+],
+"color": "#928a86",
+"confianza": "media"
+},
+"2772513WG7227S_part1": {
+"cubierta": "patio",
+"mezcla": {
+"patio": 0.7,
+"teja": 0.3
+},
+"confianza": "media",
+"nota": "huerto; cobertizo al S"
+},
+"2772514WG7227S_part1": {
+"cubierta": "patio",
+"mezcla": {
+"patio": 0.6,
+"chapa": 0.4
+},
+"confianza": "media",
+"nota": "huerto; plancha verdosa al S"
+},
+"2772515WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#827e7b",
+"mezcla": {
+"azotea": 0.5,
+"patio": 0.5
+},
+"confianza": "baja"
+},
+"2772516WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#d6ab9b",
+"mezcla": {
+"azotea": 0.6,
+"patio": 0.4
+},
+"confianza": "alta",
+"nota": "asalmonada"
+},
+"2772516WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 97.4,
+"caidas": [
+7.4,
+187.4
+],
+"linea_cumbrera": [
+[
+34.69,
+118.32
+],
+[
+41.25,
+119.17
+]
+],
+"color": "#90827a",
+"confianza": "media"
+},
+"2772516WG7227S_part3": {
+"cubierta": "patio",
+"mezcla": {
+"patio": 0.8,
+"teja": 0.2
+},
+"confianza": "media",
+"nota": "huerto con arboles"
+},
+"2772517WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 111.7,
+"caidas": [
+21.7,
+201.7
+],
+"linea_cumbrera": [
+[
+27.79,
+118.11
+],
+[
+33.8,
+120.5
+]
+],
+"color": "#a2968d",
+"confianza": "alta"
+},
+"2772518WG7227S_part1": {
+"cubierta": "patio",
+"mezcla": {
+"patio": 0.6,
+"teja": 0.4
+},
+"confianza": "media"
+},
+"2772518WG7227S_part2": {
+"cubierta": "azotea",
+"color": "#c7beb4",
+"mezcla": {
+"azotea": 0.55,
+"teja": 0.45
+},
+"confianza": "media",
+"nota": "blanca al N y rojiza al NE; faldon de teja al S, a la calle"
+},
+"2772519WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#c3bcaf",
+"mezcla": {
+"azotea": 0.6,
+"patio": 0.4
+},
+"confianza": "media",
+"nota": "crema a la calle; patio detras"
+},
+"2772701WG7227S_part1": {
+"cubierta": "azotea",
+"mezcla": {
+"azotea": 0.4,
+"patio": 0.6
+},
+"confianza": "baja",
+"nota": "patio con muros blancos"
+},
+"2772702WG7227S_part1": {
+"cubierta": "patio",
+"confianza": "media",
+"nota": "en sombra"
+},
+"2772702WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 177.0,
+"caidas": [
+87.0
+],
+"color": "#ae9b8f",
+"confianza": "media"
+},
+"2772702WG7227S_part3": {
+"cubierta": "azotea",
+"color": "#785f57",
+"mezcla": {
+"azotea": 0.4,
+"patio": 0.6
+},
+"confianza": "baja"
+},
+"2772704WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 108.4,
+"caidas": [
+198.4
+],
+"color": "#a59991",
+"mezcla": {
+"teja": 0.6,
+"patio": 0.4
+},
+"confianza": "media"
+},
+"2772705WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 179.6,
+"caidas": [
+89.6,
+269.6
+],
+"linea_cumbrera": [
+[
+-4.67,
+99.3
+],
+[
+-4.65,
+101.8
+]
+],
+"color": "#d9b9a8",
+"mezcla": {
+"teja": 0.55,
+"chapa": 0.45
+},
+"confianza": "alta",
+"nota": "mitad S teja rojiza a dos aguas; mitad N plancha blanca nervada"
+},
+"2772705WG7227S_part2": {
+"cubierta": "patio",
+"confianza": "baja"
+},
+"2772901WG7227S_part1": {
+"cubierta": "chapa",
+"aguas": 1,
+"cumbrera": 79.7,
+"caidas": [
+169.7
+],
+"color": "#9ea0a0",
+"mezcla": {
+"chapa": 0.5,
+"patio": 0.5
+},
+"confianza": "baja"
+},
+"2772901WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 4,
+"cumbrera": 166.9,
+"caidas": [
+76.9,
+256.9,
+166.9,
+346.9
+],
+"linea_cumbrera": [
+[
+73.11,
+60.51
+],
+[
+74.79,
+67.76
+]
+],
+"color": "#bca490",
+"confianza": "alta",
+"nota": "cuatro aguas, teja melocoton"
+},
+"2772902WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#fcf9e2",
+"confianza": "alta",
+"nota": "blanca crema"
+},
+"2772902WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 85.5,
+"caidas": [
+355.5
+],
+"color": "#9c9088",
+"confianza": "media"
+},
+"2772903WG7227S_part1": {
+"cubierta": "patio",
+"confianza": "baja",
+"nota": "en sombra, sin tejado a la vista"
+},
+"2772903WG7227S_part2": {
+"cubierta": "patio",
+"confianza": "baja",
+"nota": "en sombra"
+},
+"2772903WG7227S_part3": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 88.1,
+"caidas": [
+178.1,
+358.1
+],
+"linea_cumbrera": [
+[
+71.26,
+84.04
+],
+[
+74.65,
+83.93
+]
+],
+"color": "#9f9287",
+"confianza": "media"
+},
+"2772903WG7227S_part4": {
+"cubierta": "azotea",
+"color": "#998b86",
+"mezcla": {
+"azotea": 0.45,
+"teja": 0.35,
+"patio": 0.2
+},
+"confianza": "media",
+"nota": "franja parda al N, terraza asalmonada al S"
+},
+"2772904WG7227S_part1": {
+"cubierta": "patio",
+"mezcla": {
+"patio": 0.75,
+"azotea": 0.25
+},
+"confianza": "baja",
+"nota": "casi todo en sombra"
+},
+"2772905WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#d3b69e",
+"confianza": "media",
+"nota": "tostada con pretiles"
+},
+"2772906WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#b38585",
+"confianza": "alta"
+},
+"2772906WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 89.4,
+"caidas": [
+179.4,
+359.4
+],
+"linea_cumbrera": [
+[
+47.36,
+84.63
+],
+[
+57.24,
+84.53
+]
+],
+"color": "#b6867d",
+"confianza": "alta",
+"nota": "teja roja nueva en el faldon S (foto 047); faldon N gris"
+},
+"2772906WG7227S_part3": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 7.8,
+"caidas": [
+277.8
+],
+"color": "#ad9f93",
+"confianza": "media"
+},
+"2772907WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 89.6,
+"caidas": [
+179.6,
+359.6
+],
+"linea_cumbrera": [
+[
+42.15,
+85.74
+],
+[
+47.33,
+85.71
+]
+],
+"color": "#aea195",
+"mezcla": {
+"teja": 0.7,
+"patio": 0.3
+},
+"confianza": "media"
+},
+"2772907WG7227S_part2": {
+"cubierta": "patio",
+"confianza": "baja"
+},
+"2772908WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 90.3,
+"caidas": [
+180.3
+],
+"color": "#b3a99e",
+"confianza": "media"
+},
+"2772908WG7227S_part2": {
+"cubierta": "azotea",
+"color": "#bf8783",
+"confianza": "alta"
+},
+"2772908WG7227S_part3": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 90.7,
+"caidas": [
+180.7
+],
+"color": "#b59e94",
+"mezcla": {
+"teja": 0.6,
+"azotea": 0.4
+},
+"confianza": "media",
+"nota": "teja a la calle; terraza roja detras"
+},
+"2772909WG7227S_part1": {
+"cubierta": "patio",
+"mezcla": {
+"patio": 0.5,
+"teja": 0.35,
+"azotea": 0.15
+},
+"confianza": "media"
+},
+"2772910WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#caac9d",
+"confianza": "media",
+"nota": "asalmonada"
+},
+"2772910WG7227S_part2": {
+"cubierta": "chapa",
+"aguas": 1,
+"cumbrera": 93,
+"caidas": [
+183
+],
+"color": "#cac7b9",
+"confianza": "media",
+"nota": "plancha clara gris verdosa"
+},
+"2772910WG7227S_part3": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 88.0,
+"caidas": [
+178.0
+],
+"color": "#ac998c",
+"confianza": "media"
+},
+"2772911WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 87.4,
+"caidas": [
+357.4
+],
+"color": "#a3958b",
+"mezcla": {
+"teja": 0.6,
+"patio": 0.4
+},
+"confianza": "media"
+},
+"2772911WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 89.5,
+"caidas": [
+179.5
+],
+"color": "#b5a497",
+"mezcla": {
+"teja": 0.65,
+"azotea": 0.35
+},
+"confianza": "media",
+"nota": "teja a la calle, terraza asalmonada detras"
+},
+"2772911WG7227S_part3": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 88.0,
+"caidas": [
+178.0,
+358.0
+],
+"linea_cumbrera": [
+[
+13.66,
+84.1
+],
+[
+18.78,
+83.92
+]
+],
+"color": "#a7998e",
+"confianza": "media"
+},
+"2772912WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 90.7,
+"caidas": [
+180.7
+],
+"color": "#a4958a",
+"mezcla": {
+"teja": 0.7,
+"patio": 0.3
+},
+"confianza": "media"
+},
+"2772913WG7227S_part1": {
+"cubierta": "patio",
+"mezcla": {
+"patio": 0.65,
+"teja": 0.35
+},
+"confianza": "baja"
+},
+"2772913WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 90.5,
+"caidas": [
+180.5
+],
+"color": "#aa9c8f",
+"mezcla": {
+"teja": 0.7,
+"patio": 0.3
+},
+"confianza": "media"
+},
+"2772914WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 90.8,
+"caidas": [
+180.8
+],
+"color": "#a59686",
+"mezcla": {
+"teja": 0.45,
+"patio": 0.55
+},
+"confianza": "media"
+},
+"2772915WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 88.7,
+"caidas": [
+178.7
+],
+"color": "#aea99e",
+"mezcla": {
+"teja": 0.5,
+"chapa": 0.5
+},
+"confianza": "media",
+"nota": "mitad N teja, mitad S (a la calle) chapa azulada"
+},
+"2772916WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 6.3,
+"caidas": [
+276.3
+],
+"color": "#ad9f92",
+"confianza": "alta"
+},
+"2772917WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 7.9,
+"caidas": [
+277.9
+],
+"color": "#bdb1a2",
+"mezcla": {
+"teja": 0.6,
+"chapa": 0.3,
+"patio": 0.1
+},
+"confianza": "alta",
+"nota": "teja a la calle O; chapa azulada detras"
+},
+"2772918WG7227S_part1": {
+"cubierta": "azotea",
+"confianza": "baja",
+"nota": "en sombra, gris liso"
+},
+"2772918WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 82.2,
+"caidas": [
+352.2
+],
+"color": "#ad9d8e",
+"mezcla": {
+"teja": 0.5,
+"azotea": 0.5
+},
+"confianza": "media",
+"nota": "teja al N; terraza con placas solares al S"
+},
+"2772918WG7227S_part3": {
+"cubierta": "patio",
+"confianza": "baja",
+"nota": "en sombra"
+},
+"2772919WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 81.6,
+"caidas": [
+351.6
+],
+"color": "#a1998f",
+"mezcla": {
+"teja": 0.55,
+"chapa": 0.2,
+"patio": 0.25
+},
+"confianza": "media"
+},
+"2772920WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 80.8,
+"caidas": [
+350.8
+],
+"color": "#a3968a",
+"confianza": "media"
+},
+"2772920WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 82.4,
+"caidas": [
+352.4
+],
+"color": "#9a9088",
+"mezcla": {
+"teja": 0.6,
+"patio": 0.4
+},
+"confianza": "media"
+},
+"2772920WG7227S_part3": {
+"cubierta": "azotea",
+"color": "#746964",
+"confianza": "baja"
+},
+"2772922WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 81.4,
+"caidas": [
+351.4
+],
+"color": "#9c8e85",
+"confianza": "media"
+},
+"2772922WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 87.1,
+"caidas": [
+177.1
+],
+"color": "#bfb0a2",
+"mezcla": {
+"teja": 0.65,
+"azotea": 0.2,
+"patio": 0.15
+},
+"confianza": "media",
+"nota": "terraza rojiza al N; dos tejados claros"
+},
+"2772922WG7227S_part3": {
+"cubierta": "azotea",
+"color": "#aa8f88",
+"confianza": "media"
+},
+"2772923WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#cca99b",
+"confianza": "media"
+},
+"2772923WG7227S_part2": {
+"cubierta": "chapa",
+"aguas": 1,
+"cumbrera": 175.5,
+"caidas": [
+265.5
+],
+"color": "#d7dfd4",
+"confianza": "alta"
+},
+"2772923WG7227S_part3": {
+"cubierta": "azotea",
+"color": "#c4a799",
+"confianza": "media",
+"nota": "tostada, con manchas y casetones"
+},
+"2772924WG7227S_part1": {
+"cubierta": "chapa",
+"aguas": 1,
+"cumbrera": 170.4,
+"caidas": [
+80.4
+],
+"color": "#a7b6b9",
+"confianza": "alta"
+},
+"2772924WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 82.6,
+"caidas": [
+352.6
+],
+"color": "#cdb098",
+"confianza": "baja"
+},
+"2772925WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 82.8,
+"caidas": [
+352.8
+],
+"color": "#b09d90",
+"mezcla": {
+"teja": 0.65,
+"azotea": 0.25,
+"patio": 0.1
+},
+"confianza": "media",
+"nota": "terraza rojiza al N"
+},
+"2772925WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 171.2,
+"caidas": [
+261.2
+],
+"color": "#c2b5a9",
+"confianza": "media"
+},
+"2772926WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 82.5,
+"caidas": [
+352.5
+],
+"color": "#d0bba7",
+"mezcla": {
+"teja": 0.7,
+"azotea": 0.3
+},
+"confianza": "media",
+"nota": "terraza roja al S"
+},
+"2772926WG7227S_part2": {
+"cubierta": "azotea",
+"color": "#ca988d",
+"confianza": "alta"
+},
+"2772927WG7227S_part1": {
+"cubierta": "patio",
+"confianza": "baja",
+"nota": "en sombra"
+},
+"2772927WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 82.7,
+"caidas": [
+352.7
+],
+"color": "#b6a294",
+"confianza": "media"
+},
+"2772928WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 79.9,
+"caidas": [
+169.9
+],
+"color": "#a79b91",
+"confianza": "media"
+},
+"2772928WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 83.5,
+"caidas": [
+353.5
+],
+"color": "#b8a595",
+"mezcla": {
+"teja": 0.75,
+"patio": 0.25
+},
+"confianza": "media"
+},
+"2773201WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#aa9e96",
+"confianza": "baja",
+"nota": "casi todo en sombra"
+},
+"2773201WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 134.4,
+"caidas": [
+224.4
+],
+"color": "#f1e4cb",
+"confianza": "media",
+"nota": "vertiente SO muy iluminada, crema"
+},
+"2773201WG7227S_part3": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 136.8,
+"caidas": [
+46.8
+],
+"color": "#d0c1af",
+"confianza": "alta",
+"nota": "foto L2-004"
+},
+"2773202WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 138.0,
+"caidas": [
+48.0,
+228.0
+],
+"linea_cumbrera": [
+[
+0.32,
+-44.51
+],
+[
+7.79,
+-36.21
+]
+],
+"color": "#a99b8f",
+"confianza": "alta",
+"nota": "cumbrera clara muy marcada; cuerpo NE aparte, tambien de teja"
+},
+"2773202WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 142.0,
+"caidas": [
+52.0
+],
+"color": "#948c7b",
+"confianza": "baja"
+},
+"2773501WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 146.5,
+"caidas": [
+56.5
+],
+"color": "#92877c",
+"mezcla": {
+"teja": 0.5,
+"patio": 0.5
+},
+"confianza": "media",
+"nota": "franja de teja al NE, patio en sombra al SO"
+},
+"2773502WG7227S_part1": {
+"cubierta": "chapa",
+"aguas": 1,
+"cumbrera": 74.6,
+"caidas": [
+164.6
+],
+"color": "#bc7d80",
+"confianza": "baja",
+"nota": "roja rosada muy lisa y uniforme: plancha o terraza pintada; en la ortofoto es mayor que en el Catastro (llega a x 71, z 19,5)"
+},
+"2773503WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#a4857c",
+"mezcla": {
+"azotea": 0.6,
+"patio": 0.4
+},
+"confianza": "media",
+"nota": "asalmonada"
+},
+"2773504WG7227S_part1": {
+"cubierta": "chapa",
+"aguas": 1,
+"cumbrera": 70.7,
+"caidas": [
+160.7
+],
+"color": "#aeb9b7",
+"confianza": "alta"
+},
+"2773504WG7227S_part2": {
+"cubierta": "chapa",
+"aguas": 1,
+"cumbrera": 64.6,
+"caidas": [
+334.6
+],
+"color": "#c0cbc0",
+"confianza": "alta"
+},
+"2773505WG7227S_part1": {
+"cubierta": "patio",
+"mezcla": {
+"patio": 0.6,
+"teja": 0.4
+},
+"confianza": "baja",
+"nota": "sombra y verde: patio con plantas"
+},
+"2773505WG7227S_part2": {
+"cubierta": "patio",
+"confianza": "baja",
+"nota": "en sombra"
+},
+"2773506WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 70.9,
+"caidas": [
+160.9
+],
+"color": "#bca799",
+"confianza": "media"
+},
+"2773506WG7227S_part2": {
+"cubierta": "azotea",
+"color": "#d6c0aa",
+"confianza": "media",
+"nota": "crema y salmon"
+},
+"2773507WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#cfad9b",
+"mezcla": {
+"azotea": 0.5,
+"patio": 0.5
+},
+"confianza": "media"
+},
+"2773507WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 67.9,
+"caidas": [
+157.9
+],
+"color": "#706863",
+"confianza": "media",
+"nota": "oscura"
+},
+"2773508WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 78.1,
+"caidas": [
+168.1
+],
+"color": "#988582",
+"mezcla": {
+"teja": 0.6,
+"patio": 0.4
+},
+"confianza": "media"
+},
+"2773508WG7227S_part2": {
+"cubierta": "patio",
+"confianza": "baja"
+},
+"2773509WG7227S_part1": {
+"cubierta": "chapa",
+"aguas": 1,
+"cumbrera": 164.3,
+"caidas": [
+254.3
+],
+"color": "#99968d",
+"mezcla": {
+"chapa": 0.5,
+"azotea": 0.2,
+"patio": 0.3
+},
+"confianza": "media"
+},
+"2773509WG7227S_part2": {
+"cubierta": "azotea",
+"color": "#b3ab9d",
+"mezcla": {
+"azotea": 0.5,
+"chapa": 0.5
+},
+"confianza": "media",
+"nota": "mitad N de chapa azulada; mitad S, a la calle, terraza roja"
+},
+"2773510WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 163.6,
+"caidas": [
+253.6
+],
+"color": "#ac9e91",
+"confianza": "alta"
+},
+"2773510WG7227S_part2": {
+"cubierta": "azotea",
+"color": "#c4a698",
+"mezcla": {
+"azotea": 0.7,
+"teja": 0.3
+},
+"confianza": "alta",
+"nota": "roja; franja de teja al E"
+},
+"2773511WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#cab8a3",
+"confianza": "baja",
+"nota": "casi todo en sombra"
+},
+"2773511WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 164.3,
+"caidas": [
+254.3
+],
+"color": "#bda899",
+"confianza": "media"
+},
+"2773512WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 161.9,
+"caidas": [
+71.9
+],
+"color": "#b09785",
+"confianza": "alta"
+},
+"2773512WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 161.9,
+"caidas": [
+251.9
+],
+"color": "#f2d6b5",
+"confianza": "baja",
+"nota": "crema muy clara y lisa; podria ser azotea"
+},
+"2773513WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 163.2,
+"caidas": [
+73.2,
+253.2
+],
+"linea_cumbrera": [
+[
+18.66,
+15.95
+],
+[
+19.47,
+18.63
+]
+],
+"color": "#d0b8a3",
+"confianza": "alta"
+},
+"2773514WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 73.3,
+"caidas": [
+343.3
+],
+"color": "#a18980",
+"mezcla": {
+"teja": 0.5,
+"azotea": 0.2,
+"patio": 0.3
+},
+"confianza": "baja"
+},
+"2773514WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 72.5,
+"caidas": [
+342.5
+],
+"color": "#9c8d83",
+"confianza": "media"
+},
+"2773515WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 72.3,
+"caidas": [
+342.3
+],
+"color": "#afa092",
+"confianza": "alta"
+},
+"2773516WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 76.8,
+"caidas": [
+346.8
+],
+"color": "#ad9e8d",
+"mezcla": {
+"teja": 0.7,
+"patio": 0.3
+},
+"confianza": "media"
+},
+"2773517WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 85.3,
+"caidas": [
+355.3
+],
+"color": "#a59990",
+"mezcla": {
+"teja": 0.6,
+"patio": 0.4
+},
+"confianza": "media"
+},
+"2773518WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 77.7,
+"caidas": [
+347.7
+],
+"color": "#c2ab99",
+"confianza": "alta",
+"nota": "teja clara; al S un faldon mas bajo y gris"
+},
+"2773601WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#bea096",
+"mezcla": {
+"azotea": 0.6,
+"patio": 0.4
+},
+"confianza": "media"
+},
+"2773604WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#daaf97",
+"mezcla": {
+"azotea": 0.55,
+"patio": 0.45
+},
+"confianza": "media",
+"nota": "franja asalmonada al E; patio en sombra al O"
+},
+"2773604WG7227S_part2": {
+"cubierta": "azotea",
+"color": "#caa896",
+"mezcla": {
+"azotea": 0.7,
+"teja": 0.3
+},
+"confianza": "media",
+"nota": "terraza asalmonada; triangulo de teja al S"
+},
+"2773605WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 73.1,
+"caidas": [
+163.1
+],
+"color": "#948780",
+"confianza": "baja"
+},
+"2773606WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#b3a093",
+"mezcla": {
+"azotea": 0.5,
+"teja": 0.3,
+"patio": 0.2
+},
+"confianza": "media",
+"nota": "terraza roja al E, teja estrecha al O"
+},
+"2773607WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 94.3,
+"caidas": [
+184.3
+],
+"color": "#c5a99f",
+"mezcla": {
+"teja": 0.45,
+"azotea": 0.35,
+"patio": 0.2
+},
+"confianza": "media",
+"nota": "franja O de 3,5 m con terraza roja; teja al E"
+},
+"2773608WG7227S_part1": {
+"cubierta": "patio",
+"confianza": "baja",
+"nota": "en sombra"
+},
+"2773608WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 1.4,
+"caidas": [
+271.4
+],
+"color": "#cbae9e",
+"mezcla": {
+"teja": 0.5,
+"azotea": 0.3,
+"patio": 0.2
+},
+"confianza": "alta",
+"nota": "vertiente a la Cuesta de los Canos; terraza rosa y patio detras"
+},
+"2773609WG7227S_part1": {
+"cubierta": "patio",
+"confianza": "baja",
+"nota": "en sombra, gris liso"
+},
+"2773609WG7227S_part2": {
+"cubierta": "azotea",
+"color": "#ceb4a3",
+"confianza": "media",
+"nota": "rosa y crema; patio en sombra al E"
+},
+"2773610WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 97.2,
+"caidas": [
+187.2
+],
+"color": "#a57972",
+"confianza": "baja",
+"nota": "pardo rojiza lisa"
+},
+"2773610WG7227S_part2": {
+"cubierta": "azotea",
+"color": "#d2b7a2",
+"confianza": "media",
+"nota": "cuerpo crema alto junto a la calle; terraza roja detras"
+},
+"2773610WG7227S_part3": {
+"cubierta": "patio",
+"confianza": "baja"
+},
+"2773611WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 133.2,
+"caidas": [
+43.2
+],
+"color": "#7d817c",
+"confianza": "baja",
+"nota": "casi todo en sombra"
+},
+"2773611WG7227S_part2": {
+"cubierta": "azotea",
+"color": "#a29188",
+"mezcla": {
+"azotea": 0.55,
+"teja": 0.2,
+"patio": 0.25
+},
+"confianza": "media",
+"nota": "cuerpos crema y gris junto a la calle, casetón gris al E"
+},
+"2773612WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#aa7c7c",
+"confianza": "alta"
+},
+"2773612WG7227S_part2": {
+"cubierta": "azotea",
+"color": "#bb908b",
+"confianza": "alta"
+},
+"2773701WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#a4867e",
+"mezcla": {
+"azotea": 0.6,
+"chapa": 0.4
+},
+"confianza": "media",
+"nota": "pardo rojiza al S, plancha azulada al N"
+},
+"2773701WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 4.4,
+"caidas": [
+274.4
+],
+"color": "#a0968e",
+"confianza": "media"
+},
+"2773702WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 3.5,
+"caidas": [
+93.5
+],
+"color": "#9b908a",
+"mezcla": {
+"teja": 0.65,
+"azotea": 0.35
+},
+"confianza": "media",
+"nota": "triangulo de terraza asalmonada al SE"
+},
+"2773702WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 2,
+"cumbrera": 137.6,
+"caidas": [
+47.6,
+227.6
+],
+"linea_cumbrera": [
+[
+-12.22,
+-12.77
+],
+[
+-9.22,
+-9.48
+]
+],
+"color": "#908883",
+"confianza": "media"
+},
+"2773801WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#c1b5a7",
+"confianza": "alta",
+"nota": "bar de la esquina: terraza con pretil de pilares blancos y barandilla; pabellon con teja detras (fotos 044 y L2-004)"
+},
+"2773801WG7227S_part2": {
+"cubierta": "azotea",
+"color": "#b8bab2",
+"confianza": "alta",
+"nota": "bar de la esquina (fotos 044 y L2-004)"
+},
+"2773802WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 139.3,
+"caidas": [
+49.3
+],
+"color": "#958982",
+"mezcla": {
+"teja": 0.7,
+"azotea": 0.3
+},
+"confianza": "media",
+"nota": "faldon a la calle visto en L2-004 y 044; trozo tostado al SE"
+},
+"2773802WG7227S_part2": {
+"cubierta": "azotea",
+"color": "#735f5a",
+"confianza": "alta",
+"nota": "terraza con cornisa de teja a la calle, pilares de ladrillo rojo y barandilla (fotos 044 y L2-004)"
+},
+"2773803WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 139.0,
+"caidas": [
+49.0
+],
+"color": "#c7ad95",
+"confianza": "media"
+},
+"2773803WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 139.0,
+"caidas": [
+49.0
+],
+"color": "#c8af98",
+"mezcla": {
+"teja": 0.5,
+"azotea": 0.5
+},
+"confianza": "alta",
+"nota": "tejado a la calle (fotos L2-004 y 044), terraza rojiza detras"
+},
+"2773804WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#ab8a7f",
+"confianza": "alta"
+},
+"2773804WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 138.3,
+"caidas": [
+48.3
+],
+"color": "#a79186",
+"mezcla": {
+"teja": 0.45,
+"azotea": 0.35,
+"patio": 0.2
+},
+"confianza": "alta",
+"nota": "faldon de teja de unos 2 m a la calle y cuerpo mas alto con teja detras (foto L2-004)"
+},
+"2773805WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#c8b49f",
+"mezcla": {
+"azotea": 0.45,
+"teja": 0.55
+},
+"confianza": "alta",
+"nota": "terraza a la calle con pretil de ladrillo rojo (L2-004); tejado tostado detras"
+},
+"2773806WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#be9b88",
+"confianza": "alta"
+},
+"2773806WG7227S_part2": {
+"cubierta": "azotea",
+"confianza": "baja",
+"nota": "en sombra"
+},
+"2773807WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#857d74",
+"confianza": "baja"
+},
+"2773807WG7227S_part2": {
+"cubierta": "azotea",
+"color": "#979288",
+"confianza": "baja"
+},
+"2773807WG7227S_part3": {
+"cubierta": "azotea",
+"color": "#847974",
+"confianza": "baja",
+"nota": "pardo gris con objetos"
+},
+"2773807WG7227S_part4": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 140.4,
+"caidas": [
+230.4
+],
+"color": "#a99e90",
+"confianza": "baja"
+},
+"2773807WG7227S_part5": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 168.5,
+"caidas": [
+78.5
+],
+"color": "#9c7f72",
+"confianza": "baja",
+"nota": "parda lisa"
+},
+"2773807WG7227S_part6": {
+"cubierta": "azotea",
+"color": "#887674",
+"confianza": "baja",
+"nota": "muro blanco"
+},
+"2773807WG7227S_part7": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 143.5,
+"caidas": [
+53.5
+],
+"color": "#867c76",
+"confianza": "alta",
+"nota": "foto L2-004"
+},
+"2773807WG7227S_part8": {
+"cubierta": "patio",
+"confianza": "baja",
+"nota": "en sombra"
+},
+"2773807WG7227S_part9": {
+"cubierta": "patio",
+"confianza": "baja",
+"nota": "en sombra"
+},
+"2773901WG7227S_part1": {
+"cubierta": "chapa",
+"aguas": 1,
+"cumbrera": 136.7,
+"caidas": [
+226.7
+],
+"color": "#a1a397",
+"mezcla": {
+"chapa": 0.5,
+"teja": 0.25,
+"patio": 0.25
+},
+"confianza": "media",
+"nota": "dos planchas azuladas y un trozo de teja al NO"
+},
+"2773901WG7227S_part2": {
+"cubierta": "patio",
+"mezcla": {
+"patio": 0.75,
+"teja": 0.25
+},
+"confianza": "baja",
+"nota": "casi todo huerto y sombra; cobertizo tostado al S"
+},
+"2773902WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 138.3,
+"caidas": [
+48.3
+],
+"color": "#8f8476",
+"confianza": "media"
+},
+"2773902WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 44.5,
+"caidas": [
+134.5
+],
+"color": "#988c80",
+"confianza": "baja"
+},
+"2773903WG7227S_part1": {
+"cubierta": "azotea",
+"color": "#bab2a5",
+"confianza": "baja",
+"nota": "cemento viejo con manchas"
+},
+"2773904WG7227S_part1": {
+"cubierta": "chapa",
+"aguas": 1,
+"cumbrera": 135.2,
+"caidas": [
+225.2
+],
+"color": "#babfb8",
+"confianza": "alta"
+},
+"2773905WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 134.5,
+"caidas": [
+224.5
+],
+"color": "#ab9a89",
+"confianza": "baja",
+"nota": "tostado liso"
+},
+"2773905WG7227S_part2": {
+"cubierta": "chapa",
+"aguas": 1,
+"cumbrera": 135,
+"caidas": [
+225
+],
+"color": "#b5aea2",
+"confianza": "alta"
+},
+"2773906WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 133.3,
+"caidas": [
+223.3
+],
+"color": "#bbaea2",
+"confianza": "baja",
+"nota": "crema claro y liso, con borde blanco: podria ser azotea de cemento"
+},
+"2774101WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 4,
+"cumbrera": 171.7,
+"caidas": [
+81.7,
+261.7,
+171.7,
+351.7
+],
+"linea_cumbrera": [
+[
+-8.74,
+-165.96
+],
+[
+-6.31,
+-149.43
+]
+],
+"color": "#c8b69f",
+"confianza": "alta",
+"nota": "casa grande a cuatro aguas, teja beige con cumbrera clara"
+},
+"2774601WG7227S_part1": {
+"cubierta": "chapa",
+"aguas": 1,
+"cumbrera": 128.2,
+"caidas": [
+218.2
+],
+"color": "#c7d1c9",
+"confianza": "alta"
+},
+"2774601WG7227S_part2": {
+"cubierta": "chapa",
+"aguas": 2,
+"cumbrera": 139.7,
+"caidas": [
+49.7,
+229.7
+],
+"linea_cumbrera": [
+[
+69.1,
+-113.89
+],
+[
+88.52,
+-91.02
+]
+],
+"color": "#c4cbc2",
+"confianza": "alta",
+"nota": "nave"
+},
+"2872101WG7227S_part1": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 164.6,
+"caidas": [
+254.6
+],
+"color": "#a89988",
+"confianza": "media"
+},
+"2872101WG7227S_part2": {
+"cubierta": "chapa",
+"aguas": 2,
+"cumbrera": 166.0,
+"caidas": [
+76.0,
+256.0
+],
+"linea_cumbrera": [
+[
+75.51,
+30.41
+],
+[
+77.3,
+37.61
+]
+],
+"color": "#bac0b8",
+"confianza": "alta",
+"nota": "plancha gris clara a dos aguas"
+},
+"2872801WG7227S_part1": {
+"cubierta": "patio",
+"confianza": "baja"
+},
+"2872801WG7227S_part2": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 167.8,
+"caidas": [
+257.8
+],
+"color": "#b3a392",
+"mezcla": {
+"teja": 0.6,
+"patio": 0.4
+},
+"confianza": "media"
+},
+"2872801WG7227S_part3": {
+"cubierta": "patio",
+"confianza": "baja"
+},
+"2872801WG7227S_part4": {
+"cubierta": "teja",
+"aguas": 1,
+"cumbrera": 166.6,
+"caidas": [
+76.6
+],
+"color": "#817671",
+"mezcla": {
+"teja": 0.5,
+"patio": 0.5
+},
+"confianza": "media"
+},
+"2872802WG7227S_part1": {
+"cubierta": "chapa",
+"aguas": 1,
+"cumbrera": 81.0,
+"caidas": [
+171.0
+],
+"color": "#c0c7bc",
+"confianza": "alta",
+"nota": "plancha clara"
+},
+"2873101WG7227S_part1": {
+"cubierta": "patio",
+"confianza": "baja",
+"nota": "vegetacion"
+}
+}
+}

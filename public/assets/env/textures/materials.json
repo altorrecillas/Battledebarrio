@@ -1,0 +1,1836 @@
+{
+ "plaster": {
+  "antitile": true,
+  "tile": 2.0,
+  "surface": "plaster",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "albedoGain": 0.884,
+  "avg": [
+   0.6002,
+   0.5763,
+   0.5558
+  ],
+  "avgRough": 0.881,
+  "avgMetal": 0.0,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "metal",
+  "detail": "plaster",
+  "detailTile": 0.42,
+  "detailStrength": 1.0,
+  "src": "white_stucco",
+  "res": 2048
+ },
+ "plaster_old": {
+  "antitile": true,
+  "sano": 0.6,
+  "tile": 3.7,
+  "surface": "plaster",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "albedoGain": 0.956,
+  "avg": [
+   0.4774,
+   0.4545,
+   0.4359
+  ],
+  "avgRough": 0.882,
+  "avgMetal": 0.0,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "metal",
+  "detail": "plaster",
+  "detailTile": 0.42,
+  "detailStrength": 1.0,
+  "src": "mezcla_revoco_viejo",
+  "res": 2048
+ },
+ "stone": {
+  "tile": 3.0,
+  "surface": "concrete",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "avg": [
+   0.4434,
+   0.3437,
+   0.2424
+  ],
+  "avgRough": 0.833,
+  "avgMetal": 0.004,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "height",
+  "pom": 0.03,
+  "detail": "stone",
+  "detailTile": 0.38,
+  "detailStrength": 1.0,
+  "src": "sandstone_blocks_05",
+  "res": 2048
+ },
+ "stone_smooth": {
+  "antitile": true,
+  "tile": 3.0,
+  "surface": "concrete",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 0.6,
+  "avg": [
+   0.5616,
+   0.3769,
+   0.2162
+  ],
+  "avgRough": 0.879,
+  "avgMetal": 0.009,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "height",
+  "pom": 0.018,
+  "detail": "stone",
+  "detailTile": 0.38,
+  "detailStrength": 0.8,
+  "src": "sandstone_blocks_04",
+  "res": 2048
+ },
+ "brick": {
+  "tile": 1.4,
+  "surface": "brick",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "albedoGain": 1.214,
+  "avg": [
+   0.3349,
+   0.1666,
+   0.1027
+  ],
+  "avgRough": 0.923,
+  "avgMetal": 0.003,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "height",
+  "pom": 0.016,
+  "detail": "clay",
+  "detailTile": 0.33,
+  "detailStrength": 1.0,
+  "src": "red_brick",
+  "res": 2048
+ },
+ "roof_tiles": {
+  "tile": 2.5,
+  "surface": "tile",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.2,
+  "albedoGain": 1.304,
+  "avg": [
+   0.3999,
+   0.1106,
+   0.0339
+  ],
+  "avgRough": 0.915,
+  "avgMetal": 0.002,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "metal",
+  "detail": "clay",
+  "detailTile": 0.33,
+  "detailStrength": 0.7,
+  "src": "clay_roof_tiles_02",
+  "res": 1024
+ },
+ "terrace": {
+  "antitile": [
+   9,
+   9
+  ],
+  "tile": 2.08,
+  "surface": "tile",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "albedoGain": 4.429,
+  "avg": [
+   0.3333,
+   0.0894,
+   0.0455
+  ],
+  "avgRough": 0.751,
+  "avgMetal": 0.004,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "height",
+  "pom": 0.006,
+  "detail": "clay",
+  "detailTile": 0.33,
+  "detailStrength": 0.8,
+  "src": "terracotta_floor_tiles",
+  "res": 2048
+ },
+ "cobble": {
+  "antitile": [
+   60,
+   12
+  ],
+  "tile": 1.6,
+  "surface": "cobble",
+  "ground": true,
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.2,
+  "albedoGain": 1.138,
+  "avg": [
+   0.2632,
+   0.2291,
+   0.1644
+  ],
+  "avgRough": 0.828,
+  "avgMetal": 0.013,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "height",
+  "pom": 0.04,
+  "detail": "stone",
+  "detailTile": 0.38,
+  "detailStrength": 1.0,
+  "src": "cobblestone_square",
+  "res": 2048
+ },
+ "paving": {
+  "antitile": [
+   60,
+   10
+  ],
+  "tile": 2.0,
+  "surface": "cobble",
+  "ground": true,
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "albedoGain": 2.339,
+  "avg": [
+   0.3973,
+   0.2764,
+   0.1892
+  ],
+  "avgRough": 0.874,
+  "avgMetal": 0.001,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "height",
+  "pom": 0.012,
+  "detail": "concrete",
+  "detailTile": 0.45,
+  "detailStrength": 1.0,
+  "src": "concrete_pavers_02",
+  "res": 2048
+ },
+ "sidewalk": {
+  "antitile": [
+   6,
+   6
+  ],
+  "tile": 1.8,
+  "surface": "tile",
+  "ground": true,
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "albedoGain": 1.678,
+  "avg": [
+   0.3428,
+   0.228,
+   0.141
+  ],
+  "avgRough": 0.694,
+  "avgMetal": 0.004,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "height",
+  "pom": 0.01,
+  "detail": "concrete",
+  "detailTile": 0.45,
+  "detailStrength": 1.0,
+  "src": "square_concrete_pavers",
+  "res": 2048
+ },
+ "asphalt": {
+  "antitile": true,
+  "tile": 3.0,
+  "surface": "asphalt",
+  "ground": true,
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "albedoGain": 1.422,
+  "avg": [
+   0.1428,
+   0.1138,
+   0.0881
+  ],
+  "avgRough": 0.77,
+  "avgMetal": 0.005,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "metal",
+  "detail": "asphalt",
+  "detailTile": 0.45,
+  "detailStrength": 1.0,
+  "src": "asphalt_01",
+  "res": 2048
+ },
+ "curb": {
+  "tile": 1.8,
+  "surface": "concrete",
+  "ground": true,
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "albedoGain": 2.295,
+  "avg": [
+   0.2927,
+   0.2376,
+   0.193
+  ],
+  "avgRough": 0.9,
+  "avgMetal": 0.002,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "metal",
+  "detail": "stone",
+  "detailTile": 0.38,
+  "detailStrength": 0.8,
+  "src": "granite_tile_03",
+  "res": 2048
+ },
+ "gravel": {
+  "antitile": true,
+  "tile": 2.25,
+  "surface": "gravel",
+  "ground": true,
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "avg": [
+   0.3669,
+   0.2419,
+   0.1341
+  ],
+  "avgRough": 0.507,
+  "avgMetal": 0.009,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "metal",
+  "src": "gravel_floor",
+  "res": 1024
+ },
+ "dirt": {
+  "antitile": true,
+  "tile": 3.0,
+  "surface": "dirt",
+  "ground": true,
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "albedoGain": 1.147,
+  "avg": [
+   0.2228,
+   0.1496,
+   0.0552
+  ],
+  "avgRough": 0.767,
+  "avgMetal": 0.01,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "metal",
+  "detail": "stone",
+  "detailTile": 0.38,
+  "detailStrength": 0.6,
+  "src": "park_dirt",
+  "res": 2048
+ },
+ "concrete": {
+  "antitile": true,
+  "tile": 2.71,
+  "surface": "concrete",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "albedoGain": 1.175,
+  "avg": [
+   0.3117,
+   0.2777,
+   0.1882
+  ],
+  "avgRough": 0.737,
+  "avgMetal": 0.004,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "metal",
+  "detail": "concrete",
+  "detailTile": 0.45,
+  "detailStrength": 1.0,
+  "src": "concrete_wall_008",
+  "res": 2048
+ },
+ "concrete_floor": {
+  "antitile": true,
+  "tile": 3.0,
+  "surface": "concrete",
+  "ground": true,
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "albedoGain": 2.12,
+  "avg": [
+   0.1968,
+   0.2014,
+   0.1884
+  ],
+  "avgRough": 0.541,
+  "avgMetal": 0.006,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "metal",
+  "detail": "concrete",
+  "detailTile": 0.45,
+  "detailStrength": 1.0,
+  "src": "concrete_floor_worn_001",
+  "res": 2048
+ },
+ "tile_floor": {
+  "antitile": [
+   4,
+   4
+  ],
+  "tile": 2.0,
+  "surface": "tile",
+  "ground": true,
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "albedoGain": 2.446,
+  "avg": [
+   0.176,
+   0.1507,
+   0.1079
+  ],
+  "avgRough": 0.58,
+  "avgMetal": 0.007,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "metal",
+  "detail": "clay",
+  "detailTile": 0.33,
+  "detailStrength": 0.6,
+  "src": "worn_tile_floor",
+  "res": 2048
+ },
+ "tile_checker": {
+  "antitile": [
+   5,
+   5
+  ],
+  "tile": 2.0,
+  "surface": "tile",
+  "ground": true,
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "albedoGain": 2.452,
+  "avg": [
+   0.2554,
+   0.1866,
+   0.1282
+  ],
+  "avgRough": 0.721,
+  "avgMetal": 0.005,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "metal",
+  "detail": "clay",
+  "detailTile": 0.33,
+  "detailStrength": 0.6,
+  "src": "checkered_pavement_tiles",
+  "res": 2048
+ },
+ "shutter_metal": {
+  "tile": 2.0,
+  "surface": "metal",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "avg": [
+   0.2157,
+   0.2292,
+   0.24
+  ],
+  "avgRough": 0.633,
+  "avgMetal": 0.004,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "metal",
+  "src": "painted_metal_shutter",
+  "res": 1024
+ },
+ "metal_paint": {
+  "tile": 1.0,
+  "surface": "metal",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "avg": [
+   0.0499,
+   0.074,
+   0.0342
+  ],
+  "avgRough": 0.504,
+  "avgMetal": 0.003,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "metal",
+  "src": "green_metal_rust",
+  "res": 1024
+ },
+ "rust": {
+  "tile": 1.0,
+  "surface": "metal",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "avg": [
+   0.4124,
+   0.2872,
+   0.1339
+  ],
+  "avgRough": 0.423,
+  "avgMetal": 0.005,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "metal",
+  "src": "rusty_metal_02",
+  "res": 1024
+ },
+ "corrugated": {
+  "tile": 1.12,
+  "surface": "metal",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "avg": [
+   0.4021,
+   0.4496,
+   0.4264
+  ],
+  "avgRough": 0.704,
+  "avgMetal": 0.988,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "metal",
+  "src": "corrugated_iron",
+  "res": 1024
+ },
+ "wood": {
+  "tile": 2.0,
+  "surface": "wood",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "albedoGain": 1.607,
+  "avg": [
+   0.1305,
+   0.0926,
+   0.0703
+  ],
+  "avgRough": 0.737,
+  "avgMetal": 0.003,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "metal",
+  "detail": "wood",
+  "detailTile": 0.5,
+  "detailStrength": 0.7,
+  "src": "weathered_planks",
+  "res": 1024
+ },
+ "wood_door": {
+  "tile": 1.98,
+  "surface": "wood",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "albedoGain": 2.094,
+  "avg": [
+   0.1535,
+   0.073,
+   0.0575
+  ],
+  "avgRough": 0.529,
+  "avgMetal": 0.004,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "metal",
+  "detail": "wood",
+  "detailTile": 0.5,
+  "detailStrength": 0.8,
+  "src": "wooden_garage_door",
+  "res": 2048
+ },
+ "louver": {
+  "tile": 1.0,
+  "surface": "wood",
+  "tint": true,
+  "rough": 0.8,
+  "normal": 1.0,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "avg": [
+   0.6575,
+   0.6575,
+   0.6575
+  ],
+  "alpha": false,
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.webp",
+   "orm": "orm.webp"
+  }
+ },
+ "fabric": {
+  "tile": 1.0,
+  "surface": "fabric",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 0.6,
+  "maps": [
+   "albedo"
+  ],
+  "avg": [
+   0.5447,
+   0.477,
+   0.3852
+  ],
+  "alpha": false,
+  "files": {
+   "albedo": "albedo.webp"
+  }
+ },
+ "glass": {
+  "tile": 1.0,
+  "surface": "glass",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "maps": [],
+  "avg": [
+   0.03,
+   0.035,
+   0.04
+  ],
+  "files": {}
+ },
+ "iron": {
+  "tile": 1.0,
+  "surface": "metal",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "maps": [],
+  "avg": [
+   0.03,
+   0.03,
+   0.032
+  ],
+  "files": {}
+ },
+ "paint": {
+  "tile": 1.0,
+  "surface": "metal",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "maps": [],
+  "avg": [
+   0.6,
+   0.6,
+   0.6
+  ],
+  "files": {}
+ },
+ "plastic": {
+  "tile": 1.0,
+  "surface": "plastic",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "maps": [],
+  "avg": [
+   0.7,
+   0.7,
+   0.7
+  ],
+  "files": {}
+ },
+ "water": {
+  "tile": 1.0,
+  "surface": "water",
+  "tint": false,
+  "rough": 1.0,
+  "normal": 1.0,
+  "maps": [],
+  "avg": [
+   0.05,
+   0.07,
+   0.07
+  ],
+  "files": {}
+ },
+ "signs": {
+  "tile": 1.0,
+  "surface": "metal",
+  "tint": false,
+  "rough": 1.0,
+  "normal": 1.0,
+  "maps": [
+   "albedo"
+  ],
+  "avg": [
+   0.3928,
+   0.2934,
+   0.191
+  ],
+  "alpha": false,
+  "files": {
+   "albedo": "albedo.webp"
+  }
+ },
+ "scrim": {
+  "tile": 1.0,
+  "surface": "fabric",
+  "tint": false,
+  "rough": 1.0,
+  "normal": 0.6,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "avg": [
+   0.2312,
+   0.2061,
+   0.1518
+  ],
+  "alpha": false,
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.webp",
+   "orm": "orm.webp"
+  }
+ },
+ "decals": {
+  "tile": 1.0,
+  "surface": "concrete",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "avg": [
+   0.4619,
+   0.3917,
+   0.3417
+  ],
+  "alpha": true,
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.webp",
+   "orm": "orm.webp"
+  }
+ },
+ "foliage": {
+  "tile": 1.0,
+  "surface": "grass",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "maps": [
+   "albedo",
+   "orm"
+  ],
+  "avg": [
+   0.0583,
+   0.0795,
+   0.0332
+  ],
+  "alpha": true,
+  "files": {
+   "albedo": "albedo.webp",
+   "orm": "orm.webp"
+  }
+ },
+ "bark": {
+  "tile": 1.0,
+  "surface": "wood",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "maps": [],
+  "avg": [
+   0.12,
+   0.09,
+   0.07
+  ],
+  "files": {}
+ },
+ "steel": {
+  "tile": 1.0,
+  "surface": "metal",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "maps": [],
+  "avg": [
+   0.5,
+   0.5,
+   0.5
+  ],
+  "files": {}
+ },
+ "netting": {
+  "tile": 0.25,
+  "surface": "fabric",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "maps": [
+   "albedo"
+  ],
+  "avg": [
+   0.8502,
+   0.8502,
+   0.8502
+  ],
+  "alpha": true,
+  "files": {
+   "albedo": "albedo.webp"
+  }
+ },
+ "ads": {
+  "tile": 1.0,
+  "surface": "glass",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "maps": [
+   "albedo"
+  ],
+  "avg": [
+   0.4152,
+   0.3285,
+   0.2689
+  ],
+  "alpha": false,
+  "files": {
+   "albedo": "albedo.webp"
+  }
+ },
+ "estancias": {
+  "tile": 1.0,
+  "surface": "wood",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "maps": [
+   "albedo"
+  ],
+  "avg": [
+   0.2945,
+   0.2561,
+   0.2034
+  ],
+  "alpha": false,
+  "files": {
+   "albedo": "albedo.webp"
+  }
+ },
+ "glazed": {
+  "tile": 1.0,
+  "surface": "tile",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "maps": [],
+  "avg": [
+   0.95,
+   0.95,
+   0.95
+  ],
+  "files": {}
+ },
+ "varnish": {
+  "tile": 1.0,
+  "surface": "wood",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "maps": [],
+  "avg": [
+   0.9,
+   0.9,
+   0.9
+  ],
+  "files": {}
+ },
+ "enamel": {
+  "tile": 1.0,
+  "surface": "metal",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "maps": [],
+  "avg": [
+   0.95,
+   0.95,
+   0.95
+  ],
+  "files": {}
+ },
+ "alb_cal": {
+  "antitile": true,
+  "tile": 3.7,
+  "surface": "plaster",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "like": "plaster",
+  "contrast": 1.0,
+  "avg": [
+   0.7405,
+   0.7299,
+   0.6968
+  ],
+  "avgRough": 0.89,
+  "avgMetal": 0.0,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "metal",
+  "detail": "plaster",
+  "detailTile": 0.42,
+  "detailStrength": 0.7,
+  "src": "albm_cal",
+  "res": 2048
+ },
+ "alb_cal_vieja": {
+  "antitile": true,
+  "tile": 4.3,
+  "surface": "plaster",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "like": "plaster_old",
+  "contrast": 1.0,
+  "avg": [
+   0.6232,
+   0.5711,
+   0.4864
+  ],
+  "avgRough": 0.905,
+  "avgMetal": 0.0,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "height",
+  "pom": 0.0045,
+  "detail": "plaster",
+  "detailTile": 0.42,
+  "detailStrength": 0.7,
+  "src": "albm_cal_vieja",
+  "res": 2048
+ },
+ "alb_mamposteria_cal": {
+  "antitile": true,
+  "tile": 3.9,
+  "surface": "plaster",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 0.85,
+  "like": "plaster",
+  "contrast": 1.0,
+  "avg": [
+   0.7125,
+   0.691,
+   0.647
+  ],
+  "avgRough": 0.928,
+  "avgMetal": 0.002,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "height",
+  "pom": 0.03,
+  "detail": "plaster",
+  "detailTile": 0.42,
+  "detailStrength": 0.7,
+  "src": "albm_mamposteria_cal",
+  "res": 2048
+ },
+ "alb_zocalo": {
+  "antitile": true,
+  "tile": 2.1,
+  "surface": "concrete",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.3,
+  "like": "concrete",
+  "contrast": 1.0,
+  "avg": [
+   0.2618,
+   0.2579,
+   0.2445
+  ],
+  "avgRough": 0.938,
+  "avgMetal": 0.001,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "height",
+  "pom": 0.009,
+  "detail": "concrete",
+  "detailTile": 0.45,
+  "detailStrength": 0.6,
+  "src": "albm_zocalo",
+  "res": 1536
+ },
+ "alb_laja": {
+  "tile": 2.9,
+  "surface": "concrete",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "like": "stone",
+  "contrast": 1.0,
+  "avg": [
+   0.1749,
+   0.1617,
+   0.1448
+  ],
+  "avgRough": 0.708,
+  "avgMetal": 0.003,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "height",
+  "pom": 0.015,
+  "detail": "stone",
+  "detailTile": 0.38,
+  "detailStrength": 0.7,
+  "src": "albm_laja",
+  "res": 1536
+ },
+ "alb_esquisto": {
+  "antitile": true,
+  "tile": 3.3,
+  "surface": "concrete",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "like": "stone",
+  "contrast": 1.0,
+  "avg": [
+   0.3194,
+   0.2754,
+   0.2242
+  ],
+  "avgRough": 0.861,
+  "avgMetal": 0.002,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "height",
+  "pom": 0.026,
+  "detail": "stone",
+  "detailTile": 0.38,
+  "detailStrength": 0.7,
+  "src": "albm_esquisto",
+  "res": 1536
+ },
+ "alb_ladrillo": {
+  "antitile": [
+   36,
+   36
+  ],
+  "tile": 2.52,
+  "surface": "brick",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "like": "brick",
+  "contrast": 1.0,
+  "avg": [
+   0.4964,
+   0.3976,
+   0.3276
+  ],
+  "avgRough": 0.906,
+  "avgMetal": 0.001,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "height",
+  "pom": 0.014,
+  "detail": "clay",
+  "detailTile": 0.33,
+  "detailStrength": 0.7,
+  "src": "albm_ladrillo",
+  "res": 1536
+ },
+ "alb_teja": {
+  "antitile": [
+   12,
+   8
+  ],
+  "tile": 2.82,
+  "surface": "tile",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "like": "roof_tiles",
+  "avg": [
+   0.2118,
+   0.1532,
+   0.1074
+  ],
+  "avgRough": 0.902,
+  "avgMetal": 0.0,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "height",
+  "pom": 0.075,
+  "detail": "clay",
+  "detailTile": 0.33,
+  "detailStrength": 0.6,
+  "src": "albm_teja",
+  "res": 1536
+ },
+ "alb_madera": {
+  "tile": 2.1,
+  "surface": "wood",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "like": "wood_door",
+  "avg": [
+   0.1974,
+   0.1116,
+   0.0732
+  ],
+  "avgRough": 0.558,
+  "avgMetal": 0.002,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "metal",
+  "src": "albm_madera",
+  "res": 1536
+ },
+ "alb_adoquin_rojo": {
+  "antitile": [
+   12,
+   12
+  ],
+  "tile": 2.7,
+  "surface": "cobble",
+  "ground": true,
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "like": "paving",
+  "avg": [
+   0.1966,
+   0.13,
+   0.1107
+  ],
+  "avgRough": 0.781,
+  "avgMetal": 0.004,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "height",
+  "pom": 0.0038,
+  "detail": "concrete",
+  "detailTile": 0.45,
+  "detailStrength": 0.8,
+  "src": "alb_src_adoquin_rojo",
+  "res": 2048
+ },
+ "alb_adoquin_gris": {
+  "antitile": [
+   12,
+   12
+  ],
+  "tile": 2.7,
+  "surface": "cobble",
+  "ground": true,
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "like": "paving",
+  "avg": [
+   0.1538,
+   0.1404,
+   0.1268
+  ],
+  "avgRough": 0.781,
+  "avgMetal": 0.004,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "height",
+  "pom": 0.0038,
+  "detail": "concrete",
+  "detailTile": 0.45,
+  "detailStrength": 0.8,
+  "src": "alb_src_adoquin_gris",
+  "res": 2048
+ },
+ "alb_canto": {
+  "tile": 2.3,
+  "surface": "cobble",
+  "ground": true,
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "like": "cobble",
+  "avg": [
+   0.1802,
+   0.1848,
+   0.1844
+  ],
+  "avgRough": 0.745,
+  "avgMetal": 0.004,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "height",
+  "pom": 0.0075,
+  "detail": "stone",
+  "detailTile": 0.38,
+  "detailStrength": 0.35,
+  "src": "alb_src_canto",
+  "res": 1536
+ },
+ "alb_losa": {
+  "tile": 3.9,
+  "surface": "tile",
+  "ground": true,
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "like": "sidewalk",
+  "wear": {
+   "dirt": 0.45,
+   "wet": 1.0,
+   "gum": 0.1
+  },
+  "avg": [
+   0.4397,
+   0.339,
+   0.256
+  ],
+  "avgRough": 0.491,
+  "avgMetal": 0.008,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "metal",
+  "detail": "stone",
+  "detailTile": 0.38,
+  "detailStrength": 0.25,
+  "src": "alb_src_losa",
+  "res": 2048
+ },
+ "alb_hormigon": {
+  "antitile": [
+   60,
+   1
+  ],
+  "tile": 3.7,
+  "surface": "concrete",
+  "ground": true,
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "like": "concrete_floor",
+  "avg": [
+   0.3306,
+   0.3157,
+   0.2884
+  ],
+  "avgRough": 0.848,
+  "avgMetal": 0.007,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "metal",
+  "detail": "concrete",
+  "detailTile": 0.45,
+  "detailStrength": 0.9,
+  "src": "alb_src_hormigon",
+  "res": 1536
+ },
+ "alb_cemento": {
+  "antitile": true,
+  "tile": 2.2,
+  "surface": "concrete",
+  "ground": true,
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "like": "concrete_floor",
+  "avg": [
+   0.2845,
+   0.2769,
+   0.2555
+  ],
+  "avgRough": 0.762,
+  "avgMetal": 0.004,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "metal",
+  "detail": "concrete",
+  "detailTile": 0.45,
+  "detailStrength": 0.6,
+  "src": "alb_src_cemento",
+  "res": 1536
+ },
+ "alb_tierra": {
+  "antitile": true,
+  "tile": 3.6,
+  "surface": "dirt",
+  "ground": true,
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "like": "dirt",
+  "albedoGain": 0.79,
+  "avg": [
+   0.1804,
+   0.1421,
+   0.1013
+  ],
+  "avgRough": 0.929,
+  "avgMetal": 0.002,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "height",
+  "pom": 0.012,
+  "detail": "stone",
+  "detailTile": 0.38,
+  "detailStrength": 0.6,
+  "src": "alb_src_tierra",
+  "res": 1536
+ },
+ "alb_bancal": {
+  "tile": 4.1,
+  "surface": "concrete",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "like": "stone",
+  "contrast": 1.0,
+  "avg": [
+   0.1533,
+   0.1367,
+   0.1112
+  ],
+  "avgRough": 0.864,
+  "avgMetal": 0.006,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "height",
+  "pom": 0.024,
+  "detail": "stone",
+  "detailTile": 0.38,
+  "detailStrength": 0.8,
+  "src": "alb_src_bancal",
+  "res": 1536
+ },
+ "alb_rotulos": {
+  "tile": 1.0,
+  "surface": "metal",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "like": "signs",
+  "avg": [
+   0.4732,
+   0.4093,
+   0.3645
+  ],
+  "avgRough": 0.443,
+  "avgMetal": 0.01,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "metal",
+  "src": "alb_src_rotulos",
+  "res": 2048
+ },
+ "alb_calcas": {
+  "tile": 1.0,
+  "surface": "concrete",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "like": "decals",
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "avg": [
+   0.2484,
+   0.2133,
+   0.1788
+  ],
+  "alpha": true,
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.webp",
+   "orm": "orm.webp"
+  },
+  "detail": "concrete",
+  "detailTile": 0.06,
+  "detailStrength": 0.45
+ },
+ "alb_sierra_cerca": {
+  "kind": "terrain",
+  "tile": 2400.0,
+  "surface": "dirt",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "like": "dirt",
+  "avg": [
+   0.1767,
+   0.1309,
+   0.0757
+  ],
+  "avgRough": 0.949,
+  "avgMetal": 0.994,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "metal",
+  "src": "alb_sierra_cerca",
+  "res": 4096
+ },
+ "alb_sierra_lejos": {
+  "kind": "terrain",
+  "tile": 13600.0,
+  "surface": "dirt",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "like": "dirt",
+  "avg": [
+   0.1708,
+   0.1234,
+   0.0725
+  ],
+  "avgRough": 0.95,
+  "avgMetal": 0.998,
+  "maps": [
+   "albedo",
+   "normal",
+   "orm"
+  ],
+  "files": {
+   "albedo": "albedo.webp",
+   "normal": "normal.jpg",
+   "orm": "orm.jpg"
+  },
+  "ormB": "metal",
+  "src": "alb_sierra_lejos",
+  "res": 4096
+ },
+ "alb_monte_suelo": {
+  "tile": 11.3,
+  "surface": "dirt",
+  "ground": true,
+  "tint": true,
+  "rough": 1.0,
+  "like": "dirt",
+  "maps": [
+   "albedo"
+  ],
+  "avg": [
+   0.1412,
+   0.1011,
+   0.0548
+  ],
+  "alpha": false,
+  "files": {
+   "albedo": "albedo.webp"
+  }
+ },
+ "alb_monte_mata": {
+  "tile": 17.9,
+  "surface": "dirt",
+  "ground": true,
+  "tint": true,
+  "rough": 1.0,
+  "like": "dirt",
+  "maps": [
+   "albedo"
+  ],
+  "avg": [
+   0.0682,
+   0.0555,
+   0.0304
+  ],
+  "alpha": false,
+  "files": {
+   "albedo": "albedo.webp"
+  }
+ }
+}

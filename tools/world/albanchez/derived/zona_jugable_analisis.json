@@ -1,0 +1,2014 @@
+{
+ "caja_jugable": [
+  572522.96,
+  4126983.45,
+  572722.96,
+  4127243.45
+ ],
+ "cota_centro_m": 470.5,
+ "cota_zona_m": [
+  450.0,
+  488.0
+ ],
+ "partes_en_zona_por_plantas": {
+  "1": 87,
+  "2": 174,
+  "3": 124,
+  "4": 1
+ },
+ "pendiente_calles_pct_global": {
+  "mediana": 9.9,
+  "p90": 24.3,
+  "max": 49.2,
+  "ventanas_10m": 344
+ },
+ "calles": [
+  {
+   "calle_osm": "Calle de la Caños",
+   "calle_catastro": "CL CUESTA DE LOS CAÑOS",
+   "tipo_osm": {
+    "residential": 2
+   },
+   "ways_osm": [
+    "way/441957695",
+    "way/882573135"
+   ],
+   "longitud_en_zona_m": 193,
+   "dist_centro_m": 2,
+   "punto_medio_local_m": [
+    -6,
+    -39
+   ],
+   "ancho_fachadas_m": {
+    "p10": 3.3,
+    "mediana": 5.2,
+    "p90": 17.8,
+    "muestras": 35
+   },
+   "muestras_abiertas_a_un_lado_pct": 22,
+   "desplazamiento_osm_catastro_m": {
+    "mediana": 0.0,
+    "max": 0.5
+   },
+   "pendiente_pct": {
+    "media": 13.6,
+    "p90": 18.9,
+    "max": 20.7
+   },
+   "cota_m": [
+    458.3,
+    483.7
+   ],
+   "desnivel_m": 25.4,
+   "plantas_fachada": {
+    "1": 5,
+    "2": 26,
+    "3": 24
+   },
+   "plantas_tipicas": 2
+  },
+  {
+   "calle_osm": "Plaza de España",
+   "calle_catastro": "PZ ESPAÑA",
+   "tipo_osm": {
+    "pedestrian": 1,
+    "residential": 4
+   },
+   "ways_osm": [
+    "way/441888064",
+    "way/441888065",
+    "way/441888066",
+    "way/669137154",
+    "way/882573133"
+   ],
+   "longitud_en_zona_m": 183,
+   "dist_centro_m": 87,
+   "punto_medio_local_m": [
+    -54,
+    -79
+   ],
+   "ancho_fachadas_m": {
+    "p10": 19.2,
+    "mediana": 19.8,
+    "p90": 30.1,
+    "muestras": 39
+   },
+   "muestras_abiertas_a_un_lado_pct": 30,
+   "desplazamiento_osm_catastro_m": {
+    "mediana": 0.0,
+    "max": 0.0
+   },
+   "pendiente_pct": {
+    "media": 1.4,
+    "p90": 3.0,
+    "max": 4.3
+   },
+   "cota_m": [
+    485.6,
+    486.6
+   ],
+   "desnivel_m": 1.0,
+   "plantas_fachada": {
+    "1": 1,
+    "2": 4,
+    "3": 15
+   },
+   "plantas_tipicas": 3
+  },
+  {
+   "calle_osm": "Calle Huerta",
+   "calle_catastro": "PZ ESPAÑA",
+   "tipo_osm": {
+    "residential": 2
+   },
+   "ways_osm": [
+    "way/278115403",
+    "way/441888067"
+   ],
+   "longitud_en_zona_m": 158,
+   "dist_centro_m": 69,
+   "punto_medio_local_m": [
+    -82,
+    -52
+   ],
+   "ancho_fachadas_m": {
+    "p10": null,
+    "mediana": null,
+    "p90": null,
+    "muestras": 0
+   },
+   "muestras_abiertas_a_un_lado_pct": 100,
+   "desplazamiento_osm_catastro_m": {
+    "mediana": 0.0,
+    "max": 1.0
+   },
+   "pendiente_pct": {
+    "media": 13.2,
+    "p90": 17.2,
+    "max": 19.3
+   },
+   "cota_m": [
+    460.2,
+    486.3
+   ],
+   "desnivel_m": 26.1,
+   "plantas_fachada": {
+    "1": 8,
+    "2": 12,
+    "3": 4
+   },
+   "plantas_tipicas": 2
+  },
+  {
+   "calle_osm": "Carretera de Albánchez a Cantoria",
+   "calle_catastro": "CL CUESTA DE LOS CAÑOS",
+   "tipo_osm": {
+    "tertiary": 4
+   },
+   "ways_osm": [
+    "way/175936198",
+    "way/175936199",
+    "way/175936208",
+    "way/175936213"
+   ],
+   "longitud_en_zona_m": 126,
+   "dist_centro_m": 78,
+   "punto_medio_local_m": [
+    -25,
+    80
+   ],
+   "ancho_fachadas_m": {
+    "p10": null,
+    "mediana": null,
+    "p90": null,
+    "muestras": 0
+   },
+   "muestras_abiertas_a_un_lado_pct": 100,
+   "desplazamiento_osm_catastro_m": {
+    "mediana": 0.0,
+    "max": 0.0
+   },
+   "pendiente_pct": {
+    "media": 6.9,
+    "p90": 14.1,
+    "max": 24.1
+   },
+   "cota_m": [
+    455.1,
+    460.0
+   ],
+   "desnivel_m": 4.9,
+   "plantas_fachada": {
+    "1": 1,
+    "2": 1
+   },
+   "plantas_tipicas": 2
+  },
+  {
+   "calle_osm": "Calle García López",
+   "calle_catastro": "CL GARCIA LOPEZ",
+   "tipo_osm": {
+    "residential": 1
+   },
+   "ways_osm": [
+    "way/278115413"
+   ],
+   "longitud_en_zona_m": 100,
+   "dist_centro_m": 24,
+   "punto_medio_local_m": [
+    -36,
+    -22
+   ],
+   "ancho_fachadas_m": {
+    "p10": 3.1,
+    "mediana": 3.3,
+    "p90": 8.8,
+    "muestras": 20
+   },
+   "muestras_abiertas_a_un_lado_pct": 5,
+   "desplazamiento_osm_catastro_m": {
+    "mediana": 1.0,
+    "max": 3.0
+   },
+   "pendiente_pct": {
+    "media": 10.9,
+    "p90": 20.2,
+    "max": 22.2
+   },
+   "cota_m": [
+    475.0,
+    485.6
+   ],
+   "desnivel_m": 10.6,
+   "plantas_fachada": {
+    "1": 1,
+    "2": 11,
+    "3": 17
+   },
+   "plantas_tipicas": 3
+  },
+  {
+   "calle_osm": "Calle de la Virgen",
+   "calle_catastro": "CL VIRGEN",
+   "tipo_osm": {
+    "residential": 1
+   },
+   "ways_osm": [
+    "way/441957696"
+   ],
+   "longitud_en_zona_m": 97,
+   "dist_centro_m": 93,
+   "punto_medio_local_m": [
+    32,
+    -93
+   ],
+   "ancho_fachadas_m": {
+    "p10": 2.9,
+    "mediana": 3.3,
+    "p90": 18.2,
+    "muestras": 20
+   },
+   "muestras_abiertas_a_un_lado_pct": 13,
+   "desplazamiento_osm_catastro_m": {
+    "mediana": 0.0,
+    "max": 0.0
+   },
+   "pendiente_pct": {
+    "media": 23.0,
+    "p90": 41.1,
+    "max": 49.2
+   },
+   "cota_m": [
+    461.0,
+    482.0
+   ],
+   "desnivel_m": 21.0,
+   "plantas_fachada": {
+    "1": 4,
+    "2": 12,
+    "3": 14
+   },
+   "plantas_tipicas": 3
+  },
+  {
+   "calle_osm": "Calle la Parba",
+   "calle_catastro": "CL PARRA",
+   "tipo_osm": {
+    "residential": 1
+   },
+   "ways_osm": [
+    "way/441957697"
+   ],
+   "longitud_en_zona_m": 91,
+   "dist_centro_m": 64,
+   "punto_medio_local_m": [
+    34,
+    -60
+   ],
+   "ancho_fachadas_m": {
+    "p10": 3.3,
+    "mediana": 3.6,
+    "p90": 13.3,
+    "muestras": 21
+   },
+   "muestras_abiertas_a_un_lado_pct": 5,
+   "desplazamiento_osm_catastro_m": {
+    "mediana": 0.0,
+    "max": 0.0
+   },
+   "pendiente_pct": {
+    "media": 17.5,
+    "p90": 28.1,
+    "max": 34.6
+   },
+   "cota_m": [
+    462.9,
+    479.9
+   ],
+   "desnivel_m": 17.0,
+   "plantas_fachada": {
+    "1": 4,
+    "2": 18,
+    "3": 9
+   },
+   "plantas_tipicas": 2
+  },
+  {
+   "calle_osm": "Calle Sin Salida",
+   "calle_catastro": "CJ SIN SALIDA",
+   "tipo_osm": {
+    "residential": 2
+   },
+   "ways_osm": [
+    "way/441957693",
+    "way/441957712"
+   ],
+   "longitud_en_zona_m": 77,
+   "dist_centro_m": 22,
+   "punto_medio_local_m": [
+    28,
+    8
+   ],
+   "ancho_fachadas_m": {
+    "p10": 1.4,
+    "mediana": 2.6,
+    "p90": 15.3,
+    "muestras": 12
+   },
+   "muestras_abiertas_a_un_lado_pct": 33,
+   "desplazamiento_osm_catastro_m": {
+    "mediana": 0.0,
+    "max": 0.5
+   },
+   "pendiente_pct": {
+    "media": 8.7,
+    "p90": 23.7,
+    "max": 30.5
+   },
+   "cota_m": [
+    462.0,
+    467.4
+   ],
+   "desnivel_m": 5.4,
+   "plantas_fachada": {
+    "1": 5,
+    "2": 10,
+    "3": 1
+   },
+   "plantas_tipicas": 2
+  },
+  {
+   "calle_osm": "Calle San Fernando",
+   "calle_catastro": "CL SAN FERNANDO",
+   "tipo_osm": {
+    "residential": 1
+   },
+   "ways_osm": [
+    "way/441957690"
+   ],
+   "longitud_en_zona_m": 76,
+   "dist_centro_m": 49,
+   "punto_medio_local_m": [
+    29,
+    -43
+   ],
+   "ancho_fachadas_m": {
+    "p10": 3.2,
+    "mediana": 3.8,
+    "p90": 6.8,
+    "muestras": 16
+   },
+   "muestras_abiertas_a_un_lado_pct": 11,
+   "desplazamiento_osm_catastro_m": {
+    "mediana": 0.0,
+    "max": 0.0
+   },
+   "pendiente_pct": {
+    "media": 14.2,
+    "p90": 23.0,
+    "max": 27.2
+   },
+   "cota_m": [
+    464.0,
+    476.6
+   ],
+   "desnivel_m": 12.6,
+   "plantas_fachada": {
+    "1": 2,
+    "2": 14,
+    "3": 6
+   },
+   "plantas_tipicas": 2
+  },
+  {
+   "calle_osm": "Calle San Gil",
+   "calle_catastro": "CL SAN GIL",
+   "tipo_osm": {
+    "residential": 1
+   },
+   "ways_osm": [
+    "way/441957691"
+   ],
+   "longitud_en_zona_m": 56,
+   "dist_centro_m": 14,
+   "punto_medio_local_m": [
+    26,
+    -12
+   ],
+   "ancho_fachadas_m": {
+    "p10": 2.6,
+    "mediana": 3.3,
+    "p90": 9.0,
+    "muestras": 12
+   },
+   "muestras_abiertas_a_un_lado_pct": 14,
+   "desplazamiento_osm_catastro_m": {
+    "mediana": 0.0,
+    "max": 0.0
+   },
+   "pendiente_pct": {
+    "media": 16.8,
+    "p90": 22.3,
+    "max": 24.4
+   },
+   "cota_m": [
+    463.1,
+    472.4
+   ],
+   "desnivel_m": 9.3,
+   "plantas_fachada": {
+    "1": 3,
+    "2": 11,
+    "3": 4
+   },
+   "plantas_tipicas": 2
+  },
+  {
+   "calle_osm": "Calle Puerta Vera",
+   "calle_catastro": "CL PUERTA DE VERA",
+   "tipo_osm": {
+    "residential": 1
+   },
+   "ways_osm": [
+    "way/441957686"
+   ],
+   "longitud_en_zona_m": 52,
+   "dist_centro_m": 115,
+   "punto_medio_local_m": [
+    14,
+    -122
+   ],
+   "ancho_fachadas_m": {
+    "p10": 4.6,
+    "mediana": 8.6,
+    "p90": 20.0,
+    "muestras": 13
+   },
+   "muestras_abiertas_a_un_lado_pct": 0,
+   "desplazamiento_osm_catastro_m": {
+    "mediana": 0.0,
+    "max": 0.0
+   },
+   "pendiente_pct": {
+    "media": 33.1,
+    "p90": 41.5,
+    "max": 41.7
+   },
+   "cota_m": [
+    465.1,
+    482.6
+   ],
+   "desnivel_m": 17.5,
+   "plantas_fachada": {
+    "1": 4,
+    "2": 13,
+    "3": 4
+   },
+   "plantas_tipicas": 2
+  },
+  {
+   "calle_osm": "Calle Centro",
+   "calle_catastro": "CL CENTRO",
+   "tipo_osm": {
+    "residential": 1
+   },
+   "ways_osm": [
+    "way/441888062"
+   ],
+   "longitud_en_zona_m": 48,
+   "dist_centro_m": 126,
+   "punto_medio_local_m": [
+    -79,
+    -111
+   ],
+   "ancho_fachadas_m": {
+    "p10": 1.7,
+    "mediana": 2.8,
+    "p90": 3.7,
+    "muestras": 11
+   },
+   "muestras_abiertas_a_un_lado_pct": 0,
+   "desplazamiento_osm_catastro_m": {
+    "mediana": 0.0,
+    "max": 4.0
+   },
+   "pendiente_pct": {
+    "media": 0.9,
+    "p90": 2.4,
+    "max": 6.2
+   },
+   "cota_m": [
+    486.1,
+    487.0
+   ],
+   "desnivel_m": 0.9,
+   "plantas_fachada": {
+    "1": 1,
+    "2": 10,
+    "3": 6
+   },
+   "plantas_tipicas": 2
+  },
+  {
+   "calle_osm": "(sin nombre, tertiary, way/184873463)",
+   "calle_catastro": "PJ LLANOS",
+   "tipo_osm": {
+    "tertiary": 1
+   },
+   "ways_osm": [
+    "way/184873463"
+   ],
+   "longitud_en_zona_m": 46,
+   "dist_centro_m": 121,
+   "punto_medio_local_m": [
+    51,
+    114
+   ],
+   "ancho_fachadas_m": {
+    "p10": null,
+    "mediana": null,
+    "p90": null,
+    "muestras": 0
+   },
+   "muestras_abiertas_a_un_lado_pct": 100,
+   "desplazamiento_osm_catastro_m": {
+    "mediana": 0.0,
+    "max": 0.0
+   },
+   "pendiente_pct": {
+    "media": 7.5,
+    "p90": 9.3,
+    "max": 10.3
+   },
+   "cota_m": [
+    463.1,
+    466.4
+   ],
+   "desnivel_m": 3.3,
+   "plantas_fachada": {
+    "1": 1
+   },
+   "plantas_tipicas": 1
+  },
+  {
+   "calle_osm": "Avenida de Andalucía",
+   "calle_catastro": "AV ANDALUCIA",
+   "tipo_osm": {
+    "residential": 2
+   },
+   "ways_osm": [
+    "way/441888061",
+    "way/882573132"
+   ],
+   "longitud_en_zona_m": 45,
+   "dist_centro_m": 103,
+   "punto_medio_local_m": [
+    -60,
+    -117
+   ],
+   "ancho_fachadas_m": {
+    "p10": 3.5,
+    "mediana": 5.3,
+    "p90": 14.2,
+    "muestras": 12
+   },
+   "muestras_abiertas_a_un_lado_pct": 8,
+   "desplazamiento_osm_catastro_m": {
+    "mediana": 1.0,
+    "max": 2.0
+   },
+   "pendiente_pct": {
+    "media": 2.6,
+    "p90": 5.1,
+    "max": 5.4
+   },
+   "cota_m": [
+    486.0,
+    487.3
+   ],
+   "desnivel_m": 1.3,
+   "plantas_fachada": {
+    "1": 2,
+    "2": 2,
+    "3": 9
+   },
+   "plantas_tipicas": 3
+  },
+  {
+   "calle_osm": "Calle Norte",
+   "calle_catastro": "CL NORTE",
+   "tipo_osm": {
+    "residential": 1
+   },
+   "ways_osm": [
+    "way/441957684"
+   ],
+   "longitud_en_zona_m": 43,
+   "dist_centro_m": 19,
+   "punto_medio_local_m": [
+    -19,
+    32
+   ],
+   "ancho_fachadas_m": {
+    "p10": 3.1,
+    "mediana": 7.3,
+    "p90": 35.4,
+    "muestras": 10
+   },
+   "muestras_abiertas_a_un_lado_pct": 0,
+   "desplazamiento_osm_catastro_m": {
+    "mediana": 0.0,
+    "max": 0.5
+   },
+   "pendiente_pct": {
+    "media": 11.2,
+    "p90": 16.2,
+    "max": 17.2
+   },
+   "cota_m": [
+    469.1,
+    473.6
+   ],
+   "desnivel_m": 4.4,
+   "plantas_fachada": {
+    "1": 4,
+    "2": 4,
+    "3": 7,
+    "4": 1
+   },
+   "plantas_tipicas": 3
+  },
+  {
+   "calle_osm": "Calle Punta de la Era",
+   "calle_catastro": "CL PUNTA DE LA ERA",
+   "tipo_osm": {
+    "residential": 1
+   },
+   "ways_osm": [
+    "way/441957687"
+   ],
+   "longitud_en_zona_m": 34,
+   "dist_centro_m": 8,
+   "punto_medio_local_m": [
+    -11,
+    1
+   ],
+   "ancho_fachadas_m": {
+    "p10": 4.2,
+    "mediana": 8.4,
+    "p90": 16.0,
+    "muestras": 8
+   },
+   "muestras_abiertas_a_un_lado_pct": 0,
+   "desplazamiento_osm_catastro_m": {
+    "mediana": 0.0,
+    "max": 0.0
+   },
+   "pendiente_pct": {
+    "media": 14.7,
+    "p90": 19.3,
+    "max": 19.7
+   },
+   "cota_m": [
+    472.1,
+    476.3
+   ],
+   "desnivel_m": 4.2,
+   "plantas_fachada": {
+    "1": 2,
+    "2": 4,
+    "3": 3
+   },
+   "plantas_tipicas": 2
+  },
+  {
+   "calle_osm": "Calle Molina Alonso",
+   "calle_catastro": "CL CANONIGO MOLINA ALONSO",
+   "tipo_osm": {
+    "residential": 1
+   },
+   "ways_osm": [
+    "way/441957682"
+   ],
+   "longitud_en_zona_m": 31,
+   "dist_centro_m": 123,
+   "punto_medio_local_m": [
+    -41,
+    -122
+   ],
+   "ancho_fachadas_m": {
+    "p10": 2.6,
+    "mediana": 3.1,
+    "p90": 13.4,
+    "muestras": 7
+   },
+   "muestras_abiertas_a_un_lado_pct": 12,
+   "desplazamiento_osm_catastro_m": {
+    "mediana": 0.8,
+    "max": 2.5
+   },
+   "pendiente_pct": {
+    "media": 0.2,
+    "p90": 0.6,
+    "max": 0.9
+   },
+   "cota_m": [
+    486.9,
+    487.0
+   ],
+   "desnivel_m": 0.1,
+   "plantas_fachada": {
+    "2": 4,
+    "3": 5
+   },
+   "plantas_tipicas": 3
+  },
+  {
+   "calle_osm": "(sin nombre, living_street, way/867064119)",
+   "calle_catastro": "CL ALCALDE JUAN FRANCO",
+   "tipo_osm": {
+    "living_street": 1
+   },
+   "ways_osm": [
+    "way/867064119"
+   ],
+   "longitud_en_zona_m": 31,
+   "dist_centro_m": 69,
+   "punto_medio_local_m": [
+    -38,
+    -59
+   ],
+   "ancho_fachadas_m": {
+    "p10": 2.3,
+    "mediana": 5.2,
+    "p90": 9.7,
+    "muestras": 8
+   },
+   "muestras_abiertas_a_un_lado_pct": 0,
+   "desplazamiento_osm_catastro_m": {
+    "mediana": 0.0,
+    "max": 1.5
+   },
+   "pendiente_pct": {
+    "media": 4.2,
+    "p90": 5.5,
+    "max": 6.0
+   },
+   "cota_m": [
+    483.6,
+    485.0
+   ],
+   "desnivel_m": 1.3,
+   "plantas_fachada": {
+    "2": 3,
+    "3": 6
+   },
+   "plantas_tipicas": 3
+  },
+  {
+   "calle_osm": "(sin nombre, tertiary, way/175936211)",
+   "calle_catastro": "CL NORTE",
+   "tipo_osm": {
+    "tertiary": 1
+   },
+   "ways_osm": [
+    "way/175936211"
+   ],
+   "longitud_en_zona_m": 30,
+   "dist_centro_m": 73,
+   "punto_medio_local_m": [
+    -60,
+    42
+   ],
+   "ancho_fachadas_m": {
+    "p10": null,
+    "mediana": null,
+    "p90": null,
+    "muestras": 0
+   },
+   "muestras_abiertas_a_un_lado_pct": 100,
+   "desplazamiento_osm_catastro_m": {
+    "mediana": 0.0,
+    "max": 0.0
+   },
+   "pendiente_pct": {
+    "media": 8.2,
+    "p90": 11.3,
+    "max": 11.9
+   },
+   "cota_m": [
+    458.9,
+    460.4
+   ],
+   "desnivel_m": 1.5,
+   "plantas_fachada": {
+    "1": 2,
+    "3": 1
+   },
+   "plantas_tipicas": 1
+  },
+  {
+   "calle_osm": "Calle Iglesia",
+   "calle_catastro": "AV ANDALUCIA",
+   "tipo_osm": {
+    "residential": 1
+   },
+   "ways_osm": [
+    "way/441888063"
+   ],
+   "longitud_en_zona_m": 30,
+   "dist_centro_m": 101,
+   "punto_medio_local_m": [
+    -29,
+    -97
+   ],
+   "ancho_fachadas_m": {
+    "p10": 1.3,
+    "mediana": 2.4,
+    "p90": 11.7,
+    "muestras": 8
+   },
+   "muestras_abiertas_a_un_lado_pct": 0,
+   "desplazamiento_osm_catastro_m": {
+    "mediana": 1.2,
+    "max": 2.0
+   },
+   "pendiente_pct": {
+    "media": 9.1,
+    "p90": 10.9,
+    "max": 11.3
+   },
+   "cota_m": [
+    483.7,
+    486.1
+   ],
+   "desnivel_m": 2.4,
+   "plantas_fachada": {
+    "1": 2,
+    "3": 5
+   },
+   "plantas_tipicas": 3
+  },
+  {
+   "calle_osm": "Calle San Juan",
+   "calle_catastro": "CL SAN JUAN",
+   "tipo_osm": {
+    "residential": 1
+   },
+   "ways_osm": [
+    "way/441957692"
+   ],
+   "longitud_en_zona_m": 30,
+   "dist_centro_m": 22,
+   "punto_medio_local_m": [
+    18,
+    -33
+   ],
+   "ancho_fachadas_m": {
+    "p10": 2.7,
+    "mediana": 2.9,
+    "p90": 10.5,
+    "muestras": 7
+   },
+   "muestras_abiertas_a_un_lado_pct": 12,
+   "desplazamiento_osm_catastro_m": {
+    "mediana": 0.0,
+    "max": 0.5
+   },
+   "pendiente_pct": {
+    "media": 3.0,
+    "p90": 4.0,
+    "max": 4.1
+   },
+   "cota_m": [
+    469.7,
+    470.8
+   ],
+   "desnivel_m": 1.0,
+   "plantas_fachada": {
+    "1": 1,
+    "2": 5,
+    "3": 7
+   },
+   "plantas_tipicas": 3
+  },
+  {
+   "calle_osm": "Calle Piedra",
+   "calle_catastro": "CL VIRGEN",
+   "tipo_osm": {
+    "residential": 1
+   },
+   "ways_osm": [
+    "way/441957685"
+   ],
+   "longitud_en_zona_m": 28,
+   "dist_centro_m": 93,
+   "punto_medio_local_m": [
+    12,
+    -106
+   ],
+   "ancho_fachadas_m": {
+    "p10": 3.6,
+    "mediana": 8.4,
+    "p90": 19.1,
+    "muestras": 5
+   },
+   "muestras_abiertas_a_un_lado_pct": 29,
+   "desplazamiento_osm_catastro_m": {
+    "mediana": 0.0,
+    "max": 0.5
+   },
+   "pendiente_pct": {
+    "media": 6.6,
+    "p90": 10.8,
+    "max": 11.2
+   },
+   "cota_m": [
+    474.4,
+    476.1
+   ],
+   "desnivel_m": 1.7,
+   "plantas_fachada": {
+    "1": 2,
+    "2": 4,
+    "3": 2
+   },
+   "plantas_tipicas": 2
+  },
+  {
+   "calle_osm": "(sin nombre, tertiary, way/175936195)",
+   "calle_catastro": "CL NORTE",
+   "tipo_osm": {
+    "tertiary": 1
+   },
+   "ways_osm": [
+    "way/175936195"
+   ],
+   "longitud_en_zona_m": 27,
+   "dist_centro_m": 74,
+   "punto_medio_local_m": [
+    -51,
+    55
+   ],
+   "ancho_fachadas_m": {
+    "p10": null,
+    "mediana": null,
+    "p90": null,
+    "muestras": 0
+   },
+   "muestras_abiertas_a_un_lado_pct": 100,
+   "desplazamiento_osm_catastro_m": {
+    "mediana": 0.0,
+    "max": 0.0
+   },
+   "pendiente_pct": {
+    "media": 2.1,
+    "p90": 4.0,
+    "max": 4.5
+   },
+   "cota_m": [
+    459.8,
+    460.4
+   ],
+   "desnivel_m": 0.6,
+   "plantas_fachada": {
+    "1": 2,
+    "2": 2,
+    "3": 1
+   },
+   "plantas_tipicas": 1
+  },
+  {
+   "calle_osm": "(sin nombre, tertiary, way/395230422)",
+   "calle_catastro": "CL CUESTA DE LOS CAÑOS",
+   "tipo_osm": {
+    "tertiary": 1
+   },
+   "ways_osm": [
+    "way/395230422"
+   ],
+   "longitud_en_zona_m": 27,
+   "dist_centro_m": 78,
+   "punto_medio_local_m": [
+    -55,
+    58
+   ],
+   "ancho_fachadas_m": {
+    "p10": null,
+    "mediana": null,
+    "p90": null,
+    "muestras": 0
+   },
+   "muestras_abiertas_a_un_lado_pct": 100,
+   "desplazamiento_osm_catastro_m": {
+    "mediana": 0.0,
+    "max": 0.0
+   },
+   "pendiente_pct": {
+    "media": 5.0,
+    "p90": 8.8,
+    "max": 10.1
+   },
+   "cota_m": [
+    458.5,
+    459.8
+   ],
+   "desnivel_m": 1.4,
+   "plantas_fachada": {
+    "2": 1
+   },
+   "plantas_tipicas": 2
+  },
+  {
+   "calle_osm": "(sin nombre, steps, way/441957705)",
+   "calle_catastro": "CL CUESTA DE LOS CAÑOS",
+   "tipo_osm": {
+    "steps": 1
+   },
+   "ways_osm": [
+    "way/441957705"
+   ],
+   "longitud_en_zona_m": 27,
+   "dist_centro_m": 19,
+   "punto_medio_local_m": [
+    -8,
+    17
+   ],
+   "ancho_fachadas_m": {
+    "p10": 3.0,
+    "mediana": 12.4,
+    "p90": 24.5,
+    "muestras": 7
+   },
+   "muestras_abiertas_a_un_lado_pct": 0,
+   "desplazamiento_osm_catastro_m": {
+    "mediana": 0.0,
+    "max": 0.0
+   },
+   "pendiente_pct": {
+    "media": 43.8,
+    "p90": 48.6,
+    "max": 48.7
+   },
+   "cota_m": [
+    465.5,
+    476.0
+   ],
+   "desnivel_m": 10.4,
+   "plantas_fachada": {
+    "1": 2,
+    "2": 3,
+    "3": 6
+   },
+   "plantas_tipicas": 3
+  },
+  {
+   "calle_osm": "(sin nombre, residential, way/278115409)",
+   "calle_catastro": "PJ LLANOS",
+   "tipo_osm": {
+    "residential": 1
+   },
+   "ways_osm": [
+    "way/278115409"
+   ],
+   "longitud_en_zona_m": 26,
+   "dist_centro_m": 147,
+   "punto_medio_local_m": [
+    89,
+    119
+   ],
+   "ancho_fachadas_m": {
+    "p10": null,
+    "mediana": null,
+    "p90": null,
+    "muestras": 0
+   },
+   "muestras_abiertas_a_un_lado_pct": 100,
+   "desplazamiento_osm_catastro_m": {
+    "mediana": 0.0,
+    "max": 0.0
+   },
+   "pendiente_pct": {
+    "media": 14.3,
+    "p90": 16.4,
+    "max": 17.1
+   },
+   "cota_m": [
+    474.9,
+    478.2
+   ],
+   "desnivel_m": 3.3,
+   "plantas_fachada": {
+    "1": 1
+   },
+   "plantas_tipicas": 1
+  },
+  {
+   "calle_osm": "Calle Naranjo",
+   "calle_catastro": "CL NARANJO",
+   "tipo_osm": {
+    "residential": 1
+   },
+   "ways_osm": [
+    "way/441957683"
+   ],
+   "longitud_en_zona_m": 26,
+   "dist_centro_m": 30,
+   "punto_medio_local_m": [
+    11,
+    37
+   ],
+   "ancho_fachadas_m": {
+    "p10": 2.0,
+    "mediana": 2.5,
+    "p90": 21.8,
+    "muestras": 5
+   },
+   "muestras_abiertas_a_un_lado_pct": 29,
+   "desplazamiento_osm_catastro_m": {
+    "mediana": 0.0,
+    "max": 0.5
+   },
+   "pendiente_pct": {
+    "media": 16.7,
+    "p90": 19.9,
+    "max": 20.9
+   },
+   "cota_m": [
+    459.4,
+    464.5
+   ],
+   "desnivel_m": 5.1,
+   "plantas_fachada": {
+    "1": 2,
+    "2": 4
+   },
+   "plantas_tipicas": 2
+  },
+  {
+   "calle_osm": "(sin nombre, tertiary, way/395230424)",
+   "calle_catastro": null,
+   "tipo_osm": {
+    "tertiary": 1
+   },
+   "ways_osm": [
+    "way/395230424"
+   ],
+   "longitud_en_zona_m": 20,
+   "dist_centro_m": 75,
+   "punto_medio_local_m": [
+    -71,
+    31
+   ],
+   "ancho_fachadas_m": {
+    "p10": null,
+    "mediana": null,
+    "p90": null,
+    "muestras": 0
+   },
+   "muestras_abiertas_a_un_lado_pct": 100,
+   "desplazamiento_osm_catastro_m": {
+    "mediana": 0.0,
+    "max": 0.0
+   },
+   "pendiente_pct": {
+    "media": 0.8,
+    "p90": 1.5,
+    "max": 1.6
+   },
+   "cota_m": [
+    459.5,
+    459.8
+   ],
+   "desnivel_m": 0.3,
+   "plantas_fachada": {
+    "1": 1
+   },
+   "plantas_tipicas": 1
+  },
+  {
+   "calle_osm": "(sin nombre, tertiary, way/175936206)",
+   "calle_catastro": null,
+   "tipo_osm": {
+    "tertiary": 1
+   },
+   "ways_osm": [
+    "way/175936206"
+   ],
+   "longitud_en_zona_m": 19,
+   "dist_centro_m": 82,
+   "punto_medio_local_m": [
+    -75,
+    33
+   ],
+   "ancho_fachadas_m": {
+    "p10": null,
+    "mediana": null,
+    "p90": null,
+    "muestras": 0
+   },
+   "muestras_abiertas_a_un_lado_pct": 100,
+   "desplazamiento_osm_catastro_m": {
+    "mediana": 0.0,
+    "max": 0.0
+   },
+   "pendiente_pct": {
+    "media": 2.9,
+    "p90": 3.7,
+    "max": 3.9
+   },
+   "cota_m": [
+    459.0,
+    459.6
+   ],
+   "desnivel_m": 0.6,
+   "plantas_fachada": {},
+   "plantas_tipicas": null
+  },
+  {
+   "calle_osm": "Calle Real",
+   "calle_catastro": "CL REAL",
+   "tipo_osm": {
+    "residential": 1
+   },
+   "ways_osm": [
+    "way/882573131"
+   ],
+   "longitud_en_zona_m": 13,
+   "dist_centro_m": 120,
+   "punto_medio_local_m": [
+    -30,
+    -122
+   ],
+   "ancho_fachadas_m": {
+    "p10": 3.3,
+    "mediana": 10.0,
+    "p90": 20.5,
+    "muestras": 4
+   },
+   "muestras_abiertas_a_un_lado_pct": 0,
+   "desplazamiento_osm_catastro_m": {
+    "mediana": 2.2,
+    "max": 2.5
+   },
+   "pendiente_pct": {
+    "media": 4.8,
+    "p90": 4.9,
+    "max": 4.9
+   },
+   "cota_m": [
+    486.4,
+    487.0
+   ],
+   "desnivel_m": 0.6,
+   "plantas_fachada": {
+    "2": 4,
+    "3": 2
+   },
+   "plantas_tipicas": 2
+  },
+  {
+   "calle_osm": "(sin nombre, living_street, way/882573134)",
+   "calle_catastro": "CL ALCALDE JUAN FRANCO",
+   "tipo_osm": {
+    "living_street": 1
+   },
+   "ways_osm": [
+    "way/882573134"
+   ],
+   "longitud_en_zona_m": 13,
+   "dist_centro_m": 69,
+   "punto_medio_local_m": [
+    -21,
+    -68
+   ],
+   "ancho_fachadas_m": {
+    "p10": 7.1,
+    "mediana": 10.0,
+    "p90": 23.7,
+    "muestras": 3
+   },
+   "muestras_abiertas_a_un_lado_pct": 0,
+   "desplazamiento_osm_catastro_m": {
+    "mediana": 0.0,
+    "max": 0.0
+   },
+   "pendiente_pct": {
+    "media": 27.6,
+    "p90": 27.6,
+    "max": 27.6
+   },
+   "cota_m": [
+    479.9,
+    483.6
+   ],
+   "desnivel_m": 3.7,
+   "plantas_fachada": {
+    "2": 1,
+    "3": 4
+   },
+   "plantas_tipicas": 3
+  },
+  {
+   "calle_osm": "(sin nombre, tertiary, way/1441929857)",
+   "calle_catastro": null,
+   "tipo_osm": {
+    "tertiary": 1
+   },
+   "ways_osm": [
+    "way/1441929857"
+   ],
+   "longitud_en_zona_m": 13,
+   "dist_centro_m": 84,
+   "punto_medio_local_m": [
+    -72,
+    49
+   ],
+   "ancho_fachadas_m": {
+    "p10": null,
+    "mediana": null,
+    "p90": null,
+    "muestras": 0
+   },
+   "muestras_abiertas_a_un_lado_pct": 100,
+   "desplazamiento_osm_catastro_m": {
+    "mediana": 0.0,
+    "max": 0.0
+   },
+   "pendiente_pct": {
+    "media": 0.8,
+    "p90": 1.0,
+    "max": 1.1
+   },
+   "cota_m": [
+    458.8,
+    459.0
+   ],
+   "desnivel_m": 0.2,
+   "plantas_fachada": {},
+   "plantas_tipicas": null
+  },
+  {
+   "calle_osm": "(sin nombre, pedestrian, way/867064118)",
+   "calle_catastro": "PZ ESPAÑA",
+   "tipo_osm": {
+    "pedestrian": 1
+   },
+   "ways_osm": [
+    "way/867064118"
+   ],
+   "longitud_en_zona_m": 8,
+   "dist_centro_m": 78,
+   "punto_medio_local_m": [
+    -30,
+    -72
+   ],
+   "ancho_fachadas_m": {
+    "p10": null,
+    "mediana": null,
+    "p90": null,
+    "muestras": 0
+   },
+   "muestras_abiertas_a_un_lado_pct": 100,
+   "desplazamiento_osm_catastro_m": {
+    "mediana": 0.0,
+    "max": 0.0
+   },
+   "pendiente_pct": {
+    "media": null,
+    "p90": null,
+    "max": null
+   },
+   "cota_m": [
+    484.6,
+    485.6
+   ],
+   "desnivel_m": 1.0,
+   "plantas_fachada": {
+    "3": 1
+   },
+   "plantas_tipicas": 3
+  },
+  {
+   "calle_osm": "(sin nombre, pedestrian, way/867064117)",
+   "calle_catastro": "CL ALCALDE JUAN FRANCO",
+   "tipo_osm": {
+    "pedestrian": 1
+   },
+   "ways_osm": [
+    "way/867064117"
+   ],
+   "longitud_en_zona_m": 7,
+   "dist_centro_m": 71,
+   "punto_medio_local_m": [
+    -27,
+    -66
+   ],
+   "ancho_fachadas_m": {
+    "p10": 25.5,
+    "mediana": 25.5,
+    "p90": 25.5,
+    "muestras": 1
+   },
+   "muestras_abiertas_a_un_lado_pct": 0,
+   "desplazamiento_osm_catastro_m": {
+    "mediana": 0.0,
+    "max": 0.0
+   },
+   "pendiente_pct": {
+    "media": null,
+    "p90": null,
+    "max": null
+   },
+   "cota_m": [
+    483.6,
+    484.6
+   ],
+   "desnivel_m": 1.0,
+   "plantas_fachada": {
+    "3": 2
+   },
+   "plantas_tipicas": 3
+  },
+  {
+   "calle_osm": "Calle Central",
+   "calle_catastro": "AV ANDALUCIA",
+   "tipo_osm": {
+    "residential": 1
+   },
+   "ways_osm": [
+    "way/441957673"
+   ],
+   "longitud_en_zona_m": 5,
+   "dist_centro_m": 142,
+   "punto_medio_local_m": [
+    -65,
+    -129
+   ],
+   "ancho_fachadas_m": {
+    "p10": 4.4,
+    "mediana": 4.6,
+    "p90": 4.8,
+    "muestras": 2
+   },
+   "muestras_abiertas_a_un_lado_pct": 0,
+   "desplazamiento_osm_catastro_m": {
+    "mediana": 1.8,
+    "max": 2.0
+   },
+   "pendiente_pct": {
+    "media": null,
+    "p90": null,
+    "max": null
+   },
+   "cota_m": [
+    487.2,
+    487.5
+   ],
+   "desnivel_m": 0.3,
+   "plantas_fachada": {
+    "2": 1,
+    "3": 1
+   },
+   "plantas_tipicas": 3
+  },
+  {
+   "calle_osm": "(sin nombre, pedestrian, way/867064120)",
+   "calle_catastro": "PZ ESPAÑA",
+   "tipo_osm": {
+    "pedestrian": 1
+   },
+   "ways_osm": [
+    "way/867064120"
+   ],
+   "longitud_en_zona_m": 2,
+   "dist_centro_m": 86,
+   "punto_medio_local_m": [
+    -34,
+    -79
+   ],
+   "ancho_fachadas_m": {
+    "p10": null,
+    "mediana": null,
+    "p90": null,
+    "muestras": 0
+   },
+   "muestras_abiertas_a_un_lado_pct": 100,
+   "desplazamiento_osm_catastro_m": {
+    "mediana": 0.0,
+    "max": 0.0
+   },
+   "pendiente_pct": {
+    "media": null,
+    "p90": null,
+    "max": null
+   },
+   "cota_m": [
+    485.6,
+    485.7
+   ],
+   "desnivel_m": 0.1,
+   "plantas_fachada": {
+    "3": 1
+   },
+   "plantas_tipicas": 3
+  }
+ ],
+ "hitos": [
+  {
+   "nombre": "Cruce de la Cuesta de los Caños (centro del mapa)",
+   "utm_25830": [
+    572622.96,
+    4127113.45
+   ],
+   "cota_suelo_m": 470.5,
+   "ref_catastral": "2773608WG7227S",
+   "dist_al_edificio_m": 3.6,
+   "uso": "1_residential",
+   "anio": 1945,
+   "estado": "functional",
+   "huella_m2": 158.1,
+   "sup_construida_m2": 429,
+   "plantas_max": 3,
+   "partes": [
+    {
+     "id": "2773608WG7227S_part1",
+     "plantas": 2,
+     "huella_m2": 49.0
+    },
+    {
+     "id": "2773608WG7227S_part2",
+     "plantas": 3,
+     "huella_m2": 109.1
+    }
+   ],
+   "altura_estimada_m": 10.4
+  },
+  {
+   "nombre": "Iglesia de la Encarnación (torre cuadrada al sur de la fachada)",
+   "utm_25830": [
+    572593.46,
+    4127006.25
+   ],
+   "cota_suelo_m": 485.9,
+   "ref_catastral": "2672501WG7227S",
+   "dist_al_edificio_m": 0.0,
+   "uso": "4_3_publicServices",
+   "anio": 1940,
+   "estado": "functional",
+   "huella_m2": 402.9,
+   "sup_construida_m2": 449,
+   "plantas_max": 2,
+   "partes": [
+    {
+     "id": "2672501WG7227S_part1",
+     "plantas": 2,
+     "huella_m2": 50.6
+    },
+    {
+     "id": "2672501WG7227S_part2",
+     "plantas": 1,
+     "huella_m2": 352.3
+    }
+   ],
+   "altura_estimada_m": 7.2
+  },
+  {
+   "nombre": "Casa consistorial (Ayuntamiento), con arco de paso",
+   "utm_25830": [
+    572588.06,
+    4127045.25
+   ],
+   "cota_suelo_m": 484.9,
+   "ref_catastral": "2672407WG7227S",
+   "dist_al_edificio_m": 0.0,
+   "uso": "4_3_publicServices",
+   "anio": 1985,
+   "estado": "functional",
+   "huella_m2": 87.2,
+   "sup_construida_m2": 245,
+   "plantas_max": 3,
+   "partes": [
+    {
+     "id": "2672407WG7227S_part1",
+     "plantas": 2,
+     "huella_m2": 23.0
+    },
+    {
+     "id": "2672407WG7227S_part2",
+     "plantas": 3,
+     "huella_m2": 30.6
+    },
+    {
+     "id": "2672407WG7227S_part3",
+     "plantas": 3,
+     "huella_m2": 33.6
+    }
+   ],
+   "altura_estimada_m": 10.4
+  },
+  {
+   "nombre": "Plaza de España (arbolado, farolas, barandillas)",
+   "utm_25830": [
+    572568.16,
+    4127038.15
+   ],
+   "cota_suelo_m": 486.0,
+   "nota": "sin edificio del Catastro (espacio libre o elemento menor)"
+  },
+  {
+   "nombre": "Fuente de los Caños (1880, cuatro caños y lápida de mármol)",
+   "utm_25830": [
+    572587.66,
+    4127198.15
+   ],
+   "cota_suelo_m": 456.3,
+   "ref_catastral": "04004A00100435",
+   "dist_al_edificio_m": 5.6,
+   "uso": "2_agriculture",
+   "anio": 1960,
+   "estado": "declined",
+   "huella_m2": 75.1,
+   "sup_construida_m2": 75,
+   "plantas_max": 1,
+   "partes": [
+    {
+     "id": "04004A00100435_part1",
+     "plantas": 1,
+     "huella_m2": 75.1
+    }
+   ],
+   "altura_estimada_m": 4.0
+  },
+  {
+   "nombre": "Lavadero (1950)",
+   "utm_25830": [
+    572583.06,
+    4127209.15
+   ],
+   "cota_suelo_m": 453.2,
+   "ref_catastral": "04004A00100435",
+   "dist_al_edificio_m": 0.0,
+   "uso": "2_agriculture",
+   "anio": 1960,
+   "estado": "declined",
+   "huella_m2": 75.1,
+   "sup_construida_m2": 75,
+   "plantas_max": 1,
+   "partes": [
+    {
+     "id": "04004A00100435_part1",
+     "plantas": 1,
+     "huella_m2": 75.1
+    }
+   ],
+   "altura_estimada_m": 4.0
+  },
+  {
+   "nombre": "Escalinata entre Calle Punta de la Era y la Cuesta",
+   "utm_25830": [
+    572614.96,
+    4127130.45
+   ],
+   "cota_suelo_m": 470.0,
+   "ref_catastral": "2673503WG7227S",
+   "dist_al_edificio_m": 2.2,
+   "uso": "1_residential",
+   "anio": 1930,
+   "estado": "functional",
+   "huella_m2": 97.6,
+   "sup_construida_m2": 278,
+   "plantas_max": 3,
+   "partes": [
+    {
+     "id": "2673503WG7227S_part1",
+     "plantas": 2,
+     "huella_m2": 7.0
+    },
+    {
+     "id": "2673503WG7227S_part2",
+     "plantas": 3,
+     "huella_m2": 90.6
+    }
+   ],
+   "altura_estimada_m": 10.4
+  },
+  {
+   "nombre": "Glorieta de entrada con letras «Albánchez»",
+   "utm_25830": [
+    572556.96,
+    4127158.45
+   ],
+   "cota_suelo_m": 459.1,
+   "nota": "sin edificio del Catastro (espacio libre o elemento menor)"
+  },
+  {
+   "nombre": "Bar de la cuesta (en OSM, «Capri»; no reproducir el rótulo real)",
+   "utm_25830": [
+    572590.76,
+    4127177.85
+   ],
+   "cota_suelo_m": 461.4,
+   "ref_catastral": "2773801WG7227S",
+   "dist_al_edificio_m": 0.0,
+   "uso": "1_residential",
+   "anio": 1945,
+   "estado": "functional",
+   "huella_m2": 84.2,
+   "sup_construida_m2": 132,
+   "plantas_max": 2,
+   "partes": [
+    {
+     "id": "2773801WG7227S_part1",
+     "plantas": 2,
+     "huella_m2": 55.2
+    },
+    {
+     "id": "2773801WG7227S_part2",
+     "plantas": 1,
+     "huella_m2": 29.0
+    }
+   ],
+   "altura_estimada_m": 7.2
+  },
+  {
+   "nombre": "Recinto circular con baranda junto a la Calle Punta de la Era (¿era, pozo o balsa? sin confirmar)",
+   "utm_25830": [
+    572660.46,
+    4127173.95
+   ],
+   "cota_suelo_m": 452.2,
+   "nota": "sin edificio del Catastro (espacio libre o elemento menor)"
+  },
+  {
+   "nombre": "Nave grande con cubierta de teja, sin edificio en el Catastro",
+   "utm_25830": [
+    572640.46,
+    4127188.45
+   ],
+   "cota_suelo_m": 454.0,
+   "nota": "sin edificio del Catastro (espacio libre o elemento menor)"
+  },
+  {
+   "nombre": "Fuente decorativa de ladrillo con cántaros (posición aproximada, ±10 m)",
+   "utm_25830": [
+    572598.86,
+    4127047.85
+   ],
+   "cota_suelo_m": 483.0,
+   "ref_catastral": "2772107WG7227S",
+   "dist_al_edificio_m": 3.2,
+   "uso": "1_residential",
+   "anio": 1950,
+   "estado": "functional",
+   "huella_m2": 55.0,
+   "sup_construida_m2": 165,
+   "plantas_max": 3,
+   "partes": [
+    {
+     "id": "2772107WG7227S_part1",
+     "plantas": 3,
+     "huella_m2": 50.0
+    },
+    {
+     "id": "2772107WG7227S_part2",
+     "plantas": 2,
+     "huella_m2": 5.0
+    }
+   ],
+   "altura_estimada_m": 10.4
+  }
+ ],
+ "salidas": [
+  {
+   "id": "A1",
+   "equipo": "A",
+   "cota_m": 457.6,
+   "local_m": [
+    -33.0,
+    80.0
+   ],
+   "dentro_de_edificio": false
+  },
+  {
+   "id": "A2",
+   "equipo": "A",
+   "cota_m": 452.5,
+   "local_m": [
+    -45.0,
+    96.0
+   ],
+   "dentro_de_edificio": false
+  },
+  {
+   "id": "A3",
+   "equipo": "A",
+   "cota_m": 462.3,
+   "local_m": [
+    -17.3,
+    53.3
+   ],
+   "dentro_de_edificio": false
+  },
+  {
+   "id": "B1",
+   "equipo": "B",
+   "cota_m": 486.0,
+   "local_m": [
+    -54.8,
+    -75.3
+   ],
+   "dentro_de_edificio": false
+  },
+  {
+   "id": "B2",
+   "equipo": "B",
+   "cota_m": 482.4,
+   "local_m": [
+    -14.4,
+    -95.4
+   ],
+   "dentro_de_edificio": false
+  },
+  {
+   "id": "B3",
+   "equipo": "B",
+   "cota_m": 476.3,
+   "local_m": [
+    20.2,
+    -92.7
+   ],
+   "dentro_de_edificio": false
+  },
+  {
+   "id": "F01",
+   "equipo": "FFA",
+   "cota_m": 462.0,
+   "local_m": [
+    42.3,
+    6.8
+   ],
+   "dentro_de_edificio": false
+  },
+  {
+   "id": "F02",
+   "equipo": "FFA",
+   "cota_m": 463.1,
+   "local_m": [
+    50.5,
+    -4.5
+   ],
+   "dentro_de_edificio": false
+  },
+  {
+   "id": "F03",
+   "equipo": "FFA",
+   "cota_m": 464.0,
+   "local_m": [
+    67.1,
+    -32.9
+   ],
+   "dentro_de_edificio": false
+  },
+  {
+   "id": "F04",
+   "equipo": "FFA",
+   "cota_m": 462.9,
+   "local_m": [
+    76.6,
+    -55.4
+   ],
+   "dentro_de_edificio": false
+  },
+  {
+   "id": "F05",
+   "equipo": "FFA",
+   "cota_m": 461.7,
+   "local_m": [
+    70.7,
+    -104.2
+   ],
+   "dentro_de_edificio": false
+  },
+  {
+   "id": "F06",
+   "equipo": "FFA",
+   "cota_m": 470.6,
+   "local_m": [
+    21.3,
+    -124.2
+   ],
+   "dentro_de_edificio": false
+  },
+  {
+   "id": "F07",
+   "equipo": "FFA",
+   "cota_m": 486.1,
+   "local_m": [
+    -66.9,
+    -80.2
+   ],
+   "dentro_de_edificio": false
+  },
+  {
+   "id": "F08",
+   "equipo": "FFA",
+   "cota_m": 483.7,
+   "local_m": [
+    -41.0,
+    -30.0
+   ],
+   "dentro_de_edificio": false
+  },
+  {
+   "id": "F09",
+   "equipo": "FFA",
+   "cota_m": 472.3,
+   "local_m": [
+    -31.8,
+    39.9
+   ],
+   "dentro_de_edificio": false
+  },
+  {
+   "id": "F10",
+   "equipo": "FFA",
+   "cota_m": 459.4,
+   "local_m": [
+    21.3,
+    45.6
+   ],
+   "dentro_de_edificio": false
+  },
+  {
+   "id": "F11",
+   "equipo": "FFA",
+   "cota_m": 457.6,
+   "local_m": [
+    -33.0,
+    80.0
+   ],
+   "dentro_de_edificio": false
+  },
+  {
+   "id": "F12",
+   "equipo": "FFA",
+   "cota_m": 471.6,
+   "local_m": [
+    14.1,
+    -47.2
+   ],
+   "dentro_de_edificio": false
+  },
+  {
+   "id": "F13",
+   "equipo": "FFA",
+   "cota_m": 487.0,
+   "local_m": [
+    -35.0,
+    -126.4
+   ],
+   "dentro_de_edificio": false
+  }
+ ]
+}

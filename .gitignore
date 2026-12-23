@@ -1,0 +1,27 @@
+node_modules/
+dist/
+tools/**/_cache/
+tools/**/.venv/
+*.blend1
+tools/audio/.venv/
+tools/audio/_cache/
+tools/audio/_build/
+tools/**/_build/
+node_modules/.vite*/
+
+# Intermedios de los generadores (se rehacen con los scripts)
+tools/**/_work/
+tools/world/_gen/
+tools/world/_texgen/
+# Firmas de la caché de texturas: llevan rutas del disco local
+.sig
+# Albanchez: descargas en bruto (se vuelven a bajar siguiendo docs/maps/albanchez/FUENTES.md)
+tools/world/albanchez/raw/
+# Capturas de trabajo; al repositorio solo van las de la galería
+docs/renders/*
+!docs/renders/galeria/
+# Python y sistema
+__pycache__/
+*.pyc
+.DS_Store
+.Trash-*/

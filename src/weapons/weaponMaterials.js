@@ -1,0 +1,324 @@
+// Acabados de las armas en primera persona (de calidad Media para arriba; en Baja se ve el GLB tal cual).
+//
+// Las texturas del arma (4096² por arma, WEAPONS.md §5) tienen un texel cada 0,15-0,3 mm y no dicen de qué está hecho cada
+// punto: aluminio anodizado y polímero negros salían del mismo gris. Este sombreador añade, encima de ellas:
+//   · mat/<arma>.webp (mismas UV, bdb_lib.bake_class_map): R clase de acabado, G desgaste hasta el metal, B mano / polvo.
+//   · mat/grain.webp (make_grain.py): relieve, marcas y desconchones de cinco acabados en teselas de 64 mm, a 0,125 mm por
+//     píxel, compartidas por todas las armas en una textura de capas. Se proyecta sobre la pieza por el eje dominante, en su
+//     espacio local (las estrías siguen el cañón y se mueven con el cerrojo o el cargador): una sola lectura.
+// Con eso cada clase tiene su reflectancia, su rugosidad y su grano. Donde el grano ya no se resuelve, los mipmaps lo borran
+// y la rugosidad sube lo que valía, así no parpadea al moverse (el pase del arma lleva MSAA pero no TAA).
+// Cristal de las miras: reflejo con el tinte del tratamiento sin multiplicarlo por la transparencia (antes no se veía).
+//
+// Prueba: ?wepmat=0 lo apaga; ?wepmat=-grain,-wear,-hand,-lens apaga solo una parte.
+import * as THREE from 'three/webgpu';
+import {
+  vec3, vec4, float, int, texture, uniformArray, property, mix, max, min, smoothstep, clamp, select, normalize, dot,
+  dFdx, dFdy, log2, positionLocal, normalGeometry, cameraViewMatrix, modelWorldMatrix, materialColor, materialRoughness,
+  materialMetalness, materialNormal, materialReference, output,
+  diffuseColor, metalness, specularColor, specularColorBlended, specularF90,
+} from 'three/tsl';
+
+const BASE = (import.meta.env && import.meta.env.BASE_URL) || '/';
+const DIR = `${BASE}assets/weapons/mat/`;
+const OPT = new Set((new URLSearchParams(globalThis.location?.search || '').get('wepmat') || '').split(',').filter(Boolean));
+const OFF = OPT.has('0');
+const has = (k) => !OPT.has('-' + k);
+
+const TILE = 0.064; // m por repetición del grano
+const N = 512; // píxeles por tesela
+const LAYERS = 5; // polímero, pintura cerámica, anodizado, fosfatado, mecanizado
+
+// ---------------------------------------------------------------- tabla de acabados (una columna por clase, bdb_lib.FINISH_CLASS)
+//                 0 polímero  1 goma   2 madera  3 pintura  4 anodizado 5 fosfatado 6 nitrurado 7 metal visto
+const T = {
+  layer: /*     */[0, 0, 1, 1, 2, 3, 4, 4],
+  scale: /*     */[1, 1.4, 0.7, 1, 1.75, 1, 1, 1], // repeticiones por tesela
+  turned: /*    */[0, 0, 0, 0, 0, 0, 1, 0], // 1 = estrías alrededor del eje del cañón (torneado) en vez de a lo largo
+  tint: [[0.62, 0.63, 0.62], [0.70, 0.70, 0.71], [1, 1, 1], [1, 1, 1], [1.50, 1.55, 1.68], [2.6, 2.58, 2.42], [2.4, 2.36, 2.28], [1, 1, 1]],
+  metal: /*     */[0, 0, 0, 0, 0.25, 0.62, 0.92, 0], // metal mínimo
+  f0: /*        */[0.038, 0.03, 0.04, 0.045, 0.10, 0.11, 0.12, 0.05], // reflectancia del recubrimiento
+  relief: /*    */[0.75, 0.5, 0.10, 0.15, 0.11, 0.20, 0.06, 0.05],
+  roughMul: /*  */[1, 1, 1, 0.96, 0.74, 0.86, 0.82, 0.80],
+  roughAdd: /*  */[0.10, 0.06, 0, 0, 0, 0, 0, 0],
+  roughMark: /* */[0.12, 0.05, 0.05, 0.10, 0.12, 0.14, 0.07, 0.06], // cuánto cambian la rugosidad las marcas
+  markCol: /*   */[0.22, 0.12, 0.05, 0.08, 0.10, 0.18, 0.06, 0.03], // y el color
+  scratch: /*   */[0.12, 0, 0.1, 0.30, 0.30, 0.35, 0.14, 0], // cuánto descubren el metal los arañazos
+  lost: /*      */[0.10, 0.06, 0.01, 0.05, 0.06, 0.07, 0.03, 0.02], // rugosidad que vale el relieve cuando ya no se ve
+  wear: [[0.085, 0.085, 0.087], [0.06, 0.06, 0.06], [0.30, 0.17, 0.08], [0.36, 0.36, 0.35], [0.58, 0.59, 0.61], [0.42, 0.41, 0.39], [0.52, 0.52, 0.53], [0.72, 0.71, 0.69]],
+  wearMetal: /* */[0, 0, 0, 0.9, 1, 1, 1, 1],
+  wearRough: /* */[0.42, 0.55, 0.5, 0.42, 0.33, 0.36, 0.28, 0.2],
+  wearGain: /*  */[0.75, 0.4, 0.5, 0.8, 0.88, 0.95, 0.95, 0.5],
+};
+const fill = {
+  a: (i) => [...T.tint[i], T.metal[i]],
+  b: (i) => [T.f0[i], T.relief[i], T.roughMul[i], T.roughAdd[i]],
+  c: (i) => [T.roughMark[i], T.markCol[i], T.scratch[i], T.lost[i]],
+  d: (i) => [...T.wear[i], T.wearMetal[i]],
+  e: (i) => [T.layer[i], T.scale[i] / TILE, T.turned[i], T.wearRough[i]],
+  f: (i) => [T.wearGain[i], 0, 0, 0],
+};
+// OJO: una sola tabla con las seis filas seguidas. Cada uniformArray es un búfer y WebGPU admite 12 por sombreador: con una tabla por
+// fila el TORO llegaba a 14 y no se dibujaba (visto en WebGPU real; en WebGL2 no se nota). Lo vigila `engine.mjs info`.
+const FILAS = Object.keys(fill);
+const U = uniformArray(FILAS.flatMap((k) => Array.from({ length: 8 }, (_, i) => new THREE.Vector4(...fill[k](i)))), 'vec4');
+/** tras tocar la tabla en caliente (consola): vuelve a subirla */
+const refresh = () => FILAS.forEach((k, f) => { for (let i = 0; i < 8; i++) U.array[f * 8 + i].set(...fill[k](i)); });
+
+// Lo que se calcula una vez por píxel y usan el color, la rugosidad, el metal y la normal (que three construye aparte)
+const P = Object.fromEntries('abcdef'.split('').map((k) => [k, property('vec4', `wm_${k}`)]));
+const P_REL = property('vec3', 'wm_relief'); // pendiente del grano en el espacio de la pieza
+const P_USE = property('vec4', 'wm_use'); // desgaste, canto pulido, polvo, mano
+const P_MARK = property('vec3', 'wm_mark'); // marcas (−1…1), arañazo, rugosidad perdida
+
+/** Cobertura por umbral: env (suave) contra n (ruido uniforme): borde de desconchón nítido e irregular. */
+const cover = (env, n, w) => smoothstep(n.mul(1 - w), n.mul(1 - w).add(w), env);
+
+function assignSurface(grainTex) {
+  const M = materialReference('finishMap', 'texture').rgb.toVar();
+  const cls = int(M.r.mul(7).add(0.5)).toVar();
+  FILAS.forEach((k, f) => P[k].assign(U.element(cls.add(f * 8))));
+  const hand = has('hand') ? max(M.b.sub(0.502), 0).mul(2).toVar() : float(0);
+  const dust = has('hand') ? max(float(0.498).sub(M.b), 0).mul(2).toVar() : float(0);
+
+  // proyección por el eje dominante: u sigue el cañón (Z local) salvo en las caras de los extremos
+  const p = positionLocal, n = normalGeometry.abs().toVar();
+  const isX = n.x.greaterThanEqual(max(n.y, n.z)).toVar(), isY = n.y.greaterThan(n.z).toVar();
+  const plane = (v) => select(isX, v.zy, select(isY, v.zx, v.xy));
+  const swap = P.e.z.greaterThan(0.5).toVar();
+  const turn = (v) => select(swap, v.yx, v).mul(P.e.y);
+  const q = turn(plane(p)).toVar();
+  const dx = turn(plane(dFdx(p))).toVar(), dy = turn(plane(dFdy(p))).toVar();
+  const D = texture(grainTex, q).depth(int(P.e.x)).grad(dx, dy).toVar();
+  const g0 = D.xy.mul(2).sub(1).toVar();
+  const g = select(swap, g0.yx, g0).mul(P.b.y);
+  P_REL.assign(select(isX, vec3(0, g.y, g.x), select(isY, vec3(g.y, 0, g.x), vec3(g.x, g.y, 0))));
+  const mark = D.z.mul(2).sub(1).toVar();
+  // nivel de mipmap: 0 = un texel por píxel; a partir de 2-3 el grano ya no está en la muestra
+  const lod = log2(max(dot(dx, dx), dot(dy, dy)).mul(N * N)).mul(0.5);
+  const lost = smoothstep(-0.5, 2.5, lod).mul(P.c.w);
+  P_MARK.assign(vec3(mark, smoothstep(0.30, 0.75, mark).mul(P.c.z), lost));
+
+  // el canto primero se pule y, solo donde más se toca o se golpea, salta hasta el metal
+  const env = has('wear') ? M.g.mul(P.f.x).toVar() : float(0);
+  const worn = cover(smoothstep(0.14, 1.05, env), D.w, 0.3);
+  // el polvo se agarra en motas: el mismo ruido de los desconchones lo rompe
+  const dirt = dust.mul(D.w.mul(0.7).add(0.65)).clamp(0, 1);
+  P_USE.assign(vec4(worn, smoothstep(0.0, 0.35, env), dirt, hand));
+}
+
+/** Los nodos son los mismos para todas las armas (cada una pone sus texturas por referencia): un solo programa. */
+function makeGraph(grainTex) {
+  const grain = has('grain');
+  const mark = P_MARK.x, worn = P_USE.x, polished = P_USE.y, dirt = P_USE.z, hand = P_USE.w;
+  const bare = grain ? max(worn, P_MARK.y) : worn;
+  let col = materialColor.rgb.mul(P.a.rgb);
+  if (grain) col = col.mul(mark.mul(P.c.y).add(1));
+  col = mix(col, col.mul(1.5).add(0.006), polished.mul(0.45)); // canto rozado: el recubrimiento, más fino, aclara
+  col = col.mul(hand.mul(0.16).oneMinus()); // grasa de la mano
+  col = mix(col, P.d.rgb, bare);
+  col = mix(col, vec3(0.20, 0.168, 0.125), dirt.mul(0.55));
+  let rough = materialRoughness.mul(P.b.z).add(P.b.w);
+  if (grain) rough = rough.sub(mark.mul(P.c.x)).add(P_MARK.z);
+  rough = rough.sub(polished.mul(0.10)).sub(hand.mul(0.17));
+  rough = mix(rough, P.e.w, worn);
+  rough = mix(rough, float(0.93), dirt.mul(0.85));
+  return {
+    pre: () => assignSurface(grainTex),
+    color: vec4(col, 1),
+    rough: clamp(rough, 0.12, 1),
+    metal: mix(max(materialMetalness, P.a.w), P.d.w, bare).mul(dirt.mul(0.85).oneMinus()),
+    normal: grain ? normalize(materialNormal.sub(cameraViewMatrix.mul(modelWorldMatrix.mul(vec4(P_REL, 0))).xyz)) : null,
+    f0: vec3(mix(P.b.x, float(0.035), dirt)),
+  };
+}
+let _graph = null;
+
+/** El material del GLB con los acabados encima. */
+export class WeaponMaterial extends THREE.MeshStandardNodeMaterial {
+  static get type() { return 'WeaponMaterial'; }
+
+  constructor(src, finishMap) {
+    super();
+    for (const k of ['name', 'map', 'normalMap', 'normalMapType', 'roughnessMap', 'metalnessMap', 'aoMap', 'aoMapIntensity', 'side',
+      'roughness', 'metalness', 'envMapIntensity', 'userData']) if (src[k] !== undefined) this[k] = src[k];
+    this.color.copy(src.color);
+    this.normalScale.copy(src.normalScale);
+    this.finishMap = finishMap;
+    this.colorNode = _graph.color;
+    this.roughnessNode = _graph.rough;
+    this.metalnessNode = _graph.metal;
+    this.normalNode = _graph.normal;
+  }
+
+  setupDiffuseColor(builder) {
+    _graph.pre();
+    super.setupDiffuseColor(builder);
+  }
+
+  setupSpecular() {
+    specularColor.assign(_graph.f0);
+    specularColorBlended.assign(mix(specularColor, diffuseColor.rgb, metalness));
+    specularF90.assign(1);
+  }
+}
+
+let _lens = null;
+/**
+ * Cristal de la mira. Por el lado del ojo: lo que tapa (mapa con alfa) y, aparte, el reflejo entero con el tinte del
+ * tratamiento. La cara de delante (−Z del arma) es el espejo de color que se ve al inspeccionar o desde fuera.
+ */
+export class LensMaterial extends THREE.MeshStandardNodeMaterial {
+  static get type() { return 'LensMaterial'; }
+
+  constructor(src, { eye, coat }) {
+    super();
+    for (const k of ['name', 'map', 'side', 'userData']) this[k] = src[k];
+    this.roughness = 0.05;
+    this.metalness = 0;
+    this.transparent = true;
+    this.depthWrite = false;
+    this.blending = THREE.CustomBlending;
+    this.blendSrc = this.blendSrcAlpha = THREE.OneFactor;
+    this.blendDst = this.blendDstAlpha = THREE.OneMinusSrcAlphaFactor;
+    this.eye = new THREE.Color(...eye);
+    this.coat = new THREE.Color(...coat);
+    if (!_lens) {
+      const t = materialReference('map', 'texture');
+      const front = normalGeometry.z.lessThan(-0.5);
+      _lens = {
+        color: vec4(select(front, vec3(0.012), t.rgb.mul(t.a)), 1),
+        out: vec4(output.rgb, select(front, float(0.72), t.a)),
+        f0: select(front, materialReference('coat', 'color'), materialReference('eye', 'color')),
+      };
+    }
+    this.colorNode = _lens.color;
+    this.outputNode = _lens.out;
+  }
+
+  setupSpecular() {
+    specularColor.assign(_lens.f0);
+    specularColorBlended.assign(specularColor);
+    specularF90.assign(1);
+  }
+}
+
+// ---------------------------------------------------------------- carga
+let _grain = null;
+/** Hoja gris de 5 × 3 teselas (relieve, marcas, desconchones) → textura de 5 capas RGBA (pendientes u y v, marcas, desconchones) */
+function loadGrain(aniso) {
+  _grain ??= (async () => {
+    const res = await fetch(`${DIR}grain.webp`);
+    if (!res.ok) throw new Error(`grain.webp: ${res.status}`);
+    const bmp = await createImageBitmap(await res.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+    const cv = document.createElement('canvas');
+    cv.width = bmp.width; cv.height = bmp.height;
+    const cx = cv.getContext('2d', { willReadFrequently: true });
+    cx.drawImage(bmp, 0, 0);
+    bmp.close();
+    const src = new Uint32Array(cx.getImageData(0, 0, cv.width, cv.height).data.buffer);
+    const W = cv.width, data = new Uint8Array(N * N * 4 * LAYERS), h = new Float32Array(N * N), gu = new Float32Array(N * N), gv = new Float32Array(N * N);
+    cv.width = cv.height = 0;
+    for (let l = 0; l < LAYERS; l++) {
+      for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++, i++) h[i] = src[y * W + l * N + x] & 255;
+      let e = 0;
+      for (let y = 0, i = 0; y < N; y++) {
+        const up = ((y + 1) % N) * N, dn = ((y + N - 1) % N) * N;
+        for (let x = 0; x < N; x++, i++) {
+          gu[i] = h[y * N + ((x + 1) % N)] - h[y * N + ((x + N - 1) % N)];
+          gv[i] = h[up + x] - h[dn + x];
+          e += gu[i] * gu[i] + gv[i] * gv[i];
+        }
+      }
+      const k = 0.2 / Math.sqrt(e / (2 * N * N)) * 127.5; // pendiente media: 0,2 del rango; la de verdad la pone `relief`
+      const o = l * N * N * 4, m = N * W + l * N, c = 2 * N * W + l * N;
+      const u8 = (v) => Math.max(0, Math.min(255, Math.round(v + 127.5)));
+      for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++, i++) {
+        data[o + i * 4] = u8(gu[i] * k);
+        data[o + i * 4 + 1] = u8(gv[i] * k);
+        data[o + i * 4 + 2] = src[m + y * W + x] & 255;
+        data[o + i * 4 + 3] = src[c + y * W + x] & 255;
+      }
+    }
+    const t = new THREE.DataArrayTexture(data, N, N, LAYERS);
+    t.name = 'weapon-grain';
+    t.format = THREE.RGBAFormat;
+    t.type = THREE.UnsignedByteType;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.magFilter = THREE.LinearFilter;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.generateMipmaps = true;
+    t.anisotropy = Math.min(aniso, 4);
+    t.needsUpdate = true;
+    return t;
+  })().catch((e) => { _grain = null; throw e; });
+  return _grain;
+}
+
+// Tratamiento de cada mira (reflectancia de frente por canal): lo que ve el ojo y el espejo de color de la cara delantera
+const LENS = {
+  toro_ar: { eye: [0.022, 0.040, 0.036], coat: [0.13, 0.30, 0.24] },
+  chispa_smg: { eye: [0.046, 0.032, 0.022], coat: [0.42, 0.18, 0.05] },
+  halcon_sr: { eye: [0.030, 0.026, 0.050], coat: [0.10, 0.09, 0.30] },
+};
+
+const _made = new WeakMap(); // material del GLB → el nuestro
+const _parts = new Set(); // { engine, id, mesh, src, own }: en Baja cada malla vuelve al material de su GLB
+const active = (engine) => !OFF && engine?.settings?.quality !== 'low';
+
+async function make(engine, src, id) {
+  if (src.name === 'M_Lens') return new LensMaterial(src, LENS[id] || LENS.toro_ar);
+  const [finish, grain] = await Promise.all([
+    engine.assets.texture(`${DIR}${id}.webp`, { srgb: false, flipY: false, wrap: THREE.ClampToEdgeWrapping }),
+    loadGrain(engine.assets.maxAnisotropy || 4),
+  ]);
+  _graph ??= makeGraph(grain);
+  return new WeaponMaterial(src, finish);
+}
+
+async function put(e) {
+  if (!_made.has(e.src)) _made.set(e.src, make(e.engine, e.src, e.id));
+  try {
+    e.own = await _made.get(e.src);
+    if (active(e.engine) && e.mesh.material === e.src) { e.mesh.material = e.own; e.own.needsUpdate = true; }
+  } catch (err) {
+    if (_made.delete(e.src)) console.warn(`[weapons] acabados de ${e.id}: se queda con las texturas del GLB`, err);
+  }
+}
+
+const _engines = new WeakSet();
+function watchQuality(engine) {
+  if (_engines.has(engine) || !engine.bus?.on) return;
+  _engines.add(engine);
+  engine.bus.on('engine:quality', () => {
+    for (const e of _parts) {
+      if (e.engine !== engine) continue;
+      if (active(engine)) put(e);
+      else if (e.own && e.mesh.material === e.own) { e.mesh.material = e.src; e.src.needsUpdate = true; }
+    }
+  });
+}
+
+/**
+ * Pone los acabados a las mallas de un arma recién cargada de su GLB. Si falta su mapa (arma nueva sin hornear), se queda con
+ * las texturas del GLB. No toca los brazos (M_arms), la retícula ni los puntos de la mira.
+ */
+export async function applyWeaponMaterials(engine, root, id) {
+  if (OFF || !engine?.assets?.texture) return;
+  watchQuality(engine);
+  const wait = [];
+  root.traverse((o) => {
+    const src = o.isMesh && !Array.isArray(o.material) ? o.material : null;
+    if (!src?.map || !(src.name === `M_${id}` || (src.name === 'M_Lens' && has('lens')))) return;
+    const e = { engine, id, mesh: o, src, own: null };
+    _parts.add(e);
+    if (active(engine)) wait.push(put(e));
+  });
+  await Promise.all(wait);
+}
+
+if (import.meta.env?.DEV) {
+  // consola: tocar T y llamar a refresh(); use(false) enseña el arma como venía en el GLB
+  const use = (on) => { for (const e of _parts) if (e.own) { e.mesh.material = on ? e.own : e.src; } };
+  globalThis.__BDB_WEPMAT = { T, refresh, use, parts: _parts };
+}
