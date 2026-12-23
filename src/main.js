@@ -80,8 +80,9 @@ class Game {
     this.mods = {};
     this.state = 'boot';
     this.session = null; // partida actual
-    // mapa: el de la URL (admite ids de prueba fuera del registro), el último jugado o el de serie
-    this.mapId = URLP.get('map') || mapId(this.settings.map);
+    // mapa: el de la URL (admite ids de prueba fuera del registro), el último elegido o el principal.
+    // Con ?dev=1 y sin mapa, siempre Calle del Sol: es el banco de las pruebas y las capturas (tools/test)
+    this.mapId = URLP.get('map') || (DEV ? 'calle_del_sol' : mapId(this.settings.map));
   }
 
   async boot() {

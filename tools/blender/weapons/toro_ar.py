@@ -534,6 +534,15 @@ def optic():
                                        [0.004, 0.004, 0.009, 0.009], 4), -0.1, 0.2, 'Z')
     boolean(hous, hf, op='INTERSECT', solver='MANIFOLD')
     bevel(hous, 0.0008, 2)
+    # its top is the floor of the hood's tunnel: sawtooth steps. The eye only sees their steep side, which faces backwards
+    # and is in shadow when the sun is ahead, instead of a smooth deck that mirrors it right under the reticle
+    top, saw, y = z0 + 0.0205, [], -0.0326
+    while y < 0.0285:
+        saw += [(y, top + 0.00002), (y + 0.00152, top - 0.00095)]
+        y += 0.0016
+    boolean(hous, extrude('opt_saw', saw + [(y, top + 0.00002), (y, top + 0.002), (-0.0326, top + 0.002)],
+                          -0.0149, 0.0149, 'X'), solver='MANIFOLD')
+    L.face_mat(hous, F('antiglare'), lambda c, n: c.z > top - 0.0012 and abs(c.x) < 0.0151 and -0.0335 < c.y < 0.0290)
     parts.append(hous)
     # hood with window tunnel; side "ears" swept forward
     wz0, wz1 = SIGHT_Z - 0.0110, SIGHT_Z + 0.0110
@@ -561,8 +570,7 @@ def optic():
     boolean(hood, [ch_f], solver='MANIFOLD')
     boolean(hood, flutes, solver='MANIFOLD')
     bevel(hood, 0.0006, 2)
-    # baffles: sawtooth steps all around the tunnel. The eye only sees their steep side, which faces backwards and is in
-    # shadow when the sun is ahead, instead of a smooth floor that mirrors it right under the reticle
+    # the same steps on the walls and the ceiling of the tunnel
     rings, y, step, cut = [], -0.0288, 0.0018, 0.0005
     while y + step < 0.0250:
         for yy, g in ((y, 0.00004), (y + step * 0.95, cut)):
@@ -570,7 +578,7 @@ def optic():
         y += step
     boolean(hood, L.loft('opt_baffles', rings), solver='MANIFOLD')
     n = L.face_mat(hood, F('antiglare'), lambda c, n: abs(c.x) < 0.0179 and wz0 - 0.0027 < c.z < wz1 + 0.0027
-                   and abs(n.y) < 0.97)
+                   and abs(n.y) < 0.97 and n.x * c.x + n.z * (c.z - wc) < 0)
     n += L.face_mat(hood, F('antiglare'), lambda c, n: -0.0290 < c.y < 0.0252 and abs(c.x) < 0.0158
                     and wz0 - 0.0008 < c.z < wz1 + 0.0008)
     L.log('HX-1 baffles: %d matt faces' % n)

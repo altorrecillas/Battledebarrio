@@ -170,7 +170,7 @@ export async function creaImpostores(engine, grupo, { lista, ficha, pagina, foli
       new THREE.Vector4(...p.centro, p.especie ? 1 : 0),
       new THREE.Vector4(p.especie ? sp.wrap : 0, p.especie ? sp.transK : 0, sp.trans[1], sp.trans[2]),
       new THREE.Vector4(d0, d1, Math.max(p.tam[0], p.tam[2]) / 2, p.tam[1]),
-      new THREE.Vector4(p.especie ? sp.tone ?? 1 : 0.3, (y1 * s4 - y2 * s3) / det, (y2 * s2 - y1 * s3) / det, 0),
+      new THREE.Vector4(p.especie ? sp.tone ?? 1 : 0.3, (y1 * s4 - y2 * s3) / det, (y2 * s2 - y1 * s3) / det, /scrub|esparto/.test(p.especie) ? 1 : 0),
     );
   }
   const T = uniformArray(tabla, 'vec4');
@@ -180,8 +180,9 @@ export async function creaImpostores(engine, grupo, { lista, ficha, pagina, foli
     sigma: uniform(2), // cuánto se apaga el sol por metro de copa
     propiaMin: uniform(0.1), // lo que llega siempre al fondo de la copa
     margen: uniform(0.12), // m: ruido del fondo guardado
+    frente: uniform(0.32), // con el sol a la espalda, lo que en la copa de verdad se llevan las sombras de hoja a hoja
     detalle: uniform(0.75), // escala de las derivadas: < 1, mipmap más fino (lo limpia el TRAA)
-    nitidez: uniform(1.4), // 1 = cobertura tal cual (blanda); más = copa más recortada
+    nitidez: uniform(2), // 1 = cobertura tal cual (blanda); más = copa más recortada
     fundido: uniform(0.18), // media anchura de la franja en que se mezclan dos vistas (0,5 = siempre)
     paralaje: uniform(1),
     tono: uniform(1),
@@ -320,7 +321,7 @@ export async function creaImpostores(engine, grupo, { lista, ficha, pagina, foli
     pUmb.assign(select(n0.greaterThanEqual(ve.oneMinus()), pUmb, float(9)));
 
     // --- superficie
-    const hoja = smoothstep(1.0, 1.07, c.g.div(max(c.r, 1e-3))).mul(t[4].w).toVar();
+    const hoja = max(smoothstep(1.0, 1.07, c.g.div(max(c.r, 1e-3))), t[7].w).mul(t[4].w).toVar(); // corteza u hoja, por el tono (las matas, todo hoja)
     pHoja.assign(hoja);
     const nz = sqrt(max(float(1).sub(dot(nt, nt)), 0));
     pNor.assign(gira(normalize(Rj.mul(nt.x).add(Uj.mul(nt.y)).add(Dj.mul(nz))), cs));
@@ -343,9 +344,13 @@ export async function creaImpostores(engine, grupo, { lista, ficha, pagina, foli
     const grueso = texture(tAux, us).grad(dUx, dUy).y.mul(2).sub(1).mul(t[3].z).sub(dot(local, S.D)); // m de copa por delante
     const tapa = texture(tCol, us).grad(dUx, dUy).a.mul(qs.dentro);
     const pasa = exp(max(grueso.sub(u.margen), 0).mul(esc).mul(u.sigma).negate());
-    pPropia.assign(mix(u.propiaMin, float(1), mix(float(1), pasa, tapa)));
-    // la sombra de los demás se mira por delante de la copa: dentro, el rectángulo que la proyecta se taparía a sí mismo
-    pSom.assign(pP.add(u.sol.mul(max(t[3].z.sub(dot(local, L)), 0).mul(esc))));
+    const espalda = smoothstep(-0.8, 0.7, dot(D, L)).mul(u.frente).mul(hoja).oneMinus();
+    pPropia.assign(mix(u.propiaMin, float(1), mix(float(1), pasa, tapa)).mul(espalda));
+    // la sombra de los demás se mira por delante del rectángulo que proyecta la suya; y mientras la planta de verdad siga
+    // proyectando, por delante de toda la copa
+    const sola = smoothstep(0, 5, length(pP.xz.sub(F.uCam.xz)).mul(F.uZoom).sub(t[6].y).sub(t[3].z.mul(1.5)).sub(3)).max(vD.w.oneMinus());
+    const delante = mix(t[3].z, float(0.6), sola);
+    pSom.assign(pP.add(u.sol.mul(max(delante.sub(dot(local, L)), 0).mul(esc))));
   };
 
   const mat = new ImpostorMaterial({

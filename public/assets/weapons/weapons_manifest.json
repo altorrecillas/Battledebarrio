@@ -2,10 +2,10 @@
   "toro_ar": {
     "file": "toro_ar.glb",
     "name": "TORO-7",
-    "tris": 123532,
-    "trisWeapon": 64314,
+    "tris": 128660,
+    "trisWeapon": 69442,
     "trisArms": 59218,
-    "sizeKB": 5866.8,
+    "sizeKB": 6232.7,
     "nodes": [
       "ADS",
       "Arm_L",
@@ -157,10 +157,10 @@
   "chispa_smg": {
     "file": "chispa_smg.glb",
     "name": "CHISPA-9",
-    "tris": 91376,
-    "trisWeapon": 32158,
+    "tris": 91668,
+    "trisWeapon": 32450,
     "trisArms": 59218,
-    "sizeKB": 4403.8,
+    "sizeKB": 4487.0,
     "nodes": [
       "ADS",
       "Arm_L",

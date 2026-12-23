@@ -1053,6 +1053,8 @@ export class Viewmodel {
     }
     this._poseArm('Arm_L', o.handL);
     this._poseArm('Arm_R', o.handR);
+    // visor telescópico: su retícula solo se enciende al acercar el ojo (de lado se veía como una cruz naranja)
+    if (n.Reticle && this.def.ads.scope) n.Reticle.visible = this._ads > 0.5;
     const fistNode = n.Arm_R_Bolt;
     if (fistNode && n.Arm_R) {
       // mismo origen y reposo que Arm_R: copia su transformación (la de _poseArm) y cambia de malla

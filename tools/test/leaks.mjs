@@ -13,7 +13,7 @@ import { servir } from './servidor.mjs';
 const argv = process.argv.slice(2);
 const opts = {};
 for (let i = 0; i < argv.length; i++) if (argv[i].startsWith('--')) { const k = argv[i].slice(2); opts[k] = ['alias', 'todo'].includes(k) ? true : argv[++i]; }
-const { url } = await servir(opts.url, '/?quality=medium&dynres=0');
+const { url } = await servir(opts.url, '/?quality=medium&dynres=0&map=calle_del_sol');
 const what = opts.que || 'partidas';
 const base = what === 'partidas' ? 2 : 1; // vueltas que llenan cachés: las partidas alternan dos fusiles
 const rounds = Math.max(base + 1, Number(opts.rounds || base + 2));

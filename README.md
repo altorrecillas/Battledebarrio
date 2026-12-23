@@ -3,7 +3,7 @@
 Shooter en primera persona, rápido y moderno, con aspecto AAA. Se juega en el navegador y está hecho con **Three.js r188** (WebGPU, con fallback automático a WebGL2).
 Todo es original: el barrio, las armas, los personajes, el sonido y la interfaz.
 
-**Mapas:** «Calle del Sol», un barrio mediterráneo inventado, y «Albanchez», un pueblo real de Almería recreado a partir de datos públicos (en construcción).
+**Mapas:** «Albanchez», el principal: un pueblo real de Almería recreado a escala 1:1 a partir de datos públicos (en construcción), y «Calle del Sol», un barrio mediterráneo inventado.
 
 **Jugar:** https://battledebarrio.torrecillas.cat/ (Chrome o Edge en un ordenador con tarjeta gráfica; la primera carga baja unos 200 MB).
 Cada subida a `main` compila y publica la web sola (`.github/workflows/web.yml`).
@@ -20,7 +20,7 @@ Luego abre `http://127.0.0.1:5173/` en Chrome o Chromium. Para obtener WebGPU re
 |---|---|
 | `?dev=1` | salta el menú y entra directo en la partida |
 | `&mode=tdm\|ffa\|practice` | modo de juego |
-| `&map=calle_del_sol\|albanchez` | mapa de arranque (manda sobre el elegido en el menú) |
+| `&map=calle_del_sol\|albanchez` | mapa de arranque (manda sobre el elegido en el menú). Sin él: Albanchez, el principal, o el último elegido; con `?dev=1`, Calle del Sol |
 | `&quality=low\|medium\|high\|ultra` | preset gráfico (en Ultra, SSGI solo si el mapa no trae luz horneada; en Calle del Sol usa GTAO) |
 | `&fx=-clave,+clave` | quita o añade efectos del preset, p. ej. `-lensDirt`, `-traa`, `+motionBlur` |
 | `&webgl=1` | fuerza WebGL2 |

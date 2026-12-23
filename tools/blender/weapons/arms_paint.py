@@ -565,10 +565,11 @@ def glove_color(d, pal):
 
 def glove_rough(d):
     m = d['m']
-    r = 0.60 + 0.10 * d['manch'] + 0.09 * (1 - d['gr']) - 0.17 * np.clip(d['gas'], 0,
-        1) + 0.10 * d['fis'] + 0.10 * d['pat']
+    # cuero mate: con 0,60 el sol de frente lo dejaba del color de la piedra
+    r = 0.79 + 0.07 * d['manch'] + 0.06 * (1 - d['gr']) - 0.11 * np.clip(d['gas'], 0,
+        1) + 0.06 * d['fis'] + 0.06 * d['pat']
     r = r * m['leather'] + 0.93 * m['knit'] + 0.90 * m['cuff']
-    r = mix(mix(r, 0.70, d['sti']), 0.52, d['logo'])
+    r = mix(mix(r, 0.78, d['sti']), 0.62, d['logo'])
     return np.clip(r + 0.20 * d['polvo'] * m['leather'] + 0.10 * d['val'], 0.30, 0.98)
 
 
@@ -798,36 +799,43 @@ def grid_normals(X):
 _CORTES = {}
 
 
-def _camo_campos(p, q):
+def _camo_campos(p, q, bando):
+    """campos de ruido del estampado de cada bando; semillas distintas: ninguna mancha cae en el mismo sitio"""
     z = np.zeros_like(p)
+    k = {'A': 1200, 'B': 1700}[bando]
     P = np.stack([p, q, z], 1).astype(f4)
     # el borde sigue el hilo: un ruido de medio milímetro lo muerde un poco
-    P = P + 0.00012 * np.stack([noise(P, 1700, 201), noise(P, 1700, 202), z], 1)
-    # deformación: ondas largas y una celdilla grande que quiebra algún canto
-    _, _, c1 = cells(P + 0.006 * np.stack([noise(P, 45, 203), noise(P, 45, 204), z], 1), (38, 60, 1), 7)
-    Q = P + np.stack([0.0060 * noise(P, 34, 205) + 0.0014 * c1, 0.0045 * noise(P, 40, 206) - 0.0012 * c1, z],
-        1).astype(f4)
-    return (noise(Q, (14, 27, 1), 211, 3, 0.42), noise(Q + 1.7, (17, 34, 1), 212, 3, 0.42),
-        noise(Q + 3.1, (17, 36, 1), 213, 3, 0.45),
-            noise(Q + 5.3, (30, 66, 1), 214, 3, 0.45), noise(Q + 7.9, (46, 150, 1), 215, 2, 0.40))
+    P = P + 0.00012 * np.stack([noise(P, 1700, k + 1), noise(P, 1700, k + 2), z], 1)
+    if bando == 'A':
+        # lascas: celdas grandes tendidas en diagonal, de cantos rectos, que se montan unas sobre otras
+        R = np.stack([P[:, 0] * 0.80 + P[:, 1] * 0.60, P[:, 1] * 0.80 - P[:, 0] * 0.60, z], 1).astype(f4)
+        R = R + 0.0035 * np.stack([noise(R, 36, k + 3), noise(R, 36, k + 4), z], 1).astype(f4)
+        a, b, c = (cells(R + o, fr, k + i)[2] for i, (o, fr) in enumerate(((0.0, (17, 44, 1)), (2.3, (23, 60, 1)),
+                                                                          (4.9, (15, 52, 1))), 11))
+        return a, b, c
+    # curvas de nivel: bandas anchas de un solo relieve; el tono solo pasa al vecino, nunca claro junto a oscuro
+    Q = P + np.stack([0.0050 * noise(P, 30, k + 5), 0.0050 * noise(P, 30, k + 6), z], 1).astype(f4)
+    R = np.stack([Q[:, 0] * 0.92 - Q[:, 1] * 0.39, Q[:, 1] * 0.92 + Q[:, 0] * 0.39, z], 1).astype(f4)
+    return (noise(R, (36, 12, 1), k + 21, 3, 0.36),)
 
 
-def camo_print(p, q):
-    """estampado original de bordes nítidos en coordenadas de la tela (m): cuatro tonos en manchas tendidas con
-    lenguas y mordiscos, más virutas claras. Los cortes se calibran para que cada tono cubra siempre lo mismo.
-    Devuelve máscaras (medio, claro, oscuro, negro, viruta)"""
-    if not _CORTES:
+def camo_print(p, q, bando='A'):
+    """estampado original en coordenadas de la tela (m). A: lascas en diagonal; B: curvas de nivel. Los cortes se
+    calibran para que cada tono cubra siempre lo mismo. Devuelve máscaras (medio, claro, oscuro, negro)"""
+    if bando not in _CORTES:
         gp, gq = np.meshgrid(np.linspace(-0.16, 0.16, 320), np.linspace(0.06, 0.42, 360))
-        c = _camo_campos(gp.ravel().astype(f4), gq.ravel().astype(f4))
-        _CORTES.update(zip('mconv', (np.percentile(a, 100 - k) for a, k in zip(c, (45, 27, 22, 14, 6)))))
-        _CORTES['o2'] = np.percentile(c[2], 68)
-    n1, n2, n3, n4, n5 = _camo_campos(p, q)
+        c = _camo_campos(gp.ravel().astype(f4), gq.ravel().astype(f4), bando)
+        _CORTES[bando] = ([np.percentile(a, 100 - k) for a, k in zip(c, (42, 26, 24))] + [np.percentile(c[2], 92)]
+            if bando == 'A' else [np.percentile(c[0], k) for k in (50, 76, 25, 7)])
+    C = _CORTES[bando]
+    c = _camo_campos(p, q, bando)
 
     def corte(n, u, pend=26.0):
         return np.clip((n - u) * pend + 0.5, 0, 1)
-    C = _CORTES
-    negro = corte(n4, C['n']) * corte(n3, C['o2'])
-    return corte(n1, C['m']), corte(n2, C['c']), corte(n3, C['o']), negro, corte(n5, C['v']) * (1 - negro)
+    if bando == 'A':
+        return corte(c[0], C[0]), corte(c[1], C[1]), corte(c[2], C[2]), corte(c[2], C[3])
+    n = c[0]
+    return corte(-n, -C[0], 40), corte(n, C[1], 40), corte(-n, -C[2], 40), corte(-n, -C[3], 40)
 
 
 class Sleeve:
@@ -973,14 +981,14 @@ def paint_sleeve(S, cov, res, G, ao_grid):
     return dict(P=P, cv=cv, h=h.astype(f4), p=p, q=q, tela=tela, fuera=fuera, cresta=cresta, valle=valle, ao=ao,
         tej=tej, gu=gru_u, gv=gru_v,
                 rs=rs, st=st, sea=sea, labio=labio, borde=borde, ref=ref, rizo=rizo, lz=lz, gas=gas, polvo=polvo, manch=manch,
-                fib=fib, fibl=fibl, camo=camo_print(p, q), m1=m1 * zona)
+                fib=fib, fibl=fibl, camo={t: camo_print(p, q, t) for t in 'AB'}, m1=m1 * zona)
 
 
 def sleeve_color(d, pal):
     n = len(d['h'])
-    medio, claro, oscuro, negro, viruta = d['camo']
+    medio, claro, oscuro, negro = d['camo'][pal['camo']]
     col = np.broadcast_to(lin(pal['base']), (n, 3)).astype(f4)
-    for m, c in ((medio, 'medio'), (claro, 'claro'), (oscuro, 'oscuro'), (negro, 'negro'), (viruta, 'viruta')):
+    for m, c in ((medio, 'medio'), (claro, 'claro'), (oscuro, 'oscuro'), (negro, 'negro')):
         col = mixc(col, lin(pal[c]), m)
     # tinta comida por el uso: las crestas y los hilos altos dejan ver la tela sin teñir
     des = np.clip(d['gas'], 0, 1)
@@ -1064,20 +1072,20 @@ def sample_tris(co, lv, tri, paso=0.0007):
 
 PALETAS = {
     'A': dict(
-        guante=dict(piel=('#33353a', '#3f4247'), piel_gastada='#6a6e74', palma='#3d3f43', refuerzo='#2a2c30',
-                    punto=('#1f2124', '#383b41'), puno=('#25272b', '#434750'), logo='#646a72', hilo='#4b4f56',
-                    polvo='#77705f', prot=('#2a2c30', '#63676d'), cincha=('#2d2f33', '#5e6268'),
+        guante=dict(piel=('#2b2c2f', '#35373a'), piel_gastada='#54565a', palma='#333437', refuerzo='#252629',
+                    punto=('#1f2124', '#383b41'), puno=('#25272b', '#434750'), logo='#7d828a', hilo='#4b4f56',
+                    polvo='#5f594d', prot=('#2a2c30', '#63676d'), cincha=('#2d2f33', '#5e6268'),
                     presilla=('#484c52', '#7b8087'), goma='#222327', cuerda=('#4b5058', '#22252a', '#7d838b')),
-        manga=dict(base='#596069', medio='#4a5159', claro='#6f7780', oscuro='#3a4047', negro='#2c3036',
-                   viruta='#878e97', destenido='#868d96', rizo='#33373c', forro='#5d646c', pespunte='#3a3f45',
+        manga=dict(camo='A', base='#596069', medio='#4a5159', claro='#6f7780', oscuro='#3a4047', negro='#2c3036',
+                   destenido='#868d96', rizo='#33373c', forro='#5d646c', pespunte='#3a3f45',
                    polvo='#75736c')),
     'B': dict(
         guante=dict(piel=('#5a4a34', '#6e5b41'), piel_gastada='#a08a66', palma='#6b583d', refuerzo='#453828',
                     punto=('#2d261d', '#4a3f31'), puno=('#382f24', '#625541'), logo='#8f8468', hilo='#7a6d51',
                     polvo='#a08f70', prot=('#40372b', '#857557'), cincha=('#3b342a', '#75684f'),
                     presilla=('#65593f', '#96896a'), goma='#2c2720', cuerda=('#6a5e46', '#352e24', '#9d8f70')),
-        manga=dict(base='#807259', medio='#6e6049', claro='#968768', oscuro='#574a39', negro='#42382b',
-                   viruta='#aa9c7c', destenido='#ad9f80', rizo='#554a3a', forro='#85785f', pespunte='#574c3b',
+        manga=dict(camo='B', base='#807259', medio='#6e6049', claro='#968768', oscuro='#5b4e3c', negro='#4a3f31',
+                   destenido='#ad9f80', rizo='#554a3a', forro='#85785f', pespunte='#574c3b',
                    polvo='#a4936f')),
 }
 

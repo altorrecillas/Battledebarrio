@@ -176,7 +176,7 @@ def monton(B, F, w, d, y, tipo, rng, colmo=0.0, seg=6, perfil=CUPULA_L, falta=0.
     q = [F.p(a * w / 2, y - 0.30 * r + (colmo * 0.6 if not a else 0.0), b * d / 2) for b in (1, -1) for a in (-1, 0, 1)]
     malla(B, q, [(0, 1, 4, 3), (1, 2, 5, 4)], [(*o, 0.8)] * 6)
     larga_ = tipo in ('limon', 'patata')
-    e = (1.25 if tipo == 'limon' else 1.15) if larga_ else 1.0
+    e = 1.25 if tipo == 'limon' else 1.0
     nc = max(1, int((w - 2 * r * e) / (1.94 * r * e) + 0.02) + 1)
     px = (w - 2 * r * e) / max(1, nc - 1)
     nf = max(1, int((d - 2 * r) / (1.70 * r) + 0.05) + 1)
@@ -198,12 +198,15 @@ def monton(B, F, w, d, y, tipo, rng, colmo=0.0, seg=6, perfil=CUPULA_L, falta=0.
         c = F.p(x + rng.uniform(-0.07, 0.07) * r, y + h + rng.uniform(-0.12, 0.12) * r, z + rng.uniform(-0.07, 0.07) * r)
         base = mezcla(c1, c2, rng.random())
         if larga_:                                                      # las alargadas, tumbadas
-            g, q = rng.uniform(-0.6, 0.6) if tipo == 'limon' else rng.uniform(0, 3.14), r * rng.uniform(0.90, 1.08)
+            pt = tipo == 'patata'
+            g, q = rng.uniform(0, 3.14) if pt else rng.uniform(-0.6, 0.6), r * (rng.uniform(0.94, 1.16) if pt else rng.uniform(0.90, 1.08))
+            if pt:                                                      # piel terrosa: el grano del revoco, teñido
+                base, c2b = tuple(v / 0.60 for v in base), tuple(v / 0.60 for v in c2)
             x = tuple(F.U[m] * math.cos(g) + F.W[m] * math.sin(g) for m in range(3))
             punta = (((-1.0, 0.0), (-0.68, 0.70), (0.0, 1.0), (0.62, 0.74), (0.92, 0.26), (1.04, 0.0)) if seg > 7 else ((-1.0, 0.0), (-0.50, 0.86), (0.45, 0.88), (1.02, 0.0))) if tipo == 'limon' else \
-                ((-1.0, 0.0), (-0.70, 0.72), (0.0, 1.0), (0.72, 0.70), (1.0, 0.0))
-            cuerpo(B, [tuple(c[m] + x[m] * q * e * v for m in range(3)) for v, _ in punta], [q * v for _, v in punta], 5 if seg < 8 else 6,
-                   moteado(base, c2, rng, 0.4), rug, media=True, umbra=0.45, arriba=F.V)
+                ((-1.08, 0.0), (-0.86, 0.52), (-0.35, 0.93), (0.30, 1.0), (0.84, 0.60), (1.12, 0.0))
+            cuerpo(B, [tuple(c[m] + x[m] * q * e * v for m in range(3)) for v, _ in punta], [q * v for _, v in punta], (6 if pt else 5) if seg < 8 else (7 if pt else 6),
+                   moteado(base, c2b if pt else c2, rng, 0.4), 1.0 if pt else rug, media=True, umbra=0.45, arriba=F.V, mat='plaster' if pt else 'flat')
             continue
         eje = (rng.uniform(-0.5, 0.5), 1.0, rng.uniform(-0.5, 0.5))
         bola(B, c, r * rng.uniform(0.94, 1.05), moteado(base, mezcla(c1, c2, rng.random()), rng, 0.45), seg, eje, perfil,
@@ -243,21 +246,21 @@ def larga(B, F, u, y, w, tipo, rng, ang=0.0, media=True):
 
 
 def caja_larga(B, S, wi, di, h, tipo, rng):
-    """Llena una caja de verdura alargada: dos columnas, pieza contra pieza, y otra media capa encima."""
-    o = {'berenjena': (0.006, 0.003, 0.008), 'zanahoria': (0.10, 0.03, 0.004), 'pim': (0.035, 0.03, 0.005)}.get(tipo, (0.008, 0.022, 0.004))
-    B.poly('flat', [S.p(a * wi / 2, h - 0.050, b * di / 2) for a, b in ((-1, 1), (1, 1), (1, -1), (-1, -1))], (*o, 0.6), 'vc')
+    """Llena una caja de verdura alargada: dos columnas que se pisan en el medio, pieza contra pieza, y otra capa encima cruzada."""
+    o = {'berenjena': (0.010, 0.005, 0.013), 'zanahoria': (0.26, 0.075, 0.008), 'pim': (0.10, 0.035, 0.008)}.get(tipo, (0.018, 0.050, 0.008))
+    B.poly('flat', [S.p(a * wi / 2, h - 0.044, b * di / 2) for a, b in ((-1, 1), (1, 1), (1, -1), (-1, -1))], (*o, 0.6), 'vc')
     tt = lambda: tipo if tipo != 'pim' else rng.choice(('pim_rojo', 'pim_verde'))
-    L, R = LARGAS[tipo if tipo != 'pim' else 'pim_rojo'][:2]
-    n = max(3, int((di - 0.01) / (1.86 * R)))
+    L, R = LARGAS[tipo][:2] if tipo != 'pim' else (0.165, 0.034)
+    n = max(3, int((di - 0.01) / ((1.55 if tipo == 'zanahoria' else 1.70) * R)))
     pz = (di - 2 * R) / (n - 1)
-    x = max(L * 0.5, wi / 4)
     for capa in (0, 1):
         for s in (-1, 1):
             for q in range(n - capa):
-                if capa and (rng.random() < 0.35 or q in (0, n - 2) and rng.random() < 0.6):
+                if capa and (rng.random() < 0.12 or q in (0, n - 2) and rng.random() < 0.5):
                     continue
-                larga(B, S, s * (x - 0.012 * capa) + rng.uniform(-0.012, 0.012), h - 0.040 + capa * 1.35 * R + rng.uniform(-0.004, 0.006), -di / 2 + R + (q + 0.5 * capa) * pz,
-                      tt(), rng, rng.uniform(-0.13, 0.13) + (math.pi if rng.random() < 0.45 else 0.0))
+                x = L * 0.46 + (wi / 2 - L * 1.02) * (rng.random() if capa else (q + (s > 0)) % 2 * 0.8 + 0.2 * rng.random())
+                larga(B, S, s * x, h - 0.040 + capa * 1.35 * R + rng.uniform(-0.004, 0.006), -di / 2 + R + (q + 0.5 * capa) * pz,
+                      tt(), rng, rng.uniform(-0.16, 0.16) * (1 + capa) + (math.pi if rng.random() < 0.45 else 0.0))
 
 
 def hoja(B, c, r, rng, verde=(0.10, 0.23, 0.025), claro=(0.40, 0.52, 0.14), nh=3):
@@ -289,18 +292,24 @@ def hoja(B, c, r, rng, verde=(0.10, 0.23, 0.025), claro=(0.40, 0.52, 0.14), nh=3
 def cajon(B, F, w=0.5, d=0.33, h=0.15, col=TABLA, plast=None, abierta=True, vistos='fkrl'):
     """Caja de fruta con la base en el origen del marco: de listones o, con `plast`, de plástico calado. abierta=False si lleva otra
     encima (sin fondo ni caras de dentro); vistos = costados que se ven."""
-    m, c, e = ('flat', (*plast, 0.45), 0.012) if plast else ('flat', col, 0.009)
+    m, c, e = ('flat', (*plast, 0.45), 0.012) if plast else ('varnish', col, 0.009)
+    vr = PAL.rng_for('veta', round(F.O[0], 2), round(F.O[1], 2), round(F.O[2], 2))
+
+    def tab(x0, x1, y0, y1, z0, z1, k, caras):                          # la veta corre a lo largo de la tabla
+        V = Frame(F.p(vr.uniform(-3, 3), vr.uniform(-3, 3), vr.uniform(-3, 3)), F.V, F.U, F.W)
+        B.box_frame(m, F, x0, x1, y0, y1, z0, z1, k, 'vc', faces=caras, uvframe=None if plast else V)
+
     din = 'fkt' if abierta else 'fk'
     for s in (-1, 1):
         fuera, lado = ('f', 'r') if s > 0 else ('k', 'l')
         if fuera in vistos or abierta:
             t = PAL.rng_for('tabla', round(F.O[0], 2), round(F.O[1], 2), round(F.O[2], 2), s).uniform(0.72, 1.18)   # cada tabla, su tono
             z0, z1 = sorted((s * d / 2, s * (d / 2 - e)))
-            caja(B, F, -w / 2, w / 2, 0.004, h * 0.46, z0, z1, (*(x * t for x in c[:3]), c[3]), fuera, m)
-            caja(B, F, -w / 2, w / 2, h * 0.58, h, z0, z1, c, din if abierta else fuera, m)
+            tab(-w / 2, w / 2, 0.004, h * 0.46, z0, z1, (*(x * t for x in c[:3]), c[3]), fuera)
+            tab(-w / 2, w / 2, h * 0.58, h, z0, z1, c, din if abierta else fuera)
         if lado in vistos or abierta:
             x0, x1 = sorted((s * (w / 2 - 0.004), s * (w / 2 - 0.018)))
-            caja(B, F, x0, x1, 0.0, h + 0.010, -d / 2 + 0.006, d / 2 - 0.006, (*(x * 0.85 for x in c[:3]), c[3]), 'lrt' if abierta else lado, m)
+            tab(x0, x1, 0.0, h + 0.010, -d / 2 + 0.006, d / 2 - 0.006, (*(x * 0.85 for x in c[:3]), c[3]), 'lrt' if abierta else lado)
     if abierta:
         o = (*(x * 0.4 for x in plast), 0.6) if plast else (0.10, 0.065, 0.035, 0.9)
         B.poly('flat', [F.p(-w / 2, 0.02, d / 2), F.p(w / 2, 0.02, d / 2), F.p(w / 2, 0.02, -d / 2), F.p(-w / 2, 0.02, -d / 2)], o, 'vc')
@@ -347,7 +356,7 @@ def grano(B, F, r, h, c1, c2, rng, seg=10, rug=0.9, fino=3.0):
     for i, p in enumerate(P):
         k = 1.0 if i == 0 else (0.98, 0.92, 0.82, 0.62)[(i - 1) // seg]
         c = mezcla(c1, c2, rng.random())
-        C.append((c[0] * k / 0.367, c[1] * k / 0.242, c[2] * k / 0.134, 1.0))
+        C.append((c[0] * k / 0.367, c[1] * k / 0.285, c[2] * k / 0.223, 1.0))
         T.append((p[0] * fino, p[2] * fino))
     malla(B, P, [(0, 1 + (i + 1) % seg, 1 + i) for i in range(seg)] + [(1 + j * seg + i, 1 + j * seg + (i + 1) % seg, 1 + (j + 1) * seg + (i + 1) % seg, 1 + (j + 1) * seg + i) for j in range(3) for i in range(seg)],
           C, True, 'gravel', T)
@@ -718,9 +727,15 @@ def ristra(B, F, u, v, w, rng, n=4, L=0.13, r=0.019, c1=(0.24, 0.028, 0.012), c2
 
 def jamon(B, F, u, v, w, rng, cola=0.0):
     k, t = rng.uniform(0.92, 1.06), rng.uniform(0.85, 1.12)
-    c1, c2 = (0.26 * t, 0.125 * t, 0.05 * t), (0.42 * t, 0.27 * t, 0.13 * t)
-    prof = ((0.0, 0.0), (0.080, 0.03), (0.108, 0.15), (0.095, 0.32), (0.048, 0.52), (0.025, 0.66), (0.0, 0.74))
-    cuerpo(B, [F.p(u + 0.03 * math.sin(h * 3), v - 0.80 + h * k, w) for _, h in prof], [r * k for r, _ in prof], 9, lambda t, a, b: (0.05, 0.035, 0.03) if t > 0.8 else mezcla(c1, c2, 0.7 * rng.random() + (0.3 if b > 0.3 and t < 0.6 else 0.0)), 0.42, ey=0.72, arriba=F.W, umbra=0.75)
+    c1, c2 = (0.20 * t, 0.080 * t, 0.030 * t), (0.36 * t, 0.19 * t, 0.080 * t)
+
+    def corteza(t, a, b):
+        if t > 0.8:
+            return (0.075, 0.050, 0.042)
+        c = mezcla(c1, c2, 0.7 * rng.random() + (0.3 if b > 0.3 and t < 0.6 else 0.0))
+        return tuple(v / 0.60 for v in (mezcla(c, (0.60, 0.55, 0.45), 0.30) if rng.random() > 0.88 else c))
+    prof = ((0.0, 0.0), (0.050, 0.008), (0.086, 0.04), (0.108, 0.16), (0.100, 0.30), (0.072, 0.42), (0.040, 0.51), (0.027, 0.58), (0.025, 0.66), (0.030, 0.69), (0.0, 0.76))
+    cuerpo(B, [F.p(u + 0.03 * math.sin(h * 3), v - 0.80 + h * k, w) for _, h in prof], [r * k for r, _ in prof], 12, corteza, 1.0, ey=0.72, arriba=F.W, umbra=0.75, mat='plaster')
     tubo(B, F, [(u, v - 0.80 + 0.66 * k, w), (u, v, w)], 0.004, (0.65, 0.60, 0.48, 0.8), 4, 'flat')
 
 
@@ -735,8 +750,9 @@ def tajada(B, F, u, y, w, a, d, rng, carne=(0.40, 0.040, 0.032), grasa=(0.76, 0.
             t = 2 * math.pi * i / n
             q = e * (1.0 + 0.13 * math.sin(2 * t + 0.7) + 0.07 * math.sin(3 * t + f0) + 0.03 * math.sin(7 * t + a * 90))
             P.append(S.p(a / 2 * q * math.cos(t), h * hh, d / 2 * q * math.sin(t)))
-            veta = max(0.0, math.sin(5 * t + 9 * e + f0)) ** 4 * 0.45
-            C.append((*mezcla(tuple(x * rng.uniform(0.75, 1.15) for x in carne), grasa, max(g, veta)), 0.32))
+            veta = 0.10 * rng.random()
+            k = 0.92 + 0.10 * math.sin(t + f0) + rng.uniform(-0.04, 0.04)
+            C.append((*mezcla(tuple(x * k for x in carne), grasa, max(g * rng.uniform(0.75, 1.0), veta)), 0.32))
     pol = [(0, 1 + (i + 1) % n, 1 + i) for i in range(n)]
     pol += [(1 + j * n + i, 1 + j * n + (i + 1) % n, 1 + (j + 1) * n + (i + 1) % n, 1 + (j + 1) * n + i) for j in range(3) for i in range(n)]
     malla(B, P, pol, C)
@@ -766,11 +782,11 @@ def carniceria(B, F, W, atras, rng):
                 tajada(B, sub(S, cab=0.16), -aw / 2 + 0.075 + (j % 2) * (aw - 0.15), 0.004 + 0.012 * (2 - j // 2), 0.17 - 0.155 * (j // 2), 0.22, 0.20, rng,
                        (0.46, 0.05, 0.04) if i else (0.60, 0.22, 0.17), h=0.016)
         elif i == 1:                                                       # picadillo
-            grano(B, sub(S, -0.02, 0, 0.09), 0.15, 0.09, (0.45, 0.05, 0.04), (0.70, 0.36, 0.30), rng, 11, 0.3, 1.4)
-            grano(B, sub(S, 0.03, 0, -0.15), 0.12, 0.07, (0.62, 0.26, 0.2), (0.76, 0.50, 0.42), rng, 11, 0.3, 1.4)
+            grano(B, sub(S, -0.02, 0, 0.09), 0.15, 0.09, (0.42, 0.020, 0.018), (0.52, 0.07, 0.05), rng, 14, fino=11.0)
+            grano(B, sub(S, 0.03, 0, -0.15), 0.12, 0.07, (0.48, 0.055, 0.045), (0.56, 0.13, 0.10), rng, 14, fino=11.0)
         elif i == 2:                                                       # longaniza en espiral
-            cam = [S.p(math.cos(t) * (0.03 + 0.0135 * t), 0.018, 0.04 + math.sin(t) * (0.03 + 0.0135 * t)) for t in [k * 0.72 for k in range(17)]]
-            cuerpo(B, cam, [0.0] + [0.016] * 15 + [0.0], 7, moteado((0.52, 0.12, 0.07), (0.66, 0.30, 0.22), rng), 0.28, media=True, umbra=0.6)
+            cam = [S.p(math.cos(t) * (0.016 + 0.0053 * t), 0.018 + 0.002 * math.sin(3.1 * t), 0.03 + math.sin(t) * (0.016 + 0.0053 * t)) for t in [k * 0.40 for k in range(49)]]
+            cuerpo(B, cam, [0.0] + [0.0165] * 47 + [0.0], 6, moteado((0.52, 0.12, 0.07), (0.66, 0.30, 0.22), rng), 0.28, media=True, umbra=0.6)
         elif i == 4:
             pollo(B, S, -0.07, 0.0, 0.08, rng, 0.2)
             pollo(B, S, 0.08, 0.0, -0.12, rng, -0.25)
@@ -1042,7 +1058,7 @@ def fruteria(B, F, W, atras, rng):
             cajon(B, S, w, d, h, TABLA, pl)
             wi, di = w - 0.04, d - 0.03
             if t in FRUTAS:
-                monton(B, S, wi, di, h - 0.045, t, rng, 0.035, 7 if j else 8, CUPULA_L if j else CUPULA, k=1.10)
+                monton(B, S, wi, di, h - 0.045, t, rng, 0.035, 8, CUPULA, k=1.10)
             elif t == 'melon':
                 for q in range(5):
                     sandia(B, S, (-0.16, 0.13, 0.0, -0.13, 0.15)[q], (h - 0.02, h - 0.03, h + 0.05, h - 0.03, h - 0.01)[q], (0.10, 0.10, 0.0, -0.10, -0.10)[q], rng, True)
@@ -1100,7 +1116,7 @@ def sandia(B, F, u, y, w, rng, melon=False, k=1.0):
     """Sandía a rayas o melón, apoyados: solo la mitad de arriba (y un poco más)."""
     S = sub(F, u, y, w, yaw=rng.uniform(-0.5, 0.5), lad=rng.uniform(-0.2, 0.2))
     if melon:
-        c1, c2, L, R, seg = (0.40, 0.36, 0.06), (0.60, 0.55, 0.18), 0.27, 0.085, 8
+        c1, c2, L, R, seg = (0.40, 0.36, 0.06), (0.60, 0.55, 0.18), 0.25, 0.088, 10
     else:
         c1, c2, L, R, seg = (0.012, 0.045, 0.010), (0.24, 0.34, 0.11), 0.29, 0.125, 11
     L, R = L * k, R * k
@@ -1111,7 +1127,7 @@ def sandia(B, F, u, y, w, rng, melon=False, k=1.0):
             return mezcla(c1, c2, 0.25 + 0.75 * rng.random())
         i = round((math.atan2(b, a) + 0.22) / (math.pi + 0.44) * seg) % 2
         return mezcla(c1, c2, (0.75 if i else 0.06) * rng.uniform(0.6, 1.2) + 0.12 * t0)
-    cuerpo(B, [S.p(q * L / 2, 0, 0) for q in (-1.0, -0.90, -0.62, 0.0, 0.62, 0.90, 1.0)], [0.0, R * 0.44, R * 0.80, R, R * 0.79, R * 0.42, 0.0], seg, f, 0.30, umbra=0.38, media=True)
+    cuerpo(B, [S.p(q * L / 2, 0, 0) for q in (-1.0, -0.95, -0.80, -0.45, 0.0, 0.45, 0.80, 0.95, 1.0)], [0.0, R * 0.34, R * 0.63, R * 0.90, R, R * 0.90, R * 0.62, R * 0.32, 0.0], seg, f, 0.30, umbra=0.38, media=True)
     if melon:                                                           # el rabo cortado
         cil(B, S, L / 2 - 0.006, 0.0, 0.0, 0.007, 0.022, (0.16, 0.13, 0.05, 0.9), 5, eje=S.U)
 
@@ -1308,16 +1324,17 @@ def flor(B, c, n, r, col, rng):
     n = v_norm(n)
     u = v_norm(v_cross((0.3, 0.2, 1.0), n))
     w = v_cross(n, u)
-    a0, m = rng.uniform(0, 6), 8
+    a0, m = rng.uniform(0, 6), 12
     cor = (0.66, 0.44, 0.05) if rng.random() < 0.25 else tuple(x * 0.42 for x in col)
     P, C = [tuple(c[k] + n[k] * r * 0.30 for k in range(3))], [(*cor, 0.75)]
     for (q0, h, tono) in ((0.52, 0.42, 0.72), (1.0, 0.10, 1.0)):
         for i in range(m):
             a = a0 + 2 * math.pi * i / m + (0.3 if q0 < 1 else 0.0)
-            q = r * q0 * (1.06 if i % 2 else 0.76) * rng.uniform(0.92, 1.08)
-            y = r * (h + (0.10 if i % 2 else -0.08) + rng.uniform(-0.05, 0.05))
+            q = r * q0 * (1.04 if i % 2 else 0.90) * rng.uniform(0.94, 1.06)
+            y = r * (h + (0.08 if i % 2 else -0.08) + rng.uniform(-0.05, 0.05))
             P.append(tuple(c[k] + (u[k] * math.cos(a) + w[k] * math.sin(a)) * q + n[k] * y for k in range(3)))
-            C.append((*(x * tono * (1.0 if i % 2 else 0.62) * rng.uniform(0.85, 1.1) for x in col), 0.75))
+            v = tono * (1.0 if i % 2 else 0.74) * rng.uniform(0.85, 1.1)
+            C.append((*(x * v for x in col), 0.75))
     malla(B, P, [(0, 1 + i, 1 + (i + 1) % m) for i in range(m)] + [(1 + i, 1 + m + i, 1 + m + (i + 1) % m, 1 + (i + 1) % m) for i in range(m)], C)
 
 
@@ -1387,7 +1404,7 @@ def isla_secos(B, F, yaw, rng):
         S = sub(F, -0.94 + (i % 5) * 0.47, 0.735, s * 0.235, yaw=0.0 if s > 0 else math.pi, cab=0.14)
         cajon(B, S, 0.44, 0.40, 0.10, (0.34, 0.20, 0.10, 0.7))
         c = esp[(i * 3 + 1) % 8]
-        grano(B, sub(S, 0.0, 0.055, 0.0), 0.185, 0.10, *c, rng, 10)
+        grano(B, sub(S, 0.0, 0.055, 0.0), 0.185, 0.10, *c, rng, 10, fino=(9.0, 3.5, 5.0)[i % 3])
         if i % 3 == 0:                                                     # pala
             tubo(B, S, [(0.04, 0.13, 0.03), (0.13, 0.22, 0.14)], 0.008, (1.4, 1.1, 0.8, 1), 4, 'wood')
         precio(B, S, -0.12, 0.05, -0.17, rng, palo=0.11, dorso=True)

@@ -13,7 +13,7 @@ import path from 'node:path';
 const argv = process.argv.slice(2);
 const opts = {};
 for (let i = 0; i < argv.length; i++) if (argv[i].startsWith('--')) { const k = argv[i].slice(2); opts[k] = k === 'alias' ? true : argv[++i]; }
-const { url } = await servir(opts.url, '/?quality=medium&dynres=0');
+const { url } = await servir(opts.url, '/?quality=medium&dynres=0&map=calle_del_sol');
 const out = path.resolve(opts.out || '/tmp/bdb-maps-test');
 const to = opts.to || 'albanchez';
 const rounds = Number(opts.rounds || 1);

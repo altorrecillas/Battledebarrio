@@ -145,7 +145,8 @@ export const DEFAULT_SETTINGS = {
   difficulty: 'regular', // 'recluta' | 'regular' | 'veterano'
   volumes: { master: 0.9, sfx: 1.0, music: 0.45, ui: 0.8, ambience: 0.7 },
   playerName: 'Tú',
-  map: 'calle_del_sol', // último mapa jugado (src/world/maps.js)
+  map: null, // último mapa elegido en el menú; null = el principal (DEFAULT_MAP en src/world/maps.js)
+  mapV: 2, // sube al cambiar de mapa principal: olvida el guardado, que antes se escribía aunque nadie lo eligiera
 };
 
 const STORAGE_KEY = 'bdb.settings.v1';
@@ -156,6 +157,7 @@ export function loadSettings() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const saved = JSON.parse(raw);
+      if (saved.mapV !== s.mapV) { delete saved.map; delete saved.mapV; }
       s = { ...s, ...saved, volumes: { ...s.volumes, ...(saved.volumes || {}) } };
     }
   } catch (e) {

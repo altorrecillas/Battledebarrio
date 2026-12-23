@@ -9,14 +9,15 @@
 // Con eso cada clase tiene su reflectancia, su rugosidad y su grano. Donde el grano ya no se resuelve, los mipmaps lo borran
 // y la rugosidad sube lo que valía, así no parpadea al moverse (el pase del arma lleva MSAA pero no TAA).
 // Cristal de las miras: reflejo con el tinte del tratamiento sin multiplicarlo por la transparencia (antes no se veía).
+// Brazos (ArmsMaterial) y retícula (dressReticle) también se retocan aquí; la retícula, además, en calidad Baja.
 //
-// Prueba: ?wepmat=0 lo apaga; ?wepmat=-grain,-wear,-hand,-lens apaga solo una parte.
+// Prueba: ?wepmat=0 lo apaga; ?wepmat=-grain,-wear,-hand,-lens,-arms,-reticle apaga solo una parte.
 import * as THREE from 'three/webgpu';
 import {
   vec3, vec4, float, int, texture, uniformArray, property, mix, max, min, smoothstep, clamp, select, normalize, dot,
   dFdx, dFdy, log2, positionLocal, normalGeometry, cameraViewMatrix, modelWorldMatrix, materialColor, materialRoughness,
   materialMetalness, materialNormal, materialReference, output,
-  diffuseColor, metalness, specularColor, specularColorBlended, specularF90,
+  uniform, diffuseColor, metalness, specularColor, specularColorBlended, specularF90,
 } from 'three/tsl';
 
 const BASE = (import.meta.env && import.meta.env.BASE_URL) || '/';
@@ -31,15 +32,17 @@ const LAYERS = 5; // polímero, pintura cerámica, anodizado, fosfatado, mecaniz
 
 // ---------------------------------------------------------------- tabla de acabados (una columna por clase, bdb_lib.FINISH_CLASS)
 //                 0 polímero  1 goma   2 madera  3 pintura  4 anodizado 5 fosfatado 6 nitrurado 7 metal visto
+// Los negros van neutros (el cielo ya los enfría; con más azul el pavonado salía azul marino y con más ocre, verde oliva) y se
+// distinguen por el brillo: a la sombra, sin sol que los separe, es lo único que queda.
 const T = {
   layer: /*     */[0, 0, 1, 1, 2, 3, 4, 4],
-  scale: /*     */[1, 1.4, 0.7, 1, 1.75, 1, 1, 1], // repeticiones por tesela
+  scale: /*     */[1.8, 1.4, 0.7, 1, 1.75, 1, 1, 1], // repeticiones por tesela
   turned: /*    */[0, 0, 0, 0, 0, 0, 1, 0], // 1 = estrías alrededor del eje del cañón (torneado) en vez de a lo largo
-  tint: [[0.62, 0.63, 0.62], [0.70, 0.70, 0.71], [1, 1, 1], [1, 1, 1], [1.50, 1.55, 1.68], [2.6, 2.58, 2.42], [2.4, 2.36, 2.28], [1, 1, 1]],
-  metal: /*     */[0, 0, 0, 0, 0.25, 0.62, 0.92, 0], // metal mínimo
-  f0: /*        */[0.038, 0.03, 0.04, 0.045, 0.10, 0.11, 0.12, 0.05], // reflectancia del recubrimiento
-  relief: /*    */[0.75, 0.5, 0.10, 0.15, 0.11, 0.20, 0.06, 0.05],
-  roughMul: /*  */[1, 1, 1, 0.96, 0.74, 0.86, 0.82, 0.80],
+  tint: [[0.50, 0.50, 0.49], [0.68, 0.68, 0.68], [1, 1, 1], [1, 1, 1], [1.12, 1.10, 1.07], [1.8, 1.76, 1.66], [1.62, 1.54, 1.43], [1, 1, 1]],
+  metal: /*     */[0, 0, 0, 0, 0.2, 0.5, 0.7, 0], // metal mínimo
+  f0: /*        */[0.036, 0.03, 0.04, 0.045, 0.15, 0.14, 0.19, 0.05], // reflectancia del recubrimiento
+  relief: /*    */[0.28, 0.35, 0.10, 0.10, 0.042, 0.085, 0.05, 0.05],
+  roughMul: /*  */[0.98, 1, 1, 0.94, 0.66, 0.80, 0.64, 0.80],
   roughAdd: /*  */[0.10, 0.06, 0, 0, 0, 0, 0, 0],
   roughMark: /* */[0.12, 0.05, 0.05, 0.10, 0.12, 0.14, 0.07, 0.06], // cuánto cambian la rugosidad las marcas
   markCol: /*   */[0.22, 0.12, 0.05, 0.08, 0.10, 0.18, 0.06, 0.03], // y el color
@@ -101,7 +104,7 @@ function assignSurface(grainTex) {
 
   // el canto primero se pule y, solo donde más se toca o se golpea, salta hasta el metal
   const env = has('wear') ? M.g.mul(P.f.x).toVar() : float(0);
-  const worn = cover(smoothstep(0.14, 1.05, env), D.w, 0.3);
+  const worn = cover(smoothstep(0.20, 1.05, env), D.w, 0.3);
   // el polvo se agarra en motas: el mismo ruido de los desconchones lo rompe
   const dirt = dust.mul(D.w.mul(0.7).add(0.65)).clamp(0, 1);
   P_USE.assign(vec4(worn, smoothstep(0.0, 0.35, env), dirt, hand));
@@ -162,6 +165,29 @@ export class WeaponMaterial extends THREE.MeshStandardNodeMaterial {
     specularF90.assign(1);
   }
 }
+
+/**
+ * Guantes y mangas (M_arms, compartido por todas las armas). Cuero y tela son mates: con la reflectancia de un plástico (0,04 y
+ * todo el brillo rasante) el sol de lado dejaba el guante negro del color de la piedra.
+ */
+export class ArmsMaterial extends THREE.MeshStandardNodeMaterial {
+  static get type() { return 'ArmsMaterial'; }
+
+  constructor(src) {
+    super();
+    for (const k of ['name', 'map', 'normalMap', 'normalMapType', 'roughnessMap', 'metalnessMap', 'aoMap', 'aoMapIntensity', 'side',
+      'roughness', 'metalness', 'envMapIntensity', 'userData']) if (src[k] !== undefined) this[k] = src[k];
+    this.color.copy(src.color);
+    this.normalScale.copy(src.normalScale);
+  }
+
+  setupSpecular() {
+    specularColor.assign(vec3(ARMS.f0));
+    specularColorBlended.assign(mix(specularColor, diffuseColor.rgb, metalness));
+    specularF90.assign(mix(ARMS.f90, float(1), metalness)); // las hebillas y el reloj sí brillan
+  }
+}
+const ARMS = { f0: uniform(0.026), f90: uniform(0.45) };
 
 let _lens = null;
 /**
@@ -255,6 +281,73 @@ function loadGrain(aniso) {
   return _grain;
 }
 
+// ---------------------------------------------------------------- retícula y puntos de la mira
+// Con la emisión del GLB (3-8) el mapeo de tonos los llevaba a melocotón o a blanco: se ven más con menos luz y color puro. Un filo
+// oscuro alrededor los separa del cielo y de las fachadas claras.
+const RETICLE = {
+  M_Reticle: { color: [1.75, 0.012, 0.006], edge: 0.00010 },
+  M_SightDots: { color: null, edge: 0.00022 },
+  dots: { bravo_pistol: [0.10, 1.15, 0.07], trueno_sg: [1.7, 0.16, 0.012] },
+};
+
+/** Copia de una malla plana (cara a +Z local, hacia el ojo) ensanchada `w` por sus bordes libres y un pelo más lejos. */
+function rimGeometry(geo, w) {
+  const pos = geo.attributes.position, idx = geo.index;
+  const key = (i) => `${Math.round(pos.getX(i) * 2e5)},${Math.round(pos.getY(i) * 2e5)},${Math.round(pos.getZ(i) * 2e5)}`;
+  const id = new Map(), v = [], at = [];
+  for (let i = 0; i < pos.count; i++) {
+    const k = key(i);
+    if (!id.has(k)) { id.set(k, v.length); v.push([pos.getX(i), pos.getY(i), pos.getZ(i), 0, 0]); }
+    at.push(id.get(k));
+  }
+  const tris = [], edges = new Map(), n = idx ? idx.count : pos.count;
+  for (let t = 0; t < n; t += 3) {
+    const f = [0, 1, 2].map((c) => at[idx ? idx.getX(t + c) : t + c]);
+    const [a, b, c] = f.map((i) => v[i]);
+    if ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) <= 1e-12) continue; // solo las caras que mira el ojo
+    tris.push(...f);
+    for (let e = 0; e < 3; e++) {
+      const p = f[e], q = f[(e + 1) % 3], k = Math.min(p, q) * 1e5 + Math.max(p, q);
+      if (edges.has(k)) edges.set(k, null); else edges.set(k, [p, q]);
+    }
+  }
+  for (const e of edges.values()) {
+    if (!e) continue;
+    const a = v[e[0]], b = v[e[1]], x = b[1] - a[1], y = a[0] - b[0], l = Math.hypot(x, y) || 1;
+    for (const p of [a, b]) { p[3] += x / l; p[4] += y / l; }
+  }
+  const out = new Float32Array(v.length * 3);
+  v.forEach((p, i) => {
+    const l = Math.hypot(p[3], p[4]) || 1;
+    out.set([p[0] + (p[3] / l) * w, p[1] + (p[4] / l) * w, p[2] - 0.00006], i * 3);
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(out, 3));
+  g.setIndex(tris);
+  return g;
+}
+
+const _glow = new Map();
+function dressReticle(o, id) {
+  const def = RETICLE[o.material.name];
+  const rgb = def.color || RETICLE.dots[id];
+  if (!rgb || o.userData.rim) return;
+  const k = `${o.material.name}:${id}`;
+  if (!_glow.has(k)) {
+    const m = new THREE.MeshBasicMaterial({ name: o.material.name, side: o.material.side });
+    m.color.setRGB(...rgb);
+    _glow.set(k, m);
+  }
+  o.material = _glow.get(k);
+  if (!_glow.has('rim')) _glow.set('rim', new THREE.MeshBasicMaterial({ name: 'M_ReticleRim', color: 0x050303, transparent: true, opacity: 0.62, depthWrite: false }));
+  const rim = new THREE.Mesh(rimGeometry(o.geometry, def.edge), _glow.get('rim'));
+  rim.name = `${o.name}Rim`;
+  rim.renderOrder = -1; // antes que el cristal
+  rim.castShadow = rim.receiveShadow = rim.frustumCulled = false;
+  o.userData.rim = true;
+  o.add(rim);
+}
+
 // Tratamiento de cada mira (reflectancia de frente por canal): lo que ve el ojo y el espejo de color de la cara delantera
 const LENS = {
   toro_ar: { eye: [0.022, 0.040, 0.036], coat: [0.13, 0.30, 0.24] },
@@ -267,6 +360,7 @@ const _parts = new Set(); // { engine, id, mesh, src, own }: en Baja cada malla 
 const active = (engine) => !OFF && engine?.settings?.quality !== 'low';
 
 async function make(engine, src, id) {
+  if (src.name === 'M_arms') return new ArmsMaterial(src);
   if (src.name === 'M_Lens') return new LensMaterial(src, LENS[id] || LENS.toro_ar);
   const [finish, grain] = await Promise.all([
     engine.assets.texture(`${DIR}${id}.webp`, { srgb: false, flipY: false, wrap: THREE.ClampToEdgeWrapping }),
@@ -306,19 +400,32 @@ function watchQuality(engine) {
 export async function applyWeaponMaterials(engine, root, id) {
   if (OFF || !engine?.assets?.texture) return;
   watchQuality(engine);
-  const wait = [];
+  const wait = [], dots = [];
   root.traverse((o) => {
     const src = o.isMesh && !Array.isArray(o.material) ? o.material : null;
+    if (src && RETICLE[src.name]?.edge && has('reticle')) { dots.push(o); return; }
     if (!src?.map || !(src.name === `M_${id}` || (src.name === 'M_Lens' && has('lens')))) return;
     const e = { engine, id, mesh: o, src, own: null };
     _parts.add(e);
     if (active(engine)) wait.push(put(e));
   });
+  for (const o of dots) dressReticle(o, id);
   await Promise.all(wait);
+}
+
+/** Pone el material mate a los brazos (ya con su juego de texturas); en Baja se quedan con el del GLB. */
+export async function applyArmsMaterial(engine, meshes) {
+  if (OFF || !has('arms')) return;
+  watchQuality(engine);
+  await Promise.all(meshes.map((mesh) => {
+    const e = { engine, id: 'arms', mesh, src: mesh.material, own: null };
+    _parts.add(e);
+    return active(engine) ? put(e) : null;
+  }));
 }
 
 if (import.meta.env?.DEV) {
   // consola: tocar T y llamar a refresh(); use(false) enseña el arma como venía en el GLB
   const use = (on) => { for (const e of _parts) if (e.own) { e.mesh.material = on ? e.own : e.src; } };
-  globalThis.__BDB_WEPMAT = { T, refresh, use, parts: _parts };
+  globalThis.__BDB_WEPMAT = { T, ARMS, RETICLE, glow: _glow, refresh, use, parts: _parts };
 }

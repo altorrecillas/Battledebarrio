@@ -4,18 +4,10 @@
 // look.sky    → opciones de createSky() (src/world/sky.js); el HDRI es siempre public/assets/env/hdri/<id>_sky*
 // look.postFX → se mezcla sobre los valores de serie de World.js
 // look.far    → plano lejano de la cámara (m): los mapas con horizonte modelado necesitan más
-export const DEFAULT_MAP = 'calle_del_sol';
+// DEFAULT_MAP: el principal, con el que arranca el juego. El menú los enseña en el orden de MAPS.
+export const DEFAULT_MAP = 'albanchez';
 
 export const MAPS = {
-  calle_del_sol: {
-    id: 'calle_del_sol',
-    name: 'Calle del Sol',
-    place: 'Barrio mediterráneo',
-    article: 'la Calle del Sol',
-    desc: 'Callejones estrechos, una plaza abierta, un bar con dos entradas y balcones con vistas a todo.',
-    traits: ['Tres calles', 'Interiores', 'Hora dorada'],
-    look: {},
-  },
   albanchez: {
     id: 'albanchez',
     name: 'Albanchez',
@@ -36,6 +28,15 @@ export const MAPS = {
         shadowTint: [0.95, 0.98, 1.06], highlightTint: [1.03, 1.0, 0.96],
       },
     },
+  },
+  calle_del_sol: {
+    id: 'calle_del_sol',
+    name: 'Calle del Sol',
+    place: 'Barrio mediterráneo',
+    article: 'la Calle del Sol',
+    desc: 'Callejones estrechos, una plaza abierta, un bar con dos entradas y balcones con vistas a todo.',
+    traits: ['Tres calles', 'Interiores', 'Hora dorada'],
+    look: {},
   },
 };
 

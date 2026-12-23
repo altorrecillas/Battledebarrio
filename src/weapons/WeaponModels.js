@@ -7,7 +7,7 @@
 import * as THREE from 'three/webgpu';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { applyWeaponMaterials } from './weaponMaterials.js';
+import { applyArmsMaterial, applyWeaponMaterials } from './weaponMaterials.js';
 
 const BASE = (import.meta.env && import.meta.env.BASE_URL) || '/';
 const MANIFEST_URL = `${BASE}assets/weapons/weapons_manifest.json`;
@@ -799,7 +799,9 @@ async function applySharedArms(engine, root) {
   root.traverse((o) => { if (o.isMesh && o.material?.name === 'M_arms' && !o.material.map) list.push(o); });
   if (!list.length || !engine?.assets?.gltf) return;
   const m = await sharedArmsMaterial(engine);
-  if (m) for (const o of list) o.material = m;
+  if (!m) return;
+  for (const o of list) o.material = m;
+  await applyArmsMaterial(engine, list);
 }
 
 function prepareMeshes(root) {

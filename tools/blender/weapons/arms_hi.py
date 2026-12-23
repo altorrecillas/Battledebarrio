@@ -708,6 +708,7 @@ def reproject_uv(co, lv, uv, hco, F, huv):
     out = uv.copy()
     T = lv.reshape(-1, 3)
     cambio = 0
+    dueno = np.full(len(T), -1)                 # isla de cada triángulo
     for t in range(len(T)):
         E = [est[v] for v in T[t]]
         com = set(E[0]) & set(E[1]) & set(E[2])
@@ -717,11 +718,70 @@ def reproject_uv(co, lv, uv, hco, F, huv):
         if sum(np.abs(E[c][b] - uv[3 * t + c]).max() for c in range(3)) > .02:
             continue
         cambio += 1
+        dueno[t] = b
         for c in range(3):
             out[3 * t + c] = E[c][b]
     # corrientes de la misma isla y vértice: ya son idénticas por construcción
-    log('UV releídas en', cambio, 'de', len(T), 'triángulos;', isl.max() + 1, 'islas')
+    # los que quedan (cruzan una costura o su UV se fue al diezmar) pasan a la isla de sus vecinos: sueltos se ven como
+    # parches y jirones en el punto del puño
+    e = np.sort(np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), 1).astype(np.int64)
+    k = e[:, 0] * len(co) + e[:, 1]
+    o = np.argsort(k, kind='stable')
+    vec = [[] for _ in T]
+    for a, b in zip(o[:-1], o[1:]):
+        if k[a] == k[b]:
+            vec[a % len(T)].append(b % len(T))
+            vec[b % len(T)].append(a % len(T))
+    de_isla = [np.flatnonzero(isl == q) for q in range(isl.max() + 1)]
+
+    def uv_en(v, q):
+        if q in est[v]:
+            return est[v][q], 0.
+        f = de_isla[q]
+        d = co[v] - cen[f]
+        i = (d ** 2).sum(1).argmin()
+        est[v][q] = uc[f[i]] + d[i] @ J[f[i]]
+        return est[v][q], float(np.linalg.norm(d[i]))
+    A3 = np.linalg.norm(np.cross(co[T[:, 1]] - co[T[:, 0]], co[T[:, 2]] - co[T[:, 0]]), axis=1)
+    arU = lambda u: (u[1, 0] - u[0, 0]) * (u[2, 1] - u[0, 1]) - (u[1, 1] - u[0, 1]) * (u[2, 0] - u[0, 0])
+    U = out.reshape(-1, 3, 2)
+    dens = np.median([arU(U[t]) / A3[t] for t in np.flatnonzero(dueno >= 0) if A3[t] > 1e-9])
+    cosidos = 0
+    for estricto in (1, 1, 1, 1, 0, 0, 0):
+        for t in np.flatnonzero(dueno < 0):
+            votos = {}
+            for q in vec[t]:
+                if dueno[q] >= 0:
+                    votos[dueno[q]] = votos.get(dueno[q], 0) + 1
+            for q in sorted(votos, key=lambda q: -votos[q]):
+                r = [uv_en(v, q) for v in T[t]]
+                u = np.array([x[0] for x in r])
+                a = arU(u) / max(A3[t], 1e-9) / dens
+                if max(x[1] for x in r) < (.002 if estricto else .004) and (.25 if estricto else .02) < a < 4:
+                    out[3 * t:3 * t + 3] = u
+                    dueno[t] = q
+                    cosidos += 1
+                    break
+    log('UV releídas en', cambio, 'de', len(T), 'triángulos;', isl.max() + 1, 'islas; cosidos a la vecina', cosidos,
+        'y sueltos', int((dueno < 0).sum()))
     return out
+
+
+def islas_malla(uv, lv):
+    """isla de UV de cada triángulo de la malla baja (unidos por vértice con la misma UV)"""
+    k = np.round(uv * 2e4).astype(np.int64)
+    _, c = np.unique((lv.astype(np.int64) << 32) + (k[:, 0] << 16) + k[:, 1], return_inverse=True)
+    c = c.reshape(-1, 3)
+    lab = np.arange(c.max() + 1)
+    while True:
+        m = lab[c].min(1)
+        new = lab.copy()
+        for q in range(3):
+            np.minimum.at(new, c[:, q], m)
+        new = new[new]
+        if (new == lab).all():
+            return np.unique(lab[c[:, 0]], return_inverse=True)[1].ravel()
+        lab = new
 
 
 def relax_folds(co, lv, it=80, umbral=.35):
@@ -772,6 +832,8 @@ def build(sim):
     out['Glove'] = Piece(gco, d['lv'], np.arange(n).reshape(-1, 3),
         relax_uv(reproject_uv(gco, d['lv'], d['uv'].astype(float), hi['co'], hi['F'], hi['uv'].astype(float)), d['lv']),
         d['w'])
+    suel = np.bincount(islas_malla(out['Glove'].uv, d['lv']))
+    assert suel.min() >= 4 and len(suel) <= 24, 'islas de UV sueltas en el guante: %s' % suel.tolist()
     D = hi['co'] - G['Glove.co']
     B = hi['co'] - D
     # el protector y las almohadillas acompañan a las arrugas de debajo
@@ -1045,7 +1107,8 @@ def paint(RES, sim, X, out, G, hi):
     attr = {k: G[K + '.@' + k][lvh] for k in ('ft', 'fs', 'fc', 'jd', 'tp', 'cuff')}
     h0 = np.einsum('ij,ij->i', hi['co'] - G[K + '.co'], G[K + '.n'])
     attr.update(P=G[K + '.co'][lvh], X=hi['co'][lvh], n=hin[lvh], ao=ao[0][lvh], h0=h0[lvh])
-    cov_h, H, th_ = at.raster(hi['uv'], trh, attr, grow=2.5)
+    # margen ancho: los triángulos cosidos a la isla vecina se salen un poco de lo que cubre la malla fina
+    cov_h, H, th_ = at.raster(hi['uv'], trh, attr, grow=12 * RES / 4096)
     log('ráster guante', round(time.time() - t0, 1), len(cov_h))
     mask = np.zeros(RES * RES, bool)
     mask[cov_h] = True
@@ -1265,11 +1328,109 @@ def pose_mesh(R, k, Ms, mush=10, guarda=True):
     return X
 
 
-def arm_mesh(R, k, Ms=None):
+def solido(g, no=('Mag', 'Shell', 'Lens', 'Reticle', 'SightDots')):
+    """triángulos (n, 3, 3) de las piezas que toca la mano, en el espacio del arma y ejes de Blender"""
+    out = []
+
+    def baja(i, M):
+        nd = g.j['nodes'][i]
+        L = np.eye(4)
+        if 'matrix' in nd:
+            L = np.array(nd['matrix'], float).reshape(4, 4).T
+        else:
+            x, y, z, w = nd.get('rotation', (0, 0, 0, 1))
+            r = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+                          [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+                          [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
+            L[:3, :3] = r * np.array(nd.get('scale', (1, 1, 1)))
+            L[:3, 3] = nd.get('translation', (0, 0, 0))
+        M, n = M @ L, nd.get('name', '')
+        if n.startswith('Arm') or n in no:
+            return
+        if 'mesh' in nd:
+            for pr in g.j['meshes'][nd['mesh']]['primitives']:
+                v = acc(g.j, g.B, pr['attributes']['POSITION']).astype(np.float64) @ M[:3, :3].T + M[:3, 3]
+                out.append(np.stack([v[:, 0], -v[:, 2], v[:, 1]], 1)[acc(g.j, g.B, pr['indices']).reshape(-1, 3)])
+        for c in nd.get('children', []):
+            baja(c, M)
+    for i in g.j['scenes'][0]['nodes']:
+        baja(i, np.eye(4))
+    return np.concatenate(out)
+
+
+def empuja(X, T, ng, W, hondo=.0024, aire=.00025, paso=.0008):
+    """saca el guante de lo que se mete poco (< hondo) en el arma: si no, un trozo de la empuñadura asoma por la palma.
+    X: vértices colocados, T: triángulos del guante, W: triángulos del arma en el mismo espacio. Devuelve cuántos movió"""
+    A = X[:ng]
+    lo, hi_ = A.min(0) - .004, A.max(0) + .004
+    W = W[((W.max(1) > lo) & (W.min(1) < hi_)).all(1)]
+    N = np.cross(W[:, 1] - W[:, 0], W[:, 2] - W[:, 0])
+    ar = np.linalg.norm(N, axis=1)
+    W, N, ar = W[ar > 1e-12], N[ar > 1e-12], ar[ar > 1e-12]
+    N /= ar[:, None]
+    # nube de puntos con normal sobre el arma, uno cada `paso`
+    rng = np.random.default_rng(3)
+    k = np.maximum(1, np.ceil(ar * .5 / paso ** 2 * 1.6)).astype(int)
+    t = np.repeat(np.arange(len(W)), k)
+    a, b = np.sqrt(rng.random(len(t))), rng.random(len(t))
+    S = (W[t] * np.stack([1 - a, a * (1 - b), a * b], 1)[:, :, None]).sum(1)
+    q = ((S > lo) & (S < hi_)).all(1)
+    S, Ns = S[q], N[t][q]
+    r = hondo + paso
+    cel = np.floor((S - lo) / r).astype(np.int64)
+    dim = cel.max(0) + 3
+    ident = lambda c: (c[..., 0] * dim[1] + c[..., 1]) * dim[2] + c[..., 2]
+    o = np.argsort(ident(cel), kind='stable')
+    S, Ns, ks = S[o], Ns[o], ident(cel)[o]
+    d2, cual = np.full(ng, r * r), np.full(ng, -1)
+    cv = np.floor((A - lo) / r).astype(np.int64)
+    for dx in (-1, 0, 1):
+        for dy in (-1, 0, 1):
+            for dz in (-1, 0, 1):
+                c = cv + (dx, dy, dz)
+                ok = np.flatnonzero(((c >= 0) & (c < dim)).all(1))
+                i0, i1 = np.searchsorted(ks, ident(c[ok])), np.searchsorted(ks, ident(c[ok]), 'right')
+                n = i1 - i0
+                v = np.repeat(ok, n)
+                if not len(v):
+                    continue
+                j = np.arange(len(v)) - np.repeat(np.cumsum(n) - n, n) + np.repeat(i0, n)
+                e = ((A[v] - S[j]) ** 2).sum(1)
+                m = np.lexsort((e, v))
+                v, j, e = v[m], j[m], e[m]
+                p = np.r_[True, v[1:] != v[:-1]]
+                v, j, e = v[p], j[p], e[p]
+                p = e < d2[v]
+                d2[v[p]], cual[v[p]] = e[p], j[p]
+    m = cual >= 0
+    D = np.zeros((ng, 3))
+    s = np.einsum('ij,ij->i', A[m] - S[cual[m]], Ns[cual[m]])
+    p = np.where((s < aire) & (s > -hondo), aire - s, 0)
+    D[m] = Ns[cual[m]] * p[:, None]
+    mov = np.linalg.norm(D, axis=1) > 0
+    # el escalón del borde se reparte entre los vecinos
+    E = np.unique(np.sort(np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), 1), axis=0)
+    I, J = np.r_[E[:, 0], E[:, 1]], np.r_[E[:, 1], E[:, 0]]
+    val = np.bincount(I, minlength=ng).clip(1)[:, None]
+    G = D.copy()
+    for _ in range(6):
+        G = np.stack([np.bincount(I, G[J, q], ng) for q in range(3)], 1) / val * .5 + G * .5
+        G[mov] = D[mov]
+    X[:ng] += G
+    return int(mov.sum()), float(np.linalg.norm(D, axis=1).max() * 1e3)
+
+
+def arm_mesh(R, k, Ms=None, arma=None, nota=None):
     co, lv, uv, sid, w = (R[k + '_' + q] for q in ('co', 'lv', 'uv', 'sid', 'w'))
     co = co.astype(np.float64)
     if Ms is not None:
         co = pose_mesh(R, k, Ms)
+        if arma is not None:
+            pz = R[k + '_pz']
+            T = lv.reshape(-1, 3)
+            m = empuja(co, T[pz[T[:, 0]] == 0], int((pz == 0).sum()), arma)
+            if nota is not None:
+                nota.append('%d vért del guante fuera del arma (hasta %.1f mm)' % m)
     tri = np.arange(len(lv)).reshape(-1, 3)
     n = corner_normals(co, lv, tri, sid)
     P = np.stack([co[:, 0], co[:, 2], -co[:, 1]], 1)[lv].astype('<f4')
@@ -1392,7 +1553,7 @@ def swap(armas=ARMAS, desde=GLB_DIR, a=GLB_DIR):
     os.makedirs(a, exist_ok=True)
     for w in armas:
         g = Glb(os.path.join(desde, w + '.glb'))
-        nota = []
+        nota, arma = [], solido(g)
         for nd in g.j['nodes']:
             if not nd.get('name', '').startswith('Arm_') or 'mesh' not in nd:
                 continue
@@ -1404,7 +1565,7 @@ def swap(armas=ARMAS, desde=GLB_DIR, a=GLB_DIR):
             T[:3, 3] = -t[0], t[2], -t[1]
             Ms = [T @ np.array(p[n]) for n in HUESOS]
             old = acc(g.j, g.B, g.j['meshes'][nd['mesh']]['primitives'][0]['attributes']['POSITION'])
-            P, N, U, idx, _ = arm_mesh(R, k, Ms)
+            P, N, U, idx, _ = arm_mesh(R, k, Ms, arma + T[:3, 3], nota)
             g.swap(nd['mesh'], P, N, U, idx)
             nota.append('%s %d tris, %d vért, codo a %.1f mm del anterior' % (nd['name'], len(idx), len(P),
                     1e3 * np.linalg.norm(elbow(P) - elbow(old))))

@@ -6,7 +6,7 @@ import { icon, weaponIcon } from './icons.js';
 import { SettingsPanel } from './SettingsPanel.js';
 import { buildFootprint } from './hud/Minimap.js';
 import { WEAPONS, PRIMARY_IDS, SECONDARY_IDS, DEFAULT_LOADOUT, FRAG, KNIFE, weaponStats } from '../weapons/WeaponDefs.js';
-import { MAPS, mapInfo, mapAvailable } from '../world/maps.js';
+import { MAPS, DEFAULT_MAP, mapInfo, mapAvailable } from '../world/maps.js';
 
 const BASE = import.meta.env.BASE_URL || '/';
 
@@ -38,7 +38,7 @@ export class MainMenu {
     this._play = [];
     this._settingsCbs = [];
     this.mode = 'tdm';
-    this.map = this.engine?.world?.id || 'calle_del_sol';
+    this.map = this.engine?.world?.id || DEFAULT_MAP;
     this.loadout = loadLoadout();
     this.panel = null;
     this._build();
