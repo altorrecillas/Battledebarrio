@@ -15,6 +15,8 @@ import math
 import os
 import sys
 
+import numpy as np
+
 from lvl.geo import Frame, cell_of, v_cross, v_dot, v_norm, v_sub
 from lvl.int_comun import rejilla
 from lvl.int_mercado import cuerpo, mezcla, sub  # noqa: F401  (se reexportan)
@@ -615,6 +617,10 @@ def barandilla(B, linea, tipo='barrotes', alto=1.0, color='#e8e6df', clave=0, co
     cc = ACERO if tipo == 'vidrio' else c
     up = lambda p, h: (p[0], p[1] + h, p[2])  # noqa: E731
     B.tube(m, [up(p, alto) for p in P], 0.024, seg=10, color=cc)
+    for p, q in ((P[0], P[1]), (P[-1], P[-2])):                                    # tapas del pasamanos
+        d = [p[k] - q[k] for k in range(3)]
+        n = math.sqrt(sum(x * x for x in d))
+        B.cylinder(m, up(p, alto), 0.024, 0.006, seg=10, color=cc, mode='vc', caps=(False, True), radius_top=0.017, axis=tuple(x / n for x in d))
     if tipo == 'tubo':
         for h in (0.36, 0.68):
             B.tube(m, [up(p, alto * h) for p in P], 0.017, seg=8, color=cc)
@@ -785,6 +791,9 @@ def bajante(B, fr, u, v0, v1, w=0.055, r=0.045, color='#cfc6b4', zapato=1.2, cod
     if z > 0.1:
         E = [(u, v0 + z + 0.04, w), (u, v0 + z * 0.5, w), (u, v0 + 0.16, w)] + ([(u, v0 + 0.07, w + 0.015), (u, v0 + 0.035, w + 0.09)] if suelo_ else [(u, v0, w)])
         B.tube('flat', [fr.p(*p) for p in E], r + 0.007, seg=10, color=hierro)
+        a, e = (np.array(fr.p(*p)) for p in E[-2:])                                # boca: el negro de dentro
+        d = (e - a) / np.linalg.norm(e - a)
+        B.cylinder('flat', tuple(e - d * 0.012), r + 0.006, 0.006, seg=10, color=(0.012, 0.011, 0.010, 0.9), mode='vc', caps=(False, True), axis=tuple(d))
         cil(B, fr, u, v0 + z - 0.02, w, r + 0.015, 0.06, hierro, 10, 'v')
     n = max(2, int((v1 - v0) / 1.5))
     for i in range(n):
@@ -821,6 +830,7 @@ def extractor(B, x, y, z, r=0.16, h=0.75, color='#9da1a3', clave=0):
     f = Frame((x, y, z), (1, 0, 0), (0, 1, 0), (0, 0, 1))
     c = liso(color, 0.42)
     cil(B, f, 0, 0, 0, r, h, c, 14, 'v', tapas=(False, False))
+    cil(B, f, 0, h - 0.05, 0, r - 0.002, 0.01, (0.02, 0.02, 0.02, 0.9), 14, 'v')   # la boca, en negro
     cil(B, f, 0, 0, 0, r + 0.05, 0.05, oscuro(c, 0.7), 14, 'v')
     for i in range(3):
         a = 2 * PI * i / 3

@@ -12,7 +12,7 @@ function torno(perfil, n = 14) {
     for (let k = 0; k <= n; k++) {
       const a = (k / n) * Math.PI * 2;
       p.push(x, Math.cos(a) * r, Math.sin(a) * r); c.push(...col);
-      if (i && k) { const q = i * (n + 1) + k, s = q - n - 1; ix.push(s - 1, q - 1, q, s - 1, q, s); }
+      if (i && k) { const q = i * (n + 1) + k, s = q - n - 1; ix.push(s - 1, q, q - 1, s - 1, s, q); } // la cara, hacia fuera
     }
   });
   const g = new THREE.BufferGeometry();

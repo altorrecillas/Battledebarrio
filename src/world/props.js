@@ -234,7 +234,7 @@ function nearShadows(set, cerca) {
  * @param {THREE.Vector3} [o.sol] dirección hacia el sol
  * @param {{x0,x1,z0,z1}} [o.zona] zona de juego
  */
-export async function loadKitProps(engine, root, list, { envDiffuse, arboles = null, sol = null, zona = null, escalaLuz = 1, noche = 0 }) {
+export async function loadKitProps(engine, root, list, { envDiffuse, arboles = null, sol = null, zona = null, escalaLuz = 1, farol = 0 }) {
   const { assets, collision } = engine;
   const foliage = createFoliage(engine);
   globalThis.__BDB_FOLIAGE = foliage;
@@ -375,7 +375,7 @@ export async function loadKitProps(engine, root, list, { envDiffuse, arboles = n
           if (species) {
             lm = foliage.foliageMaterial(srcMat, species, envDiffuse, null, rango);
           } else {
-            lm = (!variant && materialVehiculo(srcMat, envDiffuse)) || toLevelMaterial(srcMat, envDiffuse, 12 * escalaLuz * noche);
+            lm = (!variant && materialVehiculo(srcMat, envDiffuse)) || toLevelMaterial(srcMat, envDiffuse, 40 * farol);
             lm.positionNode = quieto;
             if (isVeg) foliage.applyWind(lm);
             if (rango) lm.maskNode = foliage.mascaraLejos(rango);

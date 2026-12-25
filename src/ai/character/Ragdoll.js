@@ -54,6 +54,7 @@ const NP = PIEZAS.length; // 16
 const NB = NP + 1; // + arma
 const ARMA = NP;
 const ID = Object.fromEntries(PIEZAS.map((p, i) => [p.id, i]));
+const PIE = [ID.pie_l, ID.pie_r], PIERNA = [ID.pierna_l, ID.pierna_r];
 const DE_HUESO = {}; // hueso → pieza, también los intermedios
 PIEZAS.forEach((p, i) => { DE_HUESO[p.hueso] = i; });
 Object.assign(DE_HUESO, { spine_02: 1, neck_01: 3, head: 3, torso: 2, clavicle_l: 2, clavicle_r: 2, ball_l: ID.pie_l, ball_r: ID.pie_r, root: 0 });
@@ -203,6 +204,7 @@ export class Ragdoll {
     this.activo = false;
     this.quieto = true;
     this.avatar = null;
+    this.espin = [[0, 0, 0], [0, 0, 0]]; // empujón de cada espinilla que se queda de pie: m/s², dirección x, z
     this.centro = new THREE.Vector3();
     this.golpes = [];
     this.t = 0;
@@ -255,7 +257,7 @@ export class Ragdoll {
     const M = (this.M = molde(avatar));
     this.avatar = avatar;
     this.dobla ??= new Float64Array(NP - 1);
-    this.t = 0; this.resto = 0; this.activo = true; this.quieto = false;
+    this.t = 0; this.resto = 0; this.activo = true; this.quieto = false; this.espin[0][0] = this.espin[1][0] = 0;
     this.golpes.length = 0; this.caido = false; this.armaCaida = false; this.armaSuelta = false; this.agarrado = false;
     this.tToca = -1; this.tocado = 0; this.bajoP = this.bajoC = 1e9; this.vuela = !!explosion; this.hPel = this.hPec = 1; this.vuelco = 0; this.puja = 0; this.dx = this.dz = 0; this.lados = -1; this.eTot = null; this.golpeV = 0; this.golpeI = 0; this.asienta = 0; this.frena = 1; this.kd = 0; this.rapidez = 9;
     this.nt = 0; this.reg.fill(0); this.cn.fill(0); this.cn0.fill(0);
@@ -587,6 +589,15 @@ export class Ragdoll {
    */
   _vence(dt) {
     const { P, V } = this, t = this.t, suelo = this.tToca >= 0;
+    // ya en el suelo, una espinilla que se quede de pie con la bota arriba acaba de caer hacia donde se inclina
+    for (let k = 0; k < 2; k++) {
+      const e = this.espin[k]; e[0] = 0;
+      if (!suelo || t < this.tToca + 0.3 || t > 4) continue;
+      const a = PIE[k] * 3, b = PIERNA[k] * 3, x = P[a] - P[b], y = P[a + 1] - P[b + 1], z = P[a + 2] - P[b + 2], l = Math.hypot(x, y, z) || 1, o = Math.hypot(x, z);
+      if (y / l < 0.4) continue;
+      e[0] = 6 * suave((y / l - 0.4) / 0.25); // m/s² sobre el pie
+      if (o > 0.03) { e[1] = x / o; e[2] = z / o; } else { e[1] = -this.dz * this.costado; e[2] = this.dx * this.costado; }
+    }
     const gp = this.col?.groundHeight?.(P[0], P[2], P[1] + 0.1, 2.5), gc = this.col?.groundHeight?.(P[6], P[8], P[7] + 0.1, 2.5);
     this.hPel = gp == null ? 0.2 : P[1] - gp; this.hPec = gc == null ? 0.2 : P[7] - gc;
     if (this.tToca < 0 && this.tocado & 12 && t > 0.06) this.tToca = t; // pecho o cabeza
@@ -769,6 +780,10 @@ export class Ragdoll {
     const { P, Q, PP, QP, V, W, eL, eW, toca } = this;
     const nb = this.arma ? NB : NP, { puja, ex, ez } = this, pujaC = this.hPel > 0.265 ? 0.7 : 0;
     const ih = 1 / h;
+    for (let k = 0; k < 2; k++) {
+      const [f, x, z] = this.espin[k]; if (!f) continue;
+      const a = PIE[k] * 3, b = PIERNA[k] * 3; V[a] += x * f * h; V[a + 2] += z * f * h; V[b] += x * f * h * 0.5; V[b + 2] += z * f * h * 0.5;
+    }
     for (let i = 0; i < nb; i++) {
       const a = i * 3, c = i * 4;
       V[a + 1] -= G * h;
@@ -835,7 +850,7 @@ export class Ragdoll {
     }
     const E = K + U;
     if (this.eTot !== null) {
-      const sobra = E - this.eTot - (this.hayTono ? 260 * h : 0) - this.puja * 60 * 1.2 * h; // mientras hay tono, los músculos ponen algo
+      const sobra = E - this.eTot - (this.hayTono ? 260 * h : 0) - (this.puja * 60 * 1.2 + (this.espin[0][0] + this.espin[1][0]) * 6) * h; // mientras hay tono, los músculos ponen algo
       if (sobra > 0 && this.vuela) { // lanzado por una explosión: se frena lo que se agita, no el vuelo del conjunto
         let m = 0, x = 0, y = 0, z = 0;
         for (let i = 0; i < NP; i++) { const q = 1 / im[i]; m += q; x += V[i * 3] * q; y += V[i * 3 + 1] * q; z += V[i * 3 + 2] * q; }
@@ -1243,7 +1258,7 @@ export class Ragdoll {
 
   /** Se va parando y, cuando ya no se mueve, se congela. */
   _reposo(dt) {
-    const alto = this.t < 4.6 && (this.hPel > 0.27 || (this.armaSuelta && this.armaDePie && this.t < 3));
+    const alto = this.t < 4.6 && (this.hPel > 0.27 || (this.t < 3.6 && this.espin[0][0] + this.espin[1][0] > 0) || (this.armaSuelta && this.armaDePie && this.t < 3));
     let v = 0;
     const { V, W } = this;
     const nb = this.arma ? NB : NP;

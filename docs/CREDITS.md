@@ -168,6 +168,18 @@ docs/assets/AUDIO.md → «Fuentes grabadas (CC0)».
 
 Procedencia, fechas y cómo regenerarlo todo: [`docs/maps/albanchez/FUENTES.md`](maps/albanchez/FUENTES.md).
 
+## Mapas de Miami Platja (Tarragona, en preparación): datos geográficos
+
+- **Terreno, arbolado y ortofoto de consulta:** Institut Cartogràfic i Geològic de Catalunya (ICGC),
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.es) — [icgc.cat](https://www.icgc.cat/). Datos transformados
+  para el juego.
+- **Relieve lejano (horizonte):** obra derivada de MDT25 CC-BY 4.0 [scne.es](https://www.scne.es/).
+- **Edificios y parcelas:** Dirección General del Catastro (Ministerio de Hacienda), autora y titular de la información.
+- **Calles:** © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright), datos disponibles bajo la
+  licencia Open Database License (ODbL) 1.0.
+
+Procedencia y fechas: [`docs/maps/miami_platja/FUENTES.md`](maps/miami_platja/FUENTES.md).
+
 ## Hecho para el juego (sin fuentes externas)
 - **Armas y brazos:** TORO-7, CHISPA-9, BRAVO-45, TRUENO-12 y HALCÓN-338, modelados por script en Blender
   (`tools/blender/weapons/`), con versión en tercera persona para los bots. Cuchillo COLMILLO y granada PIÑA-5

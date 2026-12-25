@@ -646,11 +646,11 @@ export class Bot {
     } else {
       if (this._stillT >= 0.4) this._stillT = 0;
       res = mgr.collision.moveCharacter(this.position, this.velocity, dt, {
-        radius: P.radius, height: this.crouched ? P.crouchHeight : P.height, wasOnGround, substeps: 2,
+        radius: P.radius, height: this.crouched ? P.crouchHeight : P.height, wasOnGround, substeps: wasOnGround && hs0 * dt < 0.12 ? 1 : 2, // pasos cortos: con una pasada basta
       });
     }
     this.onGround = res.onGround;
-    this.bodyLag *= Math.exp(-dt * 13);
+    this.bodyLag *= Math.exp(-dt * (13 + 250 * Math.max(0, Math.abs(this.bodyLag) - 0.07))); // corriendo por una escalera se acumulaba: pasado de 7 cm, se recupera deprisa
     if (this.onGround && res.groundNormal) {
       const n = res.groundNormal;
       if (wasOnGround) {
@@ -780,7 +780,7 @@ export class Bot {
       if (this.alive) this._predice();
       const e = (this._estado ??= { position: this.visualPos, groundNormal: this.groundNormal, velocity: this.velocity, trayectoria: this.trayectoria });
       e.yaw = this.yaw; e.aimYaw = this.aimYaw + this.recoilYaw * 0.5; e.aimPitch = this.aimPitch + this.recoilPitch * 0.5;
-      e.onGround = this.onGround; e.crouch = this.crouched; e.sprint = this.sprinting; e.aiming = this.aiming;
+      e.onGround = this.onGround; e.crouch = this.crouched; e.sprint = this.wantSprint && !this.crouched && this.aiming < 0.4; e.aiming = this.aiming;
       e.velMax = this.velMax; e.asomo = this.asomo; e.cojera = this.cojera; e.ladoCojo = this.ladoCojo;
       // la raíz, ya en su sitio: con detail 0 el avatar coloca huesos e impactos a partir de su matriz de mundo
       av.root.position.copy(this.visualPos); av.root.rotation.y = this.yaw; av.root.updateWorldMatrix(true, false);

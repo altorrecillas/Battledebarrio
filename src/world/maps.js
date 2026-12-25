@@ -52,11 +52,27 @@ export const PRUEBAS = {
   // trozo de 40 × 40 m de la plaza con las dos luces: la misma geometría, con otro cielo y otro horneado
   mp_corte_noche: {
     id: 'mp_corte_noche', name: 'La plaza, de noche', place: 'Costa de Tarragona', article: 'la plaza', desc: '', traits: [],
-    look: { ...PLAZA, noche: 1 },
+    look: {
+      ...PLAZA, noche: 1,
+      luz: {
+        giGain: 1.15, giRef: 1, giGamma: 0.86, giFloor: [0.004, 0.006, 0.012], soRef: 0.45, propsEnv: 1, emision: 0.3,
+        contraluz: 0.55, minimo: 0.05, rellenoArma: 0.25, humo: [0.13, 0.12, 0.13], halo: 1,
+      },
+      sky: { fogDensity: 0.0016, fogHeight: 70, fogColor: [0.035, 0.045, 0.1], fogSunColor: [0.17, 0.085, 0.06], fogMax: 0.4 },
+      postFX: {
+        exposure: 1.1, autoExposure: { refLum: 0.15, strength: 0.3, min: 0.8, max: 1.5 }, bloom: { strength: 0.09, radius: 0.6, threshold: 2.4 },
+        contrast: 1.05, saturation: 1.04, shadowTint: [0.97, 0.99, 1.04], highlightTint: [1.02, 1, 0.98],
+      },
+    },
   },
   mp_corte_dia: {
     id: 'mp_corte_dia', name: 'La plaza, de mañana', place: 'Costa de Tarragona', article: 'la plaza', desc: '', traits: [],
-    look: { ...PLAZA, noche: 0 },
+    look: {
+      ...PLAZA, noche: 0,
+      luz: { contraluz: 0 },
+      sky: { fogDensity: 0.00035, fogHeight: 220, fogColor: [0.46, 0.5, 0.58], fogSunColor: [1, 0.86, 0.66], fogMax: 0.5 },
+      postFX: { exposure: 0.88, contrast: 1.11, saturation: 1.07, shadowTint: [1, 1, 1], highlightTint: [1.035, 1, 0.945] },
+    },
   },
 };
 

@@ -939,4 +939,4 @@ def construir(B, ctx):
     pz.pintura(S)
     pz.patios(S, CAJA)
     ctx.terreno = S
-    print(f'[terreno] {len(S.zonas)} zonas, {len(S.muros)} muros, {len(S.mesetas)} mesetas, {len(S.rejillas)} rejillas, {len(S.tapas)} tapas')
+    print(f'[terreno] {len(S.zonas)} zonas, {len(S.muros)} muros ({getattr(S, 'metidos', 0)} extremos metidos en su casa), {len(S.mesetas)} mesetas, {len(S.rejillas)} rejillas, {len(S.tapas)} tapas')

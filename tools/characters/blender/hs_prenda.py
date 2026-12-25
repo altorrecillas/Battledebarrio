@@ -922,6 +922,21 @@ def construir(dst, D=None, extra=(), log=print):
         N_pie = T.normales(L_pie, pr.F)
         N = desgirar(N_pie, W4, S_pie)
         log('pulido', round(time.time() - t0, 1))
+    # ---- segundo y tercer juego de arrugas (los pinta tex_uniforme.py): muy doblado y echado atrás. Solo dan pendientes: la malla no cambia
+    ref = np.array(angulos(D, S_pie, S_sen, S_fus))
+    grado = lambda k: np.maximum(flex, 0) @ k[:4] + np.maximum(-flex, 0) @ k[4:]
+    mas = {}
+    for nom in JUEGOS:
+        a = np.load(os.path.join(dst, f'sim_pantalon_{nom}_k4.npz'))
+        c = np.load(os.path.join(dst, f'sim_camisa_{nom}_k4.npz'))
+        Sp, Sc = con_auxiliares(D, a['S']), con_auxiliares(D, c['S'])
+        kp, kc = flexion(D, Sp, ref), flexion(D, Sc, ref)
+        k = np.r_[kc[:4], kp[4:]]
+        ap, ac = np.array(angulos(D, Sp, Sp, Sp))[:, 0], np.array(angulos(D, Sc, Sc, Sc))[:, 0]
+        Vk = V + (Vf - V) * grado(k)[:, None]
+        mas.update({f'X_{nom}': pr.unir(a['P'], c['P'], 4).astype(np.float32), f'L_{nom}': dono(posar(Vk, W4, Sp), posar(Vk, W4, Sc)),
+                    f'Sp_{nom}': Sp, f'Sc_{nom}': Sc, f'k_{nom}': k, f'ang_{nom}': np.r_[ac[:4], ap[4:]]})
+        log('juego', nom, 'k', np.round(k, 2).tolist(), 'ángulos', np.round(mas[f'ang_{nom}'], 2).tolist())
     # tela que no se ve nunca: bajo los bolsillos y la cola de la camisa por dentro del pantalón
     rc = _filas_columnas(pr)
     rm, cm, gi = rc[:, :, 1].min(1), rc[:, :, 2].min(1), rc[:, 0, 0]
@@ -1072,7 +1087,7 @@ def construir(dst, D=None, extra=(), log=print):
     np.savez(os.path.join(dst, 'horno.npz'), F=pr.F, FD=pr.FD, X_pie=X_pie.astype(np.float32), X_flex=X_flex.astype(np.float32), L_pie=L_pie, L_flex=L_flex, W=W4,
              S_pie=S_pie, S_sen=S_sen, S_fus=S_fus, N_pie=N_pie, pan=esp_pan, pieza=pr.pieza, ao=ao, tag=pr.tag,
              comp=comp, ojales=bo['ojales'], centro=bo['centro'], bP=bo['P'], bF=bo['F'], bpz=bo['pz'],
-             rc=rc, **{'g_' + k: v for k, v in pr.g.items()})
+             rc=rc, **mas, **{'g_' + k: v for k, v in pr.g.items()})
     sal['juntas'] = np.array([*[np.concatenate([sk.arm[s][i] for i in range(3)]) for s in 'lr'], *[np.concatenate([sk.leg[s][i] for i in range(3)]) for s in 'lr']])
     sal['ang'] = np.array(angulos(D, S_pie, S_sen, S_fus))
     np.savez(os.path.join(dst, 'prenda.npz'), **sal)
@@ -1413,6 +1428,7 @@ def flexion(D, S, ref):
     return k
 
 
+JUEGOS = ('honda', 'atras')                                       # posturas de hs_tela_sim.py de las que salen los otros dos juegos de arrugas
 DELANTE = ((0.0, 0.40), (-0.05, 0.40))                             # de cuánto a cuánto hacia delante entra el pliegue (brazo, pierna)
 
 

@@ -483,27 +483,54 @@ def piel(C, work):
     con = lambda h_, dens: sst(1.02 - dens, 1.30 - dens, h_) * sst(0.0, 0.10, dens)
     azul = {'cerrada': 0.52, 'perilla': 0.30, 'rala': 0.26, None: 0.12}[cfg['barba']]
     sombra = barba * azul + (barba_tot * 0.12 if cfg['barba'] in ('perilla', None) else 0)
+    mm = 0.001 * float(np.median(1.0 / np.maximum(np.linalg.norm(C.Tu, axis=1), 1e-7)))      # px por milímetro
+    lisa = lambda q, r_mm: C.suaviza(q.astype(np.float32), max(1, int(round(r_mm * mm * 0.8))))
+    sombra = lisa(sombra, 3.0) * ~boca * (1 - 0.8 * Z['labio'])                              # la raíz bajo la piel se funde en 3-5 mm
     A = A + (A * np.array([0.62, 0.57, 0.57]) * (1 - 0.25 * osc) - A) * np.clip(sombra * 1.3, 0, 1)[:, None]
-    cub = {'cerrada': 0.95, 'perilla': 0.62, 'rala': 0.55, None: 0.10}[cfg['barba']]
-    kb = con(heb, np.clip(barba * cub, 0, 1)) * 0.92
-    if cfg['barba'] in ('perilla', None):                    # sombra de afeitado en el resto
-        kb = np.maximum(kb, con(heb, barba_tot * (0.34 if cfg['barba'] else 0.16)) * 0.6)
-    if cfg['barba'] == 'cerrada':                            # bajo la barba tupida casi no se ve piel
-        kb = np.maximum(kb, 0.86 * sst(0.45, 0.90, barba))
+    # pelo corto dibujado pelo a pelo. La zona entra con un degradado de varios milímetros y por fuera quedan pelillos sueltos: es lo que hay
+    # debajo del borde de las tarjetas, así que el borde no se ve como un recorte
+    nolabio = ~boca * (1 - np.clip(1.6 * Z['labio'], 0, 1))
+    degr = lambda q, dentro, fuera: np.clip(0.75 * lisa(q, dentro) ** 1.3 + 0.35 * lisa(q, fuera), 0, 1)
     corte = cfg['corte']
-    kc = np.maximum(con(hep, cuero * (0.55 if corte == 0 else 0.92)) * (0.6 if corte == 0 else 0.92), cuero ** 2 * (0.22 if corte == 0 else 0.80))
+    tipo = cfg['barba']
+    zb = degr(barba, 2.2, 5.5) * nolabio if tipo else np.zeros(n)
+    cb, tb, m1 = pelillos(C, zb, fb_, {'cerrada': 210, 'perilla': 120, 'rala': 95, None: 0}[tipo], np.clip(0.0022 + 0.0030 * zb, 0, 0.0052), 0.00021, seed + 60) \
+        if tipo else (np.zeros(n), np.zeros(n), 0)
+    kb = np.clip(cb * 1.15, 0, 1) * 0.94
+    if tipo in ('perilla', None):                            # sombra de afeitado en el resto: solo la punta de cada pelo
+        c2, _, _ = pelillos(C, degr(barba_tot, 3, 6) * nolabio * (1 - zb), fb_, 60 if tipo else 34, np.full(n, 0.0007), 0.00020, seed + 61)
+        kb = np.maximum(kb, c2 * 0.55)
+    if tipo == 'cerrada':                                    # bajo la barba tupida casi no se ve piel
+        kb = np.maximum(kb, 0.88 * sst(0.45, 0.98, lisa(barba, 2.5)) * nolabio)
+    zc = degr(cuero, 2.5, 6.0) * ~boca
     if fid == 'f4':                                          # entradas y coronilla clareando
-        kc = kc * (1 - 0.55 * sst(1.735, 1.76, z))
-    kj = np.clip(0.30 * ceja + 0.55 * con(np.clip(hebra(HC.flujo(P0, 'ceja'), 6.0, 5.0, seed + 65), 0, 1), ceja * 0.85), 0, 0.85)
+        zc = zc * (1 - 0.55 * sst(1.735, 1.76, z))
+    cc, tc, m2 = pelillos(C, zc, fp_, 60 if corte == 0 else 200, np.clip(0.0009 if corte == 0 else 0.0024 + 0.0034 * zc, 0, 0.0055) * np.ones(n), 0.00021, seed + 62)
+    kc = np.maximum(np.clip(cc * 1.15, 0, 1) * (0.6 if corte == 0 else 0.94), sst(0.5, 0.98, lisa(cuero, 3.0)) * (0.20 if corte == 0 else 0.84))
+    fc_ = HC.flujo(P0, 'ceja')
+    fc_ = fc_ - (fc_ * N0).sum(1, keepdims=True) * N0
+    fc_ /= np.maximum(np.linalg.norm(fc_, axis=1, keepdims=True), 1e-9)
+    zj = np.clip(0.9 * lisa(ceja, 0.5) + 0.25 * lisa(ceja, 1.4), 0, 1)
+    cj, tj, m3 = pelillos(C, zj, fc_, 330, 0.0030 + 0.0022 * zj, 0.00022, seed + 65)
+    kj = np.clip(0.26 * lisa(ceja, 0.9) + 0.95 * cj, 0, 0.92)
+    print('  pelillos', fid, 'barba', m1, 'cráneo', m2, 'cejas', m3, 'px/mm', round(mm, 2), flush=True)
     kh = np.clip(np.maximum(np.maximum(kb, kc), kj), 0, 0.95)
+    entre = lambda t_, c_: t_ * np.clip(c_ * 1.3, 0, 1) + 0.12 * (1 - np.clip(c_ * 1.3, 0, 1))      # entre pelo y pelo, el fondo es más oscuro
+    tono_ = np.where(kb >= np.maximum(kc, kj), entre(tb, cb), np.where(kc >= kj, entre(tc, cc), tj))
     gris = np.clip(canas * (0.6 + 1.1 * gn(P0, 1500.0, seed + 66) + 0.5 * Z['menton']), 0, 1)[:, None]
-    pcol = pelo * (0.80 + 0.5 * heb)[:, None] * (1 - gris) + np.array([0.36, 0.35, 0.34]) * gris
+    if canas > 0.3:                                          # pelo cano: unos pelos blancos y otros oscuros, no una media
+        gris = np.clip(0.45 * gris + sst(0.50, 0.62, tono_)[:, None] * min(1, canas * 1.5), 0, 1)
+    gris = gris * (1 - 0.62 * np.clip(ceja * 2, 0, 1))[:, None]              # las cejas encanecen después
+    pcol = pelo * (0.70 + 1.1 * np.clip(tono_, 0, 0.9))[:, None] * (1 - gris) + np.array([0.36, 0.35, 0.34]) * gris
     A = A + (pcol - A) * kh[:, None]
 
     # ---------------------------------------------------------------- suciedad, polvo, pintura
     if S['pintura']:
         k, col = pintura(P0, seed)
-        desg = np.clip(0.80 - 0.55 * poro * kp - 0.30 * surco + 0.25 * fb(P0, 160.0, 3, seed + 70) - 0.35 * gota - 0.35 * Z['labio'], 0, 1)
+        desg = np.clip(0.86 - 0.40 * poro * kp - 0.30 * surco + 0.16 * fb(P0, 130.0, 3, seed + 70) - 0.35 * gota - 0.35 * Z['labio'], 0, 1)
+        # con poca carga solo agarra en el relieve del poro: el borde se deshace en la textura de la piel
+        fino = 0.5 + 0.5 * gn(P0, 900.0, seed + 74)
+        k = np.clip(k * (1 + 0.55 * (fino - 0.5) * sst(1.0, 0.45, k)), 0, 1)
         kk = k * desg * (1 - 0.65 * kh)
         A = A + (col * (0.85 + 0.3 * nb)[:, None] - A) * (kk * 0.80)[:, None]
     else:
@@ -539,6 +566,45 @@ def piel(C, work):
     alfa = 1 - 0.45 * kh
     orm = np.stack([np.where(boca, 0.03 + 0.42 * fondo ** 1.5, C.ao * (1 - 0.35 * surco)), np.clip(R, 0.12, 0.85), T], 1)
     return np.clip(A, 0.002, 0.95), alfa, h * ~boca, orm
+
+
+def pelillos(C, dens, dire, n_cm2, largo, ancho, seed):
+    """Pelo corto dibujado en la piel: trazos sueltos que nacen según dens (0..1) y siguen la dirección dire (n, 3). n_cm2: pelos por cm² con
+    densidad 1; largo (n,) y ancho en metros. Devuelve cobertura 0..1 y tono 0..1 por téxel."""
+    from PIL import Image, ImageDraw
+    rg = np.random.default_rng(seed)
+    area = np.linalg.norm(np.cross(C.Tu, C.Tv), axis=1) * 1e4                      # cm² por téxel
+    esp = np.clip(dens, 0, 1) * np.clip(area, 0, np.quantile(area, 0.99)) * n_cm2
+    i = np.flatnonzero(rg.random(len(esp)) < esp)
+    ys, xs = np.nonzero(C.m)
+    # dirección en px: mínimos cuadrados de d = Tu a + Tv b
+    d = dire[i] + rg.normal(0, 0.24, (len(i), 3))
+    a, b, c = (C.Tu[i] ** 2).sum(1), (C.Tu[i] * C.Tv[i]).sum(1), (C.Tv[i] ** 2).sum(1)
+    du, dv = (C.Tu[i] * d).sum(1), (C.Tv[i] * d).sum(1)
+    det = np.maximum(a * c - b * b, 1e-20)
+    p = np.stack([(du * c - dv * b) / det, -(dv * a - du * b) / det], 1)           # +v va hacia arriba en la imagen
+    lar = np.asarray(largo)[i] * rg.uniform(0.6, 1.15, len(i))
+    p = p * lar[:, None]
+    q = np.linalg.norm(p, axis=1, keepdims=True)
+    p = p * np.minimum(1, 26 * C.esc / np.maximum(q, 1e-6))
+    ss = 4
+    W, H = C.W * ss, C.H * ss
+    ima, imt = Image.new('L', (W, H), 0), Image.new('L', (W, H), 128)
+    da, dt = ImageDraw.Draw(ima), ImageDraw.Draw(imt)
+    pxm = np.median(1.0 / np.maximum(np.linalg.norm(C.Tu, axis=1), 1e-7))          # px por metro
+    w = max(1, int(round(ancho * pxm * ss)))
+    x0, y0 = (xs[i] + rg.random(len(i))) * ss, (ys[i] + rg.random(len(i))) * ss
+    tono = rg.integers(70, 226, len(i))
+    cv = rg.normal(0, 0.16, len(i))
+    for k in range(len(i)):
+        P = [(x0[k], y0[k])]
+        for t in (0.5, 1.0):
+            P.append((x0[k] + (p[k, 0] * t - p[k, 1] * cv[k] * t * t) * ss, y0[k] + (p[k, 1] * t + p[k, 0] * cv[k] * t * t) * ss))
+        da.line(P[:2], fill=255, width=w)
+        da.line(P[1:], fill=205, width=max(1, w - 1))
+        dt.line(P, fill=int(tono[k]), width=w)
+    f = lambda im: np.asarray(im, dtype=np.float32).reshape(C.H, ss, C.W, ss).mean((1, 3)) / 255.0
+    return f(ima)[C.m], f(imt)[C.m], len(i)
 
 
 def cicatriz(C, cual):
@@ -581,14 +647,15 @@ def pintura(P0, seed):
             d[m], s_[m] = e[m], L + t[m] * l
             L += l
         # arrastre de los dedos: surcos a lo largo de la pasada
-        raya = gn(np.stack([s_ * 0.12, d, 0 * d + j * 0.013], 1), 520.0, seed + 93)
-        e = sst(an, an * 0.45, d + 0.0022 * raya + 0.0015 * gn(P0, 260.0, seed + 94 + j))
-        m = e > k
-        k = np.where(m, e, k)
-        col[m] = tono
+        raya = gn(np.stack([s_ * 0.10, d, 0 * d + j * 0.013], 1), 420.0, seed + 93)
+        # la grasa se queda sin carga hacia el borde: degradado de 4-5 mm, comido por la pasada del dedo, sin contorno
+        e = sst(an * 1.05 + 0.0008, an * 1.05 - 0.0042, d + 0.0010 * raya + 0.0012 * gn(P0, 210.0, seed + 94 + j)) ** 1.25
+        e = e * (0.86 + 0.14 * raya * sst(0.95, 0.35, e))
+        col += tono * e[:, None] * (1 - k)[:, None]              # donde se cruzan dos tonos, se mezclan
+        k = k + e * (1 - k)
     cara = sst(-0.045, -0.075, y) * sst(1.53, 1.545, z)
     ojo = np.exp(-((np.abs(x) - 0.032) / 0.017) ** 4 - ((z - 1.676) / 0.0085) ** 4)
-    return k * cara * (1 - 0.9 * ojo), col
+    return k * cara * (1 - 0.9 * ojo), col / np.maximum(k, 1e-3)[:, None]
 
 
 # ------------------------------------------------------------------------------------------------ ojos, boca, mechones
@@ -679,6 +746,9 @@ def dientes_tex(fid, esc):
     return out
 
 
+RALOS = dict(barba=2, corta=2, pelo=2, ceja=3)              # desde qué dibujo son «ralos» (los usa pelo_borde.py en las tarjetas del borde)
+
+
 def mechones(fid, esc):
     """Hoja de mechones: hebras afinadas dibujadas a 6x y reducidas. Devuelve rgb lineal, alfa, normal (cilindros) y rugosidad."""
     from PIL import Image, ImageDraw
@@ -693,14 +763,16 @@ def mechones(fid, esc):
     imn = Image.new('L', (W * ss, H * ss), 128)               # normal x
     da, dt, dn = ImageDraw.Draw(ima), ImageDraw.Draw(imt), ImageDraw.Draw(imn)
     # tipo: nº de hebras, ancho en la raíz (px de casilla), curvatura, dispersión de largos
-    conf = dict(barba=(22, 3.0, 13, (0.45, 1.0)), corta=(22, 2.9, 8, (0.42, 1.0)), ceja=(13, 2.5, 10, (0.45, 1.0)), pestana=(5, 2.6, 5, (0.70, 1.0)),
-                pelo=(27, 3.0, 9, (0.50, 1.0)))
+    conf = dict(barba=(30, 2.1, 13, (0.45, 1.0)), corta=(28, 2.0, 8, (0.42, 1.0)), ceja=(15, 1.8, 10, (0.45, 1.0)), pestana=(5, 2.4, 5, (0.70, 1.0)),
+                pelo=(34, 2.1, 9, (0.50, 1.0)))
     for tipo, (_, _, nd) in HC.MECHONES.items():
         nh, an, cu, (l0, l1) = conf[tipo]
         for i in range(nd):
             ax0, ay0, ax1, ay1 = HC.mechon_rect(tipo, i)
             ax0, ax1, ay0, ay1 = ax0 - x0, ax1 - x0, ay0 - y0, ay1 - y0
             w, h = ax1 - ax0, ay1 - ay0
+            ralo = tipo in RALOS and i >= RALOS[tipo]                 # dibujos para el borde de la zona: pocos pelos, sueltos y más finos
+            nh = conf[tipo][0] if not ralo else max(5, int(conf[tipo][0] * 0.34))
             for j in rg.permutation(nh):
                 f = (j + 0.5 + rg.uniform(-0.45, 0.45)) / nh
                 xr = ax0 + 5 + (w - 10) * f
@@ -715,13 +787,15 @@ def mechones(fid, esc):
                 t = np.linspace(0, 1, n)
                 xs = np.clip(xr + inc * t + b * t * t, ax0 + 2.5, ax1 - 2.5)
                 ys = ay1 - 2 - sube - L * t
-                wd = an * rg.uniform(0.75, 1.25) * np.clip(1.0 - 0.80 * t ** 1.8, 0.18, 1) * (1.0 if tipo == 'pestana' else 0.45 + 0.55 * np.clip(t * 6, 0, 1))
+                wd = an * rg.uniform(0.75, 1.25) * np.clip(1.0 - 0.80 * t ** 1.8, 0.18, 1) * (1.0 if tipo == 'pestana' else 0.45 + 0.55 * np.clip(t * 6, 0, 1)) * (0.85 if ralo else 1.0)
                 cana = rg.random() < cfg['canas'] * (1.0 if tipo in ('barba', 'corta', 'pelo') else 0.4)
                 tn = int(np.clip(((225 if cfg['canas'] > 0.3 else 172) if cana else 95 + 60 * rg.random()), 0, 255))
                 for a in range(n - 1):
                     p = [(xs[a] * k, ys[a] * k), (xs[a + 1] * k, ys[a + 1] * k)]
                     ww = max(1, int(round((wd[a] + wd[a + 1]) / 2 * k)))
-                    da.line(p, fill=255, width=ww)
+                    # se apaga hacia la punta y en la raíz: con el recorte repartido entre fotogramas, la punta se afina en vez de cortarse
+                    op = 1.0 if tipo == 'pestana' else (0.55 + 0.45 * min(1, t[a] * 5)) * (1 - 0.62 * t[a] ** 2.2)
+                    da.line(p, fill=int(255 * op), width=ww)
                     dt.line(p, fill=int(tn * (0.74 + 0.26 * min(1, t[a] * 2.2))) if not cana else tn, width=ww)
                     dn.line(p, fill=128, width=ww)
                     dn.line([(p[0][0] - ww * 0.3, p[0][1]), (p[1][0] - ww * 0.3, p[1][1])], fill=70, width=max(1, ww // 3))
@@ -731,17 +805,19 @@ def mechones(fid, esc):
     # tono premultiplicado por la cobertura: el hueco entre hebras toma el color de sus vecinas
     ton = np.asarray(imt, dtype=np.float32) / 255.0 * (np.asarray(ima) > 0)
     ton = ton.reshape(H, ss, W, ss).mean((1, 3))
-    a3, t3 = al[..., None].copy(), ton[..., None].copy()
+    hay = (np.asarray(ima) > 0).astype(np.float32).reshape(H, ss, W, ss).mean((1, 3))
+    a3, t3 = hay[..., None].copy(), ton[..., None].copy()
     for r in (1, 2, 4):
         t3, a3 = np.maximum(t3, 0) + caja(t3, r) * 0.05, a3 + caja(a3, r) * 0.05
     to = (t3 / np.maximum(a3, 1e-4))[..., 0]
     pelo = lin(cfg['color'])
     cn = sst(0.72, 0.86, to)[..., None]
-    c = pelo * (0.70 + 1.20 * np.clip(to, 0, 0.7))[..., None] * (1 - cn) + np.array([0.30, 0.29, 0.28]) * cn
+    # algo más claro que el pelo pintado: las tarjetas reciben menos luz (miran de lado) y sobre la piel se leían negras
+    c = pelo * 2.1 * (0.70 + 1.20 * np.clip(to, 0, 0.7))[..., None] * (1 - cn) + np.array([0.30, 0.29, 0.28]) * cn
     nn = np.stack([(nx - 0.5) * 1.5, 0 * nx, np.ones_like(nx)], -1)
     nn /= np.linalg.norm(nn, axis=-1, keepdims=True)
     # cobertura algo dilatada: el recorte a 0,5 conserva las puntas finas
-    al = np.clip(al * 1.35, 0, 1)
+    al = np.clip(al * 1.12, 0, 1)
     return c, al, nn, np.full((H, W), 0.45)
 
 

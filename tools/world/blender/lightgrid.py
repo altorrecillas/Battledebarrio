@@ -183,7 +183,10 @@ def bake_grid(root, map_id, out_dir, play, sun, practical=(), ground=None, sampl
     was = [(o, o.hide_render, o.hide_viewport) for o in kit]
     for o in kit:
         o.hide_render = o.hide_viewport = True
-    bad = inside(P, skip=('decals', 'alb_calcas', 'water', 'emit', 'foliage', 'netting'))
+    ligeros = ('decals', 'alb_calcas', 'water', 'emit', 'foliage', 'netting')
+    if bake.horneadas(practical):                 # y lo que deja pasar la luz: bajo una lona se está dentro, pero no enterrado
+        ligeros += ('mp_calcas', 'mp_pintura', 'mp_vidrio', 'mp_luz', 'shopglass', 'mp_lona', 'mp_esfera_lona')
+    bad = inside(P, skip=ligeros)
     log(f'{g["nx"]} x {g["nz"]} x {CAPAS} puntos cada {g["cell"]} m, {bad.mean() * 100:.0f} % dentro de muros, {time.time() - t0:.0f} s')
     ob = probe_mesh(P, size)
     img = bpy.data.images.new('grid_bake', size, size, float_buffer=True, alpha=True)

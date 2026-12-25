@@ -15,6 +15,7 @@ from . import poli
 
 HIERRO = (.055, .050, .046, 1.0)
 BETUN = (.30, .30, .31, 1.0)
+FUERA_LM = 14.0                             # a más distancia de la caja, luz por vértice: no gasta mapa de luz
 CERCA = 9.0                                 # metros fuera de la caja que siguen llevando todo el detalle
 SUAVES = ({'acera', 'parcela'}, {'isla', 'paseo'}, {'calzada'}, {'arriate'}, {'alcorque'}, {'mediana'})
 
@@ -245,15 +246,17 @@ def _suelo(B, ctx, T, kerbs):
     P3 = np.stack([x, y, z], 1)
     Fv = inv.reshape(-1, 3)
     N = _normales(P3, Fv)
-    for i, q in enumerate(capas):
-        m = k == i
+    x0, z0, x1, z1 = ctx.ficha.caja
+    C = P3[Fv].mean(1)
+    fuera = np.maximum.reduce([x0 - C[:, 0], C[:, 0] - x1, z0 - C[:, 2], C[:, 2] - z1]) > FUERA_LM
+    for i, q, m, modo in [(i, q, (k == i) & (fuera == f), 'vc' if f else 'lm') for i, q in enumerate(capas) for f in (False, True)]:
         if not m.any():
             continue
         us, r = np.unique(Fv[m], return_inverse=True)
         X, Z = P3[us, 0], P3[us, 2]
         tin = np.array(q.get('tinte', (1, 1, 1)), float) * _mancha(q['tipo'], q['mat'], X, Z)[:, None]
         al = arena(ctx, q['tipo'], X, Z) if q['mat'] not in ('mp_tierra', 'mp_cesped') else np.ones(len(us))
-        _pinta(B, q['mat'], P3[us], r.reshape(-1, 3), _uv(X, Z, q.get('rumbo', (1.0, 0.0))), np.column_stack([tin, al]), 'lm', True, N[us])
+        _pinta(B, q['mat'], P3[us], r.reshape(-1, 3), _uv(X, Z, q.get('rumbo', (1.0, 0.0))), np.column_stack([tin, al]), modo, True, N[us])
     _escalones(B, P3, Fv, vid, k, capas)
     ctx.cota = Cota(P3, Fv)
     return P3, Fv
@@ -357,7 +360,7 @@ def _bordillos(B, ctx, T, kerbs):
                 ro = min(romo, h * .6) + .022 * roto
                 hd = h - .004 * junta
                 if fina:
-                    sec = [(e, -.07, 0.0), (e + .010, hd - ro, .15 - min(.145, ro)), (e + .010 + ro * .32, hd - ro * .30, .15 - ro * .3), (e + .010 + ro, hd - .004 * roto, .15 + ro * .4),
+                    sec = [(e, -.07, -.042), (e + .010, hd - ro, .15 - min(.145, ro)), (e + .010 + ro * .32, hd - ro * .30, .15 - ro * .3), (e + .010 + ro, hd - .004 * roto, .15 + ro * .4),
                            (D.TIPO_ANCHO + .004, h - asiento - .001, .32)]
                 else:
                     sec = [(e, -.05, 0.0), (e + .012, hd - .008, .14), (D.TIPO_ANCHO + .003, h, .32)]
@@ -697,7 +700,7 @@ def _lengua(B, ctx, mat, P, dentro, fuera, alza, semilla, paso=.10, tinte=(1, 1,
         return
     us, r = np.unique(T, return_inverse=True)
     pts = np.stack([x, y, z], 1)
-    v = _mancha('isla', mat, x, z)[:, None] * np.array(tinte)
+    v = _mancha('isla', mat, x, z)[:, None] * np.array(tinte) * np.array(D.TINTES.get(mat, (1, 1, 1)))
     _pinta(B, mat, pts[us], r.reshape(-1, 3), _uv(x[us], z[us]), np.column_stack([v[us], np.ones(len(us))]), 'lm', True, _normales(pts, T)[us])
 
 
@@ -856,7 +859,7 @@ def construir(B, ctx):
         _sumidero(B, ctx, a)
     _alcorques(B, ctx, T)
     e = D.eje
-    _lengua(B, ctx, 'mp_tierra', [e(-30, 15.25), e(-3.4, 15.25)], .30, .95, .020, 81)
+    _lengua(B, ctx, 'mp_tierra', [e(-30, 15.25), e(-13.7, 15.25)], .30, .95, .020, 81)      # hasta el bordillo del camino de la Esfera
     _lengua(B, ctx, 'mp_tierra', [e(1.7, 15.25), e(8.6, 15.25)], .30, .80, .018, 84)
     _lengua(B, ctx, 'mp_cesped', [e(8.6, 15.25), e(34, 15.25)], .20, .35, .020, 87)
     _lengua(B, ctx, 'mp_tierra', [e(-29.4, 10.85), e(33, 10.85)][::-1], .12, .42, .012, 90, .16)

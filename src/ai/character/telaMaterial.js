@@ -7,6 +7,8 @@
 //       v > 1/4     pliegues de pie + costuras (atlas del uniforme, 4096 x 3072)
 //       v < 1/4     a la izquierda, la DIFERENCIA de pendientes hacia la pose flexionada (a 1/3 de resolución); a la derecha, los tejidos
 //                   (ripstop, sarga, punto, cuero, goma) que se repiten de cerca. En el ORM: oclusión flexionada, y cavidad/tono del hilo.
+//                   En la esquina, otros dos juegos de arrugas a menos resolución, también como diferencia: «honda» (en cuclillas, codo recogido) y
+//                   «atras» (la pierna que empuja y el brazo que vuelve en la carrera).
 //  2. instalaFlexion(): los pliegues cambian con la postura. Cada vértice trae en `_delta` cuánto se mueve la tela (simulada) al flexionar y en
 //     `_flex` qué articulaciones mandan en él; el grado de flexión sale de los ángulos del esqueleto en el momento de dibujar, así que no hay que
 //     actualizar nada desde fuera. Se suma antes del esqueleto (también en sombras y en el vector de movimiento).
@@ -17,7 +19,8 @@
 // Las mallas que se fundan con el uniforme (cabeza, manos) los necesitan a cero.
 import * as THREE from 'three/webgpu';
 import {
-  attribute, positionLocal, positionPrevious, positionWorld, normalWorldGeometry, normalViewGeometry, positionViewDirection, frontFacing, select, texture, uv, vec2, vec3, vec4, float, mix, uniform, varying, floor, fract, max, dot, smoothstep, If, Fn,
+  attribute, positionLocal, positionPrevious, positionWorld, normalWorldGeometry, normalViewGeometry, positionView, positionViewDirection, cameraProjectionMatrix, screenSize, frontFacing, select, texture,
+  uv, vec2, vec3, vec4, float, mix, uniform, varying, floor, fract, max, dot, smoothstep, If, Fn,
 } from 'three/tsl';
 import { aclara } from './equipoMaterial.js';
 import { normalTexel } from '../../core/TextureCompressor.js';
@@ -27,6 +30,8 @@ export const TEJIDO = { NADA: 0, RIPSTOP: 1, SARGA: 2, PUNTO: 3, CUERO: 4, GOMA:
 
 // Ángulos (rad) de referencia de las posturas simuladas: [de pie, flexionado]; se sustituyen con los de uniforme.json.
 const ANGULOS = [[0.32, 1.07], [0.51, 1.24], [0.31, 0.87], [0.50, 1.94], [0.26, 1.05], [0.22, 1.65], [0.32, 0.91], [0.10, 1.62]];
+// Ángulos (rad) de la postura muy doblada, de donde sale el segundo juego de arrugas (mismo orden; también en uniforme.json).
+const HONDO = [1.08, 2.2, 1.08, 2.2, 1.75, 2.34, 1.66, 2.25];
 const TOPE = 1.15;                                                     // la tela puede pasarse un poco de la postura simulada
 
 // ------------------------------------------------------------------ grado de flexión a partir del esqueleto
@@ -64,7 +69,7 @@ export function flexionDe(skeleton, frameId = -1) {
   if (!e) {
     const por = new Map(skeleton.bones.map((b) => [b.name, b]));
     const huesos = HUESOS.map((n) => por.get(n) || null);
-    e = { huesos, ok: huesos.every(Boolean), brazos: new THREE.Vector4(), piernas: new THREE.Vector4(), frame: null };
+    e = { huesos, ok: huesos.every(Boolean), brazos: new THREE.Vector4(), piernas: new THREE.Vector4(), brazos2: new THREE.Vector4(), piernas2: new THREE.Vector4(), atras: new THREE.Vector4(), frame: null };
     _porEsqueleto.set(skeleton, e);
   }
   if (!e.ok || (frameId >= 0 && e.frame === frameId)) return e;
@@ -77,21 +82,37 @@ export function flexionDe(skeleton, frameId = -1) {
   // echado atrás llevan pliegues de estar sentado o de apuntar (misma cuenta que flexion() de hs_prenda.py)
   const k = (i, a) => Math.max(0, Math.min(TOPE, (a - ANGULOS[i][0]) / (ANGULOS[i][1] - ANGULOS[i][0])));
   // hombro: del eje del tronco (hacia abajo) al brazo; codo: del brazo al antebrazo; cadera y rodilla, igual con la pierna
+  // segundo juego: de la postura flexionada a la muy doblada. Donde las dos casi coinciden (algún hombro) no entra
+  const k2 = (i, a) => { const d = HONDO[i] - ANGULOS[i][1]; return d > 0.12 ? Math.max(0, Math.min(1, (a - ANGULOS[i][1]) / d)) : 0; };
+  let a = angulo(2, 0, 3, 4), b = angulo(3, 4, 4, 5), c = angulo(2, 0, 6, 7), d = angulo(6, 7, 7, 8);
   frente(6, 3, 0, 2);
-  e.brazos.set(k(0, angulo(2, 0, 3, 4)) * delante(3, 4, 0, 0.4), k(1, angulo(3, 4, 4, 5)), k(2, angulo(2, 0, 6, 7)) * delante(6, 7, 0, 0.4), k(3, angulo(6, 7, 7, 8)));
+  let p = delante(3, 4, 0, 0.4), q = delante(6, 7, 0, 0.4);
+  e.brazos.set(k(0, a) * p, k(1, b), k(2, c) * q, k(3, d));
+  e.brazos2.set(k2(0, a) * p, k2(1, b), k2(2, c) * q, k2(3, d));
+  e.atras.x = delante(3, 4, -0.08, -0.50); e.atras.y = delante(6, 7, -0.08, -0.50);
+  a = angulo(1, 0, 9, 10); b = angulo(9, 10, 10, 11); c = angulo(1, 0, 12, 13); d = angulo(12, 13, 13, 14);
   frente(12, 9, 0, 1);
-  e.piernas.set(k(4, angulo(1, 0, 9, 10)) * delante(9, 10, -0.05, 0.4), k(5, angulo(9, 10, 10, 11)), k(6, angulo(1, 0, 12, 13)) * delante(12, 13, -0.05, 0.4), k(7, angulo(12, 13, 13, 14)));
+  p = delante(9, 10, -0.05, 0.4); q = delante(12, 13, -0.05, 0.4);
+  e.piernas.set(k(4, a) * p, k(5, b), k(6, c) * q, k(7, d));
+  e.piernas2.set(k2(4, a) * p, k2(5, b), k2(6, c) * q, k2(7, d));
+  e.atras.z = delante(9, 10, -0.08, -0.40); e.atras.w = delante(12, 13, -0.08, -0.40);
   return e;
 }
 
 const _cero = new THREE.Vector4();
-const uBrazos = uniform(new THREE.Vector4()).onObjectUpdate(({ object, frameId }) => (object?.skeleton ? flexionDe(object.skeleton, frameId).brazos : _cero));
-const uPiernas = uniform(new THREE.Vector4()).onObjectUpdate(({ object, frameId }) => (object?.skeleton ? flexionDe(object.skeleton, frameId).piernas : _cero));
+const mando = (n) => uniform(new THREE.Vector4()).onObjectUpdate(({ object, frameId }) => (object?.skeleton ? flexionDe(object.skeleton, frameId)[n] : _cero));
+const uBrazos = mando('brazos'), uPiernas = mando('piernas'), uBrazos2 = mando('brazos2'), uPiernas2 = mando('piernas2'), uAtras = mando('atras');
 
 /** Grado de flexión en este vértice (0 de pie, 1 postura simulada). */
 const kFlexion = () => {
   const f = attribute('_flex', 'vec4');
   return dot(max(f, vec4(0)), uBrazos).add(dot(max(f.negate(), vec4(0)), uPiernas));
+};
+
+/** Cuánto entran los otros dos juegos de arrugas: x = muy doblado, y = echado atrás (solo hombros y caderas). */
+const kArrugas = () => {
+  const f = attribute('_flex', 'vec4'), b = max(f, vec4(0)), p = max(f.negate(), vec4(0));
+  return vec2(dot(b, uBrazos2).add(dot(p, uPiernas2)), dot(vec4(b.x, b.z, p.x, p.z), uAtras));
 };
 
 let _puesto = false;
@@ -165,9 +186,12 @@ export function telaDosCaras(m) {
  */
 export function nodosTela(tex, info) {
   info.angulos?.forEach((a, i) => { ANGULOS[i] = a; });
+  info.arrugas?.angulos?.forEach((a, i) => { HONDO[i] = a; });
   const U = uv();
-  const d = varying(attribute('_delta', 'vec4').w, 'vTejido');
-  const k = varying(kFlexion(), 'vFlex').toVar('flexTela');
+  // todo lo que va por vértice, en una sola variable entre etapas (WebGPU admite 16 y el sombreador del soldado ya usa casi todas):
+  // x = tejido y densidad, y = flexión, zw = los otros dos juegos de arrugas
+  const vt = varying(vec4(attribute('_delta', 'vec4').w, kFlexion(), kArrugas()), 'vTela');
+  const d = vt.x, k = vt.y.toVar('flexTela');
   const id = floor(d.add(1e-3)).toVar('tejido');
   const dens = max(fract(d.add(1e-3)).sub(1e-3).mul(2), 0.05);
   const medio = tex.suelto ? 1 : 0.5;
@@ -182,10 +206,25 @@ export function nodosTela(tex, info) {
   const esCuero = id.sub(TEJIDO.CUERO).abs().lessThan(0.5).select(float(1), float(0));
   const esGoma = id.sub(TEJIDO.GOMA).abs().lessThan(0.5).select(float(1), float(0));
   const fibra = esCuero.add(esGoma).oneMinus();
+  // los otros dos juegos de arrugas: solo se leen donde la postura los pide (xy = pendiente, z = oclusión relativa)
+  const mas = Fn(() => {
+    const r = vec3(0, 0, 1).toVar();
+    const G = info.arrugas;
+    if (!G) return r;
+    const e = vec2((G.ancho / 4096) * medio, G.alto / 4096), dx = U.dFdx().mul(e).toVar(), dy = U.dFdy().mul(e).toVar();
+    for (const [n, w] of [['honda', vt.z], ['atras', vt.w]]) {
+      If(w.greaterThan(0.02), () => {
+        const a = aAtlas(vec2(U.x.mul(G.ancho).add(G[n][0]).div(4096), U.y.oneMinus().mul(G.alto).add(G[n][1]).div(4096).oneMinus()));
+        const t = normalTexel(texture(tex.bodyN, a).grad(dx, dy), tex.bodyN).xy.mul(2).sub(1).mul(info.rango);
+        r.assign(vec3(r.xy.add(t.mul(w)), r.z.mul(mix(float(1), texture(tex.bodyORM, a).grad(dx, dy).r.mul(2), w))));
+      });
+    }
+    return r;
+  })().toVar('masArrugas');
   // la arruga simulada, algo más marcada: a la distancia de juego la tela tiene que leerse como tela
-  const pliegues = pendiente(texture(tex.bodyN, uvU)).add(dF.mul(k)).mul(fibra.mul(0.55).add(1));
+  const pliegues = pendiente(texture(tex.bodyN, uvU)).add(dF.mul(k)).add(mas.xy).mul(fibra.mul(0.55).add(1));
   const oF = texture(tex.bodyORM, uvF).r.mul(2);
-  const ao = orm.r.mul(mix(float(1), oF, k.clamp())).toVar('aoTela');
+  const ao = orm.r.mul(mix(float(1), oF, k.clamp())).mul(mas.z).toVar('aoTela');
 
   // --- tejido de cerca: metros sobre el patrón → tesela repetida, con el gradiente de verdad (sin costuras entre repeticiones)
   const px = vec2(U.x.mul(4096), U.y.oneMinus().mul(3072));
@@ -193,11 +232,16 @@ export function nodosTela(tex, info) {
   const T = Object.values(info.tejidos);
   const porId = (f) => T.reduce((r, t) => id.sub(t.id).abs().lessThan(0.5).select(float(f(t)), r), float(f(T[0])));
   const metros = porId((t) => t.metros), util = porId((t) => t.lado - 2 * t.margen).toVar('ladoTejido');
+  const neutra = porId((t) => 1 - (t.media ?? 0.45));                            // que la trama no cambie el tono medio de la tela al acercarse
   const org = vec2(porId((t) => t.x + t.margen), porId((t) => t.y + t.margen));
   const q = met.div(metros).toVar('repTejido');
   const gx = q.dFdx().mul(util).toVar(), gy = q.dFdy().mul(util).toVar();       // téxeles de tejido por píxel de pantalla
   const huella = max(dot(gx, gx), dot(gy, gy)).sqrt();
-  const cerca = smoothstep(9, 2.5, huella).mul(smoothstep(0.5, 0.9, id)).toVar('cercaTela');
+  // lo mismo visto de frente, por distancia: la derivada de la UV salta de un triángulo a otro y encendía y apagaba la trama a parches
+  const deFrente = positionView.z.negate().mul(2).div(cameraProjectionMatrix.element(1).y.mul(screenSize.y)).mul(util).div(metros);
+  // la trama se ve hasta un metro: los mipmaps van promediando los hilos y dejan la cuadrícula del ripstop (cada 5,5 mm). Más allá, el margen de la
+  // tesela ya no protege de su vecina y se apaga (y también donde la tela se ve muy de canto)
+  const cerca = smoothstep(42, 19, deFrente).mul(smoothstep(160, 80, huella)).mul(smoothstep(0.5, 0.9, id)).toVar('cercaTela');
   // xy = pendiente, z = cavidad entre hilos, w = tono del hilo; de lejos no se lee
   const tejido = Fn(() => {
     const r = vec4(0, 0, 1, 1).toVar();
@@ -207,7 +251,7 @@ export function nodosTela(tex, info) {
       const a = aAtlas(vec2(p.x.div(4096), p.y.div(4096).oneMinus()));
       const dx = gx.mul(e), dy = gy.mul(e);
       const o = texture(tex.bodyORM, a).grad(dx, dy);
-      r.assign(vec4(pendiente(texture(tex.bodyN, a).grad(dx, dy)).mul(cerca), mix(float(1), o.r, cerca), mix(float(1), o.b.mul(2), cerca)));
+      r.assign(vec4(pendiente(texture(tex.bodyN, a).grad(dx, dy)).mul(cerca), mix(float(1), o.r.add(neutra), cerca), mix(float(1), o.b.mul(2), cerca)));
     });
     return r;
   })().toVar('detalleTejido');
@@ -221,7 +265,7 @@ export function nodosTela(tex, info) {
     color,
     normal: n.mul(0.5).add(0.5),
     rugosidad: orm.g.add(cav.oneMinus().mul(0.05)),
-    ao: ao.mul(cav.mul(0.25).add(0.75)),
+    ao: ao.mul(cav.mul(0.25).add(0.75)).min(1),
     // tela 2 % de F0 (la fibra dispersa), cuero y goma 4 %; en los huecos se apaga también el reflejo
     especular: mix(float(0.45), float(0.9), esCuero.add(esGoma)).mul(smoothstep(0.05, 0.6, ao)).add(metal.mul(0.5)),
     brillo: color.mul(0.5).add(0.018).mul(fibra).mul(metal.oneMinus()).mul(ao),

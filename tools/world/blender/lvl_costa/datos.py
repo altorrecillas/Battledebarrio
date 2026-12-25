@@ -85,6 +85,9 @@ REALCE = .13                                             # lo que levanta la ace
 TIPO_ANCHO = .15                                         # ancho del bordillo
 
 
+# tono de cada pavimento en la plaza: al sol de la mañana el gris neutro de las texturas tira a azul y se ve lavado
+TINTES = dict(mp_losa=(1.02, .96, .87), mp_panot=(1.0, .95, .86), mp_asfalto_viejo=(.88, .84, .78), mp_asfalto_parche=(1.0, .95, .88), mp_rosada=(.92, .85, .78), mp_rojo=(.88, .85, .80),
+              mp_tierra=(.84, .80, .74), mp_cesped=(.95, 1.0, .86))
 SOLARES = {(-45, -45): 'mp_asfalto_viejo', (48, -125): 'mp_losa', (72, -28): 'mp_losa'}       # un punto de dentro: su pavimento; los demás, tierra
 
 
@@ -218,6 +221,8 @@ def _trazado_mp_plaza():
         c, e, h = math.cos(q['giro']), math.sin(q['giro']), q['lado'] / 2 + .048
         q['marco'] = [(q['p'][0] + u * c - v * e, q['p'][1] + u * e + v * c) for u, v in ((-h, -h), (h, -h), (h, h), (-h, h))]
         capa(f'alcorque{i}', 'alcorque', 'mp_tierra', q['marco'], dentro=('acera', 'panot_o', 'panot_n', 'acera_oeste'))
+    for c in T['capas']:
+        c['tinte'] = tuple(p * q for p, q in zip(c.get('tinte', (1, 1, 1)), TINTES.get(c['mat'], (1, 1, 1))))
     return T
 
 
@@ -502,7 +507,7 @@ def altura_tipo(t, x, z):
     if t == 'acera':
         for a in trazado()['alcorques']:                  # las raíces levantan la losa alrededor del tronco
             d = np.hypot(x - a['p'][0], z - a['p'][1]) / a['lado']
-            y = y + (.035 if a['lado'] > 1.1 else -.012) * (1 - _sm(.5, 1.7, d)) * (1 + .5 * ruido(x, z, .5, 21))
+            y = y + (.030 if a['lado'] > 1.1 else -.010) * (1 - _sm(.4, 2.1, d))          # suave: las losas que se levantan de verdad son piezas aparte
     elif t == 'arriate':
         y = y - .05 + .015 * ruido(x, z, .35, 31)
     elif t == 'isla':

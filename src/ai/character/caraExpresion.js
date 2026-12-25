@@ -27,10 +27,10 @@ export const EXPRESIONES = {
     vel: 12, parpado: [0.10, 0.12], parpadoInf: [0.45, 0.45],
     mandibula: [0, -1.5, 0.8, 21, 0, 0], _ceja: [-2.4, -3.0, 1.2], _pomulo: [0.6, 2.6, 0.5], _boca: [1.4, 0.6, -0.8], labio_sup: [0, 2.8, 0.2], labio_inf: [0, -1.8, 0.4], _nariz: [1.4, 1.6, 0],
   },
-  // boca entreabierta; update() le suma el vaivén de la respiración
+  // corriendo se respira por la nariz y entre los dientes: labios apenas separados (3-4 mm); update() le suma el vaivén de la respiración
   respira: {
-    vel: 4, parpado: [0.04, 0.04], parpadoInf: [0.1, 0.1],
-    mandibula: [0, -0.4, 0, 7.5, 0, 0], _ceja: [-0.3, 0.9, 0], labio_sup: [0, 0.8, 0], labio_inf: [0, -0.6, 0.2], _nariz: [0.8, 0.3, 0], _boca: [-0.4, 0, 0],
+    vel: 4, parpado: [0.10, 0.10], parpadoInf: [0.22, 0.22],
+    mandibula: [0, -0.2, 0, 2.1, 0, 0], _ceja: [-1.0, -0.8, 0.3], labio_sup: [0, 0.5, 0], labio_inf: [0, -0.3, 0.1], _nariz: [1.0, 0.5, 0], _boca: [0.9, 0.1, -0.3], _pomulo: [0.2, 0.8, 0.2],
   },
   miedo: {
     vel: 10, parpado: [-0.10, -0.10], parpadoInf: [0, 0],
@@ -123,7 +123,7 @@ export class CaraExpresion {
     this.ritmo += ((0.27 + 0.75 * correrMeta) - this.ritmo) * (1 - Math.exp(-0.8 * dt));
     this.fase = ((this.fase || 0) + this.ritmo * dt) % 1;
     const inh = 0.5 - 0.5 * Math.cos(this.fase * 2 * Math.PI);
-    s[3] += (0.4 + 5.2 * this.peso.respira) * RAD * (inh - 0.3) * (1 - this.peso.muerto);
+    s[3] += (0.4 + 1.5 * this.peso.respira) * RAD * (inh - 0.3) * (1 - this.peso.muerto);
     s[5 * 6] += 0.0004 * inh; s[6 * 6] -= 0.0004 * inh;
     // con varias expresiones a la vez no se pasa de la más fuerte
     const k = total > 1 ? 1 / total : 1;

@@ -66,13 +66,19 @@ export class Motor {
     this.hueso = ROL.map((n) => b[n]);
     this.falange = [0, 1].map((l) => DEDO.map((d) => [1, 2, 3].map((k) => b[`${d}_0${k}${l ? '_r' : '_l'}`] || null)));
     this.jig = M.aux.filter((a) => a.tipo === 'jig').map((a) => ({ a, b: b[a.n], ...{ hz: 2.4, amort: 0.28, tope: 0.35 }, ...(jig?.[a.n] || {}), x: 0, z: 0, vx: 0, vz: 0, p: null, v: [0, 0, 0] }));
-    this.aux = M.aux.filter((a) => a.tipo !== 'jig').map((a) => ({ a, b: b[a.n] }));
+    for (const j of this.jig) { j.i = -1; for (let o = j.b.parent; o && j.i < 0; o = o.parent) j.i = ROL.indexOf(o.name); }
+    // de quién se lee cada auxiliar, resuelto una vez y no en cada fotograma
+    this.aux = M.aux.filter((a) => a.tipo !== 'jig').map((a) => {
+      const corr = a.tipo === 'corr', lejano = !corr && a.de === 'lowerarm', hijo = corr ? a.de : lejano ? `hand_${a.s}` : `${a.de}_${a.s}`, r = M.rep[hijo].q;
+      return { a, b: b[a.n], corr, lejano, h: b[hijo].quaternion, r, ri: Float64Array.of(-r[0], -r[1], -r[2], r[3]), f: lejano ? (a.k === 1 ? 0.34 : 0.67) : -0.6 };
+    });
+    this.dq = [0, 1].map(() => new Float64Array(60)); this.dAnt = [0, 1].map(() => new Float64Array(20).fill(NaN)); // dedos ya calculados
     this.x = { x: 0, y: 0, z: 0, yaw: 0 };                    // raíz visible
     this.armaP = new Float64Array(3); this.armaQ = Float64Array.of(0, 0, 0, 1); // respecto a la raíz visible, mirando a -Z
     this.magP = new Float64Array(3); this.magQ = Float64Array.of(0, 0, 0, 1);
     this.vyAnt = 0; this.yAnt = 0; this.ay = 0; this.pAnt = 0.95;
     this.eL = { x: 0, y: 0, z: 0, vx: 0, vz: 0, yaw: 0, apunta: 0, agachado: false, esprinta: false, enSuelo: true, n: null, suelo: null, tray: null, cojera: 0, lado: null, lejos: 0 };
-    this.eC = { yaw: 0, aimYaw: 0, aimPitch: 0, apunta: 0, esprinta: false, agachado: false, rapidez: 0, wy: 0, ay: 0, asomo: 0, cojera: 0, lejos: 0 };
+    this.eC = { yaw: 0, aimYaw: 0, aimPitch: 0, apunta: 0, esprinta: false, agachado: false, rapidez: 0, wy: 0, ay: 0, asomo: 0, cojera: 0, lejos: 0, frena: 0, arranca: 0, fase: 0, saldra: 0 };
   }
 
   arma(id, tpl) { this.capa.coge(agarre(id, tpl, this.agarres)); this.def = tpl?.def; }
@@ -96,6 +102,8 @@ export class Motor {
     const k = this.eC;
     k.yaw = L.yaw; k.aimYaw = s.aimYaw; k.aimPitch = s.aimPitch; k.apunta = e.apunta; k.esprinta = e.esprinta; k.agachado = e.agachado;
     k.rapidez = L.rap; k.wy = L.wy; k.ay = this.ay; k.asomo = s.asomo || 0; k.cojera = e.cojera; k.lejos = lejos;
+    k.frena = L.frena; k.arranca = L.arranca; k.saldra = e.tray ? Math.max(Math.abs(e.tray.vel[4]), Math.abs(e.tray.vel[5])) : 0;
+    k.fase = clamp((c.P[H.foot_l * 3 + 2] - c.P[H.foot_r * 3 + 2]) / (0.62 * c.e), -1, 1); // + = pie izquierdo delante
     C.paso(dt, k);
     this._escribe(lejos);
     this.correctores();
@@ -105,21 +113,26 @@ export class Motor {
   _escribe(lejos) {
     const L = this.loco, c = L.c, E = this.escala, R = this.M;
     c.locales();
-    for (let i = 0; i < NR; i++) { const q = this.hueso[i].quaternion, k = i * 4; q.set(c.L[k], c.L[k + 1], c.L[k + 2], c.L[k + 3]); }
+    for (let i = 0; i < NR; i++) { ponQ(this.hueso[i].quaternion, c.L, i * 4); }
     // pelvis: del espacio del cuerpo al de su padre
     _v[0] = c.p[0] / E - R.raiz.t[0]; _v[1] = c.p[1] / E - R.raiz.t[1]; _v[2] = c.p[2] / E - R.raiz.t[2];
     qRotInv(_v, 0, R.raiz.q, 0, _v, 0);
     this.b.pelvis.position.set(_v[0], _v[1], _v[2]);
     if (lejos < 2) {
       for (let l = 0; l < 2; l++) {
-        const D = this.capa.dedos[l];
+        // la mano casi siempre está cerrada igual: los giros de los dedos solo se rehacen cuando cambian
+        const D = this.capa.dedos[l], A = this.dAnt[l], O = this.dq[l];
+        let igual = true;
+        for (let i = 0; i < 20; i++) if (A[i] !== D[i]) { A[i] = D[i]; igual = false; }
         for (let f = 0; f < 5; f++) for (let j = 0; j < 3; j++) {
-          const h = this.falange[l][f][j], r = R.dedos[l][f][j];
+          const h = this.falange[l][f][j], r = R.dedos[l][f][j], o = (f * 3 + j) * 4;
           if (!h) continue;
-          qEje(_q, 0, 1, 0, 0, D[f * 3 + j]);
-          if (j === 0 && D[15 + f]) { qEje(_q2, 0, 0, 0, 1, D[15 + f]); qMul(_q, 0, _q2, 0, _q, 0); }
-          qMul(_q, 0, r, 0, _q, 0);
-          h.quaternion.set(_q[0], _q[1], _q[2], _q[3]);
+          if (!igual) {
+            qEje(_q, 0, 1, 0, 0, D[f * 3 + j]);
+            if (j === 0 && D[15 + f]) { qEje(_q2, 0, 0, 0, 1, D[15 + f]); qMul(_q, 0, _q2, 0, _q, 0); }
+            qMul(O, o, r, 0, _q, 0);
+          }
+          ponQ(h.quaternion, O, o);
         }
       }
     }
@@ -133,24 +146,19 @@ export class Motor {
   /** Huesos auxiliares a partir de las rotaciones locales de los principales (vale también con el muñeco articulado). */
   correctores() {
     if (!this.aux.length) return;
-    const b = this.b, R = this.M.rep;
-    for (const { a, b: h } of this.aux) {
-      if (a.tipo === 'corr') {
-        const p = b[a.de].quaternion; _q2[0] = p.x; _q2[1] = p.y; _q2[2] = p.z; _q2[3] = p.w;
-        qInvMul(_q2, 0, R[a.de].q, 0, _q2, 0);               // giro del hueso respecto a su reposo
+    for (const x of this.aux) {
+      const p = x.h; _q2[0] = p.x; _q2[1] = p.y; _q2[2] = p.z; _q2[3] = p.w;
+      if (x.corr) {
+        qInvMul(_q2, 0, x.r, 0, _q2, 0);                      // giro del hueso respecto a su reposo
         _q3[0] = _q3[1] = _q3[2] = 0; _q3[3] = 1; qMezcla(_q2, 0, _q3, 0, _q2, 0, 0.5);
-        qMul(_q, 0, a.q, 0, _q2, 0);
       } else {
         // giro alrededor del hueso: el antebrazo acompaña a la mano; brazo, muslo y gemelo deshacen parte del suyo junto a la raíz
-        const lejano = a.de === 'lowerarm', hijo = lejano ? `hand_${a.s}` : `${a.de}_${a.s}`;
-        const p = b[hijo].quaternion; _q2[0] = p.x; _q2[1] = p.y; _q2[2] = p.z; _q2[3] = p.w;
-        qMul(_q3, 0, _q2, 0, inv(R[hijo].q), 0);              // en ejes del padre
-        if (!lejano) qInvMul(_q3, 0, R[hijo].q, 0, _q2, 0);   // en ejes propios
-        const t = clamp(qGiroEje(_q3, 0, 0, 1, 0), -2.4, 2.4);
-        const f = lejano ? (a.k === 1 ? 0.34 : 0.67) : -0.6;
-        qEje(_q2, 0, 0, 1, 0, t * f); qMul(_q, 0, a.q, 0, _q2, 0);
+        if (x.lejano) qMul(_q3, 0, _q2, 0, x.ri, 0);          // en ejes del padre
+        else qInvMul(_q3, 0, x.r, 0, _q2, 0);                 // en ejes propios
+        qEje(_q2, 0, 0, 1, 0, clamp(qGiroEje(_q3, 0, 0, 1, 0), -2.4, 2.4) * x.f);
       }
-      h.quaternion.set(_q[0], _q[1], _q[2], _q[3]);
+      qMul(_q, 0, x.a.q, 0, _q2, 0);
+      ponQ(x.b.quaternion, _q, 0);
     }
   }
 
@@ -159,8 +167,7 @@ export class Motor {
     if (!(dt > 0)) return;
     const c = this.loco.c, L = this.loco, sy = Math.sin(L.yaw), cy = Math.cos(L.yaw), h = Math.min(dt, 0.05);
     for (const j of this.jig) {
-      let i = -1;
-      for (let o = j.b.parent; o && i < 0; o = o.parent) i = ROL.indexOf(o.name);
+      const i = j.i;
       if (i < 0) continue;
       // punto de enganche en el mundo
       const p = j.b.position; _w[0] = p.x * this.escala; _w[1] = p.y * this.escala; _w[2] = p.z * this.escala;
@@ -187,6 +194,6 @@ export class Motor {
   }
 }
 
-const _i = new Float64Array(4);
-function inv(q) { _i[0] = -q[0]; _i[1] = -q[1]; _i[2] = -q[2]; _i[3] = q[3]; return _i; }
+/** Pone un cuaternión sin rehacer los ángulos de Euler del hueso (nadie los lee, y su trigonometría costaba más que la pose). */
+export function ponQ(q, a, i) { q._x = a[i]; q._y = a[i + 1]; q._z = a[i + 2]; q._w = a[i + 3]; }
 void envuelve; void qLog;

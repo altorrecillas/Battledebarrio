@@ -49,6 +49,7 @@ Publicadas a 2048 las tres de cal y a 1536 las demás (ORM a la mitad): de 1,4 a
 - La cal vieja y la mampostería encalada son la excepción: una fachada de cada siete u ocho. La cal limpia manda.
 - La textura no redondea la esquina: el canto de 3 a 6 cm lo pone la geometría.
 - `alb_laja` es para zócalos de hasta 1,5 m: en una fachada entera se ve la repetición a partir de 15 m.
+- `alb_laja` lleva suciedad propia, más floja (`wear` en `matlib_alb_muros.py`): con la general, la piedra oscura salía negra al pie de las fachadas.
 - Las bandas ancladas del muro de la carretera son hormigón, no piedra.
 
 ## Suelos y piedra seca

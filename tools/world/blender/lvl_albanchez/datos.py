@@ -2309,7 +2309,7 @@ class _Edificios:
         info_e = {f['properties']['id']: f['properties'] for f in _capa('catastro_edificios')}
         cub = _cubiertas()
         self.partes, self.aristas, self.cara_parte = {}, [], {}
-        muestras, dueno = [], []
+        muestras, dueno, baja = [], [], {}
         for f in range(1, len(S.caras)):
             e = P.etq[f]
             if e[0] != 'parte':
@@ -2341,12 +2341,20 @@ class _Edificios:
                     s = L * i / k
                     x, z = a.punto(min(max(s, 0.02), L - 0.02), 0.06)
                     muestras.append((x, z, g if tipo != 'medianera' else f, s))
+                    if tipo != 'medianera' and len(enfrente) > 1:          # delante hay dos suelos a distinta cota: cada tramo baja hasta el suyo
+                        otra = P.cara_en(*a.punto(min(max(s, 0.12), L - 0.12), 0.12))
+                        if otra != g and otra in enfrente:
+                            baja[len(muestras) - 1] = otra
                     dueno.append(a)
         m = np.array(muestras)
         fc = m[:, 2].astype(int)
         y = R.en_cara(fc, m[:, 0], m[:, 1])
         lejos = ~R.dentro(m[:, 0], m[:, 1])                      # más allá de la rejilla, el terreno del entorno
         y[lejos] = altura(m[lejos, 0], m[lejos, 1])
+        k = np.array([i for i in baja if not lejos[i]], int)
+        if len(k):
+            y2 = R.en_cara(np.array([baja[i] for i in k]), m[k, 0], m[k, 1])
+            y[k] = np.where((y2 < y[k] - 0.28) & (y2 > y[k] - 5), y2, y[k])
         for a, s, v in zip(dueno, m[:, 3], y):
             a.suelo.append((round(float(s), 3), round(float(v), 3)))
         for a in self.aristas:

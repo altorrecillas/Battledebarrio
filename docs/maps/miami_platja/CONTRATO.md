@@ -16,10 +16,10 @@ Todo se genera en `tools/world/blender/lvl_costa/`. Un solo esqueleto sirve a va
 | `level.py` | monta los módulos, adapta el horneado a la cuesta y expone lo que lee `build_map.py` |
 | `terreno.py` | calzada, bordillos, aceras, paseo, tierra, marcas, tapas, sumideros |
 | `entorno.py` | lo que rodea a la zona jugable: casas, tapias, árboles, farolas y suelo hasta 640 m |
-| `juego.py` | objetos de la calle, salidas, coberturas, cámaras de menú, sondas y minimapa |
+| `juego.py` | objetos de la calle, mesas de la fiesta, salidas, coberturas, cámaras de menú, zonas de reflejos (`salas`) y minimapa |
 | `edificio_oeste.py`, `bazar.py`, `carpinteria.py` | edificio comercial |
 | `esfera.py` y `esfera_*.py` | la Esfera, su plataforma y la verbena |
-| `suciedad.py` | si existe, siempre el último |
+| `suciedad.py` | siempre el último: calcas pegadas al suelo donde tocan (hojas y agujas bajo los árboles, grasa en los aparcamientos, papeles junto a las papeleras, confeti en la verbena). `pega()` adapta cualquier calca a la cota |
 
 ## Compilar y ver
 
@@ -29,6 +29,10 @@ bash gpu.sh blender -t 3 -P tools/world/blender/build_map.py -- --map mp_corte_d
 BDB_MAPAS=<carpeta> BDB_BORRADOR=<borrador> bash gpu.sh light node tools/test/engine.mjs --clean \
      --extra "&map=mp_corte_dia" --views vistas.json --out <capturas> shots
 ```
+
+Para publicar, siempre en este orden: compilar y hornear → `node tools/world/recodifica.mjs` → `BDB_BORRADOR=<borrador> node
+tools/world/hornea_nav.mjs <mapa> --mapas <carpeta>` → copiar. Al redibujar un atlas (`mp_rotulos`, `mp_calcas`) cambian las celdas de sitio:
+hay que recompilar los mapas que lo usan.
 
 Con luz horneada: `bash gpu.sh blender -t 3 -P tools/world/miami_platja/cielos/hornea.py -- --map mp_corte_dia --bake fast|full --out <carpeta>`.
 Lee a la vez lo publicado y el borrador; `build_map.py --bake` no sirve aquí, porque busca los cielos solo en `public/`.
@@ -68,7 +72,7 @@ def construir(B, ctx):
 | `suelo(x, z)` | cota del suelo terminado, por fórmula; escalares o arrays |
 | `cota(x, z)` | cota de la malla ya triangulada (la pone `terreno`): para lo que se pega al suelo a milímetros |
 | `noche`, `momento`, `ficha`, `datos` | luz del mapa, su ficha y el módulo de datos |
-| `prop(id, x, z, yaw, y=None, dy=0, escala=1, apoyo=None)` | objeto del kit; yaw 0 = frente a +z; coches con `apoyo=(2.5, 1.45)`. Devuelve `False` si el kit aún no lo tiene |
+| `prop(id, x, z, yaw, y=None, dy=0, escala=1, apoyo=None)` | objeto del kit; yaw 0 = frente a +z; coches con `apoyo=(2.5, 1.45)`. Devuelve `False` si el kit aún no lo tiene. Lo demás pasa tal cual a la ficha: `color=(r, g, b)` lineal pinta los coches |
 | `cobertura(x, z, nx, nz, alto)` | sitio donde cubrirse, con la normal hacia el jugador |
 | `lights`, `markers` | luces y halos: se declaran con `fotometria.py`. Las de `horno=True` van horneadas y no salen al JSON |
 | `luz(x, y, z, …, en_vivo=True)` | luz en tiempo real: hay 12 por mapa entre todos |
@@ -83,6 +87,8 @@ lleva `id`, `tipo` (qué fórmula de cota usa), `mat`, `anillo` y, si procede, `
 textura) y `tinte`. Aparte van `bordillos`, `vados`, `alcorques`, `tapas`, `tapas_acera`, `sumideros`, `baches`, `zanjas`, `cebras`,
 `rayas`, `flechas`, `triangulos` y `manchas`. **Para mover una acera o una raya se toca aquí; `terreno.py` solo lo convierte en malla.**
 Un mapa nuevo necesita `_trazado_<region>()` y su `AMBITO`.
+
+El suelo a más de 14 m de la caja lleva la luz por vértice (`terreno.FUERA_LM`): el mapa de luz es para lo que se pisa.
 
 Medidas que casan con todo lo demás: bordillo de 13 cm (15,5 en la isla), 1,5 cm en los vados; rigola de 25 cm; bordillo de 15 cm de
 ancho; alcorque con marco a ras. `altura()` sigue al LiDAR a ±5 cm en calzada, paseo y tierra (percentiles 5–95).
@@ -109,5 +115,5 @@ litoral 2025, con el territorial 2021 de relleno), edificios y parcelas (Catastr
 | | Corte | Mapa entero |
 |---|---|---|
 | suelo (`terreno`) | 53.000 triángulos | 70.000: solo la zona a menos de 9 m de la caja lleva todo el detalle |
-| `entorno` | 57.000 | 60.000 |
+| `entorno` | 95.000: las tiendas del otro lado de la calle, con interior; toldo entero a menos de 14 m y de franjas planas más allá | 60.000 (habrá que subirlo a 90.000 o abrir menos tiendas) |
 | mallas, todo junto | 70 | 150 |

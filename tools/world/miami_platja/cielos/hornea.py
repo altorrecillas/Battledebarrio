@@ -7,6 +7,7 @@
 Monta en <taller>/luz/raiz una raíz con enlaces: `tools` es la del proyecto y public/assets/env/{hdri,props,textures} junta lo publicado con
 el borrador, con los manifiestos fundidos (*.mas.<equipo>.json). build_map.py, bake.py y lightgrid.py trabajan sobre esa raíz.
 """
+import atexit
 import glob
 import json
 import os
@@ -22,9 +23,14 @@ opt = lambda k, d=None: argv[argv.index(k) + 1] if k in argv[:-1] else d        
 
 
 def raiz(mapa):
-    """Raíz de enlaces. Una por mapa y proceso, para poder hornear los dos sin pisarse."""
-    R = os.path.join(TALLER, 'luz', 'raiz', mapa)
+    """Raíz de enlaces. Una por mapa y proceso, para que varios horneados a la vez no se pisen; se borra al acabar."""
+    todas = os.path.join(TALLER, 'luz', 'raiz')
+    for d in glob.glob(os.path.join(todas, '*.[0-9]*')):       # las de procesos que ya no existen
+        if not os.path.exists(f'/proc/{d.rsplit(".", 1)[1]}'):
+            shutil.rmtree(d, ignore_errors=True)
+    R = os.path.join(todas, f'{mapa}.{os.getpid()}')
     shutil.rmtree(R, ignore_errors=True)
+    atexit.register(shutil.rmtree, R, ignore_errors=True)
     env = os.path.join(R, 'public', 'assets', 'env')
     os.makedirs(env)
     os.symlink(os.path.join(ROOT, 'tools'), os.path.join(R, 'tools'))

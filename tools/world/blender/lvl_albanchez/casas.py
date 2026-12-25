@@ -407,7 +407,7 @@ def _hueco(B, ctx, casa, f, fr, o, ops, mat, tin, zoc, corte, romo, r, celda):
         z.carpinteria(B, fr, o, st.fondo, d.get('color', st.carp), d.get('persiana') or 0.0, d.get('color_persiana', st.persiana), r, celda, 1 if o.w < 0.8 else 2, d.get('visillo'), simple=True)
         return
     if vis > 90 and t == 'puerta':                                        # tampoco la ve nadie: hoja lisa en su hueco
-        z.derrame(B, mat, fr, o, st.fondo, tin, celda, 0.0, abajo=False)
+        z.derrame(B, mat, fr, o, st.fondo, tin, celda, 0.0, abajo=True)
         z.quads(B, 'paint', [[fr.p(o.u0, o.v0, -st.fondo), fr.p(o.u1, o.v0, -st.fondo), fr.p(o.u1, o.v1, -st.fondo), fr.p(o.u0, o.v1, -st.fondo)]], None, fr.W, d.get('color', st.carp), 'vc', celda=celda)
         return
     if romo:
@@ -509,6 +509,8 @@ def _hueco(B, ctx, casa, f, fr, o, ops, mat, tin, zoc, corte, romo, r, celda):
             _macetas(B, fr, o.u0, o.u1, o.v0, 0.12, 1, r, True)
     elif t == 'garaje':
         z.garaje(B, fr, o, d.get('clase', 'plegada'), color, celda, r, prof - 0.04)
+        # solera del rebaje: sin ella, entre el portón y la rampa de la calle se veía el vacío
+        z.caja(B, 'paint', fr, o.u0, o.u1, min(f.suelo_en(o.u0), f.suelo_en(o.u1)) - 0.12, o.v0 + 0.004, 0.02 - prof, 0.015, (0.33, 0.31, 0.28, 1), 'ft', celda=celda)
     elif t in ('puerta', 'escaparate'):
         c = d.get('cortina')
         if t == 'escaparate':

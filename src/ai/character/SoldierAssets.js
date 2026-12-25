@@ -26,7 +26,8 @@ const TEX = {
   equipo: 'tex/equipo_{team}.webp', equipoN: 'tex/equipo_normal.webp', equipoORM: 'tex/equipo_orm.webp',
 };
 // Aclarado por bando: con los colores horneados tal cual, a la sombra costaba ver a los soldados y distinguir los bandos.
-const LUZ = { A: { uniforme: 1.5, equipo: 1.8 }, B: { uniforme: 1.4, equipo: 1.8 } };
+// Los Lobos llevan el equipo pintado en un gris más claro que antes y les basta con menos.
+const LUZ = { A: { uniforme: 1.55, equipo: 1.55 }, B: { uniforme: 1.4, equipo: 1.8 } };
 const ATRIBUTOS = ['position', 'normal', 'uv', 'skinIndex', 'skinWeight', '_delta', '_flex', 'tangent'];
 const LOWER_RE = /^(root|pelvis|thigh_|calf_|foot_|ball_)/;
 export const LOD_LEVELS = 3;

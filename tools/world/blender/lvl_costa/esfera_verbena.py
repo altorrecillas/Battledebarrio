@@ -301,7 +301,7 @@ def guirnalda(B, ctx, a, b, luz):
             F.bombilla(ctx, tuple(c[k] + d[k] * x * esc + up[k] * y * esc for k in range(3)))
 
 
-def banderines(B, a, b, flecha, semilla=0):
+def banderines(B, a, b, flecha, semilla=0, luz=0.0):
     """Cuerda con triángulos de tela de cinco colores."""
     q = p.cuerda(a, b, flecha, 16)
     B.tube('plastic', q, .0025, 3, (.78, .75, .68, .7))
@@ -316,7 +316,7 @@ def banderines(B, a, b, flecha, semilla=0):
         g = 4 * flecha * (2 * t - 1) / L
         v = .10 * math.sin(i * 2.7 + semilla)
         P = [(c[0] - lado[0] * .10, y - .10 * g - .002, c[2] - lado[2] * .10), (c[0] + lado[0] * .10, y + .10 * g - .002, c[2] + lado[2] * .10), (c[0] + nor[0] * v, y - .245, c[2] + nor[2] * v)]
-        p.emite(B, 'mp_lona', P, [(0, 2, 1)], [(0, .25), (.2, .25), (.1, 0)], (*hexa(COLORES[(i * 2 + semilla) % 5])[:3], 0.0), 'vc', False)
+        p.emite(B, 'mp_lona', P, [(0, 2, 1)], [(0, .25), (.2, .25), (.1, 0)], (*hexa(COLORES[(i * 2 + semilla) % 5])[:3], luz), 'vc', False)
 
 
 def construir(B, ctx):
@@ -326,7 +326,7 @@ def construir(B, ctx):
     puesto(B, ctx, c_, -23.45, 14.40, 0, '#d9cdb4', '#a83a30', '#b5392f')
     puesto(B, ctx, c_, -19.45, 14.40, 1, '#c9d2cf', '#1f4e6b', '#2b6a86')
     postes = {}
-    for i, s in enumerate((-30.05, -25.35, -21.45, -17.75)):
+    for i, s in enumerate((-30.05, -25.35, -21.45, -17.75, -14.30, -7.45)):
         for fila, t in ((0, 11.08), (1, 15.42)):
             if i == 3 and fila:
                 continue
@@ -336,8 +336,9 @@ def construir(B, ctx):
                 p.tubo(B, 'mp_madera', (x, y, z), (x, y + 3.6, z), .042, 8, (1, 1, 1, 1))
             postes[i, fila] = (x, y + GANCHO, z)
     tramos = [((0, 0), (0, 1)), ((1, 0), (1, 1)), ((2, 0), (2, 1)), ((0, 0), (1, 0)), ((1, 0), (2, 0)), ((2, 0), (3, 0)), ((0, 1), (1, 1))]
+    tramos += [((3, 0), (4, 0)), ((4, 0), (4, 1)), ((5, 0), (5, 1)), ((4, 0), (5, 1)), ((4, 1), (5, 0))]        # las dos de las mesas, en aspa
     for a, b in tramos:
         guirnalda(B, ctx, postes[a], postes[b], ctx.noche)
     baja = lambda q: (q[0], q[1] - .16, q[2])  # noqa: E731
-    for k, (a, b) in enumerate((((0, 1), (1, 0)), ((1, 1), (0, 0)), ((1, 1), (2, 0)), ((2, 1), (3, 0)))):
-        banderines(B, baja(postes[a]), baja(postes[b]), .42, k)
+    for k, (a, b) in enumerate((((0, 1), (1, 0)), ((1, 1), (0, 0)), ((1, 1), (2, 0)), ((2, 1), (3, 0)), ((4, 0), (5, 0)), ((4, 1), (5, 1)))):
+        banderines(B, baja(postes[a]), baja(postes[b]), .42, k, .13 if ctx.noche else 0.0)      # de noche, las bombillas de al lado los traspasan

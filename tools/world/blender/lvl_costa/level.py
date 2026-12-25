@@ -385,7 +385,7 @@ def _baja_oclusor(B):
 # bake.py, lmpack.py y wearmask.py suponen suelo llano en y = 0. Se adaptan desde aquí, sin tocarlos.
 _ctx = None
 _MATS = []                # material de cada objeto 'lm', en el orden en que bake.unwrap los pasa a lmpack.pack
-SIN_DETALLE = {'mp_teja': .35, 'roof_tiles': .35, 'terrace': .35, 'mp_tierra': .7}       # densidad relativa de lightmap
+SIN_DETALLE = {'mp_teja': .35, 'roof_tiles': .35, 'terrace': .35, 'mp_tierra': .88}       # densidad relativa de lightmap
 
 
 def _importancia(cen, mat):

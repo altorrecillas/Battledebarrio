@@ -188,8 +188,8 @@ def corteza_chopo(h=2048, w=512, m=0.8):
     n = ruido(h, w, 170, 22, (0.5, 1), 4)
     arr = ruido(h, w, 34, 23, (0.28, 1), 3)
     alt = 0.0009 * arr + 0.0014 * n
-    c = mezcla((0.475, 0.440, 0.365), (0.60, 0.57, 0.485), suave(-1.3, 1.3, n))
-    c = mezcla(c, (0.37, 0.36, 0.25), suave(0.4, 1.7, ruido(h, w, 240, 24, octavas=2)) * 0.35)
+    c = mezcla((0.255, 0.232, 0.180), (0.400, 0.368, 0.292), suave(-1.3, 1.3, n))
+    c = mezcla(c, (0.165, 0.160, 0.105), suave(0.2, 1.1, ruido(h, w, 120, 24, (0.6, 1), 3)) * 0.70)      # placas viejas, verdosas
     c = c * (1 + 0.05 * arr)[..., None]
     # rombos: lentejuelas negras de 8 a 35 mm, en hileras
     rng = np.random.default_rng(25)
@@ -305,7 +305,7 @@ def cortezas():
     np.save(os.path.join(OBRA, 'corteza_altura.npy'), A.astype(np.float16))
     srgb = np.where(C <= 0.0031308, C * 12.92, 1.055 * np.maximum(C, 1e-8) ** (1 / 2.4) - 0.055)
     guarda(CORTEZA + '_color', srgb, quality=86)
-    guarda(CORTEZA + '_normal', N, quality=88, use_sharp_yuv=True)
+    guarda(CORTEZA + '_normal', N, quality=72, use_sharp_yuv=True)
     guarda(CORTEZA + '_orm', np.asarray(Image.fromarray((O * 255 + 0.5).astype(np.uint8)).resize((1024, 1024), Image.BOX), np.float32) / 255, quality=84)
 
 

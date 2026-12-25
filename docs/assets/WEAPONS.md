@@ -285,8 +285,8 @@ python3 anim/mira.py ../_build/manos/toro_ar_empty.json   # speed, jumps, pauses
 bash anim/munecas.sh toro_ar                        # hand turn on the weapon and wrist angles: hip, ADS, sprint, inspect
 ```
 
-`LeftHand` moved with the palm (HALCÓN-338 11.5 cm, TRUENO-12 5.5 cm, BRAVO-45 1.8 cm, CHISPA-9 0.6 cm). The TP LODs still have
-the old point, on which the soldiers' left hand is adjusted: `make_tp.py` would copy the new one.
+`LeftHand` moved with the palm (HALCÓN-338 11.5 cm, TRUENO-12 5.5 cm, BRAVO-45 1.8 cm, CHISPA-9 0.6 cm). Los modelos de
+tercera persona llevan ya el punto nuevo; la mano de los soldados no sale de él, sino de `manosAgarre.js`.
 
 ## 5. Materials and textures
 
@@ -413,7 +413,7 @@ n-gons in the export; it is triangulated.
     "animParts": ["Mag","Bolt","Trigger"], "materials": [...],
     "textures": { "atlas": "4096 base/normal/ORM (webp)", "lens": "512 RGBA (webp)", "arms": "shared: arms.glb" },
     "checks": "ok", "notes": "...",
-    "tp": { "file": "tp/<id>_tp.glb", "tris": 4975, "sizeKB": 792.3, "nodes": [...],
+    "tp": { "file": "tp/<id>_tp.glb", "tris": 9978, "lodTris": [9978, 3192, 898], "sizeKB": 1220.7, "nodes": [...],
             "texture": "1024 base/normal/ORM (webp), 1 material", "checks": "ok" }
   }
 }
@@ -431,34 +431,35 @@ Extra keys:
 
 ## 8. Third-person LODs (`public/assets/weapons/tp/<id>_tp.glb`)
 
-* For third-person characters and world pickups: **one merged mesh** called `TP`, with **one material**
-  `M_<id>_tp`. The material uses 1024² baseColor, normal and ORM textures (WebP).
-* **Same origin, orientation and grip convention as the FP model.** The root is `<id>_tp` at the right-hand
-  grip point, the barrel points −Z and up is +Y, so FP and TP can swap without offsets.
-* The empties `Muzzle`, `LeftHand` and `Eject` keep the same positions as in the FP file.
-* Made by `make_tp.py`, which works on the exported FP GLB:
-  1. drop the arms, lens and reticle
-  2. join everything
-  3. cull faces that are hidden from every direction (64-ray visibility test), which removes bolt
-     internals, the inside of the magwell, bores and so on
-  4. drop small loose parts (under 9 mm)
-  5. collapse-decimate to the target
-  6. re-unwrap the result
-  7. bake baseColor, ORM and a tangent-space normal **from the high-poly FP mesh** onto the low-poly
-* Targets: 5k tris for rifles and the SMG, about 5k for the shotgun, 6k for the sniper and 2k for the pistol.
-* The knife and the grenade have no TP LOD yet. `make_tp.py -- knife --tris 1500` or `-- frag --tris 1200`
-  would work the same way, but the result has not been checked.
+Son las armas que llevan los demás soldados y las que quedan en el suelo tras una baja. Las hace `make_tp.py` desde el GLB de
+primera persona; con `--out CARPETA` no toca `public/` ni el manifiesto.
+
+* Raíz `<id>_tp` en la empuñadura, cañón hacia −Z y +Y arriba, igual que en primera persona. `Muzzle`, `LeftHand` y `Eject` están en
+  el mismo sitio que allí.
+* **Tres niveles en el mismo archivo**: `TP` (8.000-10.000 triángulos, hasta 8 m), `TP_L1` (3.200; la pistola 2.200) y `TP_L2` (900; la
+  pistola 600, desde 25 m). Lo que se mueve va aparte en los dos primeros: `Mag`, `Pump` (trueno) y `Bolt` (halcón).
+* Un solo material, `M_<id>_tp`, y un atlas de 1024 para todos los niveles: color, normales y ORM en WebP.
+* **Los modelos y `WeaponVisuals.js` van a la par**: un `WeaponVisuals.js` anterior a los niveles los funde en una sola malla.
+
+Pasos: endereza las piezas que vienen del revés, suelda y quita las menudas (menos de 6,5 mm); borra las caras que no se ven
+desde 160 direcciones, con muchos puntos por cara y un anillo de margen; diezma; y hornea el atlas desde la primera persona.
+Tres cosas que rompían la malla y no hay que volver a hacer:
+* Mirar solo el centro de cada cara: desaparecían las largas tapadas a medias (el tubo de la mira, el de la culata).
+* Contar como tapadera el reverso de una cara: el juego no lo dibuja. Con los forros de una sola cara desaparecía el cierre.
+* Sacar los niveles lejanos diezmando sin más: las piezas finas se deshacían. Son una piel cerrada (OpenVDB) y luego diezmada.
+
+El cuchillo y la granada no tienen modelo aquí: los soldados no enseñan el cuchillo y la granada de la mano es de `EnMano3p.js`.
 
 ## 9. Per-weapon summary
 
 <!-- WEAPON_TABLE_START -->
 | id | FP tris (weapon + arms) | FP size | atlas | parts | TP tris | TP size | checks |
 |---|---|---|---|---|---|---|---|
-| `toro_ar` | 129,012 (69,794 + 59,218) | 6055 KB | 4096² | Bolt, ChargingHandle, Lens, Mag, Optic, Reticle, Trigger | 4,975 | 792 KB | ok / ok |
-| `bravo_pistol` | 76,906 (17,688 + 59,218) | 2599 KB | 2048² | SightDots, Bolt, Mag, Trigger | 1,988 | 388 KB | ok / ok |
-| `chispa_smg` | 91,668 (32,450 + 59,218) | 4331 KB | 4096² | Bolt, ChargingHandle, Lens, Mag, Optic, Reticle, Trigger | 4,974 | 643 KB | ok / ok |
-| `trueno_sg` | 90,580 (31,362 + 59,218) | 4088 KB | 4096² | Bolt, Pump, Shell, SightDots, Trigger | 4,975 | 722 KB | ok / ok |
-| `halcon_sr` | 143,787 (55,042 + 59,218 + 29,527 `Arm_R_Bolt`) | 5714 KB | 4096² | Bolt, Lens, Mag, Optic, Reticle, Trigger | 5,970 | 776 KB | ok / ok |
+| `toro_ar` | 129,012 (69,794 + 59,218) | 6055 KB | 4096² | Bolt, ChargingHandle, Lens, Mag, Optic, Reticle, Trigger | 9,978 / 3,192 / 898 | 1221 KB | ok / ok |
+| `bravo_pistol` | 76,906 (17,688 + 59,218) | 2599 KB | 2048² | SightDots, Bolt, Mag, Trigger | 8,125 / 2,194 / 598 | 724 KB | ok / ok |
+| `chispa_smg` | 91,668 (32,450 + 59,218) | 4331 KB | 4096² | Bolt, ChargingHandle, Lens, Mag, Optic, Reticle, Trigger | 9,480 / 3,190 / 898 | 980 KB | ok / ok |
+| `trueno_sg` | 90,580 (31,362 + 59,218) | 4088 KB | 4096² | Bolt, Pump, Shell, SightDots, Trigger | 8,981 / 3,192 / 898 | 950 KB | ok / ok |
+| `halcon_sr` | 143,787 (55,042 + 59,218 + 29,527 `Arm_R_Bolt`) | 5714 KB | 4096² | Bolt, Lens, Mag, Optic, Reticle, Trigger | 9,976 / 3,190 / 886 | 1156 KB | ok / ok |
 | `knife` | 42,639 (13,112 + 29,527) | 1455 KB | 2048² | Blade | - | - | ok |
 | `frag` | 75,906 (16,688 + 59,218) | 2169 KB | 2048² | Pin, Spoon | - | - | ok |
 <!-- WEAPON_TABLE_END -->
@@ -629,11 +630,11 @@ $B -b --factory-startup -P frag.py
 #   halcon_sr.py: --nobolthand (skip Arm_R_Bolt), --bolttest (pose Arm_R_Bolt only + clay test renders, no export)
 #   knife.py / frag.py: --posetest (pose the arms only + clay test renders, no export)
 BDB_ONLY_CLASSES=/tmp/maps $B -b --factory-startup -P toro_ar.py    # only the finish map of the game shader (§5.1)
-$B -b --factory-startup -P make_tp.py -- toro_ar --tris 5000        # TP LODs (after the FP GLB exists)
-$B -b --factory-startup -P make_tp.py -- bravo_pistol --tris 2000
-$B -b --factory-startup -P make_tp.py -- chispa_smg --tris 5000
-$B -b --factory-startup -P make_tp.py -- trueno_sg --tris 5000
-$B -b --factory-startup -P make_tp.py -- halcon_sr --tris 6000
+$B -b --factory-startup -P make_tp.py -- toro_ar --norender        # tercera persona, tres niveles (después del GLB de primera)
+$B -b --factory-startup -P make_tp.py -- halcon_sr --norender      #   --out CARPETA: a un borrador, sin tocar public/
+$B -b --factory-startup -P make_tp.py -- chispa_smg --tris 9500 --norender
+$B -b --factory-startup -P make_tp.py -- trueno_sg --tris 9000 --norender
+$B -b --factory-startup -P make_tp.py -- bravo_pistol --tris 8400 --l1 2200 --l2 600 --norender
 $B -b --factory-startup -P bdb_verify.py -- <id> [--render]           # re-import check of an exported GLB
 $B -b --factory-startup -P arms_preview.py -- <id>                    # quick pose previews of the hands
 $B -b --factory-startup -P arms_texview.py -- [--views hand_d,fing,cuff,sleeve] [--samples 24] [--team B]   # textured close-ups of the arms

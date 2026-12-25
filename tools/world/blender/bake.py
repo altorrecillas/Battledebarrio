@@ -166,11 +166,11 @@ class SoloLamparas:
 
 # --------------------------------------------------------------------------------------------- materials
 def deja_pasar_luz(objs):
-    """Solo con lámparas horneadas: la tela de toldos y lonas deja pasar el 30 % de la luz con su color, el vidrio de color casi toda,
+    """Solo con lámparas horneadas: la tela de toldos y lonas deja pasar el 30 % de la luz con su color, los vidrios toda,
     y las calcas que flotan sobre el suelo no le hacen sombra."""
     for ob in objs:
         mat = ob.get('mat') or ''
-        if mat in ('mp_calcas', 'mp_pintura', 'mp_vidrio', 'mp_luz'):
+        if mat in ('mp_calcas', 'mp_pintura', 'mp_vidrio', 'mp_luz', 'shopglass'):
             for k in ('visible_diffuse', 'visible_glossy', 'visible_transmission', 'visible_shadow', 'visible_volume_scatter'):
                 setattr(ob, k, False)
         if mat not in ('mp_lona', 'mp_esfera_lona'):

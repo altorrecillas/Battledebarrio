@@ -254,10 +254,14 @@ def construye(cu, solo=None, log=print):
     def w_hombro(co):
         W = P.piel(co, .0, quita=(('upperarm_l', 'clavicle_l'), ('upperarm_r', 'clavicle_r')))
         s = np.sign(co[:, 0].mean())
-        d = np.linalg.norm(co[:, None] - Ch[None] * [s, 1, 1], axis=2).argmin(1) / (len(Ch) - 1)
-        k = (sstep(.20, .42, d) * sstep(.84, .66, d))[:, None] * .75
-        w_hombro.k = k[:, 0]
-        return W * k + P.rig(PECHO, len(co)) * (1 - k)
+        i = np.linalg.norm(co[:, None] - Ch[None] * [s, 1, 1], axis=2).argmin(1)
+        d = i / (len(Ch) - 1)
+        lado = (co[:, 0] - Ch[i, 0] * s) * s                              # m hacia el brazo desde el eje de la cincha
+        # reparto entre pecho y clavícula: los cabos van con las placas; sobre el hombro manda la camisa que hay debajo, más por fuera que
+        # por dentro, para que al encarar el arma la almohadilla suba con el hombro sin despegarse de la placa
+        k = sstep(.16, .40, d) * sstep(.86, .64, d) * (.70 + .28 * sstep(-.020, .026, lado))
+        w_hombro.k = k
+        return W * k[:, None] + P.rig(PECHO, len(co)) * (1 - k[:, None])
     L.append(C('hombrera', A, B, [('G_Straps', None, w_hombro), ('G_Straps', MX, w_hombro)], (.338, .19), tela=lambda co: (w_hombro(co), w_hombro.k)[1]))
     S, Se, A, B, f = CH.faja(cu, pd, pt)
 
@@ -353,16 +357,30 @@ def construye(cu, solo=None, log=print):
     log('tronco', round(time.time() - t0, 1))
     # ---- cabeza
     w_tela = lambda co: P.piel(co, 0, 'cara', quita=(('clavicle_l', 'spine_03'), ('clavicle_r', 'spine_03'), ('upperarm_l', 'spine_03'), ('upperarm_r', 'spine_03')))
+
+    def w_braga(co):
+        """Como la camisa, salvo lo que queda bajo la hombrera, que va con ella: con pesos distintos la atravesaba al encarar el arma."""
+        co = np.asarray(co, float)
+        W, w_braga.k = w_tela(co), np.zeros(len(co))
+        for s in (-1, 1):
+            d = np.linalg.norm(co[:, None] - Ch[None] * [s, 1, 1], axis=2).min(1)
+            k = sstep(.055, .025, d) * (co[:, 0] * s > .02)
+            j = np.nonzero(k > 0)[0]
+            if len(j):
+                W[j] = W[j] * (1 - k[j])[:, None] + w_hombro(co[j]) * k[j][:, None]
+                w_braga.k[j] = k[j] * w_hombro.k
+        return W
+    t_braga = lambda co: (w_braga(co), w_braga.k)[1]
     Aa, Ba = CA.braga(cu, True)
     ajusta_tela(cu, Aa, Ba, ('Head_f5',))
     bajo_hombrera(Aa, Ba, Ch, Nh, Th)
-    L.append(C('braga_alta', Aa, Ba, [('G_Gaiter', None, w_tela)], (.20, .06), jaula=.0050))
+    L.append(C('braga_alta', Aa, Ba, [('G_Gaiter', None, w_braga)], (.20, .06), tela=t_braga, jaula=.0050))
     A, B = CA.braga(cu, False, 9)
     Ap, Bp = CA.pasamontanas(cu, CARA_PASAMONTANAS)
     ajusta_tela(cu, Ap, Bp, (CARA_PASAMONTANAS,), cuello=False)
     ajusta_tela(cu, A, B, ('Head_f2', 'Head_f3', CARA_PASAMONTANAS), np.concatenate(Ap.V)[::7])
     bajo_hombrera(A, B, Ch, Nh, Th)
-    L.append(C('braga_baja', A, B, [('G_GaiterDown', None, w_tela)], (.18, .055), jaula=.0050))
+    L.append(C('braga_baja', A, B, [('G_GaiterDown', None, w_braga)], (.18, .055), tela=t_braga, jaula=.0050))
     L.append(C('pasamontanas', Ap, Bp, [('G_Balaclava', None, w_tela)], (.40, .12), jaula=.0045))
     arbol = lambda a: BVHTree.FromPolygons(np.concatenate(a.V).tolist(), [tuple(map(int, f)) for f in a.Q[0]])
     telas = {'braga': arbol(Aa), 'mascara': arbol(Ap)}
@@ -421,7 +439,7 @@ def bajo_hombrera(A, B, Ch, Nh, Th):
         V = np.array(V, float)
         s = np.where(V[:, 0] < 0, -1.0, 1.0)
         Q = V * np.stack([s, 0 * s + 1, 0 * s + 1], 1)
-        cerca = np.nonzero(np.linalg.norm(Q[:, None] - C[None, ::4], axis=2).min(1) < .075)[0]
+        cerca = np.nonzero(np.linalg.norm(Q[:, None] - C[None, ::4], axis=2).min(1) < .095)[0]
         for k in range(0, len(cerca), 4000):
             i = cerca[k:k + 4000]
             d = Q[i][:, None] - C[None]
@@ -432,6 +450,11 @@ def bajo_hombrera(A, B, Ch, Nh, Th):
             tapa = -.0030 + .034 * np.clip((l - .0305) / .019, 0, None) ** 1.5
             m = fin & (h > tapa) & (l < .0500) & (h < .05)
             Q[i[m]] += N[j[m]] * (tapa - h)[m][:, None]
+            # y el bajo acaba bajo el centro de la almohadilla: lo que seguía hacia el brazo se recoge (sin arista) hacia el cuello
+            haz = np.where(Bn[j, 0] > 0, 1.0, -1.0)
+            y = ((Q[i] - C[j]) * Bn[j]).sum(1) * haz
+            m = fin & (y > -.014) & (y < .09) & (np.abs(h) < .05)
+            Q[i[m]] += Bn[j[m]] * (haz * (-.014 + .012 * (1 - np.exp(-(y + .014) / .012)) - y))[m][:, None]
         return Q * np.stack([s, 0 * s + 1, 0 * s + 1], 1)
     A.V = [baja(v) for v in A.V]
     for t in B.t:
@@ -508,8 +531,8 @@ def enganches_mochila(Mp, Ch, Nh):
     # el eje x de la espalda apunta a −X: el lado +X del cuerpo es x negativa de la mochila
     p0 = (Mp @ np.array([-.082, .372, .030, 1]))[:3]
     i = 66
-    p1, n1 = Ch[i] + Nh[i] * .0165, Nh[i]
-    p2 = Ch[i - 9] + Nh[i - 9] * .0165
+    p1, n1 = Ch[i] + Nh[i] * .0098, Nh[i]
+    p2 = Ch[i - 9] + Nh[i - 9] * .0098
     C_ = camino(np.array([p0 + [0, 0, -.004], p0 + [0, .004, .010], .5 * (p0 + p1) + [0, .010, .012], p1, p2]), .002, suav=6)
     N = unit(np.array([0, .75, .75]) * np.ones((len(C_), 3)) + n1 * np.linspace(0, 1.5, len(C_))[:, None])
     cinta(A, C_, N, .025, .0018, borde=.0035)

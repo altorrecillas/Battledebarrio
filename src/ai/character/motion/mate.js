@@ -1,6 +1,8 @@
 // Matemática plana del motor de movimiento: cuaterniones (x,y,z,w) y vectores en arrays con desplazamiento. Sin
 // objetos ni reservas de memoria por fotograma. Todas las funciones admiten que la salida sea una de las entradas.
 
+/** Longitud de un vector: lo mismo que Math.hypot, que en el bucle de los soldados se nota. */
+export const hip = (x, y, z = 0) => Math.sqrt(x * x + y * y + z * z);
 export const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const suave = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };

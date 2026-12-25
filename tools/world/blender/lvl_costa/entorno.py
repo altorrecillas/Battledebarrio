@@ -11,10 +11,11 @@ import numpy as np
 from lvl.geo import Frame
 
 from . import base as b
+from . import carpinteria as K
 from . import datos as D
 
 # paredes: color sRGB buscado; el enfoscado tiene media (.87 .87 .87) aprox. en lineal .72
-PAREDES = ('#ece8df', '#efe9da', '#e6dcc6', '#e9dfd0', '#dccfb4', '#e3d3b6', '#d9d6cf', '#e8d9c9')
+PAREDES = ('#ece8df', '#efe9da', '#ece8df', '#e6dcc6', '#e9dfd0', '#dcc9a4', '#e3cfa6', '#d9d6cf', '#e6cdb4', '#d7ad84', '#dfc2a0', '#cfd4d2')
 CARPINTERIAS = ((.62, .62, .60, 1), (.10, .055, .03, 1), (.60, .59, .55, 1), (.045, .10, .07, 1), (.20, .20, .20, 1))
 CERCA, MEDIO = 75.0, 125.0
 
@@ -33,7 +34,7 @@ def _q(B, mat, fr, u0, v0, u1, v1, w, col=b.BLANCO, modo='vc', uv=None):
               uv or [(fr.u0 + u0, fr.O[1] + v0), (fr.u0 + u1, fr.O[1] + v0), (fr.u0 + u1, fr.O[1] + v1), (fr.u0 + u0, fr.O[1] + v1)], col, modo)
 
 
-VIDRIOS, LUNAS = (.45, .5, .6, .65, .72, .3, .1, .2), (.1, .2, .3)      # qué se adivina detrás: casa, tienda
+VIDRIOS = (.45, .5, .6, .65, .72, .3, .1, .2)      # qué se adivina detrás del cristal
 
 
 def _vidrio(B, fr, u0, v0, u1, v1, w, dentro):
@@ -77,41 +78,126 @@ def _plana(B, fr, u0, v0, u1, v1, r, carp, encendida):
     _q(B, 'emit', fr, u0, v0, u1, v1, .035, encendida, 'nb') if encendida else _vidrio(B, fr, u0, v0, u1, v1, .035, dentro)
 
 
-def _local(B, ctx, fr, u0, u1, suelo, r, color, encendido, cerrado, luz):
-    """Escaparate de un local: zócalo, luna partida en hojas, puerta, banda de rótulo lisa y toldo."""
-    v0, v1, p = suelo + .10, suelo + 2.55, .30
+FRANJAS = ('f_roda', 'f_forn', 'f_sindria', 'f_farmacia', 'f_ones', 'f_salobre')      # rótulos inventados (tools/world/signs_mp.py), uno por tienda
+GENERO = dict(f_forn=('vimet', 'capsa_2', 'bosses'), f_sindria=('vimet', 'ampolles', 'llaunes', 'carto'), f_farmacia=('cremes', 'capsa_0', 'capsa_1'), f_ones=('cremes', 'ampolles'),
+              f_roda=('capsa_3', 'carto'), f_salobre=('postals', 'carto'))
+TOLDOS = (('#2f5f73', '#e9e2cf'), ('#8f3b2e', '#e9dcc0'), ('#4f6b4a', '#ece4cf'), ('#b98a3a', '#efe6d0'))
+
+
+def _toldo_lejos(B, fr, W, r, estado, luz):
+    """El toldo de una tienda que solo se ve desde el otro lado de la calle: franjas planas y faldón de ondas."""
+    S = dict(abierto=1.25, medio=.70, recogido=.16)[estado]
+    A, C = (b.hexa(c) for c in r.choice(TOLDOS))
+    n = max(3, 2 * int(W / .60) + 1)
+    for i in range(n):
+        a, c = W * i / n, W * (i + 1) / n
+        col = (*(C if i % 2 else A)[:3], luz)
+        B.quad_uv('mp_lona', [fr.p(a, -.42 * S, S), fr.p(c, -.42 * S, S), fr.p(c, 0, 0), fr.p(a, 0, 0)], [(a, 0), (c, 0), (c, S * 1.08), (a, S * 1.08)], col, 'vc')
+        B.poly('mp_lona', [fr.p(a, -.42 * S - .16, S), fr.p((a + c) / 2, -.42 * S - .21, S), fr.p(c, -.42 * S - .16, S), fr.p(c, -.42 * S, S), fr.p(a, -.42 * S, S)], col, 'vc', frame=fr)
+    K.caja(B, fr, -.03, W + .03, -.07, .07, 0.0, .11, K.liso('#d9d6cc', .5), 'flrt', trozo=9)
+
+
+def _calle(B, ctx, fr, u0, u1, suelo, r, encendido, cerrado, luz, nombre, lejos):
+    """Tienda de barrio: puerta y luna sobre murete, dentro una estancia de verdad de 2,4 m de fondo con su género, rótulo y toldo."""
+    v0, v1, p = suelo + .04, suelo + 2.50, .26
+    W, H = u1 - u0, v1 - v0
     P = fr.p
     for a, c in (((u0, v0), (u0, v1)), ((u0, v1), (u1, v1)), ((u1, v1), (u1, v0)), ((u1, v0), (u0, v0))):
         B.quad_uv('mp_enfoscado', [P(*a, 0), P(*a, -p), P(*c, -p), P(*c, 0)], [(0, a[1]), (p, a[1]), (p, c[1] + .01), (0, c[1] + .01)], (.86, .84, .80, 1), 'vc')
-    n = max(2, int((u1 - u0) / 1.15 + .5))
-    d = (u1 - u0) / n
-    if cerrado:                    # cerrado: persiana metálica
-        _q(B, 'shutter_metal', fr, u0, v0, u1, v1, -p + .10, (.62, .63, .64, 1))
+    f = fr.sub(u0, v0, -p)
+    marco = K.pint(r.choice(('#8d9193', '#5b3a26', '#2d3b38', '#e4e1d8')))
+    if cerrado:
+        K.lamina(B, 'shutter_metal', f, 0, W, 0, H, .06, (*K.pint(r.choice(('#9a9d9e', '#b9b6ab', '#6f8a86')))[:3], 1), None, 'vc', 1.2)
+        if r.random() < .7:
+            K.calca(B, r.choice(('pintada_a', 'pintada_b')), f, W * r.uniform(.35, .6), 1.15, .125, trozo=0)
+        K.calca(B, 'esquitx', f, W / 2, .07, .125, min(W, 1.9), .13, .7, trozo=0)
     else:
+        lado = r.random() < .5                               # la puerta, a un lado
+        a, c = (0.0, .98) if lado else (W - .98, W)
+        K.puerta_vidrio(B, f.sub(0.0 if lado else W, 0, .02), .98, 2.28, 0.0, 'i' if lado else 'd', '#8d9193', .35)
+        K.cerco(B, f, a, a + .98, 2.28, H, -.05, .05, .045, marco)
+        K.vidrio(B, f, a + .045, a + .935, 2.32, H - .045, 0.0, .4)
+        a, c = (.98, W) if lado else (0.0, W - .98)
+        K.caja(B, f, a, c, 0, .42, -.10, .09, (.92, .88, .82, 1), 'ft', 'mp_terrazo')
+        n = max(1, int((c - a) / 1.7 + .5))
+        K.cerco(B, f, a, c, .42, H, -.05, .05, .05, marco)
         for i in range(n):
-            a, c = u0 + i * d, u0 + (i + 1) * d
-            for x0, y0, x1, y1 in ((a, v0, a + .05, v1), (c - .05, v0, c, v1), (a + .05, v0, c - .05, v0 + .09), (a + .05, v1 - .06, c - .05, v1)):
-                _q(B, 'flat', fr, x0, y0, x1, y1, -p + .05, (.50, .50, .49, 1))
-            dentro = r.choice(LUNAS)
-            if encendido:
-                # luz de techo que se pierde hacia abajo y género a contraluz: una plancha lisa canta aun a 40 m
-                h0, h1, k = v0 + .09, v1 - .06, luz.uniform(.7, 1.15)
-                for t0, t1, f in ((.0, .30, .34), (.30, .55, .62), (.55, .82, .95), (.82, 1.0, 1.7)):
-                    _q(B, 'emit', fr, a + .05, h0 + (h1 - h0) * t0, c - .05, h0 + (h1 - h0) * t1, -p + .02, encendido[:3] + (encendido[3] * f * k,), 'nb')
-                x = a + .05
-                while x < c - .22:
-                    w_ = min(luz.uniform(.16, .50), c - .05 - x)
-                    if luz.random() < .75:
-                        _q(B, 'flat', fr, x, h0, x + w_, h0 + luz.choice((.45, .62, .85, 1.25, 1.6)) * luz.uniform(.85, 1.1), -p + .035, luz.choice(((.10, .08, .06, 1), (.16, .10, .07, 1), (.07, .09, .11, 1), (.20, .17, .13, 1))))
-                    x += w_ + luz.uniform(.0, .12)
-            else:
-                _vidrio(B, fr, a + .05, v0 + .09, c - .05, v1 - .06, -p + .02, dentro)
-    B.box_frame('mp_metal_pintado', fr, u0 - .10, u1 + .10, v1 + .10, v1 + .58, .0, .09, color, 'vc', 'ftblr')
-    if r.random() < .65:
-        a, c, y, w = u0 - .05, u1 + .05, v1 + .06, 1.05
-        B.quad_uv('mp_lona', [P(a, y - .42, w), P(c, y - .42, w), P(c, y, .03), P(a, y, .03)], [(0, 0), (c - a, 0), (c - a, 1.1), (0, 1.1)], color[:3] + ((.55 if encendido else 0.0),), 'vc')
-        B.quad_uv('mp_lona', [P(a, y - .64, w), P(c, y - .64, w), P(c, y - .42, w), P(a, y - .42, w)], [(0, 0), (c - a, 0), (c - a, .22), (0, .22)], color[:3] + ((.4 if encendido else 0.0),), 'vc')
+            x0, x1 = a + .05 + (c - a - .1) * i / n, a + .05 + (c - a - .1) * (i + 1) / n
+            K.vidrio(B, f, x0 + (.02 if i else 0), x1, .47, H - .05, 0.0, .30)
+            if i:
+                K.caja(B, f, x0 - .02, x0 + .02, .47, H - .05, -.04, .04, marco, 'frl')
+        # estancia
+        F_, alto = 2.4, 2.75
+        q = f.sub(0, 0, -.06)
+        cara = lambda g, w, h, mat, col: K.lamina(B, mat, g, 0, w, 0, h, 0, col, None, 'vc', .95)  # noqa: E731
+        muro = _tinte(r.choice(('#e8e2d2', '#dfe6e4', '#efe0c4', '#d7dfd2')))
+        cara(q.sub(0, 0, -F_), W, alto, 'mp_enfoscado', muro)
+        cara(Frame(q.p(0, 0, 0), tuple(-v for v in q.W), q.V, q.U), F_, alto, 'mp_enfoscado', muro)
+        cara(Frame(q.p(W, 0, -F_), q.W, q.V, tuple(-v for v in q.U)), F_, alto, 'mp_enfoscado', muro)
+        cara(Frame(q.p(0, .004, 0), q.U, tuple(-v for v in q.W), q.V), W, F_, 'flat', K.liso(r.choice(('#8f8577', '#a08a6c', '#77787a')), .45))
+        cara(Frame(q.p(0, alto, -F_), q.U, q.W, tuple(-v for v in q.V)), W, F_, 'flat', K.liso('#e2dfd6', .8))
+        k = encendido[3] / .022 if encendido else 0.0
+        for i in range(2):
+            u = W * (.27 + .46 * i)
+            K.caja(B, q, u - .60, u + .60, alto - .05, alto - .01, -1.35, -1.23, (1.0, .95, .86, .34 * k) if encendido else (.80, .82, .84, .012), 'frlb', 'emit')
+        gen = GENERO.get(nombre, ('carto', 'capsa_0', 'ampolles'))
+        for j in range(4):                                   # estantería del fondo
+            v = .45 + .46 * j
+            K.caja(B, q, .12, W - .12, v - .025, v, -F_ + .01, -F_ + .34, (1.45, 1.25, 1.05, 1.0), 'ftb', 'mp_madera')
+            u = .2
+            while u < W - .5:
+                g = r.choice(gen)
+                w_, h_ = K.SG.BAZAR.medida(g)
+                e = min(1.0, .38 / h_, (W - .25 - u) / w_)
+                if r.random() < .86:
+                    K.genero(B, g, q, u + w_ * e / 2, v + h_ * e / 2 + .002, -F_ + .24, w_ * e, h_ * e)
+                u += w_ * e + r.uniform(.02, .12)
+        a, c = (W * .52, W - .25) if lado else (.25, W * .48)          # mostrador
+        K.caja(B, q, a, c, 0, .96, -1.55, -1.05, _tinte(r.choice(('#7a5a3c', '#3f5d62', '#d9d3c4')), (.72, .71, .69)), 'frlt', 'mp_metal_pintado')
+        K.caja(B, q, a - .03, c + .03, .96, 1.0, -1.58, -1.02, (1.6, 1.4, 1.2, 1), 'frlt', 'mp_madera')
+        for i in range(3):                                   # género junto a la luna
+            g = r.choice(gen)
+            w_, h_ = K.SG.BAZAR.medida(g)
+            e = min(1.0, .55 / h_)
+            u = (W * .30 if not lado else W * .58) + (i - 1) * .62
+            if .1 < u - w_ * e / 2 and u + w_ * e / 2 < W - .1:
+                K.genero(B, g, q, u, .46 + h_ * e / 2, -.22, w_ * e, h_ * e)
+                K.caja(B, q, u - .28, u + .28, 0, .455, -.52, -.14, (1.3, 1.15, 1.0, 1), 'ftrl', 'mp_madera')
+        if encendido:
+            import fotometria as F
+            F.interior(ctx, q.p(W / 2, 2.35, -1.0), 'local', 3300 * k, 3300 if encendido[0] >= 1 else 4300)
+    um = (u0 + u1) / 2
+    if nombre:
+        a = min(W + .16, 3.2)
+        B.box_frame('mp_metal_pintado', fr, um - a / 2 - .03, um + a / 2 + .03, v1 + .27, v1 + .77, .0, .075, (.32, .32, .31, 1), 'vc', 'ftblr')
+        K.rotulo(B, nombre, fr, um, v1 + .52, .078, a, a * .147, (.55 if encendido else 0.0), dorso=False)
+    if not cerrado and r.random() < .75:
+        estado = r.choice(('abierto', 'medio', 'recogido', 'abierto'))
+        if lejos < 14:
+            K.toldo(B, fr.sub(u0 - .10, v1 + .20, .02), W + .2, 1.25, .45, estado, r.choice(TOLDOS), .30, .20, .55, False, ('calle', round(um, 1), nombre or ''), luz=.10 if encendido else 0.0, onda=False)
+        else:
+            _toldo_lejos(B, fr.sub(u0 - .10, v1 + .20, .02), W + .2, r, estado, .10 if encendido else 0.0)
     return [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
+
+
+def _balcon(B, fr, u0, u1, v, r, pared, carp):
+    """Losa de balcón con antepecho macizo o de barrotes."""
+    s = .95
+    B.box_frame('mp_hormigon', fr, u0, u1, v - .16, v, 0.0, s, (1.5, 1.46, 1.38, 1), 'vc', 'ftlrb')
+    if r.random() < .5:
+        for a in ((u0, u1, s - .11, s, 'ftk'), (u0, u0 + .11, 0.0, s - .11, 'ltr'), (u1 - .11, u1, 0.0, s - .11, 'ltr')):
+            B.box_frame('mp_enfoscado', fr, a[0], a[1], v, v + .95, a[2], a[3], pared, 'vc', a[4])
+        B.box_frame('mp_hormigon', fr, u0 - .02, u1 + .02, v + .95, v + .99, s - .13, s + .02, (1.5, 1.45, 1.36, 1), 'vc', 'ftkb')
+    else:
+        for h in (.08, .95):
+            K.caja(B, fr, u0, u1, v + h, v + h + .035, s - .05, s - .015, carp, 'ftbk', trozo=9)
+            for u in (u0, u1 - .035):
+                K.caja(B, fr, u, u + .035, v + h, v + h + .035, 0.0, s - .05, carp, 'ltrb', trozo=9)
+        n = max(3, int((u1 - u0) / .14))
+        for i in range(n + 1):
+            u = u0 + (u1 - u0 - .016) * i / n
+            _q(B, 'flat', fr, u, v + .1, u + .016, v + .95, s - .03, carp)
+            _q(B, 'flat', Frame(fr.p(0, 0, 0), tuple(-c for c in fr.U), fr.V, tuple(-c for c in fr.W)), -u - .016, v + .1, -u, v + .95, -s + .031, carp)
 
 
 # ------------------------------------------------------------------------------------------------ cubiertas
@@ -189,6 +275,9 @@ COMERCIO = {'6721501CF2462S_part1', '6721501CF2462S_part2', '6921104CF2462S_part
 CHAPA = {'6820101CF2462S_part1', '6820101CF2462S_part2'}
 
 
+NOMBRES = []
+
+
 def _edificio(B, ctx, p, todos):
     r, luz = b.azar('edificio', p['id']), b.azar('luz', p['id'])      # luz: solo lo que cambia de noche
     ring = b.limpia([tuple(q) for q in p['anillos'][0]], .12)
@@ -212,6 +301,8 @@ def _edificio(B, ctx, p, todos):
     X, Z = np.array(ring).T
     y0 = float(np.min(ctx.suelo(X, Z)))
     pared = _tinte(r.choice(PAREDES))
+    if p['id'] in COMERCIO:
+        pared = _tinte('#efe8d8')
     carp = r.choice(CARPINTERIAS)
     if p['id'] in CHAPA:
         pared = _tinte('#cfd2d2')
@@ -241,6 +332,7 @@ def _edificio(B, ctx, p, todos):
         publico = fuera >= 0 and T['capas'][fuera]['tipo'] in ('acera', 'calzada', 'parcela') and comercio or fuera >= 0 and T['capas'][fuera]['tipo'] in ('acera', 'calzada')
         mira = (ANILLO_ := D.ANILLO) and (ANILLO_[0] - m[0]) * nx + (ANILLO_[1] - m[1]) * nz > 0
         huecos = []
+        bal, calle_ = b.azar('balcon', p['id'], i), publico
         if not tapa_ and W > 1.9 and medio | (r.random() < .7):
             if comercio and publico and mira and cerca:
                 k = max(1, int(W / 4.6))
@@ -254,10 +346,8 @@ def _edificio(B, ctx, p, todos):
                     g = max(s) if W < 9 else float(np.interp((j + .5) * paso, (0, W), s))
                     if r.random() < .25:
                         col = _tinte(r.choice(('#3f638f', '#94493f', '#cfc8b8', '#55776a', '#b0925a')), (.60, .60, .60))
-                    huecos.append(_local(B, ctx, fr, j * paso + .45, (j + 1) * paso - .45, g, r, col, enc, cerrado, luz))
-                    if enc:
-                        import fotometria as F
-                        F.escaparate(ctx, fr.p((j + .5) * paso, g + 1.4, .02), (nx, 0, nz), paso - 1.0, 2.2, 4200 if enc[0] < 1 else 3300)
+                    nombre = NOMBRES.pop(0) if NOMBRES and not cerrado else None
+                    huecos.append(_calle(B, ctx, fr, j * paso + .45, (j + 1) * paso - .45, g, b.azar('tienda', p['id'], i, j), enc, cerrado, luz, nombre, lejos))
             elif p['id'] in CHAPA:
                 if W > 12:
                     for j in range(int(W / 6)):
@@ -282,13 +372,30 @@ def _edificio(B, ctx, p, todos):
                         baja = r.choice((0, 0, .25, .4, .6, 1.0, 1.0)) if cerca else 0.0
                         enc = ctx.noche and baja < .9 and luz.random() < (.32 if cerca else .24) and _luz_casa(luz)
                         if cerca:
+                            if pl and lejos < 60 and calle_ and bal.random() < .5:
+                                _balcon(B, fr, u - an - .55, u + an + .55, pl * (alero / n) + .02, bal, pared, carp)
                             huecos.append(_ventana(B, ctx, fr, u - an, v0, u + an, v1, pared, carp, r, enc, baja))
                             if enc and lejos < 45 and mira:
                                 import fotometria as F
                                 F.ventana(ctx, fr.p(u, (v0 + v1) / 2, .01), (nx, 0, nz), 2 * an, v1 - v0)
                         else:
                             _plana(B, fr, u - an, v0, u + an, v1, r, carp, enc)
+        if not cerca and medio and n >= 3 and W > 7 and calle_ and bal.random() < .7:          # terrazas corridas de los bloques
+            for pl in range(1, n):
+                v = pl * (alero / n) + .02
+                B.box_frame('mp_enfoscado', fr, .5, W - .5, v - .16, v, 0.0, 1.15, (.92, .90, .86, 1), 'vc', 'fblr')
+                B.box_frame('mp_enfoscado', fr, .5, W - .5, v, v + .95, 1.05, 1.15, pared, 'vc', 'ftlr')
         b.muro(B, 'corrugated' if p['id'] in CHAPA else 'mp_enfoscado', fr, W, abajo, cima, huecos if cerca else (), pared, colision='plaster' if lejos < 12 else None)
+        if cerca and lejos < 55 and not tapa_ and W > 1.5:       # el agua que baja del peto y la que salpica del suelo
+            g = b.azar('churretes', p['id'], i)
+            for k in range(int(W / 1.7)):
+                u = (k + .5) * 1.7 + g.uniform(-.5, .5)
+                if g.random() < .62 and .65 < u < W - .65:
+                    nom, a, h = g.choice((('xorro_ampit', 1.2, .71), ('xorro_a', 3.4 * .36, 1.0), ('xorro_b', 3.4 * .36, 1.0)))
+                    u_ = g.uniform(0, .6)
+                    K.calca(B, nom, fr, u, cima - .04 - h / 2, .006, a, h, g.uniform(.25, .65), espejo=g.random() < .5, parte=(0, 0, 1, 1) if nom == 'xorro_ampit' else (u_, 0, u_ + .36, 1), trozo=0)
+                if g.random() < .5 and .95 < u < W - .95 and not any(h_[0][0] - 1 < u < h_[1][0] + 1 for h_ in huecos if h_[0][1] < 1.0 + max(s)):
+                    K.calca(B, g.choice(('esquitx', 'humitat')), fr, u, float(np.interp(u, (0, W), s)) + .30, .034, 1.9, .5, g.uniform(.3, .6), trozo=0)
         if cerca and not tapa_ and W > 1.2 and not (comercio and publico and mira):
             b.zocalo(B, 'mp_hormigon' if p['id'] in CHAPA else 'mp_enfoscado', fr, W, [(0, s[0]), (W, s[1])], .55, huecos, .025, tuple(c_ * .62 for c_ in pared[:3]) + (1.0,))
     if teja:
@@ -412,9 +519,7 @@ def _arboles(ctx, partes):
         if h > 6.8:
             pid, e = r.choice(('mp_pino_01', 'mp_pino_02')), min(1.55, h / 11.9)
         elif h > 3.4:
-            pid, e = r.choice(('mp_platano_joven', 'mp_platano_joven', 'olive_tree_01')), h / 6.9
-            if pid == 'olive_tree_01':
-                e = min(1.2, h / 4.5)
+            pid, e = 'mp_platano_joven', h / 6.9
         else:
             pid, e = 'mp_adelfa', h / 2.5
         ctx.prop(pid, x, z, r.uniform(0, 6.28), escala=max(.55, min(1.6, e)), y=float(D.terreno(x, z)) if k < 0 else None)
@@ -574,6 +679,7 @@ def construir(B, ctx):
         q['dentro'] = lambda m, R=R: b.dentro(m, R)
         partes.append(q)
     n = 0
+    NOMBRES[:] = FRANJAS
     for p in partes:
         if ctx.reservada(p['id']) or p['id'].startswith('6720203CF2462S'):
             continue

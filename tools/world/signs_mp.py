@@ -73,9 +73,11 @@ ROTULOS = Atlas('mp_rotulos', 2048, 2560, {
     'oferta_0': (200, 144, 0.30), 'oferta_1': (200, 144, 0.30), 'oferta_2': (200, 144, 0.30), 'oferta_3': (200, 144, 0.30), 'oferta_4': (200, 144, 0.30), 'oferta_5': (200, 144, 0.30),
     'cartell_oficina_a': (260, 360, 0.60), 'cartell_oficina_b': (260, 360, 0.60), 'calendari': (180, 250, 0.32), 'mapa_costa': (360, 257, 1.05),
     'xapa': (128, 128, 0.40), 'galva': (128, 128, 0.40),
+    # franjas de las tiendas de enfrente: se ven a más de 15 m
+    'f_forn': (600, 88, 3.20), 'f_ones': (600, 88, 3.20), 'f_sindria': (600, 88, 3.20), 'f_roda': (600, 88, 3.20), 'f_farmacia': (600, 88, 3.20), 'f_salobre': (600, 88, 3.20),
 })
 
-CALCAS = Atlas('mp_calcas', 2048, 2048, {
+CALCAS = Atlas('mp_calcas', 2048, 2560, {
     # papel
     'revetlla': (372, 528, 0.50), 'revetlla_rota': (372, 528, 0.50), 'havaneres': (300, 424, 0.42), 'correfoc': (300, 424, 0.42), 'restes': (420, 300, 0.60),
     'full_a': (150, 212, 0.21), 'full_b': (150, 212, 0.21), 'adhesius': (300, 200, 0.42),
@@ -88,6 +90,9 @@ CALCAS = Atlas('mp_calcas', 2048, 2048, {
     # suelo
     'greix_a': (260, 260, 0.60), 'greix_b': (220, 180, 0.50), 'xiclets': (320, 320, 0.80), 'burilles': (260, 260, 0.50), 'gelat_caigut': (150, 150, 0.26),
     'pinassa': (560, 200, 1.20), 'cinta_groga': (520, 40, 1.30), 'opac': (24, 24, 0.10),
+    # restos sueltos de la calle (los reparte lvl_costa/suciedad.py)
+    'fulles': (560, 420, 1.35), 'agulles': (560, 420, 1.35), 'confeti': (500, 376, 1.20), 'papers': (420, 420, 1.00), 'taca': (320, 320, 1.70), 'regalim': (200, 420, 0.70),
+    'rodada': (640, 84, 2.20),
 })
 
 BAZAR = Atlas('mp_bazar', 2048, 2048, {

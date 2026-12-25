@@ -14,6 +14,9 @@ if not __package__:                                           # como programa: s
 from lvl_costa import datos as D  # noqa: E402
 from lvl_costa import ficha  # noqa: E402
 
+if '--minimapa' not in sys.argv:                               # el minimapa se dibuja sin las piezas de Blender
+    from lvl_costa import base as b
+
 BATALLA = (2.5, 1.45)
 PASEO = -math.atan2(D.ROSADO[1], D.ROSADO[0])                  # giro que pone el eje x de una pieza a lo largo del paseo
 
@@ -23,6 +26,8 @@ COCHES = [('mp_coche_03', 'car_hatch_02', -7.2, -102.0, (-.68, .73)), ('mp_coche
           ('mp_coche_01', 'car_sedan_01', 41.54, -105.99, (-0.874, -0.485)), ('mp_coche_03', 'car_hatch_02', -45.0, -88.1, (.975, .2256)), ('mp_coche_02', 'car_sedan_02', -51.0, -89.5, (.975, .2256))]
 
 
+# colores de chapa (lineales), en la proporción de la calle: casi la mitad blancos, luego grises, negro, azul y algún rojo
+CHAPA = [(.60, .60, .585)] * 4 + [(.42, .43, .44)] * 2 + [(.12, .125, .13), (.022, .023, .026), (.030, .055, .13), (.26, .018, .016), (.30, .27, .22)]
 CONTENEDORES = [(12.6, -124.0), (12.6, -125.7)]
 
 
@@ -62,20 +67,10 @@ def objetos(B, ctx):
         ok = _pon(ctx, (pid, otro), x, z, giro, escala=esc)
         if ok and ok.startswith('mp_pino'):
             ctx.prop('mp_pino_peana', x, z, giro, escala=esc)
-            for j in range(3):
-                q, r = giro + 1.2 + j * 2.1, 1.05 + .75 * j
-                ctx.prop('mp_pinaza_01', x + r * math.cos(q), z + r * math.sin(q), q * 2.3)
-            ctx.cobertura(x + .55, z + .2, 1, 0, 1.6)
-        elif ok:
-            for j in range(3):
-                q = giro + j * 2.2
-                ctx.prop('mp_hojas_caidas_01', x + 1.0 * math.cos(q), z + 1.0 * math.sin(q), q, dy=.004)
-    for a, r in ((-14.0, 45.28), (-16.5, 45.28), (-19.5, 45.28), (-47.0, 45.28)):      # pinocha y hojas arrimadas al bordillo
-        x, z = D.polar(a, r)
-        ctx.prop('mp_pinaza_rincon' if a > -20 else 'mp_hojas_caidas_rincon', x, z, _yaw((-math.sin(math.radians(a)), math.cos(math.radians(a)))), y=float(D.calzada(x, z, False)) + .004)
+            ctx.cobertura(x + .55, z + .2, 1, 0, 1.6)           # la pinocha y las hojas del suelo son calcas: suciedad.py
     # coches
-    for pid, otro, x, z, d in COCHES:
-        if _pon(ctx, (pid, otro), x, z, _yaw(d), apoyo=BATALLA) and ctx.en_caja(x, z, 3):
+    for (pid, otro, x, z, d), t_ in zip(COCHES, (0, 4, 8, 7, 0, 5, 9, 1, 6)):
+        if _pon(ctx, (pid, otro), x, z, _yaw(d), apoyo=BATALLA, color=CHAPA[t_]) and ctx.en_caja(x, z, 3):
             n = math.hypot(*d)
             t = (d[1] / n, -d[0] / n)
             for k in (1, -1):
@@ -91,7 +86,7 @@ def objetos(B, ctx):
             d = (c[0] - a[0], c[1] - a[1])
             m = ((a[0] + c[0]) / 2, (a[1] + c[1]) / 2)
             k = r.randrange(3)
-            _pon(ctx, (('mp_coche_01', 'mp_coche_02', 'mp_coche_03')[k], ('car_sedan_01', 'car_hatch_01', 'car_sedan_02')[k]), m[0], m[1], _yaw(d) + (math.pi if r.random() < .7 else 0), apoyo=BATALLA)
+            _pon(ctx, (('mp_coche_01', 'mp_coche_02', 'mp_coche_03')[k], ('car_sedan_01', 'car_hatch_01', 'car_sedan_02')[k]), m[0], m[1], _yaw(d) + (math.pi if r.random() < .7 else 0), apoyo=BATALLA, color=CHAPA[0 if k == 2 else r.randrange(len(CHAPA))])
     # farolas, bancos y lo demás de la calle
     dentro = lambda x, z: _yaw((D.ANILLO[0] - x, D.ANILLO[1] - z))  # noqa: E731
     _pon(ctx, 'mp_farola_isla', -3.4, -89.5, dentro(-3.4, -89.5) + math.pi)
@@ -109,7 +104,7 @@ def objetos(B, ctx):
         ctx.cobertura(12.6, -123.0, 0, 1, 1.3)
     if _pon(ctx, ('mp_contenedor', 'bin_container_green'), 12.6, -125.7, math.pi / 2 + .04):
         ctx.cobertura(12.6, -126.9, 0, -1, 1.3)
-    for x, z in ((-19.6, -88.4), (-19.6, -89.9), (-19.0, -91.4), (-17.5, -94.4)):
+    for x, z in ((-19.0, -88.4), (-19.5, -89.9), (-19.0, -91.4), (-17.5, -94.4)):
         _pon(ctx, ('mp_bolardo_cupula', 'bollard_iron_01'), x - .35, z - .15, 0.0)
     _pon(ctx, 'mp_senal_ceda', 13.55, -115.0, math.pi)
     # setos del aparcamiento (a tramos), hilera del arriate y mediana de la avenida
@@ -131,6 +126,8 @@ def objetos(B, ctx):
         if ctx.prop('mp_adelfa', x, z, x, escala=k):
             ctx.cobertura(x, z - 1.1, 0, -1, 1.2)
     _plantacion(B, ctx)
+    _hierbas(ctx)
+    _fiesta(B, ctx)
 
 
 def _plantacion(B, ctx):
@@ -156,11 +153,130 @@ def _plantacion(B, ctx):
                 j += 1
             if j - i > 3:
                 Y = ctx.cota(P[i:j + 1, 0], P[i:j + 1, 1])
-                B.tube('plastic', [(float(x), float(y) + .009, float(z)) for (x, z), y in zip(P[i:j + 1], Y)], .009, seg=4, color=(.085, .050, .032, 1))
+                r = b.azar('gotero', fila, i)                  # tubo pardo de 16 mm, medio enterrado y con tramos que ya no se ven
+                a = 0
+                while a < j - i:
+                    c = min(j - i, a + r.randrange(5, 16))
+                    if c - a > 1:
+                        q = [(float(P[i + k, 0]) + r.uniform(-.018, .018), float(Y[k]) + (-.012 if k in (a, c) else r.uniform(-.004, .004)), float(P[i + k, 1]) + r.uniform(-.018, .018)) for k in range(a, c + 1)]
+                        B.tube('plastic', q, .008, seg=5, color=(.115, .072, .046, .8))
+                    a = c + r.choice((0, 1, 2, 4))
                 for k in range(i, j + 1):
                     if (k + fila) % 3 == 0 and (k * 13 + fila * 5) % 17 > 3:
                         ctx.prop('mp_planta_baja_flor' if (k + fila) % 9 == 0 else 'mp_planta_baja', float(P[k, 0]) + .10, float(P[k, 1]) + .06, k * 2.39, escala=.42 + .22 * abs(math.sin(k * 1.9 + fila)), y=float(Y[k - i]))
             i = j + 1
+
+
+def _hierbas(ctx):
+    """Matas sueltas donde el césped se acaba, al pie de los muretes y en las juntas que nadie barre: rompen la línea entre un suelo y otro."""
+    import numpy as np
+    r = b.azar('hierbas')
+    T = D.trazado()
+    ces = next(c['anillo'] for c in T['capas'] if c['id'] == 'cesped_no')[:10]
+    L = [(ces[i], ces[i + 1]) for i in range(len(ces) - 1)]
+    for a, c in L:
+        for _ in range(int(math.dist(a, c) * 3.2)):
+            t, d = r.random(), r.gauss(0, .38)
+            n = math.dist(a, c)
+            x, z = a[0] + (c[0] - a[0]) * t - (c[1] - a[1]) / n * d, a[1] + (c[1] - a[1]) * t + (c[0] - a[0]) / n * d
+            if ctx.en_caja(x, z, 8) and not any(D._dentro(h['anillo'], np.array([x]), np.array([z]))[0] for h in ctx.zonas_suelo):
+                ctx.prop('grass_tuft_01', x, z, r.uniform(0, 6.28), y=float(ctx.cota(x, z)) - .01, escala=r.uniform(.30, .75))
+    for _ in range(46):                                      # la tierra de la medialuna, sobre todo hacia el borde
+        x, z = D.polar(r.uniform(-48, 14), 35.0 - abs(r.gauss(0, 1.6)))
+        k = D.capa_en(x, z)[0]
+        if k >= 0 and T['capas'][k]['mat'] == 'mp_tierra' and not any(D._dentro(h['anillo'], np.array([x]), np.array([z]))[0] for h in ctx.zonas_suelo):
+            ctx.prop('grass_tuft_01', x, z, r.uniform(0, 6.28), y=float(ctx.cota(x, z)) - .01, escala=r.uniform(.22, .5))
+
+
+# ------------------------------------------------------------------------------------------------ la verbena, a medio montar
+def _fiesta(B, ctx):
+    """Mesas largas con mantel de papel, sillas plegadas en su carro, cajas y bombonas: lo que hay en la plaza la tarde de la fiesta."""
+    from lvl_costa import carpinteria as K
+    r = b.azar('fiesta')
+
+    def marco(s, t, giro=0.0):
+        x, z = D.eje(s, t)
+        c, d = math.cos(PASEO + giro), math.sin(PASEO + giro)
+        return b.Frame((x, float(ctx.cota(x, z)), z), (c, 0.0, -d), (0.0, 1.0, 0.0), (d, 0.0, c)), x, z, PASEO + giro
+    pata, haya = K.liso('#6f7477', .4), (1.75, 1.45, 1.2, 1.0)
+    for s, t, g in ((-12.65, 13.92, .04), (-9.35, 13.98, -.05)):      # queda libre el paso de 2 m que da al aparcamiento
+        f, x, z, yaw = marco(s, t, g)
+        # tablero de 2,20 × 0,70 con mantel de papel que cuelga y se levanta en las puntas
+        K.bloque(B, 'mp_madera', f, -1.10, 1.10, .715, .742, -.35, .35, .004, haya, 'u', 1)
+        P, U, F = [], [], []
+        sec = [(-.375, .56), (-.368, .70), (-.354, .7445), (-.12, .7455), (.12, .7455), (.354, .7445), (.368, .70), (.375, .55)]
+        n = 14
+        for i in range(n + 1):
+            u = -1.14 + 2.28 * i / n
+            for j, (w, v) in enumerate(sec):
+                h = .018 * math.sin(i * 1.9 + j) if j in (0, 7) else 0.0
+                P.append(f.p(u, v + (r.uniform(-.03, .03) if j in (0, 7) else 0), w + h))
+                U.append((u, w * 1.4))
+        m = len(sec)
+        F = [(i * m + j, i * m + j + 1, (i + 1) * m + j + 1, (i + 1) * m + j) for i in range(n) for j in range(m - 1)]
+        from lvl_costa import esfera_piezas as E
+        E.emite(B, 'mp_lona', P, F, U, (.93, .91, .86, 0.0), 'vc', True)
+        for a in (-1, 1):                                    # caballetes plegables
+            for w in (-.27, .27):
+                K.tubo(B, f, [(a * .80, .71, w), (a * .62, .02, w)], .012, pata, 6)
+                K.tubo(B, f, [(a * .62, .71, w), (a * .80, .02, w)], .012, pata, 6)
+            K.tubo(B, f, [(a * .62, .03, -.27), (a * .62, .03, .27)], .012, pata, 6)
+            K.tubo(B, f, [(a * .80, .03, -.27), (a * .80, .03, .27)], .012, pata, 6)
+        B.collider_obox(f.p(0, 0, 0), (2.2, .75, .70), yaw, 'wood')
+        ctx.cobertura(*[f.p(0, 0, .62)[i] for i in (0, 2)], f.W[0], f.W[2], .75)
+        ctx.cobertura(*[f.p(0, 0, -.62)[i] for i in (0, 2)], -f.W[0], -f.W[2], .75)
+        # encima: vasos apilados, botellas, servilletas
+        for _ in range(7):
+            u, w = r.uniform(-1.0, 1.0), r.uniform(-.27, .27)
+            c = r.choice(((.05, .11, .05), (.16, .07, .02), (.55, .60, .60), (.27, .030, .018)))
+            K.cuerpo(B, [f.p(u, .746 + h, w) for h in (0, .17, .21, .255)], [.034, .034, .013, .013], 8, c, .15, umbra=.7)
+        for _ in range(5):
+            u, w = r.uniform(-1.0, 1.0), r.uniform(-.27, .27)
+            K.cil(B, f, u, .746, w, .034, r.choice((.095, .095, .15)), (.86, .86, .84, .5), 9, 'v', rt=.040, tapas=(False, False), dentro=True)
+        K.caja(B, f, .30, .43, .746, .80, -.07, .07, (.90, .89, .85, .85), 'frltk')
+        for w, a in ((.78, 0), (-.78, math.pi)):             # sillas de plástico, unas arrimadas y otras apartadas
+            for u in (-.75, -.12, .52):
+                if r.random() < .16:
+                    continue
+                d = r.uniform(-.06, .30) * (1 if w > 0 else -1)
+                K.silla(B, K.sub(f, u + r.uniform(-.08, .08), 0, w + d, yaw=(math.pi if w > 0 else 0) + r.uniform(-.35, .35)), '#e9e6dd' if s < -11 else '#d9b23a', basta=True)
+    # cajas de botellas y bombonas detrás de los puestos
+    for s, t, pid, k in ((-24.85, 13.75, 'crate_fruit_02', 2), (-21.75, 14.95, 'crate_fruit_02', 1), (-22.15, 15.05, 'butane_bottle_01', 1), (-21.8, 14.35, 'butane_bottle_01', 1)):
+        x, z = D.eje(s, t)
+        for i in range(k):
+            if ctx.prop(pid, x + .02 * i, z, PASEO + r.uniform(-.25, .25), y=float(ctx.cota(x, z)) + (ctx.kit[pid].get('size') or (0, .28, 0))[1] * i) and pid.startswith('butane') and ctx.en_caja(x, z):
+                ctx.cobertura(x, z - .5, 0, -1, .6)
+    # carro con las sillas plegadas, entre la tarima y la churrería
+    f, x, z, yaw = marco(-25.55, 14.70, 1.50)
+    K.caja(B, f, -.62, .62, .12, .16, -.27, .27, pata, 'frltkb')
+    for a in (-.52, .52):
+        for w in (-.22, .22):
+            K.cil(B, f, a, .055, w - .015, .055, .03, (.03, .03, .03, .6), 10, 'w', tapas=(True, True))
+        K.tubo(B, f, [(a * 1.12, .14, -.24), (a * 1.12, 1.02, -.24), (a * 1.12, 1.02, .24), (a * 1.12, .14, .24)], .013, pata, 6)
+    for i in range(11):
+        u = -.50 + i * .098
+        q = K.sub(f, u, .16, 0, lad=.10 + r.uniform(-.02, .02))
+        K.caja(B, q, -.016, .016, .02, .86, -.21, .21, K.liso('#e9e6dd', .5), 'frltk')
+        K.tubo(B, q, [(-.018, .0, -.19), (-.018, .90, -.17), (-.018, .90, .17), (-.018, .0, .19)], .009, K.liso('#9a9d9f', .35), 4)
+    B.collider_obox(f.p(0, 0, 0), (1.3, 1.05, .55), yaw, 'metal')
+    ctx.cobertura(*[f.p(0, 0, .55)[i] for i in (0, 2)], f.W[0], f.W[2], 1.0)
+    ctx.cobertura(*[f.p(0, 0, -.55)[i] for i in (0, 2)], -f.W[0], -f.W[2], 1.0)
+
+
+# ------------------------------------------------------------------------------------------------ salas y tramos de las sondas de reflexión
+def salas(ctx):
+    """Cajas de ReflectionProbes.js: exteriores ajustados a fachadas y bordes, y las tres estancias en las que se entra o casi."""
+    R = lambda id_, tipo, a, c, p: dict(id=id_, kind=tipo, min=[round(v, 2) for v in a], max=[round(v, 2) for v in c], probe=[round(v, 2) for v in p])  # noqa: E731
+    out = [R('acera_oeste', 'plaza', (-22.0, 23.0, -108.5), (4.0, 36.0, -89.5), (-3.5, 24.9, -98.6)),
+           R('acera_pinos', 'plaza', (-2.5, 23.1, -117.5), (16.5, 36.2, -101.5), (7.4, 24.9, -108.2)),
+           R('calle_norte', 'street', (3.0, 23.4, -140.0), (30.5, 35.7, -114.5), (17.4, 25.3, -121.5)),
+           R('medialuna', 'plaza', (-9.0, 23.0, -103.5), (34.0, 37.0, -83.6), (9.2, 25.0, -95.2)),
+           R('aparcamiento', 'plaza', (-14.0, 22.4, -88.0), (46.0, 37.0, -59.0), (6.0, 24.6, -80.6))]
+    # el bazar está girado con la fachada: la caja es la que cabe dentro
+    out.append(R('bazar', 'interior', (-3.4, 24.2, -131.8), (2.4, 27.2, -126.0), (-.5, 25.7, -128.9)))
+    cx, cz = 13.95, -90.30
+    out.append(R('esfera', 'interior', (cx - 2.7, 23.66, cz - 2.7), (cx + 2.7, 26.9, cz + 2.7), (cx, 25.2, cz)))
+    return out
 
 
 # ------------------------------------------------------------------------------------------------ salidas, cámaras, sondas y sonido
@@ -201,6 +317,7 @@ def construir(B, ctx):
         ctx.cota = D.altura
     objetos(B, ctx)
     ctx.salidas = salidas(ctx)
+    ctx.rooms += salas(ctx)
     ctx.camaras_menu = camaras(ctx)
     for x, z in ((2.0, -103.5), (-13.0, -89.5), (16.5, -117.0), (6.0, -86.0), (-7.0, -108.5), (20.0, -96.0)):
         B.probes.append((x, float(ctx.suelo(x, z)) + 1.6, z))

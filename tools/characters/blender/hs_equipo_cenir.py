@@ -319,38 +319,104 @@ def cine(ob, arm, outfit, angulos, ruta=POSTURAS):
         d, f = ajusta(mu, P, W, cs, eje, list(todas.values())[::2], [j, j + 1], [np.arange(q, n, 6) for q in range(6)], (0, .005, -.005, .010, -.010), .0046, celo=14.0)
         _escribe(o, sel, d, f)
         lejos('G_Armband', sg, P, d, f, W)
-    # ---- rodilleras: van cosidas a la pernera. Cada vértice toma los pesos y el movimiento de la tela que tiene debajo, promediados en un radio
-    # pequeño en las cintas y ancho en la cazoleta, que así se comba sobre la rodilla sin copiar las arrugas. (Rígida con corr_knee, agachado se
-    # separaba 6-7 cm por abajo y las cintas colgaban en el aire.)
+    # ---- rodilleras. La cazoleta va sobre la rodilla y, al doblarla, se queda con la tibia (como la rótula): apoya en el suelo de rodillas y no se
+    # sube al muslo. Las dos cintas son anillos tirantes, uno en el muslo y otro en la pantorrilla.
     o = ob('G_KneePads')
-    T = mu.tela
     for l, sg in (('l', 1), ('r', -1)):
         P = mu.malla(o)['P']
         sel = np.nonzero(P[:, 0] * sg > 0)[0]
-        P = P[sel]
-        a, ax = J['calf_' + l], unit(J['foot_' + l] - J['calf_' + l])
-        ct = np.nonzero((T['P'][:, 0] * sg > 0) & (np.abs((T['P'] - a) @ ax) < .22))[0]
-        q = P - a
-        kb = sstep(.55, .05, unit(q - (q @ ax)[:, None] * ax)[:, 2])                # 0 = cazoleta y cinta que pasa por debajo, 1 = lados y detrás
-        kb[288:] = 0                                                                # los 288 primeros son las dos cintas (24 tramos x 6)
-        # los dos bordes y las dos caras de un tramo de cinta leen el mismo sitio: la cinta no se retuerce ni cambia de ancho
-        ref = P.copy()
-        for b0 in (0, 144):
-            for i in range(24):
-                k = np.r_[b0 + 4 * i:b0 + 4 * i + 4, b0 + 96 + 2 * i:b0 + 98 + 2 * i]
-                ref[k] = P[k].mean(0)
-                kb[k] = kb[k].mean()
-        W, d, f = np.zeros((len(P), len(mu.h))), np.zeros((len(P), 3)), np.zeros((len(P), 4))
-        for i, p in enumerate(ref):
-            r = np.linalg.norm(T['P'][ct] - p, axis=1)
-            w = np.exp(-((r - r.min()) / (.045 - .023 * kb[i])) ** 2)
-            w[w < 1e-4] = 0
-            w /= w.sum()
-            W[i], d[i], f[i] = w @ T['W'][ct], w @ T['d'][ct], w @ T['f'][ct]
+        W, d, f = rodillera(mu, P[sel], l, sg, todas, pos, J)
         W = _pesos(mu, o, sel, W)
         _escribe(o, sel, d, f)
-        lejos('G_KneePads', sg, P, d, f, W)
-        print(f'     rodillera {l}: {len(sel)} vértices atados a la tela, recorrido máx {np.linalg.norm(d, axis=1).max() * 1000:.0f} mm')
+        lejos('G_KneePads', sg, P[sel], d, f, W)
+
+
+BAJA, GIRO = .026, 2.27                                         # m que resbala la cazoleta hacia la espinilla con la rodilla a 130° (GIRO, rad)
+
+
+def rodillera(mu, P, l, sg, todas, pos, J):
+    """Pesos, desplazamiento y mando de los vértices de una rodillera: 288 de las cintas (dos anillos de 24 tramos x 6) y el resto, la cazoleta.
+    Objetivo de cada postura: el sitio que ocuparía sobre la tela de esa postura. Luego se busca la piel lineal que más se le acerca."""
+    T, n = mu.tela, len(P)
+    a, ax = J['calf_' + l], unit(J['foot_' + l] - J['calf_' + l])                   # ax = hacia el pie
+    ct = np.nonzero((T['P'][:, 0] * sg > 0) & (np.abs((T['P'] - a) @ ax) < .22))[0]
+    X0, WT = T['P'][ct], T['W'][ct]
+    todo = list(todas.values())
+    pasos = [mu.huesos(D0) for D0 in todo]
+    k = np.array([mu.flexion(D) for D, _ in pasos])
+    jr = 5 if l == 'l' else 7
+    ang = np.array([np.arccos(np.clip(unit(pos(D, 'thigh_' + l) - pos(D, 'calf_' + l)) @ unit(pos(D, 'calf_' + l) - pos(D, 'foot_' + l)), -1, 1)) for D, _ in pasos])
+    tela = [mu.posa(T, M, q)[ct] for (_, M), q in zip(pasos, k)]
+
+    def sigue(ref, radio, baja=0.0):
+        """Sitio de P en cada postura si va pegado a la tela que tiene debajo de ref, bajando `baja` con la flexión (ajuste rígido local)."""
+        out = np.zeros((len(pasos), len(ref), 3))
+        for q, (X, an) in enumerate(zip(tela, ang)):
+            r = ref + ax * (baja * np.clip(an / GIRO, 0, 1.1))
+            D2 = np.linalg.norm(X0[None] - r[:, None], axis=2)
+            w = np.exp(-((D2 - D2.min(1, keepdims=True)) / radio) ** 2)
+            w[w < 1e-3] = 0
+            w /= w.sum(1, keepdims=True)
+            c0, c1 = w @ X0, w @ X
+            H = np.einsum('ni,ia,ib->nab', w, X0, X) - np.einsum('na,nb->nab', c0, c1)
+            U_, _, Vt = np.linalg.svd(H)
+            s_ = np.sign(np.linalg.det(np.einsum('nji,nkj->nik', Vt, U_)))
+            Vt[:, 2] *= s_[:, None]
+            R = np.einsum('nji,nkj->nik', Vt, U_)
+            out[q] = c1 + np.einsum('nij,nj->ni', R, r - c0)
+        return out
+
+    def pesos(ref, u, radio):
+        D2 = np.linalg.norm(X0[None] - (ref + ax * u)[:, None], axis=2)
+        w = np.exp(-((D2 - D2.min(1, keepdims=True)) / radio) ** 2)
+        w[w < 1e-3] = 0
+        return (w / w.sum(1, keepdims=True)) @ WT
+
+    def encaja(obj, P, W, peso):
+        """d que mejor lleva P con pesos W a obj (posturas, n, 3), entrando con la rodilla."""
+        X4 = np.einsum('ni,qijk->qnjk', W, np.array([M for _, M in pasos]))
+        Ri = np.linalg.inv(X4[:, :, :3, :3])
+        E = np.einsum('qnjk,qnk->qnj', Ri, obj - X4[:, :, :3, 3]) - P
+        g = k[:, jr]
+        d = np.einsum('q,qnj->nj', g * peso, E) / (g * g * peso).sum()
+        r = np.linalg.norm(np.einsum('qnjk,qnk->qnj', X4[:, :, :3, :3], P + d * g[:, None, None]) + X4[:, :, :3, 3] - obj, axis=2)
+        return d, r
+    peso = .15 + (ang / GIRO) ** 2                                # las posturas dobladas son las que se ven mal
+    W, d, res = np.zeros((n, len(mu.h))), np.zeros((n, 3)), np.zeros((len(pasos), n))
+    # -- cazoleta
+    pad = np.arange(288, n)
+    q = P[pad]
+    dist = np.linalg.norm(q[:, None] - q[None], axis=2)
+    liso = np.exp(-(dist / .022) ** 2)
+    liso /= liso.sum(1, keepdims=True)
+    obj = sigue(q, .040, BAJA)
+    us = np.linspace(-.05, .08, 14)
+    prueba = [encaja(obj, q, pesos(q, u, .038), peso)[1] for u in us]
+    coste = np.array([liso @ (peso @ r ** 2) for r in prueba])
+    u = us[coste.argmin(0)]
+    for _ in range(4):
+        u = liso @ u
+    Wp = np.array([pesos(q[i:i + 1], u[i], .038)[0] for i in range(len(q))])
+    dp, rp = encaja(obj, q, Wp, peso)
+    W[pad], d[pad], res[:, pad] = Wp, liso @ dp, rp
+    # -- cintas: cosidas a la pernera. Cada tramo toma los pesos y el movimiento de la tela que tiene debajo; los dos bordes y las dos caras leen el
+    # mismo sitio, y así la cinta no se retuerce ni cambia de ancho. (Como anillos rígidos con el hueso, ajustados a todas las posturas, las de rodilla
+    # en tierra tiraban de las demás: apuntando de pie, el 39 % de la cinta de arriba quedaba bajo el bolsillo.)
+    f = np.zeros((n, 4))
+    f[:, jr % 4] = -1.0
+    q0 = P[:288] - a
+    kb = sstep(.55, .05, unit(q0 - (q0 @ ax)[:, None] * ax)[:, 2])                  # 0 = la cinta que pasa bajo la cazoleta, 1 = lados y detrás
+    for b0 in (0, 144):
+        for t in range(24):
+            z = np.r_[b0 + 4 * t:b0 + 4 * t + 4, b0 + 96 + 2 * t:b0 + 98 + 2 * t]
+            r = np.linalg.norm(X0 - P[z].mean(0), axis=1)
+            w = np.exp(-((r - r.min()) / (.045 - .023 * kb[z].mean())) ** 2)
+            w[w < 1e-4] = 0
+            w /= w.sum()
+            W[z], d[z], f[z] = w @ WT, w @ T['d'][ct], w @ T['f'][ct]
+    ag = ang > 1.9
+    print(f'     rodillera {l}: cazoleta, error med {np.median(res[:, pad]) * 1000:.1f} p95 {np.percentile(res[:, pad], 95) * 1000:.1f} mm; dobladas ({ag.sum()}) p95 {np.percentile(res[ag][:, pad], 95) * 1000:.1f} mm; recorrido máx {np.linalg.norm(d, axis=1).max() * 1000:.0f} mm')
+    return W, d, f
 
 
 def angulos(ruta=None):

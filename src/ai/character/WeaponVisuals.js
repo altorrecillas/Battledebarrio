@@ -1,6 +1,6 @@
 // Armas en 3ª persona para los bots: se reutiliza el modelo del arma (GLB del agente de armas o el
-// provisional procedural de WeaponModels) sin brazos, fusionado por material (1-2 draw calls) y con
-// LODs simplificados por agrupación de vértices (el GLB de 1ª persona tiene ~50k triángulos).
+// provisional procedural de WeaponModels) sin brazos, fusionado por material (1-2 draw calls) y con tres niveles de detalle:
+// los que trae el GLB de 3ª persona (tools/blender/weapons/make_tp.py) o, si no los trae, simplificados aquí mismo.
 import * as THREE from 'three/webgpu';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadWeaponModel, loadManifest } from '../../weapons/WeaponModels.js';
@@ -91,13 +91,17 @@ function simplifyToBudget(geo, budget, cell0) {
   return g;
 }
 
-/** Recoge las mallas visibles de un objeto fusionadas por material, en el espacio de `space`. */
-function mergeByMaterial(root, space) {
+/**
+ * Recoge las mallas visibles de un objeto fusionadas por material, en el espacio de `space`. `solo(nombre)`: qué mallas entran.
+ * En geometry.userData.piezas queda dónde está cada malla con nombre dentro del índice: { Mag: [inicio, cuántos], … }; así
+ * Cargador3p puede separar el cargador, la corredera o el cerrojo.
+ */
+function mergeByMaterial(root, space, solo = null) {
   space.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(space.matrixWorld).invert();
   const byMat = new Map();
   root.traverse((o) => {
-    if (!o.isMesh || SKIP.test(o.name)) return;
+    if (!o.isMesh || SKIP.test(o.name) || (solo && !solo(o.name))) return;
     for (let q = o; q; q = q.parent) if (q.visible === false || SKIP.test(q.name)) return;
     const mat = Array.isArray(o.material) ? o.material[0] : o.material;
     if (!mat || mat.transparent) return;
@@ -109,12 +113,17 @@ function mergeByMaterial(root, space) {
     const ng = g.index ? g : mergeVertices(g);
     if (!ng.index) ng.setIndex([...Array(ng.attributes.position.count).keys()]);
     if (!byMat.has(mat.uuid)) byMat.set(mat.uuid, { material: mat, geos: [] });
+    ng.userData = { nombre: o.name.replace(/_L\d$/, '') };
     byMat.get(mat.uuid).geos.push(ng);
   });
   const out = [];
   for (const { material, geos } of byMat.values()) {
     const merged = mergeGeometries(geos, false);
-    if (merged) out.push({ geometry: merged, material });
+    if (!merged) continue;
+    merged.userData = { piezas: {} };
+    let i = 0;
+    for (const g of geos) { merged.userData.piezas[g.userData.nombre] = [i, g.index.count]; i += g.index.count; }
+    out.push({ geometry: merged, material });
   }
   return out;
 }
@@ -142,8 +151,12 @@ async function loadTPModel(engine, id) {
     };
     const fpPts = manifest[id]?.points || {};
     const arr = (a) => (Array.isArray(a) ? new THREE.Vector3(a[0], a[1], a[2]) : null);
+    // niveles hechos en Blender: TP, Mag… (cerca), TP_L1, Mag_L1… (desde 8 m) y TP_L2 (desde 25 m)
+    const nivel = (k) => mergeByMaterial(scene, new THREE.Group(), (n) => (/_L(\d)$/.exec(n)?.[1] ?? '0') === String(k));
+    const niveles = [nivel(0), nivel(1), nivel(2)];
     return {
-      parts: mergeByMaterial(scene, new THREE.Group()),
+      parts: niveles[0],
+      niveles: niveles.every((n) => n.length) ? niveles : null,
       muzzle: pt('Muzzle') || arr(fpPts.Muzzle) || arr(fpPts.muzzle),
       leftHand: pt('LeftHand') || arr(fpPts.LeftHand) || arr(fpPts.leftHand),
       source: 'tp',
@@ -162,10 +175,10 @@ export function weaponTemplate(engine, id) {
     let parts;
     let muzzle = null;
     let leftHand = null;
-    let source;
+    let source, niveles = null;
     const tp = await loadTPModel(engine, id);
     if (tp && tp.parts.length) {
-      ({ parts, muzzle, leftHand, source } = tp);
+      ({ parts, muzzle, leftHand, source, niveles } = tp);
     } else {
       // provisional: el modelo de 1ª persona (GLB o procedural) sin brazos, simplificado por presupuesto
       const wm = await loadWeaponModel(engine, def);
@@ -178,8 +191,9 @@ export function weaponTemplate(engine, id) {
     }
     // LODs: el presupuesto se reparte entre materiales según su peso
     const total = parts.reduce((a, q) => a + q.geometry.index.count / 3, 0) || 1;
-    const lods = [[], [], []];
-    for (const { geometry, material } of parts) {
+    const lods = niveles || [[], [], []];
+    if (niveles) for (const { geometry } of niveles.flat()) geometry.computeBoundingSphere();
+    else for (const { geometry, material } of parts) {
       geometry.computeBoundingSphere();
       const n = geometry.index.count / 3;
       const share = n / total;

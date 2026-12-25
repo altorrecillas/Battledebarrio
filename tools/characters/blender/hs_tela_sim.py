@@ -136,6 +136,32 @@ def pose_sentada(D):
     return p
 
 
+def pose_honda(D):
+    """Lo más doblado que llega a estar un soldado: en cuclillas (rodillas a 130°) y con los codos recogidos (125°), como al recargar. De aquí sale
+    el segundo juego de arrugas."""
+    p = pose_pie(D)
+    for s, sg in (('l', 1), ('r', -1)):
+        a, k = (100, 34) if s == 'l' else (95, 34)
+        con_hijos(p, 'thigh_' + s, rot((1, 0, 0), -a) @ rot((0, 0, 1), sg * 9), ())
+        con_hijos(p, 'calf_' + s, rot((1, 0, 0), k) @ rot((0, 0, 1), sg * 6), ())
+        con_hijos(p, 'foot_' + s, rot((0, 0, 1), sg * 5), ('ball_',))
+        con_hijos(p, 'upperarm_' + s, arco(dirhueso(D, 'upperarm_' + s, 'lowerarm_' + s), (sg * 0.35, -0.75, -0.55)), ())
+        con_hijos(p, 'lowerarm_' + s, arco(dirhueso(D, 'lowerarm_' + s, 'hand_' + s), (sg * -0.30, -0.05, 0.95)), DEDOS)
+    return p
+
+
+def pose_atras(D):
+    """Muslos y brazos echados atrás, como la pierna que empuja y el brazo que vuelve en la carrera: tercer juego de arrugas."""
+    p = pose_pie(D)
+    for s, sg in (('l', 1), ('r', -1)):
+        con_hijos(p, 'thigh_' + s, rot((1, 0, 0), 25) @ rot((0, 0, 1), sg * 3), ())
+        con_hijos(p, 'calf_' + s, rot((1, 0, 0), 55) @ rot((0, 0, 1), sg * 3), ())
+        con_hijos(p, 'foot_' + s, rot((1, 0, 0), 40) @ rot((0, 0, 1), sg * 3), ('ball_',))
+        con_hijos(p, 'upperarm_' + s, arco(dirhueso(D, 'upperarm_' + s, 'lowerarm_' + s), (sg * 0.24, 0.58, -0.80)), ())
+        con_hijos(p, 'lowerarm_' + s, arco(dirhueso(D, 'lowerarm_' + s, 'hand_' + s), (sg * 0.06, -0.80, -0.55)), DEDOS)
+    return p
+
+
 def limitar(p, topes):
     """Reduce el giro local de algunos huesos a un máximo (grados)."""
     L = p.locales()
@@ -442,17 +468,18 @@ def reposo_pantalon(pan, P, sk):
     n = len(cad) - 1
     cy = sk.pelvis[1]
     # la culera es más larga que el delantero (al sentarse, la espalda del pantalón necesita unos centímetros más)
-    alto = lambda y: 1.05 + 0.075 * T.suave(cy - 0.05, cy + 0.07, y)
+    alto = lambda y: 1.065 + 0.075 * T.suave(cy - 0.05, cy + 0.07, y)
     for r in range(n + 1):                                    # cadera: holgura creciente desde la pretina
         t = r / n
-        k = 1 + 0.055 * float(T.suave(0.12, 0.7, t))
+        k = 1 + 0.080 * float(T.suave(0.12, 0.7, t))
         A = P[cad[r]]
         R[cad[r]] = np.stack([A[:, 0] * k, cy + (A[:, 1] - cy) * k, T.CINTURA_Z + (A[:, 2] - T.CINTURA_Z) * alto(A[:, 1])], 1)
     ti = pan.g['tiro']
     R[ti, 1] = cy + (P[ti, 1] - cy) * 1.05
     R[ti, 2] = T.CINTURA_Z + (P[ti, 2] - T.CINTURA_Z) * alto(P[ti, 1])
-    objetivo = lambda t: float(np.interp(t, [0, 0.12, 0.3, 0.47, 0.6, 0.85, 1.0], [0.68, 0.625, 0.545, 0.47, 0.445, 0.425, 0.36]))
-    alarga = lambda t: float(np.interp(t, [0, 0.3, 0.47, 0.6, 0.8, 1.0], [0.05, 0.07, 0.10, 0.12, 0.19, 0.20]))
+    # pernera con holgura de pantalón de campaña: 8-10 cm más que la pierna en la rodilla y en la pantorrilla, y largo de sobra para que se apile en la bota
+    objetivo = lambda t: float(np.interp(t, [0, 0.12, 0.3, 0.47, 0.6, 0.82, 0.93, 1.0], [0.70, 0.655, 0.600, 0.535, 0.520, 0.515, 0.47, 0.36]))
+    alarga = lambda t: float(np.interp(t, [0, 0.3, 0.42, 0.6, 0.8, 1.0], [0.07, 0.09, 0.15, 0.16, 0.27, 0.30]))
     for s in 'lr':
         g = pan.g['pierna_' + s]
         d0 = R[g[0]].mean(0) - P[g[0]].mean(0)
@@ -469,10 +496,10 @@ def reposo_camisa(ca, P, sk):
     zt = P[g[T.FILA_SISA], 2].mean()
     v = np.unique(g[g >= 0])
     z = P[v, 2]
-    k = 1 + 0.035 * T.suave(zt + 0.02, zt - 0.12, z)
-    R[v] = np.stack([P[v, 0] * k, cy + (P[v, 1] - cy) * k, zt + (z - zt) * np.where(z < zt, 1.05, 1.0)], 1)
-    objetivo = lambda t: float(np.interp(t, [0, 0.12, 0.3, 0.5, 0.62, 0.75, 0.85, 0.93, 1.0], [0.505, 0.425, 0.362, 0.340, 0.302, 0.264, 0.236, 0.212, 0.186]))
-    alarga = lambda t: 0.06 + 0.05 * float(T.suave(0.3, 0.55, t)) + 0.02 * float(T.suave(0.6, 0.9, t))
+    k = 1 + 0.055 * T.suave(zt + 0.02, zt - 0.12, z)
+    R[v] = np.stack([P[v, 0] * k, cy + (P[v, 1] - cy) * k, zt + (z - zt) * np.where(z < zt, 1.07, 1.0)], 1)
+    objetivo = lambda t: float(np.interp(t, [0, 0.12, 0.3, 0.5, 0.62, 0.75, 0.85, 0.93, 1.0], [0.525, 0.455, 0.402, 0.392, 0.352, 0.312, 0.276, 0.238, 0.186]))
+    alarga = lambda t: 0.10 + 0.08 * float(T.suave(0.25, 0.5, t)) + 0.05 * float(T.suave(0.6, 0.9, t))
     for s in 'lr':
         m = ca.g['manga_' + s]
         d0 = R[m[0]].mean(0) - P[m[0]].mean(0)
@@ -673,7 +700,7 @@ def simular(D, sk, man, base, prenda, pose, k=2, n_quieto=10, n_mov=45, n_fin=45
         if ini is None and f <= n_quieto + n_mov + 1:
             B1, S1, SM = en(f)
         amort = 1.5 if f < n_quieto + n_mov + n_fin * 0.4 else 6.0      # al final se asienta
-        lb.tela_paso(ctx, B0, B1, S0, S1, pin, 1 / 30, sub, 1, 0.0028, roz, amort, esp, 9.81, hilos)
+        lb.tela_paso(ctx, B0, B1, S0, S1, pin, 1 / 30, sub, 1, 0.0028, roz, amort, esp, ph.get('grav', 9.81), hilos)
         B0, S0 = B1, S1
         if ini is None and f > n_quieto:
             lb.tela_plastico(ctx, ph.get('fluye', 45.0), ph.get('ritmo', 0.10), 220.0)
@@ -727,7 +754,72 @@ def memoria(prenda, R, te, sk):
     d = R[te[:, 2]] - R[te[:, 0]]
     d /= np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9)
     c2 = np.clip((d * ax[b]).sum(1) ** 2, 0, 1)
-    return amp[b] * (115.0 * f1[b] * c2 + 55.0 * f2[b] * (1 - c2))
+    k = amp[b] * (115.0 * f1[b] * c2 + 55.0 * f2[b] * (1 - c2))
+    # pliegues grandes: ondas de 4 a 8 cm donde la prenda se dobla siempre (ingle, corva, axila, sangría del codo, bajos)
+    for w, fase, eje in pliegues(prenda, R, sk):
+        j = np.nonzero(w[b] > 0.02)[0]
+        c = (d[j] * eje[b[j]]).sum(1) ** 2
+        k[j] += w[b[j]] * np.cos(fase[b[j]]) * c
+    return k
+
+
+def pliegues(prenda, R, sk):
+    """Lista de (curvatura 1/m, fase rad, dirección en que ondula) por vértice."""
+    n = len(R)
+    n1, n2 = HF.fbm3(R, 9.0, 2, 101), HF.fbm3(R, 14.0, 2, 103)
+    vivo = lambda sem: np.clip(0.80 + 1.1 * HF.fbm3(R, 11.0, 2, sem), 0.15, 1.5)       # unos marcan más que otros
+    out = []
+
+    def abanico(C, rad, r0, r1, veces, amp, sem, plano):
+        # rayos que salen de C dentro del plano dado (dos vectores): la onda va alrededor del punto
+        a, c = plano
+        q = R - C
+        u, v = q @ a, q @ c
+        rr = np.hypot(u, v)
+        th = np.arctan2(v, u)
+        w = T.suave(r0 * 0.4, r0, rr) * T.suave(r1, r1 * 0.45, rr) * T.suave(0.008, 0.055, np.abs(R[:, 0])) * np.exp(-((q @ np.cross(a, c)) / rad) ** 2)
+        lam = np.maximum(2 * math.pi * rr / veces, 0.02)
+        eje = (-np.sin(th))[:, None] * a + np.cos(th)[:, None] * c
+        out.append((amp * w * vivo(sem) * np.clip(0.055 / lam, 0.4, 1.3), th * veces + 2.2 * n1, eje))
+
+    def aros(C, ax, lam, amp, w, sem, sesgo=0.0, lado=None):
+        # ondas cruzadas al miembro, algo en V o en diagonal
+        ax = ax / np.linalg.norm(ax)
+        q = R - C
+        s_ = q @ ax
+        if lado is not None:
+            s_ = s_ + sesgo * (q @ lado)
+        out.append((amp * w * vivo(sem), 2 * math.pi * s_ / lam + 2.6 * n2 + 1.7 * n1, np.tile(ax, (n, 1))))
+    X, Y, Z_ = np.eye(3)
+    if prenda == 'pantalon':
+        for s, sg in (('l', 1), ('r', -1)):
+            Hp, K, A, _ = sk.leg[s]
+            m = (R[:, 0] * sg > 0).astype(float)
+            det = T.suave(-0.02, 0.05, R[:, 1] - K[1])                                     # detrás de la rodilla
+            dz = R[:, 2] - K[2]
+            aros(K, Z_, 0.050, 150.0, m * np.exp(-(dz / 0.095) ** 2) * (0.25 + 0.75 * det), 111 + sg, 0.35 * sg, X)
+            aros(K, Z_, 0.085, 60.0, m * np.exp(-((dz - 0.16) / 0.10) ** 2), 115 + sg, 0.9 * sg, X)       # diagonales del muslo
+            aros(K, Z_, 0.058, 135.0, m * np.exp(-((R[:, 2] - 0.285) / 0.085) ** 2), 119 + sg, 0.25 * sg, X + 0 * Y)
+            G = np.array([0.035 * sg, Hp[1] - 0.07, Hp[2] - 0.075])                          # ingle, delante
+            abanico(G, 0.11, 0.035, 0.18, 11.0, 125.0, 123 + sg, (X * sg, Z_))
+            G = np.array([0.045 * sg, Hp[1] + 0.09, Hp[2] - 0.12])                            # y bajo la nalga
+            abanico(G, 0.09, 0.035, 0.17, 9.0, 85.0, 127 + sg, (X * sg, Z_))
+    else:
+        for s, sg in (('l', 1), ('r', -1)):
+            A, E, H, _ = sk.arm[s]
+            u, v = (E - A) / np.linalg.norm(E - A), (H - E) / np.linalg.norm(H - E)
+            m = T.suave(0.16, 0.20, R[:, 0] * sg)
+            de = np.linalg.norm(R - E, axis=1)
+            den = T.suave(0.03, -0.03, R[:, 1] - E[1])                                          # sangría: la cara de delante
+            aros(E, u * 0.5 + v * 0.5, 0.043, 165.0, m * np.exp(-(de / 0.085) ** 2) * (0.35 + 0.65 * den), 131 + sg, 0.45, Y)
+            M = E * 0.35 + H * 0.65
+            aros(M, v, 0.050, 130.0, m * np.exp(-(np.linalg.norm(R - M, axis=1) / 0.085) ** 2), 135 + sg, 0.5, Y)
+            M = A * 0.45 + E * 0.55
+            aros(M, u, 0.085, 60.0, m * np.exp(-(np.linalg.norm(R - M, axis=1) / 0.10) ** 2), 139 + sg, 1.0, Y)
+            for y, ap in ((-0.055, 1.0), (0.075, 0.85)):                                           # axila, por el pecho y por la espalda
+                G = A + (E - A) * 0.10 + np.array([-0.045 * sg, y, -0.075])
+                abanico(G, 0.085, 0.030, 0.17, 11.0, 125.0 * ap, 143 + sg + int(y * 100), (X * sg, Z_))
+    return out
 
 
 def uso(prenda, R, sk):
@@ -799,6 +891,10 @@ def pose_de(D, dst, nombre):
         return pose_sentada(D)
     if nombre == 'pie':
         return pose_pie(D)
+    if nombre == 'honda':
+        return pose_honda(D)
+    if nombre == 'atras':
+        return pose_atras(D)
     if nombre == 'fusil':
         return pose_fusil(D, dst)
     return cargar_pose(D, os.path.join(dst, 'poses.json'), nombre)

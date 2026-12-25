@@ -1162,7 +1162,8 @@ export class MaterialLibrary {
     }
     if (def.alfa === 'emision') {
       // rótulos de los mapas de costa: el alfa del albedo es la máscara de lo que se enciende y COLOR_0.a su intensidad
-      m.emissiveNode = m.colorNode.rgb.mul(sample(await this.tex(mat, 'albedo', true)).a).mul(tint.a.mul(12.0)).mul(u.interiorGain);
+      // (el color, al cuadrado: con tanta ganancia las letras rojas o azules se iban a blanco y no se leía el rótulo)
+      m.emissiveNode = m.colorNode.rgb.mul(m.colorNode.rgb).mul(sample(await this.tex(mat, 'albedo', true)).a).mul(tint.a.mul(14.0)).mul(u.interiorGain);
     }
     const lona = mat === 'mp_lona' || kin === 'mp_lona';
     if (lona) {
@@ -1170,7 +1171,7 @@ export class MaterialLibrary {
       // llega por detrás de las lámparas de dentro (0 en lo que no tiene luz detrás)
       const pasa = def.ormB === 'luz' ? P_ORM.b : float(1);
       m.lona = pasa.mul(def.translucido ?? 0.35);
-      m.emissiveNode = m.colorNode.rgb.mul(pasa).mul(tint.a).mul(vec3(1.0, 0.84, 0.6)).mul(2.5).mul(u.interiorGain);
+      m.emissiveNode = m.colorNode.rgb.mul(pasa).mul(tint.a).mul(vec3(1.0, 0.75, 0.46)).mul(9.0).mul(u.interiorGain);
       // la tela se hace sombra a sí misma: por la cara en sombra se mira si llega el sol al otro lado
       if (def.doble ?? kin === 'fabric') m.side = THREE.DoubleSide;
       const cara = m.side === THREE.DoubleSide ? normalWorldGeometry.mul(select(frontFacing, float(1), float(-1))) : normalWorldGeometry;

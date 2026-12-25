@@ -335,31 +335,32 @@ def fuera_lado(s, nivel):
     P0 = lado.a3d(s, np.array([[y0, z0 - 0.035]]))[0]
     dim = np.array(s.espejo_dim)
     cen = P0 + np.array([0.055 + dim[0] / 2, -0.015, 0.045])
-    nu, nv = ((16, 8), (9, 4), (6, 3))[nivel]
+    nu, nr, nc = ((28, 3, 8), (12, 1, 4), (8, 1, 3))[nivel]     # vueltas, filas del labio y del casco
+    pot = lambda c, e: np.sign(c) * np.abs(c) ** e
+    y_t, labio = dim[1] * 0.24, 0.006                          # plano de atrás y canto que abraza el espejo
 
-    def f(P):
-        P = P.copy()
-        q = P[:, 1] / (dim[1] / 2)
-        k = 1 - 0.30 * np.clip(-q, 0, 1) ** 2 * (np.abs(P[:, 0]) / (dim[0] / 2)) ** 2
-        P[:, 1] = np.minimum(P[:, 1], dim[1] * 0.24) * k
+    def deforma(P):
         P[:, 2] *= 1 - 0.18 * np.clip(P[:, 0] / (dim[0] / 2), -0.4, 1)
-        P[:, 1] += 0.22 * np.maximum(P[:, 0], 0) ** 1.2 * 0.35
+        P[:, 1] += 0.077 * np.maximum(P[:, 0], 0) ** 1.2
         return P
+
+    def f(u, v):
+        """Casco: medio elipsoide cuadrado con la boca hacia atrás, y un canto redondo que vuelve hacia el espejo."""
+        a, k = u * 2 * pi, v * (nr + nc)
+        t, b = np.clip(k / nr, 0, 1) * pi / 2, np.clip((k - nr) / nc, 0, 1) * pi / 2
+        r = pot(np.cos(b), 0.55) - 0.07 * (1 - np.sin(t))
+        y = y_t + labio * np.cos(t) - dim[1] * 0.74 * pot(np.sin(b), 0.80)
+        return deforma(np.stack([dim[0] / 2 * r * pot(np.cos(a), 0.62), y, dim[2] / 2 * r * pot(np.sin(a), 0.62)], 1))
     gira = mt(*cen) @ mr("z", 8)
-    B = S.bulto(dim, 0.55, 0.62, nu, nv, "plast_osc", f, et="espejo")
-    t = B.tr[0]                                                # el casco de arriba, del color del coche
-    alto = t["fila"] >= (3 if nivel == 0 else 1)
-    cas, neg = dict(t, T=t["T"][alto]), dict(t, T=t["T"][~alto])
-    B.tr = [neg]
-    if s.espejo_pintado:
-        cas["mat"], cas["UV"] = "paint", np.full((len(t["P"]), 2), -5.0)
-    B.tr.append(cas)
+    B = S.rejilla(f, nu, nr + nc, "plast_osc", cu=True, et="espejo", fuera=np.array([0.001, 0.0, 0.0]))
+    if s.espejo_pintado:                                       # el casco, del color del coche; el canto se queda negro
+        t = B.tr[0]
+        casco = t["fila"] >= nr
+        B.tr = [dict(t, T=t["T"][~casco]), dict(t, T=t["T"][casco], mat="paint", UV=np.full((len(t["P"]), 2), -5.0))]
     # espejo
     if nivel < 2:
-        a = np.linspace(0, 2 * pi, 17 if nivel == 0 else 9)[:-1]
-        e = lambda v: np.sign(v) * np.abs(v) ** 0.55
-        Lx, Lz = e(np.cos(a)) * dim[0] * 0.43, e(np.sin(a)) * dim[2] * 0.42
-        E = np.stack([Lx, np.full(len(a), dim[1] * 0.20 + 0.0015) + 0.22 * np.maximum(Lx, 0) ** 1.2 * 0.35, Lz * (1 - 0.18 * np.clip(Lx / (dim[0] / 2), -0.4, 1))], 1)
+        a = np.linspace(0, 2 * pi, 25 if nivel == 0 else 13)[:-1]
+        E = deforma(np.stack([dim[0] * 0.475 * pot(np.cos(a), 0.62), np.full(len(a), y_t + 0.001), dim[2] * 0.475 * pot(np.sin(a), 0.62)], 1))
         B.suma(S.lamina(E, "espejo", normal=(0, 1, 0), et="espejo"))
     M.suma(B.mueve(gira))
     pie = [P0 + [-0.012, 0.0, -0.012], P0 + [0.03, -0.004, 0.006], cen + [-dim[0] * 0.28, 0.0, -dim[2] * 0.20]]
@@ -564,7 +565,7 @@ def interior(s, nivel):
         M.suma(S.caja((2 * xb, b1 - b0, 0.02), 0.006, "moqueta", et="bandeja", dens=300).mueve(mt(0, (b0 + b1) / 2, zb)))
     if H.get("mampara"):
         ym, z1 = H["mampara"]
-        M.suma(S.lamina([(-xw - 0.05, ym, suelo), (xw + 0.05, ym, suelo), (xw - 0.02, ym, z1), (-xw + 0.02, ym, z1)], "plast_gris", normal=(0, -1, 0), et="mampara"))
+        M.suma(S.lamina([(-xw - 0.05, ym, suelo), (xw + 0.05, ym, suelo), (xw - 0.02, ym, z1 - 0.16), (xw - 0.13, ym, z1), (-xw + 0.13, ym, z1), (-xw + 0.02, ym, z1 - 0.16)], "plast_gris", normal=(0, -1, 0), et="mampara"))
     if nivel == 2:
         return M
     # ---- volante, columna y palancas

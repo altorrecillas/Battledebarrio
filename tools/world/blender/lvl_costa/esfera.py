@@ -149,11 +149,12 @@ SOL = v_norm((.62, .52, .30))            # sol de la mañana; solo si la ficha n
 
 
 def luz_detras(q, n, fuera, ctx):
-    """COLOR_0.a de la lona: cuánta luz le llega por la otra cara, entre 0 y 1 (1 = 9 unidades de luz del juego)."""
+    """COLOR_0.a de la lona: cuánta luz le llega por la otra cara, entre 0 y 1. De noche, 1 = 9,5 unidades de luz del juego (240 lux):
+    ajustado mirando el juego para que se vean la lámpara, las costuras y la suciedad sin que la tela se queme."""
     if ctx.noche:
         if not fuera:
             return .012
-        e = 1.7
+        e = 1.2
         for P, cd in LUCES:
             d = v_sub(q, P)
             L = max(.5, v_len(d))
@@ -165,7 +166,7 @@ def luz_detras(q, n, fuera, ctx):
                         y = P[1] + (q[1] - P[1]) * min(1, r1 / rq) - Y0
                         k *= 1 - .75 * _escalon(-.12, .12, min(y - y0 if y0 else 1, y1 - y)) * _escalon(-4, 4, min(tq - a, c - tq))
             e += cd / 25.0 / (L * L) * k
-        return min(1.0, e / 11.0)
+        return min(1.0, e / 9.5)
     if fuera:
         return .02
     s = getattr(ctx.ficha, 'sol', None) or SOL
@@ -787,7 +788,7 @@ def interior(B, ctx):
     for th, sem in ((38, 1), (142, 2)):
         _expositor(B, p.marco_en(C, th + 180, Y0, -2.86), sem, madera, oscuro, crema)
         q = en(th, 2.76)
-        B.collider_obox((q[0], Y0, q[1]), (.34, 1.62, .66), -math.radians(th), 'wood')
+        B.collider_obox((q[0], Y0, q[1]), (.34, 2.30, .66), -math.radians(th), 'wood')      # hasta la lona: encima no se puede quedar nadie
     # carteles colgados de la estructura
     for k, (th, v) in enumerate(((-112, 1.08), (-94, 1.12), (-76, 1.08), (-28, 1.05), (-157, 1.05), (158, 1.05))):
         _cartel(B, th, v, k)
@@ -882,7 +883,7 @@ def _lampara(B, ctx):
         p.disco(B, 'steel', v_add(P[i], v_mul(n, -.006)), n, [(.012, 0), (.012, .012)], 5, LATON)
     N, T = p.geodesica(2, False)                                                # globo
     G = [v_add(c, v_mul(n, .165)) for n in N]
-    p.emite(B, 'emit', G, T, [(0, 0)] * len(G), (1, .80, .54, .30 if ctx.noche else .035), 'vc', True)
+    p.emite(B, 'emit', G, T, [(0, 0)] * len(G), (1, .80, .54, .16 if ctx.noche else .035), 'vc', True)
     cima = (C[0], YC + R_TUBO - .02, C[1])
     B.tube('iron', [v_add(c, (0, .15, 0)), cima], .005, 6, (.03, .03, .03, 1))
     p.disco(B, 'steel', v_add(c, (0, .14, 0)), (0, 1, 0), [(.055, 0), (.050, .03), (.018, .05), (.014, .12)], 10, LATON, suave=True)
@@ -903,7 +904,7 @@ def _focos(B, ctx):
         p.disco(B, LISO, v_add(o, v_mul(e, -.075)), e, [(.022, 0), (.046, .018), (.046, .150), (.040, .152), (.036, .120)], 12, (.02, .023, .027, .5), suave=False, tapa=False)
         p.disco(B, 'emit', v_add(o, v_mul(e, .046)), e, [(.037, 0), (.037, .001)], 12, (1, .82, .60, .55 if ctx.noche else .05))
         if ctx.noche and F:
-            F.foco(ctx, v_add(o, v_mul(e, .10)), e, lumenes=520, K=3000, angulo=62)
+            F.foco(ctx, v_add(o, v_mul(e, .10)), e, lumenes=520 if th < 0 else 230, K=3000, angulo=62)
 
 
 # ------------------------------------------------------------------------------------------------ plataforma, rampa y muretes

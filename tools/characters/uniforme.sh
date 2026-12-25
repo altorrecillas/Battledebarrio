@@ -1,6 +1,6 @@
 #!/bin/bash
 # Uniforme y botas de los soldados, de principio a fin. Todo original: patrón, simulación, bolsillos, botas y texturas salen de estos guiones.
-#   uniforme.sh sim       simulaciones de tela (Blender solo de motor de Python y geometría; unos 4 min con 4 hilos)
+#   uniforme.sh sim       simulaciones de tela (Blender solo de motor de Python y geometría; unos 12 min, 3 procesos de un hilo)
 #   uniforme.sh prenda    malla del juego, pesos y desplazamientos de flexión → uniforme.glb          (~2 min, sin Blender)
 #   uniforme.sh texturas  color A/B, normal, orm → SALIDA                                                (~1,5 min, 3 hilos)
 #   uniforme.sh todo
@@ -17,18 +17,19 @@ export OMP_NUM_THREADS=${OMP_NUM_THREADS:-3}
 
 simula() {
   blend -P "$B/hs_tela_sim.py" -- --dir "$DATOS" --paso base | tail -1
-  local P="flex=1.6e-5" C="flex=1.3e-5"
-  sim --prenda pantalon --pose pie --k 2 --via sentada --mov 70 --roz 1.3 --fisica $P &
-  sim --prenda camisa --pose pie --k 2 --via fusil --mov 70 --roz 1.3 --fisica $C &
-  sim --prenda camisa --pose fusil --k 2 --roz 0.8 --fisica $C &
-  sim --prenda pantalon --pose sentada --k 2 --roz 0.6 --fisica $P & wait
-  sim --prenda pantalon --pose pie --k 4 --fin 28 --sub 70 --roz 1.3 --fisica $P &
-  sim --prenda camisa --pose pie --k 4 --fin 28 --sub 70 --roz 1.3 --fisica $C &
-  sim --prenda camisa --pose fusil --k 4 --fin 28 --sub 70 --roz 0.8 --fisica $C &
-  sim --prenda pantalon --pose sentada --k 4 --fin 28 --sub 70 --roz 0.6 --fisica $P & wait
-  for p in run1 crouch sprint3; do sim --prenda pantalon --pose $p --k 2 --roz 0.6 --fisica $P & done
-  wait
-  for p in sprint3 reload1; do sim --prenda camisa --pose $p --k 2 --roz 0.8 --fisica $C & done
+  # grav: gravedad efectiva; con la tela de verdad (9,81) los pliegues grandes se estiraban y todo el sobrante caía al bajo
+  local P="flex=3.2e-5,mem=2.2,grav=4" C="flex=3.2e-5,mem=2.2,grav=5" F="--fin 28 --sub 70"
+  local p="--prenda pantalon" c="--prenda camisa"
+  # tres a la vez como mucho; primero la malla media (k 2) y de ella la fina (k 4). «honda» y «atras» son el segundo y el tercer juego de arrugas
+  ( sim $p --pose pie --k 2 --via sentada --mov 70 --roz 1.3 --fisica $P; sim $p --pose pie --k 4 $F --roz 1.3 --fisica $P
+    sim $p --pose honda --k 2 --roz .6 --fisica $P; sim $p --pose honda --k 4 $F --roz .6 --fisica $P; sim $p --pose run1 --k 2 --roz .6 --fisica $P
+    sim $c --pose reload1 --k 2 --roz .8 --fisica $C ) &
+  ( sim $p --pose sentada --k 2 --roz .6 --fisica $P; sim $p --pose sentada --k 4 $F --roz .6 --fisica $P
+    sim $p --pose atras --k 2 --roz .6 --fisica $P; sim $p --pose atras --k 4 $F --roz .6 --fisica $P
+    for q in crouch sprint3; do sim $p --pose $q --k 2 --roz .6 --fisica $P; done ) &
+  ( sim $c --pose pie --k 2 --via fusil --mov 70 --roz 1.3 --fisica $C; sim $c --pose pie --k 4 $F --roz 1.3 --fisica $C
+    for q in fusil honda atras; do sim $c --pose $q --k 2 --roz .8 --fisica $C; sim $c --pose $q --k 4 $F --roz .8 --fisica $C; done
+    sim $c --pose sprint3 --k 2 --roz .8 --fisica $C ) &
   wait
 }
 prenda() {

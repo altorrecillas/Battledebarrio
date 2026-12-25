@@ -424,6 +424,25 @@ def _soportal(B, ctx):
             n = (FR.W[0] * nw * -1, FR.W[2] * nw * -1)
             ctx.cover.append(dict(p=[round(q[0], 2), Y_SOP, round(q[2], 2)], n=[round(n[0], 3), 0.0, round(n[1], 3)], h=2.6))
         del p
+    # testeros: los muros que cierran el soportal por los dos extremos, vistos desde dentro (el de fuera tiene una sola cara)
+    for i, (p, q, y0) in enumerate(((FONDO[3], S1, Y_SOP), (N1, FONDO[0], _suelo_n(LN)))):
+        g, W = b.marco(p, q)
+        g, W = b.marco(q, p) if g.W[2] < 0 else (g, W)                             # el soportal queda hacia +z en los dos
+        u = (S1, N1)[i]
+        u = (u[0] - g.O[0]) * g.U[0] + (u[1] - g.O[2]) * g.U[2]                     # u del canto de la fachada: 0 o W
+        a = 0.03 if u < W / 2 else W - FONDO_S - 0.15
+        f, L = g.sub(a, 0, 0.20), FONDO_S + 0.12
+        b.muro(B, 'plaster', f, L, y0 - 0.03, Y_TECHO, [], K.yeso('#cdc3b1'), 'lm', 'plaster')
+        K.barra(B, 'mp_terrazo', f, 'u', 0.0, L, [(y0 - 0.01, -0.005), (y0 - 0.01, 0.014), (y0 + 0.116, 0.014), (y0 + 0.12, 0.010), (y0 + 0.12, -0.005)], b.rgba((0.78, 0.76, 0.74)), False, True, 1.4)
+        K.calca(B, 'ovell_linia', f, L / 2, y0 + 0.24, 0.004, L * 0.96, 0.22, 0.8)
+        if i:
+            K.calca(B, 'pintada_a', f, L * 0.52, y0 + 1.35, 0.005, 1.9, fuerza=0.9)
+        else:
+            K.calca(B, 'revetlla_rota', f, L * 0.58, y0 + 1.60, 0.005, fuerza=0.95)
+        K.calca(B, ('restes', 'full_b')[i], f, L * (0.24, 0.80)[i], y0 + 1.62, 0.006, fuerza=0.9)
+        h, v0, v1 = (FS, 0.0, 0.21) if i == 0 else (FN, LN - 0.21, LN)              # canto del muro en la fachada
+        for ya, yb in zip((y0 - 0.02, y0 + 1.0, y0 + 2.0), (y0 + 1.0, y0 + 2.0, Y_DINTEL)):
+            B.poly('mp_enfoscado', [h.p(v0, ya, 0), h.p(v1, ya, 0), h.p(v1, yb, 0), h.p(v0, yb, 0)], K.enf(CREMA, 0.97), 'vc', frame=h)
     for v in (5.4, 10.6, 15.8, LN - 0.3):
         _pilar(B, FN, v, _suelo_n(v), ('n', v))
     for v in (LS - 6.4, 0.25):
@@ -491,7 +510,7 @@ def _alta(B, ctx):
         n = int((u1 - u0) / 2.75)
         for i in range(n):
             u = u0 + (u1 - u0) * (i + 0.5) / n
-            w = (u1 - u0) / n * 1.04
+            w = min((u1 - u0) / n * 1.04, 2 * min(u - u0, u1 - u) / 1.08 - 0.02)     # sin salirse por las esquinas del edificio
             if cen or i % 2 == 0:
                 K.calca(B, r.choice(('xorro_a', 'xorro_b')), fr, u, Y_ALF - 0.09 - 0.40, 0.004, w * 1.08, 0.80, r.uniform(0.45, 0.95), espejo=r.random() < 0.5, trozo=1.4)
                 K.calca(B, r.choice(('xorro_a', 'xorro_b')), fr, u, Y_PETO - 0.01 - 0.42, 0.022, w * 1.08, 0.84, r.uniform(0.45, 1.0), espejo=r.random() < 0.5, trozo=1.4)
@@ -738,19 +757,21 @@ def _cierra(B, u0, u1, sup='glass', fr=F_T, y0=Y_SOP - 0.1):
     b.col_tris(B, q, [(0, 1, 2), (0, 2, 3)], sup)
 
 
-def _local(B, ctx, u0, u1, fondo, suelo='#8a8274', pared='#ddd6c6', techo='#e6e3da', alto=2.95, mat_s='flat', fr=F_T):
+def _local(B, ctx, u0, u1, fondo, suelo='#8a8274', pared='#ddd6c6', techo='#e6e3da', alto=2.95, mat_s='flat', fr=F_T, bies=0.0):
     """Caja de un local visto desde fuera: suelo, fondo, costados y techo. Devuelve el marco (u desde u0, v desde el suelo, w = 0 en el escaparate)."""
     f, W, z = fr.sub(u0, Y_SOP, 0), u1 - u0, -fondo
+    s = bies * fondo                                                               # bies: lo que se cierra el costado izquierdo por metro de fondo (local de esquina)
     m = 'plaster'
-    B.poly(m, [f.p(0, 0, z), f.p(W, 0, z), f.p(W, alto, z), f.p(0, alto, z)], K.yeso(pared), 'lm', frame=f)
-    B.poly(m, [f.p(0, 0, 0), f.p(0, 0, z), f.p(0, alto, z), f.p(0, alto, 0)], K.yeso(pared), 'lm', frame=f)
+    B.poly(m, [f.p(s, 0, z), f.p(W, 0, z), f.p(W, alto, z), f.p(s, alto, z)], K.yeso(pared), 'lm', frame=f)
+    B.poly(m, [f.p(0, 0, 0), f.p(s, 0, z), f.p(s, alto, z), f.p(0, alto, 0)], K.yeso(pared), 'lm', frame=f)
     B.poly(m, [f.p(W, 0, z), f.p(W, 0, 0), f.p(W, alto, 0), f.p(W, alto, z)], K.yeso(pared), 'lm', frame=f)
-    B.poly(m, [f.p(0, alto, z), f.p(W, alto, z), f.p(W, alto, 0), f.p(0, alto, 0)], K.yeso(techo), 'lm', frame=f)
+    B.poly(m, [f.p(s, alto, z), f.p(W, alto, z), f.p(W, alto, 0), f.p(0, alto, 0)], K.yeso(techo), 'lm', frame=f)
     n = max(1, int(W / 1.2))
     if mat_s == 'flat':
         for i in range(n):
             for j in range(3):
-                B.poly('flat', [f.p(W * i / n, 0.004, z * j / 3), f.p(W * (i + 1) / n, 0.004, z * j / 3), f.p(W * (i + 1) / n, 0.004, z * (j + 1) / 3), f.p(W * i / n, 0.004, z * (j + 1) / 3)], K.liso(suelo, 0.4), 'vc')
+                x = lambda i, j: s * j / 3 + (W - s * j / 3) * i / n  # noqa: E731
+                B.poly('flat', [f.p(x(i, j), 0.004, z * j / 3), f.p(x(i + 1, j), 0.004, z * j / 3), f.p(x(i + 1, j + 1), 0.004, z * (j + 1) / 3), f.p(x(i, j + 1), 0.004, z * (j + 1) / 3)], K.liso(suelo, 0.4), 'vc')
     else:
         B.poly(mat_s, [f.p(0, 0.004, 0), f.p(W, 0.004, 0), f.p(W, 0.004, z), f.p(0, 0.004, z)], suelo, 'lm', frame=f)
     return f, W
@@ -790,11 +811,14 @@ def _banco(B, ctx):
     n = ctx.noche
     y = Y_SOP
     e = 1.0 if n else SONDEO
+    # hace esquina: el tabique entre el local central y el escaparate sur entra BIES m hacia la derecha por metro de fondo; visto desde el sur, `corte`
+    BIES, HONDO = 0.20, 0.62
+    corte = math.tan(2 * math.atan(T_S) - math.atan(BIES))
     # paño central: u de 1,8 (esquina) a 5,3. Puerta con el cajero dentro del vestíbulo y luna
     u0, u1 = U_T0, 5.38
     az = K.pint('#17427f')
     _muro_t(B, u0, 5.5, [(u0 + 0.12, y, u0 + 1.12, y + 2.45), (u0 + 1.22, y, u1 - 0.95, y + 2.45), (u1 - 0.86, y + 0.62, u1 - 0.12, y + 1.86)], '#d3d6d8')
-    f, W = _local(B, ctx, u0, 5.44, 3.6, pared='#dfe2e2', suelo='#9a9890')
+    f, W = _local(B, ctx, u0, 5.44, 3.6, pared='#dfe2e2', suelo='#9a9890', bies=BIES)
     K.puerta_vidrio(B, F_T.sub(u0 + 0.13, y, -0.02), 0.98, 2.43, 0.0, 'i', '#8f9498', 0.2, 'empenyeu')
     luna(B, F_T, u0 + 1.22, u1 - 0.95, y, y + 2.45, '#8f9498', 1, 0.2)
     # cajero empotrado en la fachada
@@ -809,10 +833,10 @@ def _banco(B, ctx):
     # interior
     K.rotulo(B, 'cartell_oficina_a', f, W - 0.9, 1.45, -3.58, 0.9, 1.25, 0.5 * e, dorso=False)
     K.rotulo(B, 'cartell_oficina_b', f, 2.0, 1.30, -0.34, 0.6, 0.83, 0.5 * e)
-    K.caja(B, f, 1.3, 3.4, 0, 1.05, -2.9, -2.3, K.liso('#d9dcde', 0.4), 'frlt')
-    K.caja(B, f, 1.25, 3.45, 1.05, 1.09, -2.95, -2.2, K.liso('#17427f', 0.35), 'frltb')
-    K.caja(B, f, 1.3, 3.4, 0.05, 0.12, -2.3, -2.295, K.liso('#17427f', 0.35), 'f')
-    for u in (0.5, 1.0):
+    K.caja(B, f, 1.9, 3.4, 0, 1.05, -2.9, -2.3, K.liso('#d9dcde', 0.4), 'frlt')
+    K.caja(B, f, 1.85, 3.45, 1.05, 1.09, -2.95, -2.2, K.liso('#17427f', 0.35), 'frltb')
+    K.caja(B, f, 1.9, 3.4, 0.05, 0.12, -2.3, -2.295, K.liso('#17427f', 0.35), 'f')
+    for u in (0.95, 1.47):
         q = f.sub(u, 0, -2.6)
         K.bloque(B, 'flat', q, -0.22, 0.22, 0.38, 0.44, -0.2, 0.22, 0.015, K.liso('#2c5a94', 0.7), 'u', 1)
         K.bloque(B, 'flat', q, -0.22, 0.22, 0.52, 0.84, -0.24, -0.20, 0.015, K.liso('#2c5a94', 0.7), 'u', 1)
@@ -821,7 +845,7 @@ def _banco(B, ctx):
     for u in (1.0, 2.9):
         K.plafon(B, f.sub(u, 2.95, -1.4), 0.56, 1.0, (0.93, 0.97, 1.0), luz_max=0.18 if n else 0.02)
         if n:
-            _panel(ctx, f.p(u, 2.85, -1.4), 0.5, 2200, 4500, 'banc')
+            _panel(ctx, f.p(u, 2.85, -1.4), 0.5, 1500, 4300, 'banc')
     # ala sur: tres lunas con vinilo a media altura
     fs = FS.sub(0, 0, -FONDO_S)
     v1 = LS - FONDO_S * T_S
@@ -830,9 +854,21 @@ def _banco(B, ctx):
         f2 = fs.sub(a, y + 0.02, -0.05)
         K.cerco(B, f2, 0, c - a, 0, 2.43, -0.06, 0.02, 0.045, K.pint('#8f9498'))
         K.vidrio(B, f2, 0.045, c - a - 0.045, 0.045, 2.385, -0.02, 0.2)
-        K.lamas_verticales(B, f2.sub(0.06, 0.02, -0.22), c - a - 0.12, 2.34, 0.0, 0.25 if a < 6 else 0.12, '#dfe2e0', ('bs', a))
-        q = f2.sub(0, 0, -1.4)
-        B.poly('flat', [q.p(-0.1, 0, 0), q.p(c - a + 0.1, 0, 0), q.p(c - a + 0.1, 2.5, 0), q.p(-0.1, 2.5, 0)], K.liso('#8d9192', 0.8), 'vc', frame=q)
+        K.lamas_verticales(B, f2.sub(0.06, 0.02, -0.22), c - a - (0.12 if a < 6 else 0.36), 2.34, 0.0, 0.25 if a < 6 else 0.12, '#dfe2e0', ('bs', a))
+        q = f2.sub(0, 0, -HONDO)
+        z = HONDO + 0.05
+        x = min(c - a + 0.10, v1 - z * corte - a - 0.05)                         # sin tocar el tabique del local central
+        e = x + z * corte if a > 6 else x
+        gris = K.liso('#8d9192', 0.8)
+        K.lamina(B, 'flat', q, -0.05, x, 0.0, 2.5, 0.0, gris, trozo=0.6)
+        for v, col, P in ((2.5, '#c9cccb', [(-0.05, 0), (x, 0), (e, z), (-0.05, z)]), (0.0, '#8a8c88', [(-0.05, z), (e, z), (x, 0), (-0.05, 0)])):
+            B.poly('flat', [q.p(m, v, t) for m, t in P], K.liso(col, 0.8), 'vc')     # techo y suelo del escaparate
+        if a < 6:
+            K.lamina(B, 'flat', Frame(q.p(-0.05, 0, z), tuple(-k for k in q.W), q.V, q.U), 0.0, z, 0.0, 2.5, 0.0, gris, trozo=0.6)
+        else:                                                                       # tabique al bies
+            L = math.hypot(e - x, z)
+            k, m = (e - x) / L, z / L
+            K.lamina(B, 'flat', Frame(q.p(x, 0, 0), tuple(k * i + m * j for i, j in zip(q.U, q.W)), q.V, tuple(k * j - m * i for i, j in zip(q.U, q.W))), 0.0, L, 0.0, 2.5, 0.0, gris, trozo=0.6)
         K.caja(B, f2, 0.05, c - a - 0.05, 0.75, 1.55, -0.019, -0.0185, K.liso('#dfe6ec', 0.6), 'f')
     K.cajon_rotulo(B, 'banc', fs, 8.4, y + 2.80, 0.13, e, ancho=4.2)
     _cierra(B, u0, 5.5)
@@ -911,6 +947,8 @@ def _restaurante(B, ctx):
             K.silla(B, m, '#a77a48', patas='#3a2c20', basta=True)
     if n:
         FO and FO.interior(ctx, g.p(0, 1.2, 0.75), 'bar', 260, 6500)
+        for u in (2.6, 7.6):                                                       # las lámparas del comedor: están recogiendo
+            FO and FO.interior(ctx, f.p(u, 2.35, -2.1), 'bar', 900, 2700)
     # toldos: abierto, a medias
     for u, W_, est in ((5.95, 4.6, 'medio'), (11.42, 4.65, 'abierto')):
         K.toldo(B, FR.sub(u, 26.92, -0.02), W_, 2.55, 0.62, est, ('#a3262a', '#8c1f24'), 0.29, 0.22, 0.45, True, ('gav', u), luz=0.0)
@@ -1183,6 +1221,28 @@ def _ala_norte(B, ctx):
 
 
 # ------------------------------------------------------------------------------------------------ vida del soportal y del podio
+def _sobremesa(B, q, r):
+    """Lo que queda en la mesa: vasos, botellas, servilletero, cenicero y la carta."""
+    y = 0.739
+    en = lambda: (r.uniform(-0.24, 0.24), r.uniform(-0.24, 0.24))  # noqa: E731
+    u, w = en()
+    K.caja(B, q, u - 0.055, u + 0.055, y, y + 0.085, w - 0.030, w + 0.030, K.liso('#b9bcbe', 0.25), 'frltk')
+    K.caja(B, q, u - 0.050, u + 0.050, y + 0.085, y + 0.098, w - 0.022, w + 0.022, K.liso('#f3f1ea', 0.9), 'frltk')
+    for _ in range(r.choice((1, 2, 2, 3))):
+        u, w = en()
+        if r.random() < 0.55:
+            c = r.choice(((0.05, 0.12, 0.05), (0.17, 0.075, 0.02), (0.60, 0.66, 0.66)))
+            K.cuerpo(B, [q.p(u, y + h, w) for h in (0, 0.150, 0.190, 0.235)], [0.031, 0.031, 0.012, 0.012], 9, c, 0.12, umbra=0.7)
+        else:
+            K.cil(B, q, u, y, w, 0.026, 0.115, (0.62, 0.66, 0.66, 0.12), 10, 'v', rt=0.033, tapas=(True, False), dentro=True)
+            K.cil(B, q, u, y + 0.004, w, 0.024, r.uniform(0.02, 0.07), (0.50, 0.26, 0.05, 0.15), 10, 'v', rt=0.028)
+    u, w = en()
+    K.cil(B, q, u, y, w, 0.044, 0.028, (0.20, 0.21, 0.22, 0.4), 12, 'v', rt=0.052, tapas=(False, False), dentro=True)
+    if r.random() < 0.6:
+        u, w = en()
+        K.caja(B, K.sub(q, u, 0, w, yaw=r.uniform(0, 3)), -0.075, 0.075, y, y + 0.006, -0.105, 0.105, K.liso('#23504a', 0.5), 'frltk')
+
+
 def _detalles(B, ctx):
     n, y = ctx.noche, Y_SOP
     r = b.azar('detalles')
@@ -1269,20 +1329,21 @@ def _detalles(B, ctx):
             K.calca_suelo(B, 'cinta_groga', x, Y_POD, z, ang, 0.0025, r.uniform(0.3, 1.0), trozo=0)
     # terraza del restaurante: mesas del kit si ya están; si no, las de carpinteria.py
     ang_w = math.atan2(FR.W[0], FR.W[2])
-    for i, (u, w, a, h) in enumerate(((7.4, 2.1, 0.1, 0), (9.6, 3.2, -0.2, 0), (12.2, 1.9, 0.05, 1), (14.4, 3.1, 0.3, 1), (16.6, 1.9, -0.1, 1))):
+    for i, (u, w, a, h) in enumerate(((6.7, 1.85, 0.1, 3), (8.6, 3.25, -0.2, 4), (10.3, 1.75, 0.25, 0), (12.2, 3.2, 0.05, 3), (13.7, 1.7, -0.12, 4), (15.6, 3.15, 0.3, 3), (17.0, 1.75, -0.1, 2), (18.9, 3.1, 0.15, 4))):
         x, z = xz(u, w)
         q = K.sub(FR, u, Y_POD, w, yaw=a)
         if not ctx.prop('mp_mesa_terraza', x, z, ang_w + a, y=Y_POD):
             K.mesa(B, q, 0.70)
         B.collider_obox(q.p(0, 0, 0), (0.70, 0.74, 0.70), ang_w + a, 'metal')
         if h:                                                                        # con sillas puestas; las otras, recogidas
-            for s in range(2 if i % 2 else 3):
+            _sobremesa(B, q, r)
+            for s in range(h):
                 g = a + PI / 2 * s + r.uniform(-0.25, 0.25)
                 d = r.uniform(0.58, 0.72)
                 xx, zz = x + math.sin(ang_w + g) * d, z + math.cos(ang_w + g) * d
                 if not ctx.prop('mp_silla_terraza', xx, zz, ang_w + g + PI, y=Y_POD):
                     K.silla(B, Frame((xx, Y_POD, zz), (math.cos(ang_w + g + PI), 0, -math.sin(ang_w + g + PI)), (0, 1, 0), (math.sin(ang_w + g + PI), 0, math.cos(ang_w + g + PI))), '#ded9cc')
-    for (u, w) in ((13.3, 2.5),):
+    for (u, w) in ((7.65, 2.55), (12.95, 2.45), (17.9, 2.45)):
         x, z = xz(u, w)
         ctx.prop('mp_sombrilla', x, z, ang_w, y=Y_POD)
     for u, w, m in ((6.25, -0.62, 4), (10.35, -0.70, 3)):                           # pilas de sillas con su cadena

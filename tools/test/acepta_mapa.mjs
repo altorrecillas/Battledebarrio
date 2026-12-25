@@ -262,7 +262,14 @@ const enPagina = async ({ TOPE, PASO, pruebas }) => {
   if (toca(15) || toca(16)) {
     const cerca = new Set();
     for (const a of nodos) for (let i = -2; i <= 2; i++) for (let k = -2; k <= 2; k++) for (let y = 0; y < 4; y++) cerca.add(`${Math.floor(a.x) + i},${Math.floor(a.y) + y},${Math.floor(a.z) + k}`);
-    const alba = (mat, m) => (mat.map?.image?.width || L?.textures.find((t) => t.name?.includes(`${m}/albedo`))?.image?.width || 0);
+    // el lado del archivo, no el de la textura cargada: TextureCompressor quita los niveles grandes que no aportan detalle
+    const lados = {};
+    if (toca(15)) await Promise.all([...new Set(deNivel.map((m) => m.userData.mat))].map(async (m) => {
+      const f = L?.defs[m]?.files?.albedo; if (!f) return;
+      const url = [...performance.getEntriesByType('resource')].map((e) => e.name).find((u) => u.includes(`/${m}/${f}`)) || `${W.minimap.image.replace(/maps\/[^/]*$/, '')}textures/${m}/${f}`;
+      const im = await fetch(url).then((x) => x.blob()).then((b) => createImageBitmap(b)).catch(() => null);
+      if (im) { lados[m] = im.width; im.close(); }
+    }));
     const tab = {}, lum = {};
     const a = new V(), b = new V(), c = new V(), e1 = new V(), e2 = new V();
     const mide = (mesh, matriz, uvN, lado, escala, filtra, pon) => {
@@ -283,7 +290,7 @@ const enPagina = async ({ TOPE, PASO, pruebas }) => {
     for (const m of deNivel) {
       const mat = m.userData.mat, def = L?.defs[mat];
       if (m.userData.backdrop) continue;
-      if (toca(15) && def?.maps?.includes('albedo')) { const l = apunta(tab, mat); mide(m, m.matrixWorld, 'uv', alba({}, mat) || def.res, 1 / (def.tile || 1), true, (d, s, q) => l.push([d, s, `${Math.round(q.x / 3) * 3}, ${Math.round(q.y)}, ${Math.round(q.z / 3) * 3}`])); }
+      if (toca(15) && def?.maps?.includes('albedo')) { const l = apunta(tab, mat); mide(m, m.matrixWorld, 'uv', lados[mat] || def.res, 1 / (def.tile || 1), true, (d, s, q) => l.push([d, s, `${Math.round(q.x / 3) * 3}, ${Math.round(q.y)}, ${Math.round(q.z / 3) * 3}`])); }
       if (toca(16) && m.userData.mode === 'lm') { const lm = m.material.userData.lightMap?.image?.width; const l = apunta(lum, mat); mide(m, m.matrixWorld, 'uv1', lm, 1, true, (d, s, q) => l.push([d, s, `${Math.round(q.x / 3) * 3}, ${Math.round(q.y)}, ${Math.round(q.z / 3) * 3}`])); }
     }
     if (toca(15)) root.traverse((o) => { // piezas del kit: la primera instancia vale para todas
@@ -358,7 +365,7 @@ if (parte !== 'partida') {
       const kit = {}, niv = {}; for (const [n, x] of Object.entries(d.texeles)) (n.startsWith('kit ') ? kit : niv)[n] = x;
       const t = tabla(niv, C.texeles, 'píxeles/m'), k = tabla(kit, C.texeles, 'píxeles/m');
       pon(15, 'detalle de textura del nivel', t.parte <= 0.02, t.txt, d.texeles);
-      if (Object.keys(kit).length) pon(15, 'detalle de textura de las piezas', null, k.txt);
+      if (Object.keys(kit).length) pon(15, 'detalle de textura de las piezas (ya sin los niveles que TextureCompressor descarta por no aportar)', null, k.txt);
     }
     if (toca(16) && d.lightmap) {
       const t = tabla(d.lightmap, C.lightmap, 'texeles/m');

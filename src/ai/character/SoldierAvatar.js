@@ -100,6 +100,21 @@ class Spring {
 // Clips de locomoción usados por la capa inferior
 const LOCO_FWD = ['walk_fwd', 'run_fwd', 'jog', 'sprint'];
 
+/** De la articulación de la rodilla a lo que toca el suelo al arrodillarse: con rodilleras, dos dedos más (se mira en la malla del equipo). */
+const _rodillera = new WeakMap();
+function grosorRodilla(inst) {
+  const g = inst?.geos?.[0]?.gear, i = inst?.skeleton?.bones.findIndex((b) => b.name === 'calf_r') ?? -1;
+  if (!g?.attributes?.position || i < 0) return 0.07;
+  let r = _rodillera.get(g);
+  if (r === undefined) {
+    _v.setFromMatrixPosition(_m.copy(inst.skeleton.boneInverses[i]).invert());
+    const A = g.attributes.position; let hay = false;
+    for (let j = 0; j < A.count && !hay; j++) hay = Math.abs(A.getX(j) - _v.x) < 0.09 && Math.abs(A.getY(j) - _v.y) < 0.07 && A.getZ(j) - _v.z > 0.1;
+    _rodillera.set(g, (r = hay ? 0.08 : 0.059));
+  }
+  return r;
+}
+
 export class SoldierAvatar {
   constructor({ engine, assets }) {
     this.engine = engine;
@@ -152,6 +167,7 @@ export class SoldierAvatar {
       const mf = this.assets.manifest, finos = mf?.agarres ?? (typeof location !== 'undefined' && new URLSearchParams(location.search).get('agarres') === '1');
       const agarres = finos ? (await import('./manosAgarre.js').catch(() => null))?.AGARRES : null;
       this.motor = new Motor(this, base, { jig: mf?.jig, agarres });
+      this.motor.loco.rodillera = grosorRodilla(this.inst);
     }
     else this.aux = new HuesosAux(b); // con los clips antiguos: sin el motor nadie mueve los huesos auxiliares
     this.cojeraPropia = !!this.motor; // el motor ya cojea con capturas de cojera (Impactos.js no añade la suya)
@@ -566,10 +582,38 @@ export class SoldierAvatar {
     M.update(dt, s, lejos === 0 && s.onGround ? this._suelo : null, lejos);
     this._raizVisible(M.x.x, M.x.y, M.x.z, M.x.yaw);
     if (this._face) this._updateFace(dt, detail > 0 && this._geoLod === 0 && cd < 12, s);
-    this.root.updateWorldMatrix(true, false);
-    this.model.updateMatrixWorld(true);
+    this._matrices();
     this._armaMotor(M.armaP, M.armaQ, lejos);
     this._updateHitboxes();
+  }
+
+  /**
+   * Matrices de mundo de los huesos que alguien lee antes de dibujar (impactos, manos, muñeco, tela). Los dedos y la cara no los
+   * lee nadie: el dibujado rehace de todas formas las de todo el soldado.
+   */
+  _matrices() {
+    this.root.updateWorldMatrix(true, false);
+    let N = this._nodos;
+    if (!N) {
+      N = this._nodos = [];
+      const mete = (o) => { if (o.isSkinnedMesh || /^(index|middle|ring|pinky|thumb)_/.test(o.name)) return; N.push(o); if (o.name !== 'Head') for (const h of o.children) mete(h); };
+      mete(this.model);
+    }
+    for (let n = 0; n < N.length; n++) {
+      const o = N[n], m = o.matrix.elements, w = o.matrixWorld.elements, P = o.parent.matrixWorld.elements, p = o.position, q = o.quaternion, s = o.scale;
+      const x = q._x, y = q._y, z = q._z, u = q._w, x2 = x + x, y2 = y + y, z2 = z + z;
+      const xx = x * x2, xy = x * y2, xz = x * z2, yy = y * y2, yz = y * z2, zz = z * z2, wx = u * x2, wy = u * y2, wz = u * z2;
+      const a = m[0] = (1 - (yy + zz)) * s.x, b = m[1] = (xy + wz) * s.x, c = m[2] = (xz - wy) * s.x;
+      const d = m[4] = (xy - wz) * s.y, e = m[5] = (1 - (xx + zz)) * s.y, f = m[6] = (yz + wx) * s.y;
+      const g = m[8] = (xz + wy) * s.z, h = m[9] = (yz - wx) * s.z, i = m[10] = (1 - (xx + yy)) * s.z;
+      const j = m[12] = p.x, k = m[13] = p.y, l = m[14] = p.z;
+      m[3] = m[7] = m[11] = 0; m[15] = 1;
+      const A = P[0], B = P[1], C = P[2], D = P[4], E = P[5], F = P[6], G = P[8], H = P[9], I = P[10];
+      w[0] = A * a + D * b + G * c; w[1] = B * a + E * b + H * c; w[2] = C * a + F * b + I * c; w[3] = 0;
+      w[4] = A * d + D * e + G * f; w[5] = B * d + E * e + H * f; w[6] = C * d + F * e + I * f; w[7] = 0;
+      w[8] = A * g + D * h + G * i; w[9] = B * g + E * h + H * i; w[10] = C * g + F * h + I * i; w[11] = 0;
+      w[12] = A * j + D * k + G * l + P[12]; w[13] = B * j + E * k + H * l + P[13]; w[14] = C * j + F * k + I * l + P[14]; w[15] = 1;
+    }
   }
 
   /** Coloca `model` en la raíz visible (x, y, z, giro de mundo), esté donde esté `root`. */
@@ -612,6 +656,7 @@ export class SoldierAvatar {
     if (!this.cargador) return;
     const M = this.motor, e = lejos > 1 ? 0 : M.capa.cargador;
     if (e === 1) _m.compose(_pos.fromArray(M.magP), _quat.fromArray(M.magQ), _s.set(1, 1, 1)).premultiply(_m2);
+    this.cargador.ciclo(lejos > 1 ? null : M.capa.acc);
     this.cargador.pon(e, _m);
     const g = lejos > 1 || !this.weapon.root.visible ? 0 : M.capa.enMano, l = g === 2 ? 0 : 1;
     this.enMano.pon(g, l ? this.b.hand_r : this.b.hand_l, M.capa.manos[l]);
@@ -710,24 +755,23 @@ export class SoldierAvatar {
     if (!I?.valid) return;
     const bones = this.inst.skeleton.bones;
     const qa = I.qa, qb = I.qb, pa = I.pa, pb = I.pb;
-    const a1 = 1 - alpha;
+    const a1 = 1 - alpha, mot = this.motor && !this.dead && I.cv;
     for (let i = 0; i < I.n; i++) {
       const j = i * 4;
       const sg = qa[j] * qb[j] + qa[j + 1] * qb[j + 1] + qa[j + 2] * qb[j + 2] + qa[j + 3] * qb[j + 3] < 0 ? -alpha : alpha;
       const x = qa[j] * a1 + qb[j] * sg, y = qa[j + 1] * a1 + qb[j + 1] * sg;
       const z = qa[j + 2] * a1 + qb[j + 2] * sg, w = qa[j + 3] * a1 + qb[j + 3] * sg;
-      const l = 1 / (Math.hypot(x, y, z, w) || 1);
-      bones[i].quaternion.set(x * l, y * l, z * l, w * l);
+      const l = 1 / (Math.sqrt(x * x + y * y + z * z + w * w) || 1), q = bones[i].quaternion;
+      if (mot) { q._x = x * l; q._y = y * l; q._z = z * l; q._w = w * l; } else q.set(x * l, y * l, z * l, w * l);
       const k = i * 3;
       bones[i].position.set(pa[k] * a1 + pb[k] * alpha, pa[k + 1] * a1 + pb[k + 1] * alpha, pa[k + 2] * a1 + pb[k + 2] * alpha);
     }
-    const mot = this.motor && !this.dead && I.cv;
     if (mot) {
       const A = I.va, B = I.vb;
       this._raizVisible(A[0] * a1 + B[0] * alpha, A[1] * a1 + B[1] * alpha, A[2] * a1 + B[2] * alpha, A[3] + wrapPi(B[3] - A[3]) * alpha);
     }
-    this.root.updateWorldMatrix(true, false);
-    this.model.updateMatrixWorld(true);
+    if (mot) this._matrices();
+    else { this.root.updateWorldMatrix(true, false); this.model.updateMatrixWorld(true); }
     if (mot && this.weapon) {
       const wa = I.wa, wb = I.wb;
       _pos.set(wa[0] * a1 + wb[0] * alpha, wa[1] * a1 + wb[1] * alpha, wa[2] * a1 + wb[2] * alpha);

@@ -2,7 +2,7 @@
 // desfase apagándose al levantarlo; el suelo de debajo (plano de la cuesta o rayo) manda en la altura y la inclinación
 // de la planta, y la pelvis baja lo justo para que las piernas lleguen. Parado, si el cuerpo gira o se mueve bajo unos
 // pies clavados, da un paso corto de recolocación con un pie cada vez.
-import { clamp, suave, envuelve, qMul, qEje, qEntre, qMezcla, qRot } from './mate.js';
+import { clamp, suave, envuelve, qMul, qEje, qEntre, qMezcla, qRot, hip } from './mate.js';
 import { PIERNA, H } from './Cuerpo.js';
 
 const TOPE_PLANTA = (32 * Math.PI) / 180;
@@ -12,14 +12,14 @@ export class Pies {
   constructor(cuerpo) {
     this.c = cuerpo;
     this.pie = [0, 1].map(() => ({ apoya: false, cual: 'bola', ax: 0, az: 0, ay: 0, ayaw: 0, ox: 0, oz: 0, vx: 0, vz: 0, oy: 0, voy: 0, h: 0, paso: -1, x0: 0, z0: 0, y0: 0, tx: 0, ty: 0, tz: 0, nx: 0, ny: 1, nz: 0, seg: 9, tot: 0, bl: 0, wx: 0, wz: 0, tarde: 0, suelta: 0, lc: 0.8, esc: 0, ex: 0, ez: 0, vh: 0, sup: null, pl: null, hs: 0, as: 0, ll: 0, gx: 0, gz: 0, wgx: 0, wgz: 0, px: 0, pz: 0, med: false, fit: false, falt: 0, fbx: 0, fbz: 0, mxw: 0, mzw: 0, mcu: '', rev: false, sub: false, veces: 0, mx: 0, mz: 0, bx: 0, bz: 0, lead: 0, mundo: false, alza: 0.05, hd: null, mal: 0, wx0: 0, wz0: 0, wy0: 0 }));
-    this.baja = 0; this.extra = 0; this.quietos = 0; this.yAnt = null;
+    this.baja = 0; this.extra = 0; this.rod = 0; this.quietos = 0; this.yAnt = null;
     
     this.activo = true;
   }
 
   reinicia() {
     for (const p of this.pie) { p.apoya = false; p.ox = p.oz = p.vx = p.vz = p.oy = p.voy = 0; p.paso = -1; p.h = 0; p.esc = p.ex = p.ez = p.vh = 0; p.sup = p.pl = null; p.mx = p.mz = p.lead = 0; p.mundo = false; p.as = p.ll = p.gx = p.gz = p.wgx = p.wgz = 0; p.med = p.rev = false; }
-    this.baja = this.extra = 0; this.yAnt = null;
+    this.baja = this.extra = this.rod = 0; this.yAnt = null;
   }
 
   /**
@@ -31,7 +31,7 @@ export class Pies {
     if (g == null) return null;
     const ex = X - ctx.x, ez = Z - ctx.z, pl = gx * (ex * lx + ez * lz) + gz * (ex * fx + ez * fz), d = g - ctx.y - ctx.hs - pl;
     if (Math.abs(d) < 0.24) return g;
-    if (Math.abs(d) > Math.min(0.75, 0.28 + 0.75 * Math.hypot(ex, ez))) return null;
+    if (Math.abs(d) > Math.min(0.75, 0.28 + 0.75 * hip(ex, ez))) return null;
     const q = ctx.suelo(ctx.x + ex / 2, ctx.z + ez / 2);
     return q != null && Math.abs(q - ctx.y - ctx.hs - pl / 2 - d / 2) < 0.19 ? g : null;
   }
@@ -100,7 +100,7 @@ export class Pies {
     if (mejor < 6) {
       busca: for (const rr of RADIOS) for (let i = 0; i < 8; i++) {
         const ex = Math.cos(i * 0.7854) * rr, ez = Math.sin(i * 0.7854) * rr, X = x + ex * lx + ez * fx, Z = z + ex * lz + ez * fz;
-        if (Math.hypot(X - otro.ax, Z - otro.az) < 0.17) continue; // no encima del otro pie
+        if (hip(X - otro.ax, Z - otro.az) < 0.17) continue; // no encima del otro pie
         const k = this._planta(ctx, X, Z, a, ref);
         if (k > mejor) { mejor = k; alt = this.alt; bx = ex; bz = ez; if (k === 6) break busca; }
       }
@@ -125,7 +125,10 @@ export class Pies {
     const S = this.pie;
     // las alturas guardadas son respecto a la raíz: si la raíz sube, el suelo que pisaban se queda donde estaba
     const sube = this.yAnt === null ? 0 : ctx.y - this.yAnt; this.yAnt = ctx.y;
-    if (Math.abs(sube) < 0.5) { S[0].h -= sube; S[1].h -= sube; this.baja -= sube * 0.5; }
+    if (Math.abs(sube) < 0.5) { S[0].h -= sube; S[1].h -= sube;
+      // la cadera reparte el escalón, con tope: corriendo escaleras arriba se iba acumulando y subían casi de rodillas
+      const q = suave(0.6, 1.8, ctx.rapidez), b = this.baja - sube * 0.5;
+      if (sube > 0 ? b < this.baja : b > this.baja) this.baja = sube > 0 ? Math.max(b, Math.min(this.baja, -0.34 + 0.26 * q)) : Math.min(b, Math.max(this.baja, 0.34 - 0.26 * q)); }
     for (let s = 0; s < 2; s++) {
       const p = S[s], o = S[1 - s], f = PIERNA[s][2], b = PIERNA[s][3];
       const bits = (ctx.bits >> (s * 2)) & 3;
@@ -141,7 +144,7 @@ export class Pies {
       }
       c.apoyo(s, cual, _p, 0);
       const px = _p[0], pz = _p[2];
-      p.lc = Math.hypot(P[f * 3] - P[PIERNA[s][0] * 3], P[f * 3 + 1] - P[PIERNA[s][0] * 3 + 1], P[f * 3 + 2] - P[PIERNA[s][0] * 3 + 2]); // cadera-tobillo en la captura
+      p.lc = hip(P[f * 3] - P[PIERNA[s][0] * 3], P[f * 3 + 1] - P[PIERNA[s][0] * 3 + 1], P[f * 3 + 2] - P[PIERNA[s][0] * 3 + 2]); // cadera-tobillo en la captura
       // dirección del pie en el cuerpo: empeine más dedos (de puntillas el empeine cae a plomo y solo dicen algo los dedos)
       qRot(_p, 3, G, b * 4, c.r.dedos[s], 0);
       const yawPie = Math.atan2(P[b * 3] - P[f * 3] + _p[3] * 0.1, P[b * 3 + 2] - P[f * 3 + 2] + _p[5] * 0.1);
@@ -163,7 +166,7 @@ export class Pies {
       // tras un salto de toma el pie puede venir aún deprisa cuando la captura ya lo da por apoyado: se espera a que frene
       {
         const qx = px + p.ox, qz = pz + p.oz, wx = ctx.x + qx * lx + qz * fx, wz = ctx.z + qx * lz + qz * fz;
-        if (quiere && !p.apoya && dt > 0 && p.tarde < 0.12 && Math.hypot(wx - p.wx, wz - p.wz) > 2.6 * dt) { quiere = false; p.tarde += dt; } else if (p.apoya || !quiere) p.tarde = 0;
+        if (quiere && !p.apoya && dt > 0 && p.tarde < 0.12 && hip(wx - p.wx, wz - p.wz) > 2.6 * dt) { quiere = false; p.tarde += dt; } else if (p.apoya || !quiere) p.tarde = 0;
         p.wx = wx; p.wz = wz;
       }
       if (quiere) {
@@ -190,7 +193,7 @@ export class Pies {
         let ox = qx - px, oz = qz - pz, oy = envuelve(p.ayaw - yawM);
         const lento = ctx.rapidez < 0.3;
         // de pie se mide respecto a donde debería estar (que en un bordillo no es justo donde lo pone la captura)
-        const d = lento ? Math.hypot(ox - p.mx, oz - p.mz) : Math.hypot(ox, oz), gira = lento && Math.abs(ctx.wy || 0) > 0.35;
+        const d = lento ? hip(ox - p.mx, oz - p.mz) : hip(ox, oz), gira = lento && Math.abs(ctx.wy || 0) > 0.35;
         let fuera = false;
         const mal = d + Math.abs(oy) * 0.3, turno = o.paso < 0 && o.apoya && p.seg > (gira ? 0.05 : 0.12) && (!(o.mal > mal) || !(o.mal > 0.1));
         p.mal = mal;
@@ -340,7 +343,7 @@ export class Pies {
         }
       }
       // --- planta con la pendiente (cerca del suelo)
-      const gm = Math.hypot(p.gx, p.gz);
+      const gm = hip(p.gx, p.gz);
       if (gm > 0.004) {
         const k = 1 - suave(0.04, 0.2, alto) * 0.75, t = Math.min(Math.atan(gm), TOPE_PLANTA) * k * w;
         if (t > 1e-3) {
@@ -359,13 +362,22 @@ export class Pies {
       //     deja a veces a unos centímetros. En el aire, si va deprisa, lo libra con holgura: ni roza ni flota.
       {
         P[f * 3] = tx; P[f * 3 + 1] = ty; P[f * 3 + 2] = tz; c.pos(b);
-        let bajo = 1e9;
-        for (const cu of PUNTOS) { c.apoyo(s, cu, _p, 0); const g = p.h + (p.gx * (_p[0] - ux) + p.gz * (_p[2] - uz)) * w; bajo = Math.min(bajo, _p[1] - g); }
-        const wx = ctx.x + tx * lx + tz * fx, wz = ctx.z + tx * lz + tz * fz, vp = dt > 0 && p.sx !== undefined ? Math.hypot(wx - p.sx, wz - p.sz) / dt : 0;
-        p.sx = wx; p.sz = wz;
+        let bajo = 1e9, vp = 0;
+        const canto = p.esc > 0 && !p.apoya && ctx.suelo && w > 0.5; // en el aire junto a un canto: el suelo de verdad bajo cada punto, ahora y un poco más adelante
+        for (let i = 0; i < 3; i++) {
+          c.apoyo(s, PUNTOS[i], _p, 0);
+          let g = p.h + (p.gx * (_p[0] - ux) + p.gz * (_p[2] - uz)) * w;
+          const X = ctx.x + _p[0] * lx + _p[2] * fx, Z = ctx.z + _p[0] * lz + _p[2] * fz;
+          if (i === 1) { vp = dt > 0 && p.sx !== undefined ? hip(X - p.sx, Z - p.sz) / dt : 0; p.sx = X; p.sz = Z; p.dx = X - (p.X ?? X); p.dz = Z - (p.Z ?? Z); p.X = X; p.Z = Z; }
+          if (canto) {
+            const q = ctx.suelo(X, Z); if (q != null && q - ctx.y - g < 0.35) g = Math.max(g, q - ctx.y);
+            if (i !== 0 && dt > 0) { const k = 0.05 / dt, q2 = ctx.suelo(X + (p.dx || 0) * k, Z + (p.dz || 0) * k); if (q2 != null && q2 - ctx.y - g < 0.25) g = Math.max(g, q2 - ctx.y - 0.02); }
+          }
+          bajo = Math.min(bajo, _p[1] - g);
+        }
         if (w < 0.5) p.as += (0 - p.as) * (1 - Math.exp(-dt * 14));
-        else if (p.apoya) { const m = clamp(-bajo, -0.16, 0.16); p.as += (m - p.as) * (1 - Math.exp(-dt * 38)); if (bajo + p.as < -0.004) p.as = Math.min(0.16, -bajo - 0.004); } else {
-          const m = Math.max(0, 0.022 * suave(0.35, 1.2, vp) - bajo); p.as += (m - p.as) * (1 - Math.exp(-dt * (m > p.as ? 40 : 12)));
+        else if (p.apoya) { const m = clamp(-bajo, -0.16, 0.16); p.as += (m - p.as) * (1 - Math.exp(-dt * 38)); if (bajo + p.as < -0.004) p.as = Math.min(0.16, -bajo - 0.004); if (s && ctx.rodilla) p.as = Math.max(p.as, Math.min(0.16, 0.013 - bajo)); /* con la rodilla en tierra apoya la puntera de canto */ } else {
+          const m = Math.max(0, 0.024 * suave(0.12, 0.7, vp) - bajo); p.as += (m - p.as) * (1 - Math.exp(-dt * (m > p.as ? 40 : 12)));
           if (bajo + p.as < 0) p.as = Math.min(0.16, -bajo);
         }
         ty += p.as;
@@ -379,7 +391,7 @@ export class Pies {
     const corre = suave(0.6, 1.8, ctx.rapidez), sb = clamp((ctx.pend || 0) * 3, -1, 1);
     const hm = Math.min(h0, h1, 0), min = Math.max(hm * (0.75 - 0.3 * corre), -0.34 + corre * (0.21 + 0.05 * sb)) + Math.max(0, Math.min(h0, h1)) * 0.8;
     this.baja += (min - this.baja) * (1 - Math.exp(-dt * 8));
-    let dy = this.baja - (ctx.agacha || 0);
+    let dy = this.baja - (ctx.agacha || 0) - this.rod;
     const Lm = (c.r.muslo + c.r.gemelo) * c.e * 0.997;
     let falta = 0;
     for (let s = 0; s < 2; s++) {
@@ -409,6 +421,16 @@ export class Pies {
       }
       p.bl += ((p.apoya ? 0 : 1) - p.bl) * (1 - Math.exp(-dt * (p.apoya ? 45 : 14)));
       c.piernaIK(s, p.tx, p.ty, p.tz, p.bl);
+    }
+    // --- rodilla derecha en tierra: la cadera sube o baja hasta que la rodilla (o su rodillera) descansa en el suelo que tiene debajo
+    if (dt > 0) {
+      let e = -this.rod;
+      if (ctx.rodilla) {
+        const k = PIERNA[1][1] * 3, x = P[k], z = P[k + 2], q = ctx.suelo ? ctx.suelo(ctx.x + x * lx + z * fx, ctx.z + x * lz + z * fz) : null, pl = gx * x + gz * z + ctx.hs;
+        const g = q != null && Math.abs(q - ctx.y - pl) < 0.25 ? q - ctx.y : pl, a = P[k + 1] - g - ctx.rodilla;
+        if (a < 0.2) e = a;
+      }
+      this.rod = clamp(this.rod + e * (1 - Math.exp(-dt * 7)), -0.18, 0.14);
     }
     this.dy = dy;
   }

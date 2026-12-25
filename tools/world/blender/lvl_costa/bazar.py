@@ -727,7 +727,7 @@ def _caja(B, ctx):
 
 
 def _rotulos(B, ctx, n):
-    e = 1.0 if n else E.SONDEO                                                       # pensado para look.luz.emision = 0,3; con 1 el amarillo se quema
+    e = 0.62 if n else E.SONDEO                                                      # con look.luz.emision = 0,3; más arriba el amarillo se queda pálido
     v = Y + 2.795
     for u, w_ in ((34.08, 2.04), (41.16, 2.04)):
         K.cajon_rotulo(B, 'llum_groga', E.F_T, u, v, 0.15, e, '#c9a51c', w_, 0.56)
@@ -738,7 +738,7 @@ def _rotulos(B, ctx, n):
     K.bloque(B, 'flat', g, -0.33, 0.33, -0.31, 0.31, -0.06, 0.06, 0.02, lis('#c9a51c', 0.4), 'w', 2, tapas=False)
     for s in (1, -1):
         q = Frame(g.O, tuple(x * s for x in g.U), g.V, tuple(x * s for x in g.W))
-        K.rotulo(B, 'medusa_canto', q, 0, 0, 0.061, 0.66, 0.62, e * 0.7, dorso=False)
+        K.rotulo(B, 'medusa_canto', q, 0, 0, 0.061, 0.66, 0.62, e * 0.40, dorso=False)
     for u in (-0.2, 0.2):
         K.tubo(B, g, [(u, 0.31, 0), (u, 0.49, 0)], 0.008, K.ACERO, 5)
     if FO and n:
@@ -754,7 +754,7 @@ def _luces(B, ctx, n):
         K.tubo_techo(B, F0.sub(u, ALTO, w), 1.50, 1.0 if n else 0.35, (0.86, 0.95, 1.0), 2, i % 2 == 1)
         p = F0.p(u, ALTO - 0.13, w)
         if n and FO:
-            FO.tubo(ctx, p, F0.U, 1.5, 3600, 5200, brillo=i < 3)
+            FO.tubo(ctx, p, F0.U, 1.5, 1900, 4800, brillo=i < 3)
         else:
             ctx.luz(*p, color=(1.0, 0.97, 0.90), intensidad=0.42, radio=9.0, solo_noche=False, forma='tubo', eje=[round(x, 4) for x in F0.U], largo=1.5, n='bazar_dia')
     for u in (34.7, 40.45):                                                            # y dos en el soportal, para el género de fuera

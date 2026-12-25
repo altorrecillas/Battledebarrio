@@ -919,6 +919,7 @@ def _gavion(semilla):
                 e = (an / .215 * 1.10, fondo / .20 * 1.05, al / .145 * 1.34)
                 o = core.duplicate(m)
                 del o['molde']
+                o['repetida'] = 1
                 o.hide_render = False
                 giro = 180 * (r.random() < .5)
                 M4 = (Matrix.Translation((x + an / 2, sy * (D / 2 - fondo / 2 - .010), z + al / 2)) @ Matrix.Rotation(rad(r.uniform(-5, 5)), 4, 'Y') @ Matrix.Rotation(rad(r.uniform(-7, 7)), 4, 'Z')
@@ -1014,6 +1015,8 @@ ATLAS = 'mp_mobiliario'
 
 
 def numera(ob, i, fino):
+    c = ob.data.attributes.new('repetida', 'INT', 'FACE')                 # 1: no se hornea; sus texeles los pinta otra pieza igual
+    c.data.foreach_set('value', np.full(len(ob.data.polygons), int(ob.get('repetida', 0)), np.int32))
     a = ob.data.attributes.new('mueble', 'INT', 'FACE')
     a.data.foreach_set('value', np.full(len(ob.data.polygons), i, np.int32))
     b = ob.data.attributes.new('fino', 'INT', 'FACE')
@@ -1030,7 +1033,7 @@ def parte(ob, i, nombre, finos):
     bm.to_mesh(o.data)
     bm.free()
     o.data.transform(Matrix.Translation((-PASO * i, 0, 0)))
-    for a in ('mueble', 'fino'):
+    for a in ('mueble', 'fino', 'repetida'):
         o.data.attributes.remove(o.data.attributes[a])
     bake.strip_uv(o)
     return o
@@ -1090,6 +1093,11 @@ def main():
         d['tris0'] = sum(core.tri_count(p) for p in P)
         d['fijas'] = any(p['fino'] == 2 for p in P)
         print(f'[mobiliario] {nom}: {d["tris0"]} triángulos', flush=True)
+    for k, o in enumerate(_CANTOS):                                       # las piedras del gavión se hornean sueltas y en el aire: si no, la cara
+        numera(o, -1, 0)                                                  # de arriba saldría negra, tapada por la piedra que lleva encima
+        core.translate_mesh(o, (-PASO - k, 0, 2))
+        o.hide_render = False
+        piezas.append(o)
     vivos = set(piezas) | {c for c in cols.values() if c}
     core.delete([o for o in bpy.context.scene.objects if o.type == 'MESH' and o not in vivos])
     ob = atlas(piezas, ATLAS + '_horno')
@@ -1099,12 +1107,20 @@ def main():
     if SIN_HORNO and all(map(os.path.exists, png.values())):
         tex = {k: bpy.data.images.load(p) for k, p in png.items()}
     else:
-        tex = bake.bake(ob, ATLAS, LADO, ao_dist=.35, samples_ao=24 if RAPIDO else 64, samples_emit=8 if RAPIDO else 16, samples_nrm=8 if RAPIDO else 16, ao_in_base=.25)
+        h = core.duplicate(ob, ATLAS + '_solo_horno')
+        bm = bmesh.new()
+        bm.from_mesh(h.data)
+        c = bm.faces.layers.int['repetida']
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f[c]], context='FACES')
+        bm.to_mesh(h.data)
+        bm.free()
+        tex = bake.bake(h, ATLAS, LADO, ao_dist=.35, samples_ao=24 if RAPIDO else 64, samples_emit=8 if RAPIDO else 16, samples_nrm=8 if RAPIDO else 16, ao_in_base=.25)
     os.makedirs(SALIDA, exist_ok=True)
     import subprocess
     subprocess.run(['python3', '-P', '-c', 'import sys, os; from PIL import Image\nfor a, b, q in zip(*[iter(sys.argv[1:])] * 3):\n im = Image.open(a).convert("RGB"); im.save(b + ".tmp~", "WEBP", quality=int(q), method=6); os.replace(b + ".tmp~", b); '
                     'print("[mobiliario]", os.path.basename(b), im.size, os.path.getsize(b) // 1024, "KB", flush=True)']
                    + [v for k, n, q in (('basecolor', 'color', 92), ('normal', 'normal', 91), ('orm', 'orm', 86)) for v in (png[k], f'{SALIDA}/{ATLAS}_{n}.webp', str(q))], check=True)
+    core.delete([o for o in bpy.context.scene.objects if o.name.startswith(ATLAS + '_solo_horno')])
     simple = {g: bpy.data.materials.new(ATLAS + ('' if g == 'main' else '_luz')) for g in ('main', 'luz')}
     gr = ['luz' if s.material.get('bake_group') == 'luz' else 'main' for s in ob.material_slots]
     idx = [0 if gr[p.material_index] == 'main' else 1 for p in ob.data.polygons]
@@ -1157,7 +1173,10 @@ def main():
         for o in hijos:
             o.name = f'{nom}_{o.name}' if o.name == 'COL' else o.name
         core.delete(hijos + [raiz])
-    fichas['mp_bolardo'] = dict(fichas['mp_bolardo_cupula'], id='mp_bolardo')
+    with open(f'{SALIDA}/mp_bolardo_cupula.glb', 'rb') as f, open(f'{SALIDA}/mp_bolardo.glb.tmp~', 'wb') as g:      # el motor busca <id>.glb
+        g.write(f.read())
+    os.replace(f'{SALIDA}/mp_bolardo.glb.tmp~', f'{SALIDA}/mp_bolardo.glb')
+    fichas['mp_bolardo'] = dict(fichas['mp_bolardo_cupula'], id='mp_bolardo', file='mp_bolardo.glb')
     ruta = f'{SALIDA}/props_manifest.mas.mobiliario.json'
     with open(ruta + '.tmp~', 'w') as f:
         json.dump(dict(props=fichas), f, indent=1, ensure_ascii=False)

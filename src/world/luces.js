@@ -98,6 +98,16 @@ export function creaLuces(engine, root, data, { S = 1, luz = {} } = {}) {
     malla.castShadow = malla.receiveShadow = false;
     root.add(malla);
 
+    // cúpula de lona (marcador `esfera`): deja pasar las balas, así que el rayo de disparo no la ve, pero la vista sí la tapa
+    const domo = (data.markers || []).find((m) => m.t === 'esfera');
+    const tapaDomo = (o, d, fin) => {
+      if (!domo) return false;
+      const x = o.x - domo.p[0], y = o.y - domo.p[1] - 0.27, z = o.z - domo.p[2];
+      const b = x * d.x + y * d.y + z * d.z, q = b * b - (x * x + y * y + z * z - domo.r * domo.r);
+      if (q <= 0) return false;
+      const k = Math.sqrt(q);
+      return [-b - k, -b + k].some((t) => t > 0.05 && t < fin && o.y + d.y * t > domo.p[1] + 1.7); // más abajo hay vidrio
+    };
     const ve = new Uint8Array(n), vis = new Float32Array(n);
     let k = 0, primera = true;
     const mira = (i) => {
@@ -107,7 +117,9 @@ export function creaLuces(engine, root, data, { S = 1, luz = {} } = {}) {
       if (D > 120) return 0;
       const fin = D - (lista[i].r ?? 0.1) - 0.35; // la pantalla de la farola no cuenta como obstáculo
       if (fin < 0.2) return 1;
-      return engine.collision?.raycast ? (engine.collision.raycast(cam, _d.divideScalar(D), fin) ? 0 : 1) : 1;
+      _d.divideScalar(D);
+      if (tapaDomo(cam, _d, fin)) return 0;
+      return engine.collision?.raycast ? (engine.collision.raycast(cam, _d, fin) ? 0 : 1) : 1;
     };
     actualiza = (dt) => {
       const m = primera ? n : Math.min(RAYOS, n);

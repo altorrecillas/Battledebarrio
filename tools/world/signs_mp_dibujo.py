@@ -1007,13 +1007,42 @@ def galva(c):
     c.tine(paso(-1, 1.5, c.ruido(0.01, 0.05, c.s, beta=0.6)) * 0.4, 0.8)
 
 
+FRANJAS = dict(f_forn=('#6d2f22', 'La Pessigolla', 'forn de pa · coques', 'siglo', '#f6e6c4', '#e0a94a'), f_ones=('#e9e4da', 'ones', 'perruqueria', 'gotica', '#1f3f55', '#c8573f'),
+               f_sindria=('#23683f', 'CAN SÍNDRIA', 'fruita i verdura', 'romana', '#fff4dc', '#ff8f7a'), f_roda=('#1e4f7d', 'La Roda Coixa', 'lloguer de bicicletes', 'gotica', '#ffffff', '#ffc93c'),
+               f_farmacia=('#e6ebe8', 'FARMÀCIA', '', 'gotica', '#1c7a45', '#1c7a45'), f_salobre=('#d8cdb6', 'SALOBRE', 'finques i lloguers', 'romana', '#5a3d23', '#8a6a3c'))
+
+
+def _franja(c, fondo, txt, sub, letra, tinta, tinta2):
+    """Rótulo pintado de una tienda de barrio: fondo, nombre y oficio, con el sol y la lluvia encima."""
+    c.c[:] = lin(fondo)
+    c.r[:] = 0.42
+    v = c.ruido(0.02, 0.6, c.s, beta=1.2)
+    c.tine(paso(-0.5, 2.2, v) * 0.35, 0.78)
+    m = c.letras(txt, letra, 0.21, 0.97 if sub else c.W / 2, 0.225, maximo=1.52)
+    c.pinta(m, tinta, 0.4, sube=0.002)
+    c.luz(m, 0.9)
+    if sub:
+        m = c.letras(sub, 'gotica', 0.080, c.W - 0.68, 0.235, maximo=1.08)
+        c.pinta(m, tinta2, 0.4)
+        c.luz(m, 0.7)
+        c.pinta(paso(0.004, 0.002, np.abs(c.x - (c.W - 1.36))) * (np.abs(c.y - c.H / 2) < 0.12), tinta2)
+    else:                                                    # la cruz a los dos lados
+        for x in (0.42, c.W - 0.42):
+            q = np.maximum(c.marco(x - 0.105, 0.195, x + 0.105, 0.265), c.marco(x - 0.035, 0.125, x + 0.035, 0.335))
+            c.pinta(q, tinta2)
+            c.luz(q, 1.0)
+    q = c.canto()
+    c.pinta(paso(0.020, 0.018, q), '#6b6a66', 0.4, 0.4, 0.003)
+    c.polvo(c.s + 20, 1.0)
+
+
 ROTULOS = dict(
     medusa=_medusa_letrero, medusa_b=_medusa_b_letrero, gavina=_gavina, banc=_banc, hora_sub=hora_sub, banc_liso=banc_liso, llum_groga=llum_groga, caixer=_caixer,
     medusa_canto=_medusa_canto, caixer_frontal=_caixer_frontal, pantalla_a=pantalla_a, pantalla_b=pantalla_b, nevera_capcal=_nevera_capcal, congelador=_congelador,
     interfon=_interfon, bustia=_bustia, sortida=sortida, obert_led=obert_led, gelats=_gelats, menu=_menu, pissarra=_pissarra, directori=_directori, lloguer=_lloguer,
     traspas=_traspas, platja_avis=_platja_avis, orari=orari, tancat=tancat, obert=obert, empenyeu=empenyeu, estireu=estireu, camera=camera, extintor=extintor, risc=risc,
     cartell_oficina_a=_cartell_oficina_a, cartell_oficina_b=_cartell_oficina_b, calendari=calendari, mapa_costa=mapa_costa, xapa=xapa, galva=galva,
-    **{f'oferta_{i}': (lambda c, i=i: _oferta(c, i)) for i in range(6)})
+    **{n: (lambda c, q=q: _franja(c, *q)) for n, q in FRANJAS.items()}, **{f'oferta_{i}': (lambda c, i=i: _oferta(c, i)) for i in range(6)})
 
 
 # ------------------------------------------------------------------------------------------------ montaje

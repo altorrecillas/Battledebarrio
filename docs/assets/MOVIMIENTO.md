@@ -99,7 +99,7 @@ Cada fotograma, `SoldierAvatar.update(dt, s)` → `Motor.update`:
    31 números: posición y dirección a 0,2 · 0,4 · 0,7 · 1 s, pies y su velocidad, y velocidad de la cadera. El **modo** pone los filtros
    (`Locomotor._modo`): libre, arma al hombro despacio, agachado en marcha, rodilla en tierra, de pie en reposo, cojo de un lado.
    Como mucho 2 búsquedas por fotograma entre todos (`turno.libre`).
-3. **Salto por inercia**: la pose no se mezcla; la diferencia con la nueva se apaga en 0,14 s o más, con su velocidad.
+3. **Salto por inercia**: la pose no se mezcla; la diferencia con la nueva se apaga con su velocidad: en 0,14 s de vida media, 0,09 s en marcha, 0,17 s al agacharse y 0,3 s entre reposos (tercer parámetro de `_salta`; NO es `dt`: si se le pasa, los saltos se ven de golpe).
 4. **Ritmo y zancada** ajustan el clip a la velocidad real; en cuesta y escalera, pasos más cortos y seguidos.
 5. **Pies**: cada pie que pisa se clava en el mundo por su punto más bajo (talón, bola o punta) y pasa de uno a otro sin moverse. Si el
    cuerpo se va más de lo que da la pierna, el pie se levanta antes; parado, da un paso corto. A menos de 18 m la altura sale de un rayo por
@@ -120,6 +120,23 @@ Lo que lee de `s`: lo de siempre (§4.2 de `CHARACTERS.md`) y, si vienen, `traye
 
 Lo que da el avatar: `motor` (o `null`), `cojeraPropia` (el motor ya cojea) y `correctores()` (coloca los huesos auxiliares a partir de los principales:
 lo llama el muñeco articulado).
+
+**Arrancar y frenar (`Locomotor.empuje`).** `arranca` y `frena` (0…1) salen de la aceleración que la trayectoria anuncia para los próximos 0,2 s, así que el
+cuerpo se prepara antes de que cambie la velocidad. Mientras duran, la búsqueda mira primero en las tomas de arranque o de parada y las acepta con peor
+coste que el resto; el cuerpo se echa adelante o atrás, la cadera baja hasta 5 cm y los pasos de la frenada se acortan. Ponerse a andar inclina menos que salir corriendo.
+El primer paso de cada soldado sale con un pie u otro según su semilla.
+
+**Arma en marcha (`CapaArma`).** A partir de 1,6 m/s con intención de correr, siempre la misma postura cruzada (`POSTURA.cruzada`). `_separa` mantiene el arma por
+delante del chaleco (unos 4,5 cm corriendo) y la zancada la mece. Un gesto que se queda a medias porque el soldado echa a andar baja en 0,55 s; apuntar o recargar lo corta.
+
+**Pies y rodilla (`Pies`).** El pie que va por el aire libra 2,4 cm y, junto a un canto, mira el suelo real bajo tacón, bola y punta, ahora y 0,05 s después. Con la rodilla en
+tierra la cadera sube o baja hasta que la rodilla, o la rodillera si la lleva (`grosorRodilla`), descansa en el suelo que tiene debajo.
+
+**Escaleras.** El reparto de cada escalón en la cadera tiene tope (`Pies.asiento`) y el retraso del cuerpo visible (`Bot.bodyLag`) se recupera deprisa pasado de 7 cm: sin eso, subiendo
+corriendo se acumulaban y el soldado subía casi de rodillas.
+
+**Coste.** Antes de dibujar solo se calculan las matrices de los huesos que alguien lee (`SoldierAvatar._matrices`): ni dedos ni cara, que rehace el dibujado. Si algo nuevo
+necesita leer la matriz de un dedo o de la cara antes de dibujar, tiene que actualizarla (`updateWorldMatrix(true, false)`).
 
 ### Huesos auxiliares (opcionales, se detectan por el nombre)
 
@@ -184,7 +201,7 @@ dónde cae el pie, 5–9 % y 6–19 %).
   lo mantiene pegado, y con él todos los cuerpos arrancaban hacia abajo. Una explosión lanza el cuerpo a unos 2 m/s
   hacia arriba, lo voltea (barre las piernas más que el pecho), dobla cada pierna a su manera y le quita el arma de las manos.
 
-Límites conocidos: al salir de un bordillo corriendo, la suela puede cortar el canto 5 cm durante uno o dos fotogramas. Subiendo, la puntera puede entrar en la contrahuella hasta 16 cm durante unos fotogramas; no hay capturas de escaleras, de saltos ni de cuerpo a
+Límites conocidos: en peldaños de verdad (21 escenas de Albanchez) la suela se mete en el canto 8,5 cm de media en su peor fotograma (13,3 antes de la ronda 5) y en cuatro pasa de 18 cm (37 la peor); de pie junto a un bordillo, el pie puede rozar el canto unas décimas hasta que da el paso de corrección. Subiendo, la puntera puede entrar en la contrahuella hasta 16 cm durante unos fotogramas; no hay capturas de saltos ni de cuerpo a
 tierra (esas posturas salen de andar, de la caída y de rodillas).
 
 ## 6. Créditos (obligatorios en la pantalla de créditos)

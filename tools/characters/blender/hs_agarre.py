@@ -1,5 +1,6 @@
 # Battle de Barrio - poses de agarre por arma de los soldados: las dos manos cogen el arma como una persona.
-#   blender -b --factory-startup -P tools/characters/blender/hs_agarre.py -- --out DIR [--armas toro_ar,…] [--manos izda,dcha,cargador]
+#   blender -b --factory-startup -P tools/characters/blender/hs_agarre.py -- --out DIR [--armas toro_ar,…] [--manos izda,dcha,cargador] [--tp DIR]
+#   --manos gatillo: con la mano derecha ya resuelta en DIR/agarres.json, solo el índice · --tp: otra carpeta con los *_tp.glb
 # Entrada: public/assets/weapons/tp/*_tp.glb y la mano de hs_manos.py. Salida: DIR/agarres.json, en el formato de
 # src/ai/character/motion/armas3p.js (y = muñeca→nudillos, n = hacia dónde mira la palma, p = punto de la palma, en ejes del arma;
 # dedos [índice, corazón, anular, meñique, pulgar] × [nudillo, medio, punta] en grados alrededor de X local, y `abre` alrededor de Z local).
@@ -130,10 +131,10 @@ class Mano:
 
 def arma(idn):
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    bpy.ops.import_scene.gltf(filepath=os.path.join(RAIZ, 'public/assets/weapons/tp', idn + '_tp.glb'))
+    bpy.ops.import_scene.gltf(filepath=os.path.join(arg('--tp') or os.path.join(RAIZ, 'public/assets/weapons/tp'), idn + '_tp.glb'))
     V, F, b = [], [], 0
     for o in bpy.data.objects:
-        if o.type != 'MESH':
+        if o.type != 'MESH' or o.name[-3:] in ('_L1', '_L2'):    # solo el nivel de cerca
             continue
         me = o.data
         me.calc_loop_triangles()
@@ -616,15 +617,20 @@ def resuelve(idn, M, D, R, manos):
     def guarda(nom, sitio, f, x):
         r[sitio], r['dedos'][nom], med[nom], vista[nom] = ficha(f, x)
         print(idn, nom, json.dumps(med[nom]), flush=True)
-    if 'dcha' in manos:
+    if 'dcha' in manos or 'gatillo' in manos:
         A, gt = DCHA[idn], gatillo(V, F)
         campo = Campo(V, F, *caja((A['p'][0], A['p'][1] - 0.02, -0.02)))
         o = dict(suelto=1, n=A['n'], n_tol=14, y=A['y'], y_tol=10, rig=3.5, rodea=1, p=A['p'], p_tol=A.get('p_tol', (0.008, 0.010, 0.010)), dedo=(0, 1, 1, 1, 1), pulgar=(0.05, -0.2, -0.97), pulgar_tol=28, toca_pulgar=(0, 0.3, 0.8),
                  indice_en=gt + (0.021, 0.018, -0.006), muneca=0.6)
         if 'pulgar_en' in A:
             o['pulgar_en'] = A['pulgar_en']
-        f, (c, x) = busca(Hd, campo, A['y'], A['n'], A['p'], br('dcha'), o, rg, [10, 15, 8] + [46, 66, 32] + [48, 68, 34] + [50, 68, 34], (0, 20, 22, 0))
-        guarda('empuna', 'dcha', f, x)
+        if 'dcha' in manos:
+            f, (c, x) = busca(Hd, campo, A['y'], A['n'], A['p'], br('dcha'), o, rg, [10, 15, 8] + [46, 66, 32] + [48, 68, 34] + [50, 68, 34], (0, 20, 22, 0))
+            guarda('empuna', 'dcha', f, x)
+        else:                                           # la mano ya está puesta: se parte de lo guardado
+            S, G = r['dcha'], r['dedos']['gatillo']
+            f = Agarre(Hd, campo, base(S['y'], S['n']), np.array(S['p']), br('dcha'), o)
+            x = np.concatenate([np.zeros(6), np.array(G['flex'][:4]).ravel(), G['abre'][:4], G['flex'][4], [G['abre'][4]]])
         # con el dedo en el gatillo solo cambia el índice
         g = Agarre(Hd, campo, f.B0, f.p0, br('dcha'), dict(o, indice_en=gt + (0.002, 0, -0.0015)))
         k = [6, 7, 8, 18]

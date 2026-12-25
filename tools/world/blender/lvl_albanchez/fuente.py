@@ -867,6 +867,7 @@ def paseo(o):
     yt = np.interp(A[:, 1], cor[:, 0], cor[:, 1]) + .02
     yb = y(A[:, 0], A[:, 1])
     yt = np.maximum(yt, yb + .15)
+    yb = np.minimum(yb, y(*np.array(b.desplaza(P, .75)).T))          # al pie, por delante: en un punto el eje cae ya en el bancal de arriba y el muro quedaba en el aire
     sucio = (1, .97, .90, 1)
     o.muro(P, yb, yt - .05, yt, .60, .02, 'alb_cal_vieja', sucio, ('alb_cal_vieja', (1, .98, .93, 1), .06, .02), romo=True, testas=(True, True))
     L = _largo(P)

@@ -15,8 +15,13 @@ export function aclara(c, luz) {
 
 /** El brazalete es tela teñida, no plástico: lo muy vivo pierde un 30 % de color. Lo demás del equipo es casi gris y no cambia. */
 function tintado(c) {
-  const a = max(c.r, max(c.g, c.b)), b = min(c.r, min(c.g, c.b)), viva = smoothstep(0.55, 0.8, a.sub(b).div(a.add(0.02))).mul(smoothstep(0.12, 0.25, a));
-  return mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))).mul(0.96), viva.mul(0.3));
+  return mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))).mul(0.96), viva(c).mul(0.3));
+}
+
+/** 1 en lo muy vivo (brazalete). No se aclara: el aumento depende de lo claro que sea cada téxel y convertía el sombreado del horneado en manchas. */
+function viva(c) {
+  const a = max(c.r, max(c.g, c.b)), b = min(c.r, min(c.g, c.b));
+  return smoothstep(0.66, 0.84, a.sub(b).div(a.add(0.02))).mul(smoothstep(0.08, 0.18, a));
 }
 
 /**
@@ -29,7 +34,8 @@ export function materialEquipo(tex, name, luz = 1) {
   m.name = name;
   const U = uv();
   const orm = texture(tex.orm, U);
-  m.colorNode = tintado(aclara(texture(tex.color, U).rgb, luz));
+  const c = texture(tex.color, U).rgb;
+  m.colorNode = tintado(mix(aclara(c, luz), c, viva(c)));
   m.normalNode = normalMap(normalTexel(texture(tex.normal, U), tex.normal), vec2(1, -1));
   m.roughnessNode = orm.g;
   m.metalnessNode = orm.b;

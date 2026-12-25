@@ -12,6 +12,7 @@ esqueleto, así que se puede trabajar a la vez y ver cada parte suelta o todas j
 | `casas.py`, `entorno.py` | Casas del pueblo; lo que se ve y no se pisa, hasta la sierra |
 | `iglesia.py`, `plaza.py`, `fuente.py` | Hitos |
 | `suciedad.py` | Siempre el último: calcas de mugre, grietas y remiendos sobre lo ya dibujado |
+| `costuras.py` | Cose los bordes de suelo que quedaron abiertos y entierra una lámina oscura bajo el pueblo |
 | `oculto.py` | Poda final: quita lo que no se ve desde ningún sitio pisable (véase «Poda de lo que no se ve») |
 | `prueba.py` | Banco de las piezas comunes sobre una cuesta real (`--only prueba`): el mejor ejemplo de uso |
 
@@ -147,6 +148,14 @@ Los módulos comparten bordes, y ahí salían los huecos. Reparto que vale desde
 | Arranque del gran muro contra la casa del bar | testa en `fuente.gran_muro` y suelo en `fuente.rincon_bar` |
 | Pie de la escalinata contra la calle | tapa bajo el último peldaño en `terreno_piezas.escalinata` |
 | Tejado contra pared del vecino | `casas._medianeras` |
+| Muro de calle que muere contra una casa | `terreno_piezas._hasta_la_casa`: lo alarga hasta meterlo en la pared (si no, el canto redondeado deja una rendija) |
+| Fachada con dos suelos delante, a distinta cota | `datos.Arista.suelo`: cada tramo baja hasta el suyo |
+| Suelo del rebaje de garajes y puertas simples | solera en `casas._hueco` |
+| Cualquier otro borde de suelo abierto | `costuras.cose`: cuelga una cara vertical donde alguien pueda verla |
+
+`costuras.py` es la red de seguridad, no la solución: si una junta ancha sale mal, se arregla en el módulo que la dibuja. Bajo todo lo demás va una
+lámina de tierra casi negra (`costuras.lamina`, casillas de 16 m), para que por una ranura fina se vea sombra y no cielo. Para buscar agujeros,
+`bash tools/world/_gen/albanchez_relevo/unir/agujeros/busca.sh <mapa.glb> <carpeta>`: tira rayos desde todo lo que se pisa y lista los que no dan en nada.
 
 Un suelo o una pared se ven y colisionan por una sola cara: si falta el paño de una junta, el jugador ve el vacío y se cae por él.
 Tras tocar una junta hay que probarla con la física (véase «Comprobar el conjunto»).
@@ -177,6 +186,9 @@ casa. En la misma carpeta, `calles.json` son 308 vistas de calle a la altura de 
 resolución tarda lo mismo, sobran mallas, no píxeles.
 
 ## Horneado
+
+Se publica con `--bake full`: lightmap de 4096² (12,2 téxeles por metro de media en lo que se pisa), 160 muestras por vértice y rejilla de luz para
+soldados y objetos. Tarda una hora larga con la gráfica compartida. `--bake fast` (2048²) sirve para mirar, no para publicar.
 
 `level.py` cambia sobre la marcha lo que `bake.py`, `lmpack.py` y `wearmask.py` suponen en llano: densidad del lightmap según la
 altura sobre el terreno, suelos en parches en planta, tapa de luz con la forma del terreno y altura real para la suciedad.

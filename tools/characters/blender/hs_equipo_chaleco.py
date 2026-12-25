@@ -317,102 +317,123 @@ def hombrera(cu, pd, pt, s):
 
 
 def hombreras(cu, pd, pt):
-    comps = {}
+    """Almohadilla fina (6 mm) y blanda sobre la cincha: se estrecha hacia los cabos, donde muere contra la cincha, y cae por el lado de fuera
+    hasta tocar la camisa, como un paño apoyado en el trapecio y no como un taco recto."""
     C, N, u = hombrera(cu, pd, pt, 1)
     T, NN, Bn = marcos(C, N)
     L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(C, axis=0), axis=1))])
-    # ancho variable: cincha de 38 mm en los extremos, almohadilla de 64 mm sobre el hombro
-    f = lambda x: np.interp(x, L / L[-1], np.linspace(0, 1, 90))
-    ini, fin = .285, .725
+    ini, fin = .235, .775
+    fuera = 1.0 if Bn[45][0] > 0 else -1.0                              # signo de b del lado de fuera (hacia el brazo)
+    tau = lambda t: np.clip((t - ini) / (fin - ini), 0, 1)
+    # ancho: 40 mm en los cabos (la cincha es de 38) y 68 mm sobre el hombro, con 9 mm más por fuera que por dentro
+    lleno = lambda t: sstep(0, .34, tau(t)) * sstep(1, .66, tau(t))
+    wm = lambda t: (.0205 + .0135 * lleno(t)) * np.sqrt(np.clip(1 - np.clip((np.abs(2 * tau(t) - 1) - .925) / .075, 0, 1) ** 2 * .62, 0, 1))
+    wd = lambda t: .0045 * lleno(t)
+    lat = lambda t, b: b * wm(t) + fuera * wd(t) * b * b                  # metros desde el eje de la cincha
 
-    # cuánto le falta a cada punto de la almohadilla para apoyar en la camisa (la espuma cede hacia los lados)
-    ks, bs = np.linspace(0, 1, 28), np.linspace(-1, 1, 11)
-    ced = np.zeros((28, 11))
-    hol = np.zeros((28, 11))
+    # cuánto baja cada punto hasta apoyar en la camisa: rayos a lo largo de la normal, a 21 anchuras
+    nk, nb_ = 34, 21
+    ks, bs = np.linspace(0, 1, nk), np.linspace(-1, 1, nb_)
+    hue = np.zeros((nk, nb_))
     for i, t_ in enumerate(ks):
         j = min(int(t_ * 89), 89)
         for q, b_ in enumerate(bs):
-            h = cu.rayo(C[j] + Bn[j] * b_ * .032 + NN[j] * .004, -NN[j], .07)
-            g_ = .004 if h is None else np.linalg.norm(h[0] - C[j] - Bn[j] * b_ * .032) * np.sign((C[j] + Bn[j] * b_ * .032 - h[0]) @ NN[j])
-            hol[i, q] = max(g_, 0)
-            ced[i, q] = np.clip(g_ - .0060, 0, .021)
-    ced = suaviza(ced[..., None], 2)[..., 0] * (np.abs(bs)[None] ** 1.7) * (sstep(ini - .02, ini + .10, ks) * sstep(fin + .02, fin - .10, ks))[:, None]
+            p = C[j] + Bn[j] * float(lat(np.float64(t_), np.float64(b_)))
+            h = cu.rayo(p + NN[j] * .012, -NN[j], .09)
+            hue[i, q] = .030 if h is None else (p - h[0]) @ NN[j]
+    hue = suaviza(hue[..., None], 2)[..., 0]
+    borde = np.abs(bs)[None]
+    cabo = (sstep(ini - .03, ini + .10, ks) * sstep(fin + .03, fin - .10, ks))[:, None]
+    # el centro va tenso con la cincha; hacia los bordes el paño se rinde y se tumba: del todo por fuera, a medias por dentro
+    ext = (bs * fuera > 0)[None]
+    caida = np.clip(hue - .0042, 0, .040) * np.where(ext, sstep(.18, .96, borde), .70 * sstep(.30, 1.0, borde)) * (.35 + .65 * cabo)
+    caida = suaviza(caida[..., None], 2)[..., 0]
+    hol = np.clip(suaviza((hue - caida)[..., None], 1)[..., 0] - .0012, .0010, .0060) * (.30 + .70 * cabo)      # espuma de debajo
 
-    hol = np.clip(suaviza((hol - ced)[..., None], 1)[..., 0] - .0015, .004, .013)       # espuma por debajo hasta apoyar en la camisa
-
-    def cede(a, b, ced=ced):
-        x, y = np.clip(a / L[-1], 0, 1) * 27, (np.clip(b, -1, 1) + 1) * 5
-        i, j = np.clip(np.floor(x).astype(int), 0, 26), np.clip(np.floor(y).astype(int), 0, 9)
+    def cede(a, b, M=caida):
+        x, y = np.clip(a / L[-1], 0, 1) * (nk - 1), (np.clip(b, -1, 1) + 1) * (nb_ - 1) / 2
+        i, j = np.clip(np.floor(x).astype(int), 0, nk - 2), np.clip(np.floor(y).astype(int), 0, nb_ - 2)
         u_, v_ = x - i, y - j
-        return (ced[i, j] * (1 - u_) + ced[i + 1, j] * u_) * (1 - v_) + (ced[i, j + 1] * (1 - u_) + ced[i + 1, j + 1] * u_) * v_
+        return (M[i, j] * (1 - u_) + M[i + 1, j] * u_) * (1 - v_) + (M[i, j + 1] * (1 - u_) + M[i + 1, j + 1] * u_) * v_
 
-    def sup(w_fn, base):
-        def fn(a, b):
-            k = np.clip(a / L[-1], 0, 1) * 89
-            i = np.clip(np.floor(k).astype(int), 0, 88)
-            g = (k - i)[..., None]
-            P = C[i] * (1 - g) + C[i + 1] * g + (a - np.clip(a, 0, L[-1]))[..., None] * T[i]
-            n = NN[i] * (1 - g) + NN[i + 1] * g
-            bb = Bn[i] * (1 - g) + Bn[i + 1] * g
-            w = w_fn(a / L[-1])
-            comba = -.9 * (b * w) ** 2 / .032 * .032                    # la almohadilla cae un poco por los lados
-            return P + bb * (b * w)[..., None] + n * (base + comba * 2.4 - cede(a, b))[..., None]
-        return Sup(fn, eps=.0012)
-    # B = T × N: con T de delante a atrás y N hacia arriba, B apunta a −X; da igual: es simétrico
-    wp = lambda t: .032 * np.ones_like(t)
-    S = sup(wp, 0.0)
+    def fn(a, b):
+        k = np.clip(a / L[-1], 0, 1) * 89
+        i = np.clip(np.floor(k).astype(int), 0, 88)
+        g = (k - i)[..., None]
+        P = C[i] * (1 - g) + C[i + 1] * g + (a - np.clip(a, 0, L[-1]))[..., None] * T[i]
+        n = NN[i] * (1 - g) + NN[i + 1] * g
+        bb = Bn[i] * (1 - g) + Bn[i + 1] * g
+        y = lat(a / L[-1], b)
+        return P + bb * y[..., None] - n * (1.6 * y ** 2 + cede(a, b))[..., None]
+    S = Sup(fn, eps=.0012)
     A, B = Alta(), Baja()
-    la = lineas(ini * L[-1], fin * L[-1], .0022, .008, 7)
-    lb = np.sin(np.linspace(-math.pi / 2, math.pi / 2, 60))
+    la = lineas(ini * L[-1], fin * L[-1], .0020, .008, 7)
+    lb = np.sin(np.linspace(-math.pi / 2, math.pi / 2, 72))
     AA, BB = np.meshgrid(la, lb, indexing='ij')
-    d = np.minimum(np.minimum(AA - la[0], la[-1] - AA), (1 - np.abs(BB)) * .032)
+    W_ = wm(AA / L[-1])
+    ds = lambda a, b: np.minimum(np.minimum(a - la[0], la[-1] - a), (1 - np.abs(b)) * wm(a / L[-1]))
+    d = ds(AA, BB)
     P, Nn = S.ev(AA, BB)
-    grosor = .0125 * perfil_borde(d, .011, 2.0) * (1 - .10 * np.exp(-((np.abs(BB) * .032 - .020) / .002) ** 2)) + .0006 * fbm(AA * 60, BB * 2, 2, seed=5)
-    ori = np.sign((Nn[30, 30] @ NN[45]))
-    A.rejilla(P + Nn * ori * grosor[..., None], 'cordura', ua=la, ub=lb * .032, gira=ori < 0)
-    A.rejilla(P - Nn * ori * (cede(AA, BB, hol) * perfil_borde(d, .009, 2))[..., None], 'malla3d', ua=la, ub=lb * .032, gira=ori > 0)
-    # ribete del canto
-    poli = redondea([(la[0], -1), (la[-1], -1), (la[-1], 1), (la[0], 1)], 0)
-    poli = np.array([(la[0] + .001, y) for y in np.linspace(1, -1, 20)] + [(x, -1) for x in np.linspace(la[0], la[-1], 60)][1:] + [(la[-1] - .001, y) for y in np.linspace(-1, 1, 20)][1:] + [(x, 1) for x in np.linspace(la[-1], la[0], 60)][1:-1])
+    ori = np.sign((Nn[len(la) // 2, 36] @ NN[45]))
+    ti = tau(AA / L[-1])
+
+    def grueso(a, b):
+        """6 mm en el centro, 1,8 en el canto: malla rellena que se afina, con un respiro cosido a cada lado de la cincha."""
+        d_, y = ds(a, b), np.abs(b) * wm(a / L[-1])
+        t_ = tau(a / L[-1])
+        cab = .45 + .55 * sstep(0, .22, t_) * sstep(1, .78, t_)
+        return .0018 * perfil_borde(d_, .0022, 2.0) + .0046 * cab * sstep(.0015, .015, d_) - .0011 * np.exp(-((y - .0215) / .0016) ** 2) * sstep(.006, .012, d_)
+    doblez = np.exp(-((ti - .5) / .22) ** 2)                               # la curva del hombro la arruga de lado a lado
+    arr = (.00075 * fbm(AA * 95, BB * 1.6, 2, seed=5) + .0005 * fbm(AA * 210, BB * 3, 1, seed=8)) * (.35 + .65 * doblez) * sstep(.001, .008, d)
+    # abscisas de tejido: longitud de verdad, también en la parte que cae (con el ancho plano, la trama de fuera salía estirada el doble)
+    def largos(P):
+        m = slice(P.shape[0] // 4, -(P.shape[0] // 4))
+        return (np.concatenate([[0], np.cumsum(np.quantile(np.linalg.norm(np.diff(P, axis=0), axis=2), .7, axis=1))]),
+                np.concatenate([[0], np.cumsum(np.quantile(np.linalg.norm(np.diff(P[m], axis=1), axis=2), .7, axis=0))]))
+    ua_, ub_ = largos(P)
+    A.rejilla(P + Nn * ori * (grueso(AA, BB) + arr)[..., None], 'cordura', ua=ua_, ub=ub_, gira=ori < 0)
+    A.rejilla(P - Nn * ori * (cede(AA, BB, hol) * perfil_borde(d, .009, 2))[..., None], 'malla3d', ua=ua_, ub=ub_, gira=ori > 0)
+    # ribete fino del canto
+    poli = np.array([(la[0] + .0006, y) for y in np.linspace(1, -1, 24)] + [(x, -1) for x in np.linspace(la[0], la[-1], 80)][1:]
+                    + [(la[-1] - .0006, y) for y in np.linspace(-1, 1, 24)][1:] + [(x, 1) for x in np.linspace(la[-1], la[0], 80)][1:])
     Pp, Dd, Np = contorno(S, poli)
     if ((Pp - Pp.mean(0)) * Dd).sum() < 0:
         Dd = -Dd
-    ribete(A, Pp + Np * ori * .003, Dd, w=.008, bulto=.002)
-    Sx = Sup(lambda a, b: S.fn(a, b / .032) + 0, eps=.0012)
-    Se = Sup(lambda a, b: (lambda q: q[0] + q[1] * ori * .0125)(S.ev(a, b / .032)), eps=.0012)
-    sg = ori
-    for y in (-.020, .020):
-        costura(A, Se, [(la[0] + .008, y), (la[-1] - .008, y)], alto=.0002)
+    ribete(A, Pp + Np * ori * .0009, Dd, w=.0070, bulto=.0010)
+    Se = Sup(lambda a, y: (lambda q: q[0] + q[1] * ori * grueso(a, np.clip(y / wm(a / L[-1]), -1, 1))[..., None])(S.ev(a, y / wm(a / L[-1]))), eps=.0012)
+    if ori < 0:                                                              # que la normal salga hacia fuera también para lo cosido encima
+        Sd, Se = Se, Sup(lambda a, y: Sd.fn(a, -y), eps=.0012)
+    for y in (-.0215, .0215):                                               # solo donde la almohadilla es más ancha que la cincha
+        m = (la > la[0] + .16 * (la[-1] - la[0])) & (la < la[-1] - .16 * (la[-1] - la[0]))
+        costura(A, Se, [(x, y) for x in la[m][::4]], alto=.0002)
     # cincha central con lazadas para cables y MOLLE corto
-    molle(A, Se if sg > 0 else Se, la[0] + .016, la[-1] - .016, 0.0, paso=.030) if sg > 0 else None
+    molle(A, Se, la[0] + .040, la[-1] - .040, 0.0, paso=.0285)
     # cincha portante por debajo, de placa a placa, con hebilla delante
-    n = 90
     cinta(A, C, NN, .038, .0022, 'cincha', borde=.004)
     H = hebilla_rapida(.0375)
-    i = int(.200 * 89)
+    i = int(.170 * 89)
     M = mat4(C[i] + NN[i] * .002, np.cross(T[i], NN[i]), T[i], NN[i])
     A.une(H, M)
-    # lengüeta sobrante de la cincha doblada bajo una goma
-    i0, i1 = 10, 22
-    k = np.array([3, 6, 9, 13, 18, 25])
-    B.cinta(C[k], NN[k], .0385, .0026)
-    B.cinta(C[np.array([65, 70, 75, 80, 85])], NN[np.array([65, 70, 75, 80, 85])], .0385, .0026)
+    B.cinta(C[np.array([3, 6, 9, 13, 18, 23])], NN[np.array([3, 6, 9, 13, 18, 23])], .0385, .0026)
+    B.cinta(C[np.array([67, 71, 76, 81, 85])], NN[np.array([67, 71, 76, 81, 85])], .0385, .0026)
     B.bm(bm_caja(.047, .044, .0088, .0022, 1), M @ tras(0, .0045, .0042))
-    k = np.linspace(la[0], la[-1], 19)
-    k = np.concatenate([[k[0]], [k[0] + .006], k[1:-1], [k[-1] - .006], [k[-1]]])
-    b5 = np.array([-1.05, -.93, -.62, -.40, .40, .62, .93, 1.05])
+    # malla del juego: 17 tramos a lo largo y 9 a lo ancho, más juntos donde cae el borde de fuera
+    q = np.linspace(0, 1, 18)
+    k = la[0] + (la[-1] - la[0]) * np.concatenate([[0, .012], q[1:-1], [.988, 1]])
+    b5 = np.array([-1.03, -.90, -.66, -.42, 0, .42, .66, .90, 1.03])
     AA, BB = np.meshgrid(k, b5, indexing='ij')
-    P, Nn = S.ev(AA, BB)
-    d = np.minimum(np.minimum(AA - k[0], k[-1] - AA), (1.05 - np.abs(BB)) * .032)
-    h = .0128 * perfil_borde(d, .010, 2.0)
-    h = np.where((np.abs(BB) < .5) & (AA > k[1]) & (AA < k[-2]), h + .0018, h)
-    B.rejilla(P + Nn * ori * h[..., None], k, b5 * .032, gira=ori < 0)
-    b3 = np.array([-1.05, -.72, 0, .72, 1.05])
-    k3 = k[[0, 4, 8, 12, 16, -1]]
+    P, Nn = S.ev(AA, np.clip(BB, -1, 1))
+    h = grueso(AA, np.clip(BB, -.97, .97)) + .0003
+    h = np.where((np.abs(BB) > 1) | (AA <= k[0]) | (AA >= k[-1]), .0002, h)
+    h = np.where((np.abs(BB) < .3) & (AA > la[0] + .03) & (AA < la[-1] - .03), h + .0013, h)
+    B.rejilla(P + Nn * ori * h[..., None], *largos(P), gira=ori < 0)
+    b3 = np.array([-1.03, -.72, 0, .72, 1.03])
+    k3 = k[[0, 4, 7, 10, 13, 16, -1]]
     AA, BB = np.meshgrid(k3, b3, indexing='ij')
-    P, Nn = S.ev(AA, BB)
-    h = np.where((np.abs(BB) > 1) | (AA <= k3[0]) | (AA >= k3[-1]), 0, cede(AA, BB, hol))
-    B.rejilla(P - Nn * ori * h[..., None], k3, b3 * .032, gira=ori > 0, dens=.4)
+    P, Nn = S.ev(AA, np.clip(BB, -1, 1))
+    h = np.where((np.abs(BB) > 1) | (AA <= k3[0]) | (AA >= k3[-1]), -.0002, cede(AA, np.clip(BB, -1, 1), hol))
+    B.rejilla(P - Nn * ori * h[..., None], *largos(P), gira=ori > 0, dens=.4)
+    print('   hombrera: largo', round((fin - ini) * L[-1] * 1000), 'mm, caída por fuera (máx, mm)', round(float(caida.max() * 1000), 1))
     return A, B, (C, NN, T)
 
 

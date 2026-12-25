@@ -170,7 +170,38 @@ def muros(S, caja, lejos):
 COMO = {'contencion_juan_franco_juan_franco_rampa_68': 'contencion_cuesta_juan_franco_rampa_70'}
 
 
-def _tramo(S, m, P, ids, caja):
+def _hasta_la_casa(S, P, d0, d1):
+    """Mete en la casa los extremos de un muro que muere contra ella. La fachada termina 5 cm antes de su esquina (el canto redondeado) y el muro
+    llegaba justo a la esquina: quedaba una rendija de arriba abajo por la que se veía el campo. Si sigue la línea de la fachada entra solo lo que
+    mide el canto, para no montarse sobre ella; si va de través, un palmo, que tapa también la vista en diagonal."""
+    if not hasattr(S, 'casas_caja'):
+        S.casas_caja = [(t, *np.min(t.anillos[0], 0), *np.max(t.anillos[0], 0)) for t in S.D.partes()]
+        S.casas_aristas = [(np.array(a.a, float), np.array(a.b, float)) for a in S.D.aristas()]
+    P = list(P)
+    for i, j in ((0, 1), (-1, -2)):
+        p, q = np.array(P[i][:2], float), np.array(P[j][:2], float)
+        d, L = p - q, math.dist(p, q)
+        if L < .05:
+            continue
+        d /= L
+        sigue = False
+        for u, v in S.casas_aristas:
+            if min(math.dist(p, u), math.dist(p, v)) < .3 and math.dist(u, v) > .2:
+                o, w = (u, v) if math.dist(p, u) < math.dist(p, v) else (v, u)
+                sigue |= float((w - o) @ d) / math.dist(u, v) > .86
+        k = .09 if sigue else .25
+        T = p + d * k
+        dentro = False
+        for e in np.linspace(min(d0, d1) - .08, max(d0, d1) + .08, 5):
+            x, z = b.desplaza([tuple(T), tuple(q)], e)[0] if i == 0 else b.desplaza([tuple(q), tuple(T)], e)[-1]
+            dentro |= any(x0 < x < x1 and z0 < z < z1 and S.D.dentro_poligono(t.anillos, x, z) for t, x0, z0, x1, z1 in S.casas_caja)
+        if dentro:
+            P[i] = (float(T[0]), float(T[1]), *P[i][2:])
+            S.metidos = getattr(S, 'metidos', 0) + 1
+    return P
+
+
+def _tramo(S, m, P, ids, caja, entero=True):
     B, D = S.B, S.D
     como = COMO.get(m.id)
     r = b.azar('muro', como or m.id)
@@ -189,6 +220,9 @@ def _tramo(S, m, P, ids, caja):
         d0, d1 = 0.0, -g
     if como:
         d0, d1 = g * .5, 0.0
+    if entero and m.tipo != 'carretera':
+        P = _hasta_la_casa(S, P, d0, d1)
+        eje = [(p[0], p[1]) for p in P]
     S.cara_muro.append((eje, d0, d1))
     zc = m.tipo == 'carretera'
     if zc:                                           # muro ataluzado: las dos líneas no coinciden en planta
@@ -214,7 +248,7 @@ def _tramo(S, m, P, ids, caja):
         return
     if i0 or i1 < len(P) - 1:
         S.cara_muro.pop()
-        return _tramo(S, m, P[i0:i1 + 1], ids, caja)
+        return _tramo(S, m, P[i0:i1 + 1], ids, caja, False)
     from .terreno import empalme
     # el pie baja con la rampa del pico de la Huerta: a la cota de datos, el murete quedaba en el aire
     pie = np.array(yb, float)

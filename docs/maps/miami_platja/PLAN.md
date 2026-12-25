@@ -12,7 +12,7 @@ Marcas: **[M]** medido o calculado por mí sobre los datos del disco · **[F]** 
 
 | # | Decisión | Recomendación | Coste de cambiarla después |
 |---|---|---|---|
-| 1 | Hora de cada mapa. Las tres fichas pedían media mañana: saldrían tres mapas con la misma luz | Plaza en **hora azul de la noche de Sant Joan**, Calas con **sol alto de mañana de septiembre**, Jaén en **mañana de febrero tras un temporal** | Bajo hasta el horneado final: solo cambian cielo, luces y horneado. Se enseña una prueba con las dos luces de la plaza antes de seguir (§6, prueba de corte) |
+| 1 | Hora de cada mapa. Las tres fichas pedían media mañana: saldrían tres mapas con la misma luz | Plaza en **hora azul de la noche de Sant Joan**, Calas con **sol alto de mañana de septiembre**, Jaén en **mañana de febrero tras un temporal**. **Decidido el 25-12-2026 con la prueba de corte: plaza de noche; calas y Jaén, de día** | Bajo hasta el horneado final: solo cambian cielo, luces y horneado. Se enseña una prueba con las dos luces de la plaza antes de seguir (§6, prueba de corte) |
 | 2 | Estado de la plaza | Verano de 2025, **antes de las obras** de 2026 | Alto: son otros suelos y otra isla central |
 | 3 | Calas: rectángulo A (345 × 210) o B (292 × 200) | **A**, ampliando el lado del mar a x = +122: la repisa del cabo llega a x = 110 y se salía de la caja [M] | Medio |
 | 4 | Límite del terreno jugable | Pasar de rectángulo a **polígono**. Calas y Jaén no se pueden cerrar bien con una caja | Es trabajo de motor: va el primero |
@@ -512,3 +512,95 @@ Los umbrales 11–13 y 17 son metas mías, no salen de medidas previas. Conviene
 
 **Sin comprobar:** aspecto de la malla recodificada; tamaño real del lightmap a 4096²; coste del mar y de la noche; tiempos de horneado; triángulos de cada partida (son un reparto, no una medida); existencia de un cielo de licencia libre que sirva para la hora azul.
 
+---
+
+## 10. Prueba de corte (25-12-2026)
+
+Trozo de 44 × 44 m de la plaza con las dos luces, misma geometría (`mp_corte_noche`, `mp_corte_dia`). No se publica: vive en el borrador. Capturas a 1920 × 1080 en `docs/renders/galeria/mp_corte_<noche|dia>_<vista>.jpg` y lámina con las dos luces en `mp_corte_noche_y_dia.jpg`. Todo medido en Alta a 1080p, WebGL2, RTX 3060 Ti, con otros procesos usando la CPU del equipo.
+
+### 10.1 Lo medido
+
+| | noche | día | tope de un mapa entero |
+|---|---|---|---|
+| Descarga del mapa | **67,1 MB** | **66,8 MB** | 60 MB: **no se cumple** |
+| · texturas / piezas / mapa / impostores / cielo | 34,6 / 14,4 / 13,4 / 2,3 / 2,3 | 34,6 / 14,4 / 12,7 / 2,3 / 2,8 | |
+| Triángulos del nivel | 361.433 | 361.287 | 900.000 |
+| Mallas del nivel en el archivo | 80 | 79 | 150 |
+| Con las piezas, todas las instancias | 918.548 | 905.049 | |
+| Texturas del peor sombreador (sin sondas), general / materiales de costa | 10 / 9 | 15 / 14 | 16 / 14 |
+| Bloques de uniformes | 9 | 9 | 12 |
+| Texturas en la gráfica | 859 MB | 876 MB | Albanchez 1.307, Calle del Sol 1.175 |
+| Fotograma sin bots, tres vistas | 3,2–4,4 ms | 7,0–8,9 ms | |
+| Trabajo de la gráfica, sin bots | 5,3–6,6 ms | 7,3–8,7 ms | |
+| Diez vistas con 11 bots: peor mediana | **12,3 ms** | **18,1 ms** | 16,6 ms: el día no se cumple |
+| Diez vistas con 11 bots: peor percentil 95 | 24,3 ms | 34,5 ms | 20 ms: no se cumple ninguno |
+| Lightmap de 4096²: suelo y muros a 10 texeles/m o más | 100 % (media, 25) | 100 % (media, 25) | ≥ 10 |
+| Horneado final (4096², 256 muestras), con cola | 9 min | 6 min 12 s | |
+| Suelo recorrido andando | 1.803 m², 0 caídas, 0 atascos | igual | 0 y 0 |
+| Suelo al alcance de los bots | 97,4 % | 97,4 % | 98 %: no se cumple por 10 m² |
+| Detalle de textura del nivel a 512 píxeles/m | 89,2 % | igual (mismas UV) | 98 % |
+
+**Fluidez.** Un minuto de partida con 11 bots, el jugador recorriendo el mapa a 4,6 m/s, sin límite de fotogramas. Los dos mapas publicados, con la misma prueba, para comparar:
+
+| | corte de noche | corte de día | Albanchez | Calle del Sol |
+|---|---|---|---|---|
+| Media | 10,6–10,9 ms | 16,4–16,6 ms | 17,6 ms | 16,8 ms |
+| Media del peor 1 % de fotogramas | 24,5–28,2 ms | 34,7–36,4 ms | 38,6 ms | 36,0 ms |
+| Fotogramas de más de 50 ms | 0 | 0 | 5 | 1 |
+| El peor fotograma | 47,1 ms | 49,7 ms | 52,0 ms | 52,0 ms |
+| Memoria de vídeo que añade el navegador entero | 2,0–2,2 GB | 2,1 GB | 2,7 GB | 2,6 GB |
+
+(El corte se midió dos veces; los otros dos, una.)
+
+### 10.2 Lo que enseña
+
+- **La noche es la luz buena para la plaza**, por imagen y por coste: sin sol no se dibujan las sombras de las cuatro cascadas y se ahorran unos 6 ms por fotograma en partida.
+- **De día manda la sombra del sol.** Por fotograma se dibujan unos 0,8 millones de triángulos en cámara y entre 1,5 y 2,2 millones en sombras. Los que más pesan son los pinos y los coches, no los edificios.
+- **Un trozo de 44 m ya cuesta de día casi lo que un mapa entero de los publicados.** Hay que abaratar las sombras antes de construir calas y Jaén, que son de día.
+- La luz directa de farolas horneada funciona: 262 lámparas y ninguna cuesta nada en la partida.
+- El horneado final cabe en la gráfica de 8 GB y son minutos, no horas. Deja de ser un riesgo.
+- La malla recodificada pesa 15 bytes por triángulo (el plan contaba con 18,6) y no se nota en pantalla.
+
+### 10.3 Proyección al mapa entero
+
+Estimación a partir de lo medido en el corte y del reparto de §4.1; no es una medida.
+
+| | corte | plaza entera | tope | |
+|---|---|---|---|---|
+| Triángulos del nivel | 361 k | 740–780 k | 900 k | cabe |
+| Mallas del nivel | 80 | 150–200 | 150 | **justo o se pasa**: 32 están en una sola tesela de 48 m |
+| Malla | 5,2 MB | 11 MB | 13,0 | cabe |
+| Lightmap de 4096² | 7,3–7,9 MB | 8–10 MB | 10,5 | cabe |
+| Texturas | 34,6 MB | 38–42 MB | 15,9 | **más del doble de lo previsto** |
+| Piezas | 14,4 MB | 17–19 MB | 7,0 | **más del doble** |
+| Descarga total | 67 MB | **80–85 MB** | 60 | **no cabe sin recortes** |
+
+### 10.4 Lo que cambia del plan
+
+1. **El tope de 60 MB no sale tal como está repartido.** Recortes ya localizados: `detail` (6,4 MB; lo usan todos los mapas y debería contarse como común), `plaster` (3,2) y `terrace` (2,7), `roof_tiles` (1,0) y `corrugated` (0,6), que en la costa se pueden cambiar por materiales `mp_*` más ligeros. Con todo ello la plaza quedaría en unos 65–70 MB. **Hay que decidir** entre subir el tope a 70 MB o bajar materiales a 768².
+2. Presupuesto de triángulos: edificio oeste con bazar, 155 k (el plan daba 130 k); Esfera con verbena, 46 k (25 k); entorno, 95 k (60 k). El total sigue cabiendo.
+3. La prueba 4 mide con 11 bots y no con 6, y su percentil 95 no lo pasa ningún mapa: hace falta fijarlo con la medida de Albanchez, como ya avisaba §7.
+4. En `entorno.py`, las tiendas del otro lado de la calle llevan interior y toldo. Más allá de 14 m los toldos son franjas planas: el toldo entero costaba 2.080 triángulos cada uno.
+5. Las calcas de suciedad no llegan a 512 píxeles/m (van a 356). No se nota encima del pavimento; conviene dejarlas fuera de la prueba 15.
+
+### 10.5 Qué corregir antes de hacer mapas enteros
+
+**Primero (rendimiento y descarga):**
+
+- Sombras del sol: nivel de detalle propio, más simple, para lo que solo proyecta sombra (pinos y coches), y cascadas lejanas que no se redibujen en cada fotograma.
+- Coches: nivel cercano de 32.000 a 38.000 triángulos; bajarlo a unos 20.000 y adelantar el cambio de nivel.
+- Agrupar mallas: `flat`, `steel` y los metales pintados de una misma tesela en un solo atlas.
+- Los recortes de descarga del punto 1 anterior.
+- Un tope de memoria y de tirones en la prueba de aceptación. Lo que se ha usado aquí es un guion aparte.
+
+**Después (aspecto):**
+
+- De noche, por fuera, la lona de la Esfera queda más blanca que cálida; por dentro está bien.
+- Las fachadas de las tiendas de enfrente parecen hormigón visto: falta un enfoscado pintado más limpio.
+- El rótulo colgante del bazar sale lavado de noche.
+- La chapa blanca de los coches es plana de día: pide suciedad en los bajos.
+- La sombrilla de la terraza va a 256 píxeles/m y el contenedor a 271: se ven blandos de cerca.
+- Los soldados se pierden en la calzada oscura de noche, lejos de las farolas. **Falta pasar la prueba 17** (contraste a 40 m) con este horneado.
+- Bots: no llegan a la tarima de la verbena ni a algunos huecos entre mesas.
+
+**Sin comprobar:** WebGPU (todo lo anterior es WebGL2), otras calidades distintas de Alta, fugas de memoria al cambiar de mapa y sesiones de más de un minuto.

@@ -212,7 +212,7 @@ export async function createWorld(engine, { mapId = 'calle_del_sol', quality } =
   root.add(lights);
 
   const luces = look.luz && LUCES['./luces.js'] ? (await LUCES['./luces.js']()).creaLuces(engine, root, data, { sky, S, luz: look.luz }) : null;
-  const kit = await loadKitProps(engine, root, data.props || [], { envDiffuse: lib.u.envDiffuseProps, arboles: data.arboles, sol: sky.sunDir, zona: data.play, escalaLuz: S, noche: look.noche ?? 0 });
+  const kit = await loadKitProps(engine, root, data.props || [], { envDiffuse: lib.u.envDiffuseProps, arboles: data.arboles, sol: sky.sunDir, zona: data.play, escalaLuz: S, farol: S * (LUZ.emision ?? 1) * (look.noche ?? 0) });
   const gp = buildGameplay(engine, root, data);
   gp.ponNav(kit.navMesh);
 

@@ -210,6 +210,9 @@ def build(only=None):
         B.probes = [(0.0, float(ctx.suelo(0, 0)) + 1.6, 0.0)]
     global _ctx
     _ctx = ctx
+    if not only and not ctx.solo_desgaste:
+        from . import costuras                            # también con ALB_SIN_PODA: el banco de física recorre lo mismo que se publica
+        costuras.cose(B, ctx)
     if not only and not ctx.solo_desgaste and os.environ.get('ALB_SIN_PODA') != '1':
         from . import oculto                              # necesita mathutils: solo dentro de Blender
         oculto.poda(B, ctx)

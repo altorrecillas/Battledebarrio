@@ -1,7 +1,7 @@
 // Piernas, cadera y tronco del soldado a partir de la base de capturas. Cada 0,1 s (o cuando cambia la intención) busca el
 // fotograma que mejor continúa la pose y la trayectoria deseadas, salta a él por inercia, ajusta zancada y dirección a lo
 // que hace la simulación y clava los pies. La raíz la manda el juego: aquí solo se suaviza (la persona tarda en arrancar).
-import { clamp, envuelve, suave, qMul, qMulInv, qLog, qEje, Muelle } from './mate.js';
+import { clamp, envuelve, suave, qMul, qMulInv, qLog, qEje, Muelle, hip } from './mate.js';
 import { DIM, ET, EST, HORIZONTES } from './BaseMovimiento.js';
 import { busca, costeDe, reflejaConsulta, res } from './Buscador.js';
 import { Inercia } from './Inercia.js';
@@ -24,6 +24,7 @@ export class Locomotor {
     this.pies = new Pies(this.c);
     this.e = escala;
     this.semilla = semilla;
+    this.rodillera = 0.07;                                   // de la articulación de la rodilla a lo que toca el suelo (con rodilleras, más)
     const B = base.b;
     this.mapa = Int32Array.from(base.huesos, (n) => ROL.indexOf(n));
     this.in = new Inercia(B, 0.14);
@@ -38,8 +39,8 @@ export class Locomotor {
     this.wy = 0;                                             // giro visible (rad/s)
     this.ritmo = 1; this.zancada = 1; this.giroCad = 0; this.desvio = 0;
     this.rap = 0; this.modo = 0; this.agacha = 0; this.aire = 0; this.reposoT = 0; this.gira = false;
-    this.incl = new Muelle(2, 9, 1); this.estira = new Float64Array(3);
-    this.pend = 0; this.yAnt = 0; this.ySant = 0; this.vyS = 0; this.saltos = 0; this.busquedas = 0; this.tParado = 0; this.nReposo = 0;
+    this.incl = new Muelle(2, 9, 1); this.empuje = new Muelle(2, 13, 1); this.arranca = this.frena = 0; this.estira = new Float64Array(3);
+    this.pend = 0; this.yAnt = 0; this.ySant = 0; this.vyS = 0; this.saltos = 0; this.busquedas = 0; this.tParado = 0; this.nReposo = 0; this.nSale = 0; this.enMarcha = false;
     // cómo planta los pies este soldado cuando se queda quieto: abiertos, uno adelantado, algo agazapado
     {
       const a = (k) => this._azar(k) * 2 - 1;
@@ -55,7 +56,7 @@ export class Locomotor {
   coloca(x, y, z, yaw) {
     this.x = x; this.y = y; this.z = z; this.yaw = yaw; this.vx = this.vz = this.wy = 0;
     this.pend = 0; this.yAnt = this.ySant = y; this.vyS = 0;
-    this.primera = true; this.c.torsion = null; this.in.borra(); this.pies.reinicia(); this.ritmo = this.zancada = 1; this.giroCad = this.desvio = 0; this.estira.fill(0);
+    this.primera = true; this.c.torsion = null; this.in.borra(); this.empuje.fija(null); this.arranca = this.frena = 0; this.pies.reinicia(); this.ritmo = this.zancada = 1; this.giroCad = this.desvio = 0; this.estira.fill(0);
   }
 
   /**
@@ -66,7 +67,7 @@ export class Locomotor {
     c.dt = dt;
     if (this.primera) this.coloca(s.x, s.y, s.z, s.yaw);
     // ---- raíz visible: sigue a la simulación con ~0,1 s de inercia (tope 22 cm)
-    if (Math.hypot(s.x - this.x, s.z - this.z) > 2.5 || Math.abs(s.y - this.y) > 3) { const p = this.primera; this.coloca(s.x, s.y, s.z, s.yaw); this.primera = p; this.primera = true; }
+    if (hip(s.x - this.x, s.z - this.z) > 2.5 || Math.abs(s.y - this.y) > 3) { const p = this.primera; this.coloca(s.x, s.y, s.z, s.yaw); this.primera = p; this.primera = true; }
     const ax0 = this.vx, az0 = this.vz;
     if (dt > 0) {
       const y = 15, e = Math.exp(-y * dt);
@@ -84,7 +85,7 @@ export class Locomotor {
       this.y += this.vyS * dt * (s.enSuelo ? 1 : 0);
       this.y += (s.y - this.y) * (1 - Math.exp(-dt * (s.enSuelo ? 16 : 40)));
     }
-    const rap = (this.rap = Math.hypot(this.vx, this.vz));
+    const rap = (this.rap = hip(this.vx, this.vz));
     // pendiente que se está subiendo de verdad (vale también para escaleras, donde la normal es horizontal)
     if (dt > 0) {
       const pe = s.enSuelo ? clamp((this.y - this.yAnt) / dt / Math.max(rap, 0.6), -0.8, 0.8) : 0;
@@ -92,7 +93,7 @@ export class Locomotor {
     }
     this.yAnt = this.y;
     // ---- hacia dónde miran las caderas: por debajo de 2 m/s, donde el cuerpo; más deprisa, hacia la marcha
-    const vS = Math.hypot(s.vx, s.vz);
+    const vS = hip(s.vx, s.vz);
     const yawM = this._caderas(s.yaw, s.vx, s.vz, vS);
     const quieto = vS < 0.25 && rap < 0.35;
     let dY = envuelve(yawM - this.yaw);
@@ -109,12 +110,22 @@ export class Locomotor {
       for (let i = 0; i < n; i++) { const g = dt / n; v += (-w * w * r - 2 * w * v) * g; v = clamp(v, -vm, vm); r += v * g; }
       this.wy = v; this.yaw = envuelve(this.yaw + (r + dY)); this.faltaY = -r;
     }
+    // ---- arrancar y frenar: lo que la marcha va a cambiar en los próximos 0,2 s (el cuerpo se echa antes de que cambie la velocidad)
+    if (dt > 0) {
+      const T = s.tray, E = this.empuje, u = vS > 0.6 || !T ? 1 : 0, nx = u ? s.vx : T.vel[0], nz = u ? s.vz : T.vel[1], m = hip(nx, nz);
+      let a = 0;
+      if (m > 0.4 && s.enSuelo) a = ((T ? (T.vel[0] - s.vx) * nx + (T.vel[1] - s.vz) * nz : 0) / 0.2) / m;
+      // ponerse a andar no pide echarse adelante; salir corriendo, sí
+      E.obj[0] = suave(1.6, 4.4, a) * (1 - suave(2.2, 4, rap)) * (T ? suave(1.5, 4, hip(T.vel[6], T.vel[7])) : 1); E.obj[1] = suave(1.8, 5.5, -a) * suave(0.8, 2.6, rap);
+      E.paso(dt, E.obj[0] + E.obj[1] > 0.1 ? 13 : 7, 1);
+      this.arranca = clamp(E.x[0], 0, 1); this.frena = clamp(E.x[1], 0, 1);
+    }
     // ---- consulta y búsqueda
     const modo = this._modo(s, vS, quieto);
     this.tb -= dt;
     const A = this._ant;
     A.t += dt;
-    const cambio = modo !== A.modo || Math.hypot(s.vx - A.vx, s.vz - A.vz) > 0.7;
+    const cambio = modo !== A.modo || hip(s.vx - A.vx, s.vz - A.vz) > 0.7;
     const clip = B.clips[B.clipDe[Math.min(B.n - 1, Math.floor(this.f))]];
     const fin = !clip.b && this.f >= clip.i + clip.t - 3;
     if (this.primera || fin || ((this.tb <= 0 || (cambio && A.t > 0.07)) && turno.libre > 0)) {
@@ -125,7 +136,7 @@ export class Locomotor {
     }
     // ---- ritmo y zancada: el clip avanza a su velocidad natural y el resto lo pone la zancada
     B.velocidad(this.f, this.esp, _va);
-    const va = Math.hypot(_va[0], _va[1]) * this.e;
+    const va = hip(_va[0], _va[1]) * this.e;
     let r = 1, desv = 0;
     const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
     const vl = -cy * this.vx + sy * this.vz, vf = -sy * this.vx - cy * this.vz; // izquierda, adelante
@@ -135,7 +146,7 @@ export class Locomotor {
     }
     const kr = 1 - Math.exp(-dt * 9);
     const cues = Math.min(0.6, Math.abs(this.pend)) * suave(0.8, 2.5, rap); // en cuesta y escalera, pasos más cortos y seguidos
-    this.ritmo += (clamp(Math.pow(r, r > 1 ? 0.75 : 0.6) * (this.cadencia || 1) * (1 + 0.55 * cues), 0.78, 1.36 + 0.3 * cues) - this.ritmo) * kr;
+    this.ritmo += (clamp(Math.pow(r, r > 1 ? 0.75 : 0.6) * (this.cadencia || 1) * (1 + 0.55 * cues + 0.2 * this.frena), 0.78, 1.36 + 0.3 * cues) - this.ritmo) * kr;
     // rodilla en tierra y ya asentado: la toma corta casi se detiene en vez de repetirse (la vida la ponen respiración y arma)
     if (modo === 3 && this.reposoT > 1) this.ritmo += (0.12 - this.ritmo) * kr * 2;
     this.zancada += (clamp(r / this.ritmo, 0.55, 1.22) - this.zancada) * kr;
@@ -159,12 +170,13 @@ export class Locomotor {
       // y la cuesta: cuerpo hacia delante al subir, atrás al bajar
       let cu = 0;
       if (s.n && s.n.y > 0.2 && s.enSuelo) cu = clamp((s.n.x * sy + s.n.z * cy) / s.n.y, -0.6, 0.6) * suave(0.3, 2, rap);
-      this.incl.obj[0] = clamp(af * 0.011, -0.11, 0.13) + cu * (cu > 0 ? 0.42 : 0.25); this.incl.obj[1] = clamp(al * 0.011, -0.1, 0.1);
+      this.incl.obj[0] = clamp(af * 0.011, -0.11, 0.13) * (1 - this.frena) + cu * (cu > 0 ? 0.42 : 0.25); this.incl.obj[1] = clamp(al * 0.011, -0.1, 0.1);
       this.incl.paso(dt);
     }
     c.fk(0);
     if (Math.abs(this.desvio) > 1e-3) c.gira(0, 0, 1, 0, this.desvio);
-    c.gira(0, 1, 0, 0, this.incl.x[0] * 0.6); c.gira(0, 0, 0, 1, -this.incl.x[1] * 0.6);
+    // al frenar, el cuerpo entero se echa atrás sobre unos pies que van por delante; al arrancar, se deja caer hacia delante
+    c.gira(0, 1, 0, 0, this.incl.x[0] * 0.6 + (this.arranca * 0.06 - this.frena * 0.095) * (this.lado < 0 ? -0.6 : 1)); c.gira(0, 0, 0, 1, -this.incl.x[1] * 0.6);
     c.fkPiernas();
     for (let i = 1; i < 6; i++) c.fk(i);
     c.fk(6); c.fk(7);
@@ -205,7 +217,7 @@ export class Locomotor {
       const ap = s.apunta > (this.pelea ? 0.35 : 0.6) && modo !== 3;
       if (ap !== this.pelea && (quieto ? this.reposoT > 0.12 : true)) this._planta(ap);
       const m = quieto && this.pelea && modo !== 3 ? 0.04 * this.e : 0;
-      this.baja1 += (m - this.baja1) * (1 - Math.exp(-dt * 7)); P.agacha += this.baja1;
+      this.baja1 += (m - this.baja1) * (1 - Math.exp(-dt * 7)); P.agacha += this.baja1 + (this.frena * 0.05 + this.arranca * 0.02) * this.e * (s.agachado ? 0.3 : 1);
     }
     // reparte el peso: la cadera se va sobre una pierna y, al cabo de unos segundos, sobre la otra
     {
@@ -214,6 +226,7 @@ export class Locomotor {
       const m = q ? this.carga * (ap ? 0.013 : 0.03) * this.e : 0, y = 3.2, h = Math.min(dt, 0.05);
       this.pesoV += ((m - this.peso) * y * y - 2 * y * this.pesoV) * h; this.peso += this.pesoV * h; P.lado = this.peso;
     }
+    P.rodilla = modo === 3 && B.marcas[Math.floor(f)] & (this.esp ? EST.rodilla_l : EST.rodilla_r) ? this.rodillera * this.e : 0;
     P.enSuelo = 1 - this.aire;
     this.reposoT = quieto ? this.reposoT + dt : 0;
     if (P.suelo && rap > 0.4) this._pisara(f, P); else P.pisa[0].hay = P.pisa[1].hay = false;
@@ -282,7 +295,7 @@ export class Locomotor {
   }
 
   _busca(s, modo, quieto, forzada, dt) {
-    const B = this.base, q = this.cons;
+    const B = this.base, q = this.cons, rap0 = this.rap;
     // --- pose actual (la del clip) + trayectoria deseada
     const f0 = Math.min(B.n - 1, Math.floor(this.f));
     if (this.primera) { _k.fill(0); for (let d = 16; d < DIM; d++) _k[d] = 0; } else {
@@ -305,6 +318,7 @@ export class Locomotor {
     else if (modo === 4) { o.pide = o.pideE = EST.reposo; o.veta |= EST.bajo; }
     else if (modo === 7) { o.pide = o.pideE = EST.reposo | EST.arma; }
     else o.veta |= EST.bajo;
+    if (quieto) this.enMarcha = false;
     // --- de pie y quieto: la toma larga sigue sola (respira y reparte el peso); se cambia de vez en cuando
     const parado = modo === 4 || modo === 7 || modo === 3;
     if (!forzada && parado && !this.primera && (B.marcas[f0] & (this.esp ? o.pideE : o.pide)) === (this.esp ? o.pideE : o.pide) && (this.tParado += 0.8) < 9) return;
@@ -327,18 +341,35 @@ export class Locomotor {
       let c = q;
       if (this.esp) { reflejaConsulta(q, _t); c = _t; }
       sigue = costeDe(B, c, f0) * (quieto ? 0.45 : 0.8) - (quieto ? 1.2 : 0.12);
+      // mientras arranca o frena, si ya va por una toma de arranque o de parada no la deja por poco
+      if (m & (this.frena > 0.3 ? ET.frenada : this.arranca > 0.3 ? ET.arranque : 0)) sigue *= 0.55;
       if (sigue < 0.02) sigue = 0.02;
     }
     o.tope = sigue; o.evitaF = this.primera ? -1 : f0; o.evitaE = this.esp; o.zona = forzada ? 3 : 10;
     this.busquedas++;
-    busca(B, q, o);
+    // cambiando de velocidad: primero entre las tomas que de verdad arrancan o se paran, que con algo peor de coste ya ganan
+    const et = parado ? 0 : this.frena > 0.3 ? ET.frenada : this.arranca > 0.3 ? ET.arranque : 0;
+    // al echar a andar cada uno sale con su pie: si no, tres soldados que arrancan a la vez parecen el mismo
+    const sale = !parado && !quieto && !forzada && rap0 < 0.8 && !this.enMarcha;
+    if (!quieto) this.enMarcha = true;
+    if (sale) o.soloLado = this._azar(30 + this.nSale++) > 0.5 ? 2 : 1;
+    let ef = -1, ee = false, ec = 0;
+    if (et) {
+      o.pide |= et; o.pideE |= et;
+      busca(B, q, o);
+      o.pide &= ~et; o.pideE &= ~et;
+      if (res.f >= 0) { ef = res.f; ee = res.espejo; ec = res.coste; o.tope = ec * 0.55; }
+    }
+    busca(B, q, o); o.soloLado = 0;
+    if (res.f < 0 && ef >= 0) { res.f = ef; res.espejo = ee; res.coste = ec; }
     if (res.f < 0 && forzada) { // sin candidatos con ese filtro: lo mejor que haya
       o.pide = o.pideE = 0; o.veta = EST.cuclillas | ET.cojo_l | ET.cojo_r; o.tope = 1e9;
       busca(B, q, o);
     }
     this.coste = Math.sqrt(res.coste);
     if (res.f < 0) return;
-    this._salta(res.f, res.espejo, dt);
+    // cuánto tarda en apagarse el desfase: al suelo se baja con calma y, corriendo, los pasos piden que se vaya antes
+    this._salta(res.f, res.espejo, modo === 3 ? 0.17 : rap0 > 1 ? 0.09 : 0.14);
   }
 
   /** 0..1 fijo por soldado. */
@@ -384,9 +415,9 @@ export class Locomotor {
       else { vx = s.vx; vz = s.vz; const u = t - tA; dx = vx * u + (h ? 0 : s.x - this.x); dz = vz * u + (h ? 0 : s.z - this.z); y = s.yaw; }
       const u = t - tA;
       tA = t;
-      const v = Math.hypot(vx, vz);
+      const v = hip(vx, vz);
       // por encima de lo que hay capturado, la consulta pide el máximo: el resto lo ponen ritmo y zancada
-      const d = Math.hypot(dx, dz) / u, g = d > top ? top / d : 1;
+      const d = hip(dx, dz) / u, g = d > top ? top / d : 1;
       const ex = (dx * g) / this.e, ez = (dz * g) / this.e;
       px += -cy * ex + sy * ez; pz += -sy * ex - cy * ez;
       let yd = quieto && !this.gira ? 0 : envuelve(this._caderas(y, vx, vz, v, true) - this.yaw);

@@ -66,13 +66,22 @@
     "notes": "Assault rifle. Bolt = bolt carrier (visible in ejection port, slides -Z ~0.075 m); ChargingHandle = extra animatable part (pull -Z ~0.06 m); Mag pivot at magwell mouth; Trigger pivot at trigger pin (rotate about X). Reticle = emissive ring+dot inside the HX-1 holographic-style sight; ADS 8 cm behind the rear lens on the sight line. Lens = two single-sided panes: M_Lens (eye side, RGBA glass map) and M_LensCoat (front coating).",
     "tp": {
       "file": "tp/toro_ar_tp.glb",
-      "tris": 4975,
-      "sizeKB": 792.3,
+      "tris": 9978,
+      "lodTris": [
+        9978,
+        3192,
+        898
+      ],
+      "sizeKB": 1220.7,
       "nodes": [
         "Eject",
         "LeftHand",
+        "Mag",
+        "Mag_L1",
         "Muzzle",
         "TP",
+        "TP_L1",
+        "TP_L2",
         "toro_ar_tp"
       ],
       "texture": "1024 base/normal/ORM (webp), 1 material",
@@ -141,13 +150,22 @@
     "notes": "Pistol. Bolt = slide (recoil: translate +Z glTF ~0.030 m, child SightDots moves with it); barrel stays in Body. Mag pivot at the magwell mouth, drops along the grip axis (glTF dir (0, 0.951, -0.309)). Trigger pivot at its pin (rotate about X). SightDots = emissive three-dot night sights (front dot on the sight line). No optic: ADS 8 cm behind the rear sight, front dot centred.",
     "tp": {
       "file": "tp/bravo_pistol_tp.glb",
-      "tris": 1988,
-      "sizeKB": 388.0,
+      "tris": 8125,
+      "lodTris": [
+        8125,
+        2194,
+        598
+      ],
+      "sizeKB": 724.0,
       "nodes": [
         "Eject",
         "LeftHand",
+        "Mag",
+        "Mag_L1",
         "Muzzle",
         "TP",
+        "TP_L1",
+        "TP_L2",
         "bravo_pistol_tp"
       ],
       "texture": "1024 base/normal/ORM (webp), 1 material",
@@ -221,13 +239,22 @@
     "notes": "SMG. Bolt visible in the ejection port (blowback, slides +Z glTF ~0.045 m); ChargingHandle = left side-charger with orange knob (pull +Z glTF ~0.09 m along its slot); Mag pivot at the magwell mouth (drops -Y glTF); Trigger pivot at its pin. Vertical foregrip in Body (left hand). Reticle = emissive dot+ring in the CHISPA-DOT open reflex; ADS 8 cm behind its window.",
     "tp": {
       "file": "tp/chispa_smg_tp.glb",
-      "tris": 4974,
-      "sizeKB": 642.8,
+      "tris": 9480,
+      "lodTris": [
+        9480,
+        3190,
+        898
+      ],
+      "sizeKB": 979.5,
       "nodes": [
         "Eject",
         "LeftHand",
+        "Mag",
+        "Mag_L1",
         "Muzzle",
         "TP",
+        "TP_L1",
+        "TP_L2",
         "chispa_smg_tp"
       ],
       "texture": "1024 base/normal/ORM (webp), 1 material",
@@ -297,13 +324,22 @@
     "notes": "Pump shotgun. Pump = walnut forend + action bars (cycle: translate +Z glTF 0.085 m and back); Bolt moves with it (same offset). Shell = loose red shell in the side-saddle (front slot) for the reload animation (move it into the loading port under the receiver, ~0.18 m ahead of the grip point). Right hand holds the semi-pistol-grip wrist of the classic stock (= origin). Trigger pivot at its pin. SightDots = emissive fibre-optic front sight; ADS 8 cm behind the ghost ring, fibre centred in the aperture. No detachable magazine (tube).",
     "tp": {
       "file": "tp/trueno_sg_tp.glb",
-      "tris": 4975,
-      "sizeKB": 722.5,
+      "tris": 8981,
+      "lodTris": [
+        8981,
+        3192,
+        898
+      ],
+      "sizeKB": 949.6,
       "nodes": [
         "Eject",
         "LeftHand",
         "Muzzle",
+        "Pump",
+        "Pump_L1",
         "TP",
+        "TP_L1",
+        "TP_L2",
         "trueno_sg_tp"
       ],
       "texture": "1024 base/normal/ORM (webp), 1 material",
@@ -414,13 +450,24 @@
     },
     "tp": {
       "file": "tp/halcon_sr_tp.glb",
-      "tris": 5970,
-      "sizeKB": 776.0,
+      "tris": 9976,
+      "lodTris": [
+        9976,
+        3190,
+        886
+      ],
+      "sizeKB": 1156.1,
       "nodes": [
+        "Bolt",
+        "Bolt_L1",
         "Eject",
         "LeftHand",
+        "Mag",
+        "Mag_L1",
         "Muzzle",
         "TP",
+        "TP_L1",
+        "TP_L2",
         "halcon_sr_tp"
       ],
       "texture": "1024 base/normal/ORM (webp), 1 material",

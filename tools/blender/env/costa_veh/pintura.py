@@ -143,9 +143,9 @@ def lunas(s, h):
                 fr = paso(0.36, 0.40, (vv - vv.min()) / np.ptp(vv)) * (1 - paso(0.60, 0.64, (vv - vv.min()) / np.ptp(vv)))
                 C = mezcla(C, np.array([0.55, 0.50, 0.48]), fr * 0.5); a = a * (1 - 0.45 * fr)
             else:
-                C, a = np.broadcast_to(np.array([0.72, 0.72, 0.68]), (H, W, 3)).copy(), np.full((H, W), 0.05)
-                a += 0.10 * paso(0.35, 0.9, g) * paso(-0.1, 0.6, N[..., 2])          # policarbonato algo velado por el sol
-            d = 0.05 + 0.10 * f
+                C, a = np.broadcast_to(np.array([0.72, 0.72, 0.68]), (H, W, 3)).copy(), np.full((H, W), 0.03)
+                a += 0.045 * paso(0.35, 0.9, g) * paso(-0.1, 0.6, N[..., 2])          # policarbonato algo velado por el sol
+            d = 0.018 + 0.045 * f
             C, a = mezcla(C, np.array([0.40, 0.335, 0.25]), d / (d + a)), 1 - (1 - a) * (1 - d)
             pega(hoja, t, np.dstack([C, a]))
             continue
@@ -205,7 +205,7 @@ def lunas(s, h):
                 ra = np.interp(r_, np.linspace(0, 1, 512), ruido(1, 512, 5, 3)[0])
                 d += m * paso(0.72, 0.9, ra) * 0.05
             d = d * (1 - 0.82 * bar) + filo * (1 - bar) * 0.12 * s.sucio
-        d = np.clip(d, 0, 0.8)
+        d = np.clip(d * 0.65, 0, 0.8)
         C, a = mezcla(C, np.array([0.40, 0.345, 0.265]), d / np.maximum(1 - (1 - a) * (1 - d), 1e-4)), 1 - (1 - a) * (1 - d)
         pega(hoja, t, np.dstack([C, a]))
     return hoja

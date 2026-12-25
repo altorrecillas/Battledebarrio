@@ -546,9 +546,147 @@ def cinta_groga(c):
     c.tine(m * paso(-0.5, 1.5, f) * 0.4, 0.6)
 
 
+# ------------------------------------------------------------------------------------------------ restos sueltos de la calle
+def _fulla(x, y, r, g, az):
+    """Contorno de una hoja de plátano seca: palma ancha de cinco lóbulos con dientes, algo encogida, y sus nervios."""
+    lob = [(-2.05 * az.uniform(.92, 1.08), .60), (-1.02, .84), (0.0, 1.0), (1.02, .86), (2.05 * az.uniform(.92, 1.08), .58)]
+    lob = [(a, k * az.uniform(.80, 1.08)) for a, k in lob]
+    e, rizo, n = az.uniform(.50, 1.0), az.uniform(-.35, .35), 56      # vista de canto y enroscada: ninguna queda plana al secarse
+    f = lambda a, k: (x + r * k * (math.cos(a + rizo * k) * math.cos(g) - math.sin(a + rizo * k) * e * math.sin(g)), y + r * k * (math.cos(a + rizo * k) * math.sin(g) + math.sin(a + rizo * k) * e * math.cos(g)))  # noqa: E731
+    P = []
+    for i in range(n):
+        a = -PI + 2 * PI * i / n
+        k = .46 + max(.54 * q * math.exp(-((a - b) / .40) ** 2) for b, q in lob) * (1 if i % 2 else .86)
+        k = min(k, .30 + .55 * (PI - abs(a)))                                  # la muesca del rabillo
+        P.append(f(a, k * (1 + .05 * math.sin(a * 9 + g))))
+    return P, [(f(a, .84 * k), f(PI, .10)) for a, k in lob] + [(f(PI, .10), f(PI, az.uniform(.7, 1.05)))]
+
+
+def fulles(c):
+    """Hojas secas sueltas: más juntas hacia el centro, ninguna corta el borde."""
+    az = random.Random(c.s)
+    for col, n in (('#6f5433', 7), ('#84673c', 7), ('#54402a', 7), ('#97794a', 4), ('#6d6640', 3), ('#7a5835', 6)):
+        H = [_fulla(min(max(az.gauss(c.W / 2, c.W * .24), .10), c.W - .10), min(max(az.gauss(c.H / 2, c.H * .24), .10), c.H - .10), az.uniform(.026, .056), az.uniform(0, 6.28), az) for _ in range(n)]
+        m = c.trazo(lambda d, k: [d.polygon([(a * k, b * k) for a, b in P], fill=255) for P, _ in H])
+        v = c.trazo(lambda d, k: [d.line([(a[0] * k, a[1] * k), (b[0] * k, b[1] * k)], fill=255, width=max(1, int(.0011 * k))) for _, N in H for a, b in N])
+        c.echa(np.clip(mueve(difumina(m, 2.6), 2.6, -2.6), 0, 1) * .55, '#15120d', .95)
+        c.echa(np.maximum(m, v), col, .80, sube=.004)
+        c.tine(m * paso(.2, 1.4, c.ruido(.004, .04, c.s + n, beta=1.2)) * .45, .55)
+        c.pinta(v * m * .45, '#a58c5c', .85)
+    f = c.trazo(lambda d, k: [d.polygon([((x + r * math.cos(t)) * k, (y + r * math.sin(t)) * k) for t in (0, 1.9, 4.1)], fill=255) for x, y, r in ((az.gauss(c.W / 2, c.W * .22), az.gauss(c.H / 2, c.H * .22), az.uniform(.002, .007)) for _ in range(130))])
+    c.echa(f * .9, '#6b5232', .9, sube=.001)
+    c.a *= paso(0, .02, c.canto())
+
+
+def agulles(c):
+    """Pinocha suelta por el suelo: pares de agujas que se amontonan a corros y se aclaran hacia el borde."""
+    az = random.Random(c.s)
+    corros = [(az.uniform(.25, .75) * c.W, az.uniform(.25, .75) * c.H, az.uniform(.06, .16)) for _ in range(6)]
+    for col in ('#7d5f38', '#94743f', '#644b2b', '#a78a55'):
+        L = []
+        for _ in range(210):
+            if az.random() < .62:
+                a, b_, s_ = az.choice(corros)
+                x, y = az.gauss(a, s_), az.gauss(b_, s_ * .8)
+            else:
+                x, y = az.gauss(c.W / 2, c.W * .22), az.gauss(c.H / 2, c.H * .22)
+            g, l = az.uniform(0, PI), az.uniform(.045, .085)
+            for q in (0, az.uniform(.06, .30)):
+                L.append(((x, y), (x + l * math.cos(g + q) * .5, y + l * math.sin(g + q) * .5), (x + l * math.cos(g + q * 1.6), y + l * math.sin(g + q * 1.6))))
+        m = c.trazo(lambda d, k: [d.line([(a * k, b * k) for a, b in P], fill=255, width=max(1, int(.0015 * k))) for P in L])
+        c.echa(np.clip(mueve(difumina(m, 1.3), 1.5, -1.5) * .42, 0, 1), '#17130e', .95)
+        c.echa(m, col, .85, sube=.0015)
+    c.a *= paso(0, .05, c.canto())
+
+
+def confeti(c):
+    """Lo que queda de la verbena: papelillos, serpentinas pisadas y alguna chapa."""
+    az = random.Random(c.s)
+    cen = lambda k=.21: (min(max(az.gauss(c.W / 2, c.W * k), .03), c.W - .03), min(max(az.gauss(c.H / 2, c.H * k), .03), c.H - .03))  # noqa: E731
+    for col in ('#d8433a', '#2f7fb8', '#e7b830', '#4e9a57', '#e9e2d2', '#d86f9c'):
+        P = []
+        for _ in range(34):
+            x, y = cen()
+            r, g, e = az.uniform(.0035, .0065), az.uniform(0, 6.28), az.uniform(.45, 1)
+            P.append([(x + r * math.cos(t) * math.cos(g) - r * e * math.sin(t) * math.sin(g), y + r * math.cos(t) * math.sin(g) + r * e * math.sin(t) * math.cos(g)) for t in np.linspace(0, 6.28, 9)])
+        m = c.trazo(lambda d, k: [d.polygon([(a * k, b * k) for a, b in q], fill=255) for q in P])
+        c.echa(np.clip(mueve(difumina(m, 1.2), 1.2, -1.2), 0, 1) * .4, '#15120d', .95)
+        c.echa(m, col, .75, sube=.0008)
+        x, y = cen(.16)                                    # una serpentina de cada color
+        g, w = az.uniform(0, 6.28), az.uniform(.05, .11)
+        S = [(x + t * .30 * math.cos(g) + w * math.sin(t * 9 + g) * (1 - .4 * t), y + t * .30 * math.sin(g) + w * .7 * math.cos(t * 7.3 + g)) for t in np.linspace(-.5, .5, 60)]
+        if az.random() < .6:
+            m = c.trazo(lambda d, k: d.line([(a * k, b * k) for a, b in S], fill=255, width=max(2, int(.006 * k)), joint='curve'))
+            c.echa(np.clip(mueve(difumina(m, 2), 2, -2), 0, 1) * .45, '#15120d', .95)
+            c.echa(m, col, .7, sube=.002)
+            c.tine(m * paso(-.3, 1.2, c.ruido(.01, .05, c.s + len(col), beta=1.0)) * .4, .6)
+    for _ in range(3):
+        x, y = cen(.18)
+        c.echa(c.redondo(x + .002, y + .002, .0155) * .5, '#15120d', .95)
+        c.echa(c.redondo(x, y, .0145), az.choice(('#b8322c', '#c9a03a', '#33648f')), .35, .6, sube=.004)
+        c.pinta(c.redondo(x, y, .0098) * .5, '#d8d4c8', .35)
+    c.a *= paso(0, .02, c.canto())
+
+
+def papers(c):
+    """Servilletas, un tique, un folleto pisado y palos de helado."""
+    az = random.Random(c.s)
+
+    def suelta(x, y, w, h, g, col, dibujo=None):
+        u, v = (c.x - x) * math.cos(g) + (c.y - y) * math.sin(g), -(c.x - x) * math.sin(g) + (c.y - y) * math.cos(g)
+        n = c.ruido(.006, .05, c.s + int(x * 999), beta=1.2)
+        m = paso(.001, -.001, np.maximum(np.abs(u) - w / 2, np.abs(v) - h / 2) + n * .0016)
+        c.echa(np.clip(mueve(difumina(m, 4), 3, -3), 0, 1) * .5, '#15120d', .95)
+        c.echa(m, col, .85, sube=.003 if w > .04 else .002)
+        c.tine(m * paso(-.6, 1.3, c.ruido(.004, .05, c.s + int(y * 777), beta=1.4)) * .30, .62)
+        if dibujo:
+            dibujo(m, u, v)
+    suelta(.26, .30, .165, .150, .5, '#e9e4d8')
+    suelta(.68, .22, .120, .150, -.35, '#ece8de', lambda m, u, v: c.pinta(m * paso(.004, .001, np.abs(v)) * .5, '#b9b2a2', .9))
+    suelta(.52, .62, .055, .130, 1.1, '#efece4', lambda m, u, v: c.pinta(m * (np.sin(v * 700) > .2) * (np.abs(u) < .020) * .6, '#5a5750', .9))
+    suelta(.24, .74, .105, .148, 2.3, '#2d6a8f', lambda m, u, v: (c.pinta(m * paso(.030, .026, np.hypot(u, v + .02)), '#e8c04a', .8), c.pinta(m * (np.abs(v - .045) < .006) * (np.abs(u) < .035), '#eee8da', .8)))
+    for x, y, g in ((.78, .70, .4), (.60, .40, 2.0), (.40, .50, 1.3)):
+        suelta(x, y, .094, .0095, g, '#cda873')
+    for _ in range(9):
+        x, y = az.uniform(.1, .9) * c.W, az.uniform(.1, .9) * c.H
+        suelta(x, y, az.uniform(.008, .022), az.uniform(.006, .014), az.uniform(0, 3), az.choice(('#e6e0d2', '#c94b40', '#d9c27a')))
+    c.a *= paso(0, .01, c.canto())
+
+
+def taca(c):
+    """Cerco grande de agua o de refresco seco: borde más marcado que el centro."""
+    n, f = c.ruido(.08, 1.0, c.s, beta=1.7), c.ruido(.01, .08, c.s + 1, beta=.9)
+    d = np.hypot((c.x - c.W / 2) * .92, c.y - c.H / 2) / (c.W * .33) + .17 * n + .02 * f
+    c.echa(paso(1.06, .90, d) * (.30 + .10 * np.clip(f, -1, 1)), '#3d372e', .62)
+    c.echa(np.exp(-((d - .97) / .045) ** 2) * .30, '#2c261f', .6)
+    c.echa(salpica(c, c.s + 3, 40, lambda a: (c.W / 2 + a.gauss(0, c.W * .26), c.H / 2 + a.gauss(0, c.H * .26)), .004, .020) * .35, '#312b23', .6)
+    c.a *= paso(0, .08, c.canto())
+
+
+def regalim(c):
+    """Líquido que salió de un contenedor o de una maceta y corrió hacia la calle (de arriba abajo)."""
+    a = np.zeros_like(c.x)
+    az = random.Random(c.s)
+    for i in range(5):
+        a = np.maximum(a, chorro(c, c.W * az.uniform(.32, .68), .03, c.H * az.uniform(.55, .95), az.uniform(.05, .15), c.s + i, .7) * az.uniform(.6, 1))
+    n = c.ruido(.02, .2, c.s + 9, beta=1.5)
+    a = np.maximum(a, paso(1.1, .6, np.hypot((c.x - c.W / 2) / (c.W * .30), (c.y - .09) / .10) + .2 * n))
+    c.echa(np.clip(a, 0, 1) * .50, '#2f2a22', .50)
+    c.a *= paso(0, .03, np.minimum(np.minimum(c.x, c.W - c.x), c.H - c.y)) * paso(0, .012, c.y)
+
+
+def rodada(c):
+    """Frenazo: dos bandas de goma con el dibujo del neumático, más negras al final."""
+    t = c.x / c.W
+    f = c.ruido(.004, .04, c.s, beta=.7, est=5.0)
+    v = np.abs(c.y - c.H / 2) / (c.H * .5)
+    m = paso(.74, .62, v) * (.55 + .45 * (np.cos(v * 17) > -.2)) * paso(.0, .55, t) * paso(1.0, .93, t)
+    c.echa(m * np.clip(.55 + .22 * f, 0, .8), '#1c1b1a', .75)
+
+
 def opac(c):
     c.echa(np.ones_like(c.x), '#ffffff', 0.9)
 
 
 CALCAS = {n: globals()[n] for n in ('revetlla revetlla_rota havaneres correfoc restes full_a full_b adhesius vinil_horari vinil_rebaixes vinil_salabror pintada_a pintada_b xorro_a xorro_b xorro_baixant '
-                                    'xorro_ampit ovell_a ovell_b ovell_linia humitat esquitx aire_negre esquerda_a escrostonat fregat vidre_brut greix_a greix_b xiclets burilles gelat_caigut pinassa cinta_groga opac').split()}
+                                    'xorro_ampit ovell_a ovell_b ovell_linia humitat esquitx aire_negre esquerda_a escrostonat fregat vidre_brut greix_a greix_b xiclets burilles gelat_caigut pinassa cinta_groga opac fulles agulles confeti papers taca regalim rodada').split()}

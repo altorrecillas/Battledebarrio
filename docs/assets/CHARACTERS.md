@@ -15,10 +15,11 @@ Responsable: agente de personajes + IA.
 
 ## 1. Qué hay
 
-- **Soldados de la ronda 4** (25-12-2026; sustituyen por entero a los de las rondas 1-3): un GLB con un solo esqueleto, dos mallas por
+- **Soldados de la ronda 4, repasados en la 5** (25-12-2026; sustituyen por entero a los de las rondas 1-3): un GLB con un solo esqueleto, dos mallas por
   soldado y movimiento por capturas. Todo se construye con guiones propios (Blender 5.3 y numpy); no hay add-ons ni código descargado.
   - **Ropa**: camisa de combate y pantalón cortados como patrón y **simulados como tela** (`hs_tela*.py`, `hs_prenda.py`); los pliegues están
-    en la malla, no solo en el mapa normal, y cambian con la postura (`_delta` y `_flex`, `telaMaterial.js`). Botas aparte. Camuflaje «Barrio» propio.
+    en la malla, no solo en el mapa normal, y cambian con la postura (`_delta` y `_flex`, `telaMaterial.js`), con dos juegos más de arrugas en el
+    mapa normal (muy doblado y hacia atrás). Botas aparte. Camuflaje «Barrio» propio.
   - **Seis caras** (`hs_cabeza.py`, `tex_caras.py`): datos CC0 de MakeHuman esculpidos y con piel propia; pelo, cejas y barba con mechones, ojos y boca
     con interior, y **expresiones** (`caraExpresion.js`): apuntar, apretar los dientes, dolor, grito, respiración al correr y cara sin vida.
   - **Manos** con guante por cara y **agarre propio para cada arma** (`hs_agarre.py` → `manosAgarre.js`).
@@ -37,7 +38,7 @@ Responsable: agente de personajes + IA.
   | `cuervos_operador` | f3 | chambergo, pintura de cara, braga bajada, radio con antena, funda |
   | `cuervos_fusilero` | f6 | casco con funda + gafas de ventisca, pasamontañas, funda y rodilleras |
 
-  - **LOS LOBOS**: verde oscuro con chaleco gris, brazalete cobalto. **LOS CUERVOS**: arena con chaleco coyote, brazalete naranja.
+  - **LOS LOBOS**: pizarra verdoso con equipo gris lobo, brazalete cobalto. **LOS CUERVOS**: arena con chaleco coyote, brazalete naranja.
   - Los colores se aclaran un poco por bando en el material (`LUZ` en `SoldierAssets.js`): tal como están horneados, a la sombra costaba ver a los
     soldados y distinguir los bandos (el torso devolvía de 1,7 a 3 veces menos luz que en la ronda 3).
 - **Clips de respaldo**: 30 de Mesh2Motion (CC0). Solo se usan si falta `movimiento.bdm`, con `?mov=0` o en muertes sin muñeco articulado.
@@ -206,8 +207,12 @@ Comunes a los dos: hitboxes, LOD, cara y huesos auxiliares.
   1. `assets/weapons/tp/<id>_tp.glb`, declarado en `manifest[id].tp` o detectado si existe el fichero.
   2. El GLB de 1ª persona sin brazos, retícula ni lente.
   3. El procedural de `WeaponModels`.
-- Las partes se fusionan por material y se generan 3 LODs por agrupación de vértices con presupuesto
-  (6000 / 1800 / 500 tris).
+- Tres niveles: cerca, desde 8 m y desde 25 m (la distancia, dividida por el aumento de la mira). El GLB de 3ª persona los trae
+  hechos (`TP`, `TP_L1`, `TP_L2`, ver WEAPONS.md §8) y se fusionan por material. Si el modelo no los trae, se sacan aquí por
+  agrupación de vértices con presupuesto (6000 / 1800 / 500 triángulos).
+- `geometry.userData.piezas` guarda qué parte del índice es de cada malla. Con eso `motion/Cargador3p.js` separa el cargador en las
+  recargas, la corredera de la escopeta y el cerrojo del rifle; sin ello, el cargador sale por su caja (`armas3p.js`).
+- Si cambia la malla de un arma, volver a pasar `hs_agarre.py` (`--tp CARPETA` para un borrador): los dedos se ajustan a ella.
 - Geometría y materiales se comparten entre bots.
 - Puntos de referencia: `Muzzle` y `LeftHand` (nodos del GLB 3P o `manifest[id].points`).
 
@@ -337,8 +342,9 @@ Lo publicado sale idéntico byte a byte de esa orden. Para rehacer una pieza (ca
 | Ropa y botas | `uniforme.sh` (`hs_prenda.py`, `hs_tela*.py`, `hs_botas.py`, `hs_uniforme.py`, `tex_uniforme.py`) | `_cache/tela`, `_cache/uniforme` |
 | Cabezas, pelo y manos | `blender/build_cabezas.py`, `tex_caras.py`, `tex_manos.py` | `_cache/cabezas` |
 | Agarres por arma | `blender/hs_agarre.py`, `agarres_js.py` | `src/ai/character/manosAgarre.js` |
-| Cuerpo vestido (base del equipo) | `blender/hs_unir.py -- --rehaz-base geo3.blend` (escrito, sin probar) | `_cache/equipo/base/geo3.blend` |
-| Equipo | `blender/hs_equipo.py`, `hs_equipo_texturas.py`; `hs_equipo_cenir.py` ciñe brazaletes y rodilleras a la tela | `_cache/equipo/obra` |
+| Borde suelto del pelo, la barba y las cejas | `blender/pelo_borde.py` (después de `build_cabezas.py`) | `_cache/cabezas` |
+| Cuerpo vestido (base del equipo) | `blender/hs_base.py` | `_cache/equipo/base/geo3.blend` |
+| Equipo | `blender/hs_equipo.py`, `hs_equipo_texturas.py`; `hs_equipo_cenir.py` ciñe a la tela los brazaletes y la cazoleta de las rodilleras (las cintas van cosidas a la pernera) | `_cache/equipo/obra` |
 | Movimiento | `motion/construye_base.py` (MOVIMIENTO.md) | `_cache/base8.bdm` |
 | Montaje | `blender/hs_unir.py` + `compacta_glb.py` | `soldado.glb`, `soldado.json` |
 | Clips de respaldo | `blender/build_anims.py -- --rig hr` | `soldier_hr_anims.*` |
@@ -347,6 +353,23 @@ Lo publicado sale idéntico byte a byte de esa orden. Para rehacer una pieza (ca
 `gear_ao.py`, `hs_outfit.py` y `hs_gear.py` son de las rondas anteriores.
 
 ## 8. Rendimiento medido
+
+### Ronda 5 (25-12-2026)
+
+Medido en Albanchez a 1920×1080, calidad alta, WebGL2, alternando lo publicado antes (0.41) y lo de esta ronda en la
+misma máquina. La gráfica estaba compartida con otros trabajos: cuando estaban en marcha, las dos versiones subían igual
+(95 % de los fotogramas por debajo de 31-34 ms), así que la fila de seis se da con la gráfica
+libre (una pareja de cargas).
+
+| | antes | ahora |
+|---|---|---|
+| Seis soldados cerca apuntando, fotograma normal (mediana) | 14,4 ms | 14,5 ms |
+| Seis soldados cerca apuntando, 95 % por debajo de | 15,8 ms | 15,8 ms |
+| La misma vista, triángulos con sombras | 5,16 M | 5,27 M |
+| Batalla de 12, fotograma normal (dos cargas) | 18,5 y 16,8 ms | 17,6 y 16,4 ms |
+| Batalla de 12, bots en total por fotograma (dos cargas) | 3,60 y 2,91 ms | 2,56 y 1,90 ms |
+| Batalla de 12, animación | 1,09 y 0,75 ms | 0,95 y 0,63 ms |
+| Memoria de texturas de la escena | 1293 MB | 1293 MB |
 
 ### Ronda 4 (25-12-2026)
 
@@ -431,12 +454,16 @@ Medido en WebGL2, 1600×900, calidad alta.
   sombreador). Falta verlo con una gráfica de verdad y en los mapas: capturas, partidas y medidas son en WebGL2.
 - **Calle del Sol en WebGPU**: `engine.mjs info` avisa de 15 materiales del suelo y las fachadas (`*.lm`) con 17 texturas útiles, una más del límite. Es del mapa,
   no de los soldados, y ya pasaba antes de activarlos.
-- **A la sombra, los Lobos siguen siendo el bando más oscuro** aun con el segundo aclarado (`LUZ`, uniforme 1,5 y equipo 1,8).
-- **Rodilla en tierra**: puede quedar unos 3 cm por encima del suelo. **Esprint**: el brazo derecho puede rozar el chaleco.
+- **Escaleras**: vistas en tres tramos de Albanchez, subiendo y bajando; la suela o la puntera pueden cortar el canto unos fotogramas (cifras en MOVIMIENTO.md). Los bots no saltan muretes.
 - **Muertes**: medidas en 176 caídas (88 por mapa, sin gráfica; `Ragdoll.js` antes → ahora). Pelvis a más de 25 cm del suelo, 34 → 2; tronco levantado más de 35°, 12 → 1;
   el pecho vuelve a subir más de 5 cm, 28 → 3 (máximo 15,8 → 6,4 cm); fusil a más de 30° de la horizontal, 8 → 0. En 21 de las 176 el fusil tarda más de 0,8 s en quedar
   tumbado (antes 59). Reposo a los 2,4 s de media.
-- **Tela y caras de cerca**: el borde de la barba y de la pintura de camuflaje sigue siendo recortado a menos de 1 m, y las hombreras se leen como almohadillas rígidas.
+- **Muertes, repaso de la ronda 5**: una espinilla que se quedaba de pie con la bota arriba acaba ahora de caer (`Ragdoll._vence`). En 320 caídas sin gráfica, pantorrillas
+  levantadas más de 35° o pie a más de 30 cm, 25 → 14, ninguna ya en vertical; las que quedan descansan cruzadas sobre la otra pierna.
+- **De cerca**: con la rodilla en tierra, la cinta de la rodillera se mete en el pliegue de la corva y se ve un corte dentado a menos de 0,6 m; la punta trasera de la hombrera
+  queda algo separada de la espalda al apuntar; el borde del camuflaje no baja de unos 2 mm (el uniforme sube a la gráfica a 1024 × 768). Con sol directo, el casco gris de
+  los Lobos se ve casi blanco.
+- **WebGPU**: los cambios de la ronda 5 solo se han probado en WebGL2.
 
 **Lo que no parecía real en la ronda 2** (barba, cejas, ojos, expresión, pliegues y manos se han rehecho en la ronda 4; se deja como historial)
 - **La barba y el pelo siguen pintados.** Ahora tienen sombra propia y relieve fino, pero a 0,7–1,5 m la barba
@@ -489,7 +516,7 @@ Medido en WebGL2, 1600×900, calidad alta.
 
 ## 10. Capturas (`docs/renders/characters/`)
 
-**Remate (25-12-2026)**: `docs/renders/galeria/soldados_{escuadra,encare,carrera,rodilla,retrato,baja}.jpg`, 1920 × 1080, en el juego, WebGL2, calidad alta (Albanchez y Calle del Sol).
+**Ronda 5 (25-12-2026)**: `docs/renders/galeria/soldados_{escuadra,encare,carrera,rodilla,retrato,baja}.jpg`, 1920 × 1080, en el juego, WebGL2, calidad alta (Albanchez y Calle del Sol).
 
 **Ronda 4 (25-12-2026)**, en el juego, WebGL2, calidad alta: `r4_caras.jpg` (las seis caras a 1 m, antes del aclarado de color), `r4_sombra_antes_y_ahora.jpg`
 (Calle del Sol a la sombra; arriba la ronda 3, abajo la 4) y `r4_poses_albanchez.jpg` (quieto, apuntando, andando, rodilla en tierra, esprint y recarga).

@@ -461,7 +461,7 @@ def bordes(B, ctx, S, siembra, celda):
         cerca = 1.0 if v < 16 else .55 if v < 28 else .25
         salto = abs(dy[i]) > .3
         duro = f in ('asfalto', 'hormigon', 'adoquin_rojo', 'adoquin_gris', 'cemento', 'acera')
-        pp, ph = (.34, .50) if mismo and salto else (.16, .30) if mismo else (.17, .46) if duro else (.08, .26)
+        pp, ph = (.29, .50) if mismo and salto else (.16, .30) if mismo else (.17, .46) if duro else (.08, .26)
         if T[i] == 'talud':                                                  # gunita: nada en la ladera, y al pie lo que cae y lo que brota en la rendija
             pp, ph = (.10, .40) if duro and dy[i] < -.2 or duro else (0, .05)
         if r.random() < pp * (1.0 if v < 16 else .40 if v < 28 else .10):    # piedra (lejos de las calles, pocas: son malla), o un corro que rueda cuesta abajo
@@ -522,10 +522,10 @@ def bordes(B, ctx, S, siembra, celda):
     t, _ = S.zona(P[:, 0], P[:, 1])
     v = S.a_calle(P[:, 0], P[:, 1])
     m = np.isin(t, TIERRA) & (v > 2.0) & (v < 22) & (S.a_casa(P[:, 0], P[:, 1]) > .4)
-    m &= r0.random(len(P)) < np.clip((ruido(P[:, 0], P[:, 1], 5.0, 77) - .45) * 2.2, .02, .6) * np.clip(1.25 - v / 22, .2, 1)
+    m &= r0.random(len(P)) < np.clip((ruido(P[:, 0], P[:, 1], 5.0, 77) - .45) * 2.2, .02, .45) * np.clip(1.25 - v / 22, .2, 1)
     for x, w in P[m]:
         r = b.azar('pedriza', round(x, 2), round(w, 2))
-        for k in range(1 + (r.random() < .45) + (r.random() < .2)):
+        for k in range(1 + (r.random() < .2)):
             px, pz = x + r.uniform(-.5, .5) * (k > 0), w + r.uniform(-.5, .5) * (k > 0)
             pi.pon(px, float(D.altura(px, pz)), pz, r.uniform(.06, .16) if k else r.uniform(.09, .33), r)
     tri = pi.emite(B, celda, S)

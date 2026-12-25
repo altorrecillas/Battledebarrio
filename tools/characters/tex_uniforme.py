@@ -33,6 +33,9 @@ MEDIA = 2 if '--media' in ARG else 1
 W, H = 4096 // MEDIA, 3072 // MEDIA
 PLIEGUE = 1.3                     # los pliegues, algo más marcados que en la simulación (la tela del juego es más lisa a contraluz)
 RANGO = 1.6                       # pendiente máxima de la zona «flexionada»
+# segundo y tercer juego de arrugas: (x, y) de su recuadro en la franja de abajo; 608 x 456 cada uno (el atlas del uniforme a 1/6,7)
+JUEGOS = {'honda': (3488, 0), 'atras': (3488, 512)}
+JW, JH = 608, 456
 T0 = time.time()
 
 
@@ -161,10 +164,20 @@ class Datos:
         self.Pf = np.concatenate([np.einsum('nij,nj->ni', Mf[:, :, :3], g['u0_P'] + g['u0_D']) + Mf[:, :, 3], g['b0_P'][:nB]])
         self.Nf = np.concatenate([np.einsum('nij,nj->ni', Mf[:, :, :3], g['u0_N']), g['b0_N'][:nB]])
         self.Pr = np.concatenate([g['u0_P'], g['b0_P'][:nB]])
-        # tangente de cada esquina, en reposo y llevada a las dos poses como la lleva el juego
+        # tangente de cada esquina, en reposo y llevada a las poses como la lleva el juego
         T, self.w = tangentes(self.Pr, np.concatenate([g['u0_N'], g['b0_N'][:nB]]), self.F, self.uv, self.pz)
         G = lambda m: np.concatenate([m[:, :, :3], np.tile(np.eye(3), (nB, 1, 1))])
         self.T, self.Tf = (np.einsum('ncij,ncj->nci', G(m)[self.F], T) for m in (M, Mf))
+        # los otros dos juegos de arrugas: posición, normal y tangente tal como quedan en el juego en esas posturas
+        self.mas = {}
+        fl = g['u0_flex']
+        for q in JUEGOS:
+            m = np.where(vp[:, None, None], mats(g['u0_W'], h['Sp_' + q]), mats(g['u0_W'], h['Sc_' + q]))
+            k = h['k_' + q]
+            K = np.maximum(fl, 0) @ k[:4] + np.maximum(-fl, 0) @ k[4:]
+            Pq = np.concatenate([np.einsum('nij,nj->ni', m[:, :, :3], g['u0_P'] + g['u0_D'] * K[:, None]) + m[:, :, 3], g['b0_P'][:nB]])
+            Nq = np.concatenate([np.einsum('nij,nj->ni', m[:, :, :3], g['u0_N']), g['b0_N'][:nB]])
+            self.mas[q] = dict(X=h['X_' + q], L=h['L_' + q], P=Pq, N=Nq, T=np.einsum('ncij,ncj->nci', G(m)[self.F], T), K=np.append(K, np.zeros(nB)))
 
 
 def tangentes(P, N, F, uv, pz):
@@ -279,6 +292,18 @@ def hilos(X, Y, paso, n_rip=0, ratio=0.86, sarga=0, sem=1):
     return h * paso * 0.5, tono
 
 
+def ripstop(X, Y):
+    """Ripstop: tejido liso con un cordoncillo cada 5,5 mm; entre cordoncillos la tela se abomba un poco y se ve la cuadrícula a medio metro."""
+    p = 0.0220 / 72
+    h, tono = hilos(X, Y, p, 18, sem=3)
+    c = 18 * p
+    u, v = (X - p) / c, (Y - p) / c                                  # 0 en el centro del cordoncillo
+    d = np.minimum(np.abs(u - np.round(u)), np.abs(v - np.round(v))) * c
+    h = h + 0.00005 * np.exp(-(d / 0.00042) ** 2) - 0.00002 * np.exp(-((d - 0.0008) / 0.0005) ** 2) + 0.00004 * sst(0.0008, 0.0026, d)
+    n = _periodico(X, Y, 0.0220, 24, 15)
+    return h, tono * (1 + 0.02 * np.exp(-(d / 0.00045) ** 2) - 0.03 * np.exp(-((d - 0.0009) / 0.0005) ** 2) + 0.05 * n)
+
+
 def punto_jersey(X, Y, w, c):
     """Punto liso: columnas de uves."""
     i = np.floor(X / w)
@@ -325,7 +350,7 @@ def tejidos():
     pend, ex = np.zeros((1024, 4096, 2), np.float32), np.ones((1024, 4096, 2), np.float32)
     ex[..., 0] = 1
     fs = {
-        'ripstop': lambda X, Y: hilos(X, Y, 0.0220 / 72, 18, sem=3),
+        'ripstop': ripstop,
         'sarga': lambda X, Y: hilos(X, Y, 0.0108 / 24, 0, 0.9, 1, sem=5),
         'jersey': lambda X, Y: punto_jersey(X, Y, 0.0099 / 11, 0.0099 / 14),
         'cuero': lambda X, Y: ((lambda c, c2: ((np.sqrt(np.clip(c, 0, .5) / .5) * 0.7 + np.sqrt(np.clip(c2, 0, .5) / .5) * 0.3) * 1.6e-4, 0.94 + 0.10 * np.clip(c, 0, .6)))
@@ -802,7 +827,7 @@ def bota(z, n, D):
 # ------------------------------------------------------------------ colores por bando
 BANDOS = {
     # camuflaje «Barrio»: fondo, manchas grandes, medianas y trazos (tinta sobre algodón, contraste bajo)
-    'A': dict(camo=['#4f5147', '#3f423b', '#5d5e51', '#2f322d'], punto='#3b3e37', cuero='#2f2c29', goma='#1d1c1b', cordon='#282726', hilo='#53554f', metal='#6a6864', polvo=0.75),
+    'A': dict(camo=['#52564d', '#42463f', '#66695c', '#343731'], punto='#545850', cuero='#2f2c29', goma='#1d1c1b', cordon='#282726', hilo='#53554f', metal='#6a6864', polvo=0.75),
     'B': dict(camo=['#6b5f48', '#544a38', '#7a6d54', '#3f372a'], punto='#5f5440', cuero='#5f4c38', goma='#362c24', cordon='#514333', hilo='#6d614c', metal='#8a7a5c', polvo=1.0),
 }
 POLVO, BARRO, SAL = lin('#a08d6e'), lin('#54432f'), lin('#b9b2a2')
@@ -816,10 +841,11 @@ def camuflaje(Q, sem):
     w1 = np.stack([ruido(P(Q), 7.0, 2, 11 + k) for k in (0, 1)], 1) * 0.030
     w2 = np.stack([ruido(P(Q), 42.0, 3, 21 + k) for k in (0, 1)], 1) * 0.0060
     q = Q + w1 + w2
-    sangra = ruido(P(Q), 900.0, 2, 31) * 0.5 + ruido(P(Q), 260.0, 2, 32) * 0.5       # el hilo se lleva la tinta a su aire
-    def capa(f, umbral, fr, k=0.0016):
+    # el hilo se lleva la tinta a su aire: trazos cortos a favor de la urdimbre y de la trama
+    sangra = 0.55 * ruido(P(Q), (1500.0, 420.0, 1), 1, 31) + 0.55 * ruido(P(Q), (420.0, 1500.0, 1), 1, 33) + 0.35 * ruido(P(Q), 260.0, 2, 32)
+    def capa(f, umbral, fr, k=0.00075):
         e = k * fr
-        return sst(umbral - e, umbral + e, f + sangra * e * 0.9)
+        return sst(umbral - e, umbral + e, f + sangra * 0.0011 * fr)
     f1 = ruido(P(q), (4.6, 8.0, 1), 3, 41, 0.42)
     f2 = ruido(P(q + 3.1), (8.2, 13.5, 1), 3, 42, 0.42)
     f3 = ruido(P(q + 7.7), (15.0, 24.0, 1), 2, 43, 0.4)
@@ -965,6 +991,7 @@ def main():
     # ---- zona flexionada (a 1/3)
     dfl, afl = flexionada(D, ESQ)
     tj, tx = tejidos()
+    otros2 = {q: arrugas(D, ESQ, q) for q in JUEGOS}
     # ---- ORM
     ao = np.clip(AO, 0, 1) ** 1.15 * np.clip(1 - cav, 0.25, 1)
     base_r = np.array([0.90, 0.88, 0.60, 0.78, 0.86, 0.84, 0.95], np.float32)[material]
@@ -982,6 +1009,8 @@ def main():
     baja = np.zeros((1024, 4096, 2), np.float32)
     baja[:, :dfl.shape[1]] = dfl / RANGO
     baja += tj
+    for q, (x, y) in JUEGOS.items():
+        baja[y:y + JH, x:x + JW] = otros2[q][0] / RANGO
     if MEDIA == 2:
         baja = 0.25 * (baja[::2, ::2] + baja[1::2, ::2] + baja[::2, 1::2] + baja[1::2, 1::2])
     A[:1024 // MEDIA, :, :2] = np.clip(baja, -1, 1) * .5 + .5
@@ -995,6 +1024,8 @@ def main():
     ex[..., 1] = 0.9
     ex[:, :afl.shape[1], 0] = afl
     ex[:, 1376:, 0], ex[:, 1376:, 2] = tx[:, 1376:, 0], tx[:, 1376:, 1] * 0.5
+    for q, (x, y) in JUEGOS.items():
+        ex[y:y + JH, x:x + JW, 0] = otros2[q][1]
     ex = m2(ex)
     O[:512 // MEDIA] = ex if MEDIA == 1 else m2(ex)
     guarda(os.path.join(OUT, 'uniforme_orm.webp'), np.round(np.clip(O, 0, 1) * 255).astype(np.uint8), 92)
@@ -1004,18 +1035,21 @@ def main():
         i = orden[lim[k]:lim[k + 1]]
         if len(i) and not nm.startswith(('bota', 'camisa')):
             camo[i] = np.stack(camuflaje(Q[i] + (k * 0.731 % 1.9, k * 1.273 % 2.3), 3), 1)
+    met = np.stack([X, Y], 1) * MEDIA / (D.esc * D.dens[isla])[:, None]        # metros desde el origen del atlas, como en el material
     di('camuflaje')
     solo = arg('--solo')
     for eq, C in BANDOS.items():
         if solo and eq != solo:
             continue
-        col = colorea(C, camo, material, hilo, cav, roce, CU, AO, Q, isla, manchas, tinte, metal, D)
+        col = colorea(C, camo, material, hilo, cav, roce, CU, AO, Q, isla, manchas, tinte, metal, D, met)
         im3 = np.zeros((H, W, 3), np.float32)
         im3.reshape(-1, 3)[I] = srgb(col)
         guarda(os.path.join(OUT, f'uniforme_{eq}.webp'), np.round(rell(im3) * 255).astype(np.uint8), 93)
     json.dump(dict(atlas=[4096, 3072], esc=D.esc, dens={a: round(float(b), 3) for a, b in zip(nom, D.dens)}, rango=RANGO,
-                   tejidos={k: dict(id=v[0], x=v[1], y=v[2], lado=v[3], margen=v[4], metros=v[5]) for k, v in TEJIDOS.items()},
-                   flex=dict(ancho=dfl.shape[1], alto=1024), angulos=np.round(g['ang'], 4).tolist(), nombres=nom),
+                   tejidos={k: dict(id=v[0], x=v[1], y=v[2], lado=v[3], margen=v[4], metros=v[5],
+                                   media=round(float(tx[v[2] + v[4]:v[2] + v[3] - v[4], v[1] + v[4]:v[1] + v[3] - v[4], 0].mean()), 3)) for k, v in TEJIDOS.items()},   # cavidad media
+                   flex=dict(ancho=dfl.shape[1], alto=1024),
+                   arrugas=dict(ancho=JW, alto=JH, honda=JUEGOS['honda'], atras=JUEGOS['atras'], angulos=np.round(h['ang_honda'], 4).tolist()), angulos=np.round(g['ang'], 4).tolist(), nombres=nom),
               open(os.path.join(OUT, 'uniforme.json'), 'w'), ensure_ascii=False, indent=1)
     di('FIN')
 
@@ -1097,6 +1131,87 @@ def flexionada(D, ESQ):
     return rl(im), rl(ao)
 
 
+def arrugas(D, ESQ, cual):
+    """Juego de arrugas `cual`: lo que le falta a la tela (de pie + flexionada en su grado) para ser la simulada en esa postura. Pendientes y
+    oclusión relativa, a 1/6,7 de resolución: son pliegues de 1 a 6 cm; el detalle fino ya lo llevan los otros mapas."""
+    e = 2                                                              # se calcula al doble y se reduce
+    w, hh = JW * e, JH * e
+    tri, b0, b1 = raster(D.uv * np.array([w, hh], float), w, hh)
+    todo = tri >= 0
+    tri[todo] = np.where(D.quad[tri[todo]] >= 0, tri[todo], -1)
+    I = np.flatnonzero(tri >= 0)
+    K = tri.ravel()[I]
+    B = np.stack([b0.ravel()[I], b1.ravel()[I]], 1)
+    B = np.c_[B, 1 - B.sum(1)]
+    st = np.einsum('ni,nij->nj', B, ESQ[D.esq[K]])
+    J = D.mas[cual]
+    bajo = np.append(D.g['u0_viejo'], np.zeros(len(D.P) - len(D.g['u0_viejo']), int))
+    n0 = len(D.h['L_pie'])
+    falta = max(0, int(bajo.max()) + 1 - n0)
+    lee = lambda A: np.einsum('ni,ni...->n...', B, A[bajo[D.F[K]]])
+    comp = lee(np.append(D.h['comp'], np.zeros(max(0, int(bajo.max()) + 1 - len(D.h['comp'])))))
+    P4, F4, X4 = (np.asarray(q, dtype=np.float64) for q in (D.h['X_pie'], D.h['X_flex'], J['X']))
+    p = []
+    for X, L_, T, N, gana in ((P4, D.h['L_pie'], D.T, D.N, 0), (F4, D.h['L_flex'], D.Tf, D.Nf, 0.85), (X4, J['L'], J['T'], J['N'], 0.45)):
+        nX = normales(X, D.FD)
+        for _ in range(1 if gana != 0.45 else 2):                      # lo que no cabe a esta resolución, fuera antes de medir
+            nX = alisa_normal(nX, D)
+        nd = lee_densa(D, D.quad[K], st, nX)
+        nd /= np.maximum(np.linalg.norm(nd, axis=1, keepdims=True), 1e-9)
+        nl = lee(np.concatenate([normales(L_, D.h['F']), np.zeros((falta, 3))]))
+        nl /= np.maximum(np.linalg.norm(nl, axis=1, keepdims=True), 1e-9)
+        c = 1 - sst(0.15, 0.60, (nd * nl).sum(1))
+        c = np.maximum(c, gana * np.clip(comp, 0, 1))
+        nd = nd * (1 - c)[:, None] + nl * c[:, None]
+        nd /= np.maximum(np.linalg.norm(nd, axis=1, keepdims=True), 1e-9)
+        q = pendientes(nd, np.einsum('ni,nij->nj', B, N[D.F[K]]), *marco_suave(N, T, D.w, D.F, K, B))
+        p.append(q / np.sqrt(1 + (np.linalg.norm(q, axis=1, keepdims=True) / 1.5) ** 2))
+    k = np.einsum('ni,ni->n', B, J['K'][D.F[K]])[:, None]
+    alto = np.einsum('ni,ni->n', B, D.Pr[D.F[K]][:, :, 2])
+    camisa = np.isin(D.pz[K], [i for i, n in enumerate(D.nom) if n.startswith(('manga', 'camisa', 'cuello', 'brazo'))])
+    quita = np.where(camisa, 1, sst(0.24, 0.40, alto))[:, None]
+    d = np.clip((p[2] - p[0] - (p[1] - p[0]) * k) * PLIEGUE * quita, -RANGO, RANGO)
+    q3 = J['P'][D.F]
+    nt = np.cross(q3[:, 1] - q3[:, 0], q3[:, 2] - q3[:, 0])
+    ar = np.linalg.norm(nt, axis=1)
+    q0 = D.P[D.F]
+    a0 = np.linalg.norm(np.cross(q0[:, 1] - q0[:, 0], q0[:, 2] - q0[:, 0]), axis=1)
+    mira = (nt * normales(J['P'], D.F)[D.F].sum(1)).sum(1) / np.maximum(ar, 1e-12) / 3
+    vale = (sst(0.25, 0.6, mira) * sst(0.10, 0.30, ar / np.maximum(a0, 1e-12)))[K] * (1 - 0.8 * (np.abs(d).max(1) > 1.45)) + 1e-3
+    im = np.zeros((hh, w, 3), np.float32)
+    im.reshape(-1, 3)[I] = np.c_[d, np.ones(len(I))] * vale[:, None]
+    fino = im
+    for v_ in range(8):
+        for eje in (0, 1):
+            im = 0.25 * np.roll(im, 1, eje) + 0.5 * im + 0.25 * np.roll(im, -1, eje)
+        if v_ == 0:
+            fino = im
+    c = np.clip(fino[..., 2:] * 1.5, 0, 1)
+    im = c * fino[..., :2] / np.maximum(fino[..., 2:], 1e-6) + (1 - c) * im[..., :2] / np.maximum(im[..., 2:], 1e-6)
+    im = np.where(todo[..., None], im, 0).astype(np.float32)
+    q4 = np.concatenate([D.FD[:, [0, 1, 2]], D.FD[:, [0, 2, 3]]])
+    a = [lee_densa(D, D.quad[K], st, oclusion(X, normales(X, D.FD), q4, 48, 0.05)[:, None])[:, 0] for X in (P4, F4, X4)]
+    r = a[2] / np.maximum(a[0] * (1 + (a[1] / np.maximum(a[0], 0.15) - 1) * np.clip(k[:, 0], 0, 1)), 0.15)
+    r = 1 + (r - 1) * quita[:, 0]
+    ao = np.full((hh, w), 0.5, np.float32)
+    ao.ravel()[I] = np.clip(r * 0.5, 0, 1)
+    rl = rellena(todo, cerca_de(todo))
+    m = lambda q: 0.25 * (q[::2, ::2] + q[1::2, ::2] + q[::2, 1::2] + q[1::2, 1::2])
+    di('arrugas', cual, '|delta| p50/p99', np.round(np.quantile(np.abs(d), [.5, .99]), 3))
+    return m(rl(im)), m(rl(ao))
+
+
+def alisa_normal(N, D):
+    """Media de cada normal densa con sus vecinas por aristas."""
+    if not hasattr(D, 'E4'):
+        q = D.FD
+        D.E4 = np.concatenate([q[:, [0, 1]], q[:, [1, 2]], q[:, [2, 3]], q[:, [3, 0]]])
+        D.g4 = np.maximum(np.bincount(D.E4.ravel(), minlength=len(N)), 1)[:, None]
+    n = len(N)
+    m = np.stack([np.bincount(D.E4[:, 0], N[D.E4[:, 1], k], n) + np.bincount(D.E4[:, 1], N[D.E4[:, 0], k], n) for k in range(3)], 1) / D.g4
+    return 0.5 * N + 0.5 * m
+
+
 def suciedad(P, Q, isla, material, ix, AO, CU, roce, D):
     """Máscaras de polvo, barro y sudor por téxel, según el sitio del cuerpo."""
     z = P[:, 2]
@@ -1131,14 +1246,19 @@ def suciedad(P, Q, isla, material, ix, AO, CU, roce, D):
     return dict(polvo=pol.astype(np.float32), barro=bar.astype(np.float32), sudor=sud.astype(np.float32), sal=sal.astype(np.float32), rodilla=rod)
 
 
-def colorea(C, camo, material, hilo, cav, roce, CU, AO, Q, isla, M, tinte, metal, D):
+def colorea(C, camo, material, hilo, cav, roce, CU, AO, Q, isla, M, tinte, metal, D, met):
     pal = [lin(x) for x in C['camo']]
     col = np.tile(pal[0], (len(Q), 1))
     for k, c in ((0, pal[1]), (1, pal[2]), (2, pal[3])):
         col += (c - col) * camo[:, k:k + 1] * 0.96
     q3 = np.c_[Q, isla * 3.7]
     # estampado gastado: la tinta varía a rodales y por hilos
-    col *= (1 + 0.05 * ruido(q3, 26.0, 3, 301) + 0.045 * ruido(q3, (1500.0, 45.0, 1), 1, 302) + 0.035 * ruido(q3, (45.0, 1500.0, 1), 1, 303))[:, None]
+    col *= (1 + 0.05 * ruido(q3, 26.0, 3, 301) + 0.050 * ruido(q3, (1300.0, 45.0, 1), 1, 302) + 0.045 * ruido(q3, (45.0, 1300.0, 1), 1, 303)
+            + 0.018 * ruido(q3, (480.0, 40.0, 1), 1, 304) + 0.018 * ruido(q3, (40.0, 480.0, 1), 1, 305))[:, None]
+    # cuadrícula del ripstop, en fase con la tesela de cerca (telaMaterial.js mide desde el origen del atlas)
+    u, v = ((met[:, k] - 0.0220 / 72) / 0.0055 for k in (0, 1))
+    r_ = np.minimum(np.abs(u - np.round(u)), np.abs(v - np.round(v))) * 0.0055
+    col *= (1 + np.where(np.isin(material, (0,)), 0.045 * np.exp(-(r_ / 0.0005) ** 2) - 0.035 * np.exp(-((r_ - 0.0011) / 0.0006) ** 2), 0))[:, None]
     liso = {1: C['punto'], 2: C['cuero'], 3: C['goma'], 4: C['cordon'], 5: C['camo'][1], 6: C['camo'][3]}
     for m, x in liso.items():
         i = material == m

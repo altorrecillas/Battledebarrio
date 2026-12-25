@@ -395,7 +395,7 @@ def techo_int():
     return t
 
 
-def plastico(n="plastico", c=(0.030, 0.030, 0.031), g=0.60, lav=0.5):
+def plastico(n="plastico", c=(0.025, 0.025, 0.026), g=0.75, lav=0.35):
     """Plástico granulado; el de fuera, blanqueado por el sol a manchas."""
     t = Lam(n, c, g)
     t.grano(0.7, 4, 0.08)
@@ -429,7 +429,7 @@ def reflector():
 
 def faro_fondo():
     """Bisel de dentro del faro: plástico negro con zonas cromadas y nervios."""
-    t = Lam("faro_fondo", (0.018, 0.018, 0.019), 0.32)
+    t = Lam("faro_fondo", (0.010, 0.010, 0.011), 0.45)
     U, V = t.U, t.V
     cr = t.caja(0.0, 0.62, 0.62, 1.0, 40, 1.0)
     t.pinta(cr, (0.62, 0.63, 0.65), 0.16, 1.0, 5)
@@ -538,7 +538,7 @@ def todo(salida):
     nor = np.zeros((L, L, 3)); nor[..., 2] = 1
     piezas = [rodadura(), flanco(), asiento(), tela(), panel_puerta(), llanta("llanta_a", "a"), llanta("llanta_b", "b"), llanta("llanta_c", "c"), altavoz(),
               tela("tela", (0.09, 0.09, 0.1)), plastico("goma", (0.02,) * 3, 0.8), plastico("cuero", (0.022, 0.022, 0.023), 0.5, 0.25), salpicadero(), cuadro(), pantalla(), disco(), aro_luz(),
-              bajos(), moqueta(), techo_int(), plastico(), plastico("plastico_int", (0.034, 0.034, 0.036), 0.62, 0.3), led(), reflector(), chapa_neg(), faro_fondo(), piloto_fondo(),
+              bajos(), moqueta(), techo_int(), plastico(), plastico("plastico_int", (0.028, 0.028, 0.030), 0.76, 0.2), led(), reflector(), chapa_neg(), faro_fondo(), piloto_fondo(),
               placa(), rejilla(), muestras()]
     for t in piezas:
         s = (slice(t.y, t.y + t.h), slice(t.x, t.x + t.w))

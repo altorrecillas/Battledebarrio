@@ -108,6 +108,11 @@ def monta(s, nivel):
     for t in todo.tr:                                         # piezas sueltas pintadas
         if t["mat"] == "paint" and t["UV"].max() < -4:
             q = np.stack([np.abs(t["P"][:, 0]) * 0.5 + t["P"][:, 1] * 0.8, t["P"][:, 2]], 1)
+            if t["et"] == "espejo":                            # casco del retrovisor: desplegado alrededor de su punta de delante
+                P = np.abs(t["P"]) * [1, 0, 0] + t["P"] * [0, 1, 1]
+                p0 = P[np.argmin(P[:, 1])]
+                d = (P - p0)[:, [0, 2]]
+                q = d * (1 + 0.75 * (P[:, 1] - p0[1]) / np.maximum(np.linalg.norm(d, axis=1), 1e-4))[:, None]
             q -= q.min(0)
             q = np.minimum(q * min(1, 0.56 / max(q[:, 0].max(), 1e-6), 0.30 / max(q[:, 1].max(), 1e-6)) + 0.02, [0.60, 0.32])
             t["UV"] = H.uv(None, q, clave="sueltas")
