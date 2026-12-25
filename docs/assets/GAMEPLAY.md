@@ -52,12 +52,13 @@ con brazos horneados, `armRig` (palma = origen del nodo; codo = centroide de los
 
 - **Cadera** = pose del render FP de Blender (`tools/blender/weapons/bdb_verify.py`, `docs/renders/weapons/<id>_fp.png`)
   pasada a la convención del viewmodel: `pos = [off0, off1, −off2]`, `rot = [rot0, rot2, −rot1]` (grados, orden YXZ).
-- **ADS** se alinea en el nodo `ADS` de cada GLB; `ads.eyeOffset` aleja el arma del ojo: CHISPA −6 cm, TRUENO −24 cm,
+- **ADS** se alinea en el nodo `ADS` de cada GLB; `ads.eyeOffset` aleja el arma del ojo: CHISPA −6 cm, TRUENO −19 cm,
   BRAVO −28 cm, HALCÓN 0 (manda el overlay a partir de `scopeIn` 0,82). Comprobado numéricamente: la línea de mira
   del nodo `ADS` cae a menos de 0,004 NDC del centro de la pantalla en las cinco armas (`44_glb_ads_alignment`).
-- **Brazos horneados:** la mano (palma) se traslada y el antebrazo gira alrededor de la palma hacia un codo que sigue a
-  la mano (`follow`) y queda anclado a la pose base del arma (`anchor`): en recargas e inspección el antebrazo ya no
-  barre la pantalla como un tubo rígido. En ADS el codo puede abrirse (`adsElbow`).
+- **Brazos horneados:** la mano (palma) se traslada y el antebrazo gira hacia un codo que sigue a la mano (`follow`) y queda
+  anclado a la pose base del arma (`anchor`): en recargas e inspección el antebrazo ya no barre la pantalla como un tubo
+  rígido. En ADS el codo puede abrirse (`adsElbow`). Mientras la mano agarra el arma no gira sobre ella: dobla la muñeca
+  (hasta 20°, `MUNECA`). Los gestos de los dedos y la recarga por contactos están en `WEAPONS.md` §4.2.
 - **Transiciones:** fundido de 0,16 s al cambiar de acción (recarga, inspección, corredera, cerrojo…).
 - **Inspección (I), dos errores arreglados:** (1) con entrada real no llegaba a verse: `_canFire()`, que se consulta
   cada frame, anulaba la inspección al frame siguiente; ahora no tiene efectos secundarios y la inspección solo la
@@ -115,7 +116,8 @@ procedurales de antes.
   - El proyectil nace donde se ve la granada: `vm.grenadeNDC()` y se proyecta a 0,45 m por la cámara del mundo
     (comprobado: NDC del proyectil (0,10, 0,25) = NDC de la granada del viewmodel). Si explota en la mano, la salida
     arranca desde la pose de cook (`action.inHand`).
-- **TRUENO-12, `adsElbow`:** con el antebrazo derecho nuevo (más vertical) se probaron [0,08, −0,25, 0,05] (actual),
+- **TRUENO-12, `adsElbow`** (sustituido el 25-dic-2026: ahora solo `Arm_L` [0, −0,12, 0], porque la mano derecha ya no gira
+  sobre la culata)**:** con el antebrazo derecho nuevo (más vertical) se probaron [0,08, −0,25, 0,05] (actual),
   [0,085, −0,2, 0,08], [0,09, −0,16, 0,11] (encuadre anterior) y sin `adsElbow` (`54_trueno_ads_elbow`). Se queda el
   actual: es el que más despeja el cuarto inferior derecho y la mano sigue leyéndose natural (muñeca hacia abajo);
   la mira sigue a < 0,004 NDC del centro.

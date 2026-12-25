@@ -54,8 +54,8 @@ the AgX view transform.
 ├─ Eject                 empty  – ejection port; local +X points out of the port
 ├─ LeftHand              empty  – centre of the left palm in the baked pose (IK target)
 └─ Arms                  empty
-   ├─ Arm_R              right glove + forearm sleeve + wristband, pose baked
-   ├─ Arm_L              left glove + forearm sleeve + watch, pose baked
+   ├─ Arm_R              right glove + forearm sleeve + wristband, pose baked + weights for the gestures (§4.2)
+   ├─ Arm_L              left glove + forearm sleeve + watch, pose baked + weights for the gestures (§4.2)
    └─ Arm_R_Bolt         (halcon_sr only) right hand closed on the bolt knob – hidden variant of Arm_R, §4.1
 ```
 
@@ -121,12 +121,12 @@ Every motion below is in the root's glTF space.
   * an FK finger rig
   * no skin is visible (glove cuff and sleeve overlap), so there is no skin material
 * Each weapon script poses the rig for that weapon (`bdb_arms.attach_arms`):
-  * a grip optimiser places each palm, curls the fingers until they touch the weapon, and reaches the
-    index finger to the trigger face and the thumb to its target
-  * the forearms aim toward a fixed elbow position
+  * the hands are solved with `bdb_manos.py` (§4.2) and stored in `_build/arms/hi/poses.json`. The older grip optimiser of
+    `bdb_arms.py` only gives the first pose of a new weapon, and still makes `Arm_R_Bolt`
   * then the pose is baked into the mesh (`arms_hi.pose_mesh`: dual-quaternion skinning, joint smoothing that keeps the
-    wrinkles, knuckle guard fitted to the skin): **the GLB contains static meshes, with no skin and no bones**
-  * the pose is also stored in `_build/arms/hi/poses.json`, so that a new arm mesh can be put in the weapon GLBs
+    wrinkles, knuckle guard fitted to the skin). The GLB has no glTF skin and no bones: the mesh is already the hand that
+    holds the weapon. `Arm_L` and `Arm_R` of the five guns also carry vertex weights for the game's gestures (§4.2)
+  * a new arm mesh or a new pose from `poses.json` can be put in the weapon GLBs
     without building the weapon again (`build_arms.py -- --swap`)
   * last step (`arms_hi.empuja`, part of the swap): glove vertices that end inside the weapon move out along the weapon's
     surface normal, 6 mm at most. Moving parts (`Mag`, `Shell`, `Trigger`) and `Arm_R_Bolt` are left out. A full weapon
@@ -183,6 +183,8 @@ Every motion below is in the root's glTF space.
     the frame when y_hip + y ≤ −tan(28°)·(|z_hip| − z); the top of each stock was placed under that line
   * as WeaponDefs `vm.hip`: knife `{ pos: [0.115, -0.11, -0.24], rot: [0, 0, 0] }`, frag
     `{ pos: [0.13, -0.10, -0.28], rot: [12, 0, 0] }`
+* The game's TRUENO-12 is 5.5 cm closer than in this table (`vm.hip` z −0.265, and `ads.eyeOffset` 0.19 m instead of 0.24):
+  at the old distance the left arm had to be longer than an arm to reach the pump.
 * The knife GLB is already in the ready pose: the blade is yawed 56° left and pitched 20° up about the palm.
   Animate the whole viewmodel (root) for the slash or stab, as with the procedural arms.
 
@@ -223,6 +225,68 @@ Every motion below is in the root's glTF space.
   * `docs/renders/weapons/halcon_sr_bolt.png`: the hip view mid-cycle, composed like the game (hip pose +
     `boltPose`, handle up and back, `Arm_R_Bolt` with the game's turn)
   * `tools/blender/weapons/_build/halcon_sr/halcon_sr_bolt_detail.png`: close-up of the fist on the knob
+
+### 4.2 Hand solver and gestures
+
+**Solver** (`tools/blender/weapons/bdb_manos.py`, numpy only). It solves the whole hand at once (wrist, forearm, 4 × 4 finger
+angles, thumb) by least squares against a distance grid of the weapon mesh. The cost has skin contact and penetration (measured
+on the deformed glove mesh), joint limits and a natural-posture prior, finger coupling (DIP follows PIP), even finger spacing, the
+wrist angle, and the reach from the shoulder to the elbow. The input is a short specification per hand in `manos/poses.py`
+(palm point and normal, elbow, shoulder, which pads must touch).
+
+Measured result (wrist = angle between the forearm and the hand; skin = glove area more than 3 mm inside the weapon):
+
+| hand | wrist before | wrist now | skin > 3 mm before | now |
+|---|---|---|---|---|
+| TORO-7 left / right | 60° / 60° | 22° / 32° | 0 / 7.9 cm² | 0 / 0.4 cm² |
+| HALCÓN-338 left / right | 60° / 47° | 21° / 47° (right unchanged, tied to the bolt fist) | 2.4 / 0 cm² | 0 / 0 |
+| TRUENO-12 left / right | 52° / 75° | 21° / 37° | 0 / 1.3 cm² | 0 / 0 |
+| CHISPA-9 left / right | 39° / 60° | 14° / 29° | 0 / 8.6 cm² | 0.5 / 0.04 cm² |
+| BRAVO-45 left / right | 50° / 55° | 28° / 35° | 0 / 7.5 cm² | 0 / 0 |
+| PIÑA-5 left / right | 24° / 39° | 22° / 21° | 2.8 / 3.3 cm² | 0 / 0.6 cm² |
+
+(before the last step of the swap, which pushes the skin out of the weapon)
+
+**Gestures.** A gesture is another solved posture of the same hand:
+
+| gesture | hand | weapons | posture |
+|---|---|---|---|
+| `mag` | left | all; on the TRUENO-12 it is the grip on a shell of the side-saddle | hand on the magazine (BRAVO-45: palm under the base plate) |
+| `ch` | left | TORO-7, CHISPA-9; on the TRUENO-12, pushing the shell into the port | fingers on the charging handle |
+| `libre` | left | all | open, relaxed fingers, used between two contacts |
+| `dedo` | right | all | index finger straight along the frame, outside the trigger guard |
+
+* Data in the GLB: `Arm_L` / `Arm_R` have `JOINTS_0` and `WEIGHTS_0` (4 × uint8 each, 17 joints: wrist, forearm, four fingers × 3,
+  thumb × 3) **without a glTF `skin`**, and `extras.piel`: `centro` (joint positions relative to the palm) and `gestos`
+  (`pos` = palm in weapon space, `giro` = hand quaternion, `q` = one quaternion per joint relative to its parent). The zero
+  posture is the mesh itself, so a loader that ignores all this still shows the correct holding hand.
+* `skinArm()` in `WeaponModels.js` turns the node into a `SkinnedMesh` with `node.gestures[name] = { pos, quat, q[17] }`. `Arm_R_Bolt`,
+  the knife and the grenade are plain meshes.
+* `Viewmodel.js`: the outputs `gMag`, `gCh`, `gOpen` and `gIdx` (0–1) mix the gestures in `_gestures()`; the palm position is still
+  `handL`. `gIdx` is 1 while reloading and inspecting, and running does the same.
+* **Reload** (`_animReloadGrip`): the left hand goes from contact to contact along `spline3` curves. A key with a fifth value
+  (`[t, x, y, z, 1]`) is a contact, where the hand stops; between contacts its speed is continuous. The new magazine enters the
+  frame in the hand, and the old one falls. HALCÓN-338: the left hand leaves the forend only when the right hand is
+  back on the grip, and holds it again before the right hand goes to close the bolt.
+* **A hand that holds the weapon does not turn on it.** `_poseArm` bends the wrist (joint 1) by up to 20° (`MUNECA`) to follow the
+  elbow, and only what exceeds that turns the hand. Before, the whole arm turned about the palm: up to 34° while inspecting
+  and 20° while aiming with the BRAVO-45 and the TRUENO-12, so the fingers left the grip that had been solved.
+
+**Working on a pose** (system python3, no GPU; drawings go to `_build/manos/`):
+
+```bash
+cd tools/blender/weapons/manos
+python3 lab.py toro_ar prueba izq,der,fpz           # solve the left hand (toro_ar:R = right, toro_ar.mag = a gesture), store it, draw it
+python3 medidas.py toro_ar:R                        # wrist and finger angles, elbow, penetration of a stored pose
+python3 dedo.py toro_ar --ver x                     # solve the index-out gesture
+(cd .. && python3 arms_hi.py swap toro_ar,frag)     # put the stored poses and gestures in the GLBs (the weapon body keeps its bytes)
+bash anim/a.sh toro_ar empty 0.3,1.1,1.95 --cols 3  # run the real Viewmodel.js in node and draw those instants on the CPU
+python3 anim/mira.py ../_build/manos/toro_ar_empty.json   # speed, jumps, pauses in the air, reach, sleeve cut in the frame
+bash anim/munecas.sh toro_ar                        # hand turn on the weapon and wrist angles: hip, ADS, sprint, inspect
+```
+
+`LeftHand` moved with the palm (HALCÓN-338 11.5 cm, TRUENO-12 5.5 cm, BRAVO-45 1.8 cm, CHISPA-9 0.6 cm). The TP LODs still have
+the old point, on which the soldiers' left hand is adjusted: `make_tp.py` would copy the new one.
 
 ## 5. Materials and textures
 
@@ -442,17 +506,8 @@ Extra keys:
   * pyrographed bull on the left side
   * vented rubber recoil pad
 * Left side-saddle with four red shells. The front one is the separate `Shell` node.
-* **Right forearm lowered (December 2026, gameplay request).** The elbow target moved from (0.17, −0.20, −0.22) to
-  (0.16, −0.10, −0.32) (Blender axes, relative to the grip), and this hand's wrist cap went from 60° to 75°.
-  The hand on the grip is unchanged (same grip solve).
-  * The forearm drops from 15° to 28° below horizontal.
-  * The mesh elbow the game computes moves from glTF (0.177, −0.119, 0.419) to (0.169, −0.212, 0.363).
-  * In a game-like ADS view (eye 0.24 m behind ADS, vertical FOV 50.4°, no `adsElbow`), the arms cover 37 %
-    of the lower-right quarter of the screen instead of 50 %.
-  * `vm.adsElbow.Arm_R` (currently `[0.08, -0.25, 0.05]`) now adds to a lower forearm, so in game ADS the arm
-    clears even more of the screen than in the figures above. `[0.09, -0.16, 0.11]` would give exactly the
-    previous ADS arm direction (old elbow + old offset − new elbow); a value in between is a middle ground.
-  * Before/after capture: `docs/renders/weapons/trueno_sg_ads_forearm_before_after.png`
+* **Right hand solved again** (§4.2): the wrist bends 37° instead of 75°. In ADS only the left elbow is moved
+  (`vm.parts.adsElbow.Arm_L`, 12 cm down); the right one stays where the pose has it, hidden behind the hand.
 
 ### HALCÓN-338 (`halcon_sr`)
 * Bolt action in an FDE cerakote aluminium chassis:
@@ -604,6 +659,7 @@ node tools/blender/weapons/ingame_tp.mjs --tag after        # soldiers holding t
   * `bdb_lib.py`: geometry helpers, the finish library, decals, baking, export, manifest
   * `bdb_arms.py`: arms rig, grip optimiser, posing, extra arm variants (`pose_extra_arm`) and the game's
     arm-turn model (`game_arm_rot`, `mesh_elbow`)
+  * `bdb_manos.py` and `manos/`: hand solver, pose specifications, measurements and the animation bench (§4.2)
   * `arms_hi.py`: cloth and wrinkle simulation, rest mesh, `pose_mesh`, arm swap in the GLBs (numpy only, system python3)
   * `arms_paint.py`: the arms texture set, painted with numpy (weave, seams, camouflage, leather, wear, dust)
   * `bdb_verify.py`: re-import in a fresh Blender, then check names, axes, tris and sizes, and render
@@ -620,19 +676,11 @@ node tools/blender/weapons/ingame_tp.mjs --tag after        # soldiers holding t
 * The finger rig has no palm cupping: the palm is a rigid block. Contact is solved per finger segment,
   and small gaps or overlaps of about 1–2 mm can remain where the palm meets the grip. They are not visible
   from the FP camera.
-* BRAVO-45: the thumbs rest about 4–5 cm short of their ideal targets because the thumb chain cannot
-  reach them without penetrating. They lie along the frame instead. This is visible only from the side.
-* CHISPA-9: the right thumb wraps to the left side of the receiver and overlaps it by up to about 9 mm on
-  the far side. It shows only while inspecting the weapon: the edge of the thumb looks nibbled. Pushing it out with
-  `empuja` (11 mm) stretched some triangles 8 times and was discarded; it needs another thumb pose.
-* HALCÓN-338: the right thumb lies along the right side of the chassis (a precision-rifle hold) and stops
-  about 2 cm short of its target. On the wide forend the left hand's fingertips are partly free of contact.
-* TRUENO-12: the right hand holds the semi-pistol grip of the classic stock. Since the December 2026 change
-  this wrist bends 75° (the cap is 60° on the other weapons), to bring the forearm down for ADS. The glove
-  cuff then lies against the right side of the stock's wrist. Its inner side sinks up to about 8 mm into the
-  wood (6 mm before the change), hidden under the cuff from the FP and ADS cameras. The stock has a
-  classic drop that keeps the hand below the sight line: the view from the ADS eye through the ghost ring was
-  checked and is clear.
+* HALCÓN-338: the right wrist is still bent 47° (31° back, 38° sideways). It was not solved again because the bolt fist
+  (`Arm_R_Bolt`) and the bolt path are adjusted to that palm. The right thumb lies along the right side of the chassis.
+* TORO-7: with the hand on the rear charging handle, the fingertips hook its left wing; about 1 cm² of glove is more than 3 mm
+  inside the receiver, seen only in the empty reload.
+* CHISPA-9: the foregrip is thin, so the left fingers close more than on the other weapons (PIP 94–98°).
 * HALCÓN-338, `Arm_R_Bolt`:
   * The fist is static. During the lift and the lowering, the handle turns 65° inside it, so for a few frames
     the stem can cut through the index finger; see §4.1 for when to show it.
@@ -658,10 +706,7 @@ node tools/blender/weapons/ingame_tp.mjs --tag after        # soldiers holding t
   jagged from close up.
 * Ejected shells (`src/fx/Debris.js`) have few sides and look faceted in slow captures.
 * Up close, a flat matt face of the TORO-7 can show faint 4×4 squares: block compression of a normal map that is almost flat there.
-* The hands are static meshes baked in the grip pose of each weapon: while the left hand works the charging
-  handle or the magazine it keeps the shape it has on the handguard.
-* The baked arms are static. A game that needs hand animation for reloads should use `LeftHand` as an IK target
-  or animate the `Mag`, `Bolt` and `Pump` nodes with the hands kept still.
+* The gestures of §4.2 use linear skinning from the holding pose: about 0.3 mm of average error against the full mesh solve.
 * The scope is a geometric 1× tube. Magnification needs a scope overlay or render-to-texture in the engine.
 * The TP LODs are decimated and re-baked. Thin parts such as sling loops, rail teeth and bipod pins are
   simplified or removed.

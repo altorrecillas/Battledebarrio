@@ -1,6 +1,6 @@
 // Impostores: los árboles y matas del kit vistos de lejos, dos triángulos por planta.
 //
-// tools/blender/env/impostores.py hornea cada planta desde 12 acimuts y 2 alturas de cámara: color sin luz, normal de la copa,
+// tools/blender/env/impostores.py hornea cada planta desde 12 acimuts y 3 alturas de cámara: color sin luz, normal de la copa,
 // oclusión y fondo. Aquí cada planta es un rectángulo que mira a la cámara y se ilumina con el modelo de las hojas de verdad
 // (foliage.js), así que a la distancia del cambio las dos versiones salen iguales. docs/assets/PROPS.md §4d.
 //
@@ -27,7 +27,9 @@ import { fxOnlyColor } from '../fx/fxMRT.js';
 const BASE = import.meta.env.BASE_URL || '/';
 const DIR = BASE + 'assets/env/impostors/';
 const TAU = Math.PI * 2;
-const K = 8; // vec4 por planta en la tabla
+const K = 10; // vec4 por planta en la tabla
+const NE = 3; // alturas de cámara horneadas, a intervalos iguales
+const EDICION = '?v=2'; // ficha y atlas van juntos: al cambiar el formato, que el navegador no mezcle los de antes con los nuevos
 /** m alrededor de la zona de juego en los que una planta de `arboles` proyecta sombra en las cascadas */
 const ALCANCE_SOMBRA = 70;
 /** m alrededor de la zona de juego en los que una planta de `arboles` tiene además su modelo de verdad al acercarse */
@@ -37,15 +39,16 @@ let _ficha = null;
 /** Ficha de los atlas (impostores.json) o null si no están publicados. `?impostores=0` los apaga. */
 export async function fichaImpostores(engine) {
   if (/[?&]impostores=0\b/.test(globalThis.location?.search || '')) return null;
-  _ficha ??= engine.assets.json(DIR + 'impostores.json').catch((e) => { console.warn('[impostores] sin atlas', e.message); return null; });
+  _ficha ??= engine.assets.json(DIR + 'impostores.json' + EDICION).catch((e) => { console.warn('[impostores] sin atlas', e.message); return null; });
   return _ficha;
 }
 
-/** Distancia (m, a 80° de campo) a la que una planta empieza a cambiarse por su impostor y a la que ya solo queda él. */
+/**
+ * Distancia (m, a 80° de campo) a la que una planta empieza a cambiarse por su impostor y a la que ya solo queda él: donde el modelo
+ * fino daría paso al simplificado (`lod`, el lod_dist del kit). Así el simplificado casi no se usa y solo hay un cambio, fundido.
+ */
 export function rangoImpostor(p) {
-  const t = Math.max(p.tam[1], 0.8 * Math.max(p.tam[0], p.tam[2]));
-  const d0 = Math.min(72, Math.max(17, 7.4 * t));
-  return [d0, d0 * 1.22];
+  return [p.lod * 0.8, p.lod];
 }
 
 /**
@@ -151,15 +154,18 @@ export async function creaImpostores(engine, grupo, { lista, ficha, pagina, foli
   const t0 = performance.now();
 
   const pag = ficha.paginas[pagina], [W, H] = pag.tam;
-  const carga = (f, srgb) => engine.assets.texture(DIR + f, { srgb, flipY: false, wrap: THREE.ClampToEdgeWrapping, anisotropy: 1, normal: !srgb });
+  const carga = (f, srgb) => engine.assets.texture(DIR + f + EDICION, { srgb, flipY: false, wrap: THREE.ClampToEdgeWrapping, anisotropy: 1, normal: !srgb });
   const [tCol, tNor, tAux] = await Promise.all([carga(pag.color, true), carga(pag.normal, false), carga(pag.aux, false)]);
   for (const t of [tCol, tNor, tAux]) { t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = !t.isCompressedTexture; }
+
+  // en Baja los mipmaps grandes no se suben (preset.texMax): el que se lee nunca es más fino que este
+  const salta = Math.max(0, Math.round(Math.log2(W / (tCol.image?.width || W))));
 
   // ---------------- tabla de plantas
   const ids = [...new Set(lista.map((p) => p.id))].sort();
   const tabla = [];
   for (const id of ids) {
-    const p = ficha.plantas[id], sp = SPECIES[p.especie] || SPECIES.default, [lo, hi] = p.vistas;
+    const p = ficha.plantas[id], sp = SPECIES[p.especie] || SPECIES.default, v = p.vistas;
     const [d0, d1] = rangoImpostor(p);
     const m = 0.5 / p.ppm;
     // cobertura por mipmap ≈ 1 + a·m + b·m² (por mínimos cuadrados con los cinco primeros)
@@ -167,10 +173,10 @@ export async function creaImpostores(engine, grupo, { lista, ficha, pagina, foli
     p.cob.slice(1, 5).forEach((c, i) => { const x = i + 1; s2 += x * x; s3 += x ** 3; s4 += x ** 4; y1 += (c - 1) * x; y2 += (c - 1) * x * x; });
     const det = s2 * s4 - s3 * s3;
     tabla.push(
-      new THREE.Vector4(lo.x / W, lo.y / H, lo.h / H, lo.col),
-      new THREE.Vector4(hi.x / W, hi.y / H, hi.h / H, hi.col),
-      new THREE.Vector4(p.w / W, p.w * m, lo.cv, hi.cv),
-      new THREE.Vector4(lo.h * m, hi.h * m, p.fondo, Math.min(1, Math.max(0.4, p.rug * (sp.rough ?? 1) + 0.12))),
+      ...v.map((b) => new THREE.Vector4(b.x / W, b.y / H, b.h / H, b.col)), // 0–2: bloque del atlas de cada altura
+      new THREE.Vector4(p.w / W, p.w * m, p.fondo, Math.min(1, Math.max(0.4, p.rug * (sp.rough ?? 1) + 0.12))),
+      new THREE.Vector4(...v.map((b) => b.cv), Math.min(...v.map((b) => b.cv - b.h * m))), // centro vertical (m) de las vistas; borde de abajo…
+      new THREE.Vector4(...v.map((b) => b.h * m), Math.max(...v.map((b) => b.cv + b.h * m))), // medio alto; …y de arriba del rectángulo
       new THREE.Vector4(...p.centro, p.especie ? p.pie : -p.pie), // w: radio del pie; negativo, planta sin hojas
       new THREE.Vector4(p.especie ? sp.wrap : 0, p.especie ? sp.transK : 0, sp.trans[1], sp.trans[2]),
       new THREE.Vector4(d0, d1, Math.max(p.tam[0], p.tam[2]) / 2, p.tam[1]),
@@ -181,15 +187,19 @@ export async function creaImpostores(engine, grupo, { lista, ficha, pagina, foli
   const F = foliage.uniforms;
   const u = {
     sol: uniform(sol.clone().normalize()),
-    sigma: uniform(2), // cuánto se apaga el sol por metro de copa
-    propiaMin: uniform(0.1), // lo que llega siempre al fondo de la copa
-    margen: uniform(0.12), // m: ruido del fondo guardado
-    frente: uniform(0.32), // con el sol a la espalda, lo que en la copa de verdad se llevan las sombras de hoja a hoja
-    detalle: uniform(0.75), // escala de las derivadas: < 1, mipmap más fino (lo limpia el TRAA)
-    nitidez: uniform(3), // 1 = cobertura tal cual (blanda); más = copa más recortada
+    sigma: uniform(12), // cuánto se cierra la sombra por metro de copa que haya por delante…
+    margen: uniform(0.1), // …a partir de aquí (m: ruido del fondo guardado)
+    trasluz: uniform(0.3), // sol que dejan pasar las hojas de la propia copa, y cuánto se apaga por metro (como SunShadows.js)
+    apaga: uniform(1.6),
+    propiaMin: uniform(0),
+    grano: uniform(3), // sombra de unas hojas en otras (por m): la que está más honda que sus vecinas, vista desde el sol
+    frente: uniform(0.2), // con el sol a la espalda, lo que en la copa de verdad se llevan las sombras de hoja a hoja
+    detalle: uniform(0.55), // escala de las derivadas: < 1, mipmap más fino (lo limpia el TRAA)
+    nitidez: uniform(1.3), // 1 = cobertura tal cual (blanda); más = copa más recortada
+    centro: uniform(0.54), // cobertura que cuenta como medio tapado
     fundido: uniform(0.09), // media anchura de la franja en que se mezclan dos vistas (0,5 = siempre)
     paralaje: uniform(1),
-    suave: uniform(3), // cuánto se difumina el fondo con que se recoloca cada píxel: con poco, las hojas se arremolinan
+    suave: uniform(8), // cuánto se difumina el fondo con que se recoloca cada píxel: con poco, las hojas se arremolinan
     tono: uniform(1),
     sombraK: uniform(0.62), // fuerza de las sombras tendidas
     ver: uniform(0), // depuración: 1 = impostores desde 0 m, 2 = tinte
@@ -203,12 +213,10 @@ export async function creaImpostores(engine, grupo, { lista, ficha, pagina, foli
 
   /** rectángulo de la planta de cara a D (mundo). Devuelve sus piezas; `P` = esquina en el mundo. */
   const cara = (D, esp, esc, cs) => {
-    const t2 = fila(esp, 2).toVar(), t3 = fila(esp, 3).toVar(), t4 = fila(esp, 4).toVar();
     const { r, u: up } = ejes(D);
-    const v0 = min(t2.z.sub(t3.x), t2.w.sub(t3.y)), v1 = max(t2.z.add(t3.x), t2.w.add(t3.y));
-    const st = vec2(esq.x.mul(t2.y), mix(v0, v1, esq.y.mul(0.5).add(0.5))).toVar();
-    const C = aPos.xyz.add(gira(t4.xyz, cs).mul(esc)).toVar();
-    return { st, C, r, up, t3 };
+    const st = vec2(esq.x.mul(fila(esp, 3).y), mix(fila(esp, 4).w, fila(esp, 5).w, esq.y.mul(0.5).add(0.5))).toVar();
+    const C = aPos.xyz.add(gira(fila(esp, 6).xyz, cs).mul(esc)).toVar();
+    return { st, C, r, up };
   };
   const giro = vec2(cos(aPos.w), sin(aPos.w));
   const escala = aDat.x.abs();
@@ -229,8 +237,8 @@ export async function creaImpostores(engine, grupo, { lista, ficha, pagina, foli
   const vG = varyingProperty('vec4', 'vImpG'); // coseno y seno del giro, brillo, tono
   const posCamara = Fn((builder) => {
     const esp = round(aDat.y).toVar();
-    const t3 = fila(esp, 3), t4 = fila(esp, 4), t6 = fila(esp, 6);
-    const c0 = aPos.xyz.add(gira(t4.xyz, giro).mul(escala));
+    const t6 = fila(esp, 6), t8 = fila(esp, 8);
+    const c0 = aPos.xyz.add(gira(t6.xyz, giro).mul(escala));
     const hacia = cameraPosition.sub(c0).toVar();
     const D = normalize(hacia).toVar();
     const q = cara(D, esp, escala, giro);
@@ -238,8 +246,8 @@ export async function creaImpostores(engine, grupo, { lista, ficha, pagina, foli
     // fuera: las que están tan cerca que solo se ve su modelo, y las que no llegan a un par de píxeles
     const cerca = length(aPos.xz.sub(F.uCam.xz)).mul(F.uZoom);
     const deCerca = step(0, aDat.x);
-    const oculta = deCerca.greaterThan(0.5).and(cerca.add(t3.z.mul(escala)).lessThan(t6.x)).and(u.ver.lessThan(0.5));
-    const px = t6.w.mul(escala).mul(640).div(max(length(hacia).mul(F.uZoom), 0.1));
+    const oculta = deCerca.greaterThan(0.5).and(cerca.add(fila(esp, 3).z.mul(escala)).lessThan(t8.x)).and(u.ver.lessThan(0.5));
+    const px = t8.w.mul(escala).mul(640).div(max(length(hacia).mul(F.uZoom), 0.1));
     const sale = oculta.or(px.lessThan(1.3));
     vD.assign(vec4(D, deCerca));
     vG.assign(vec4(giro, aDat.z, aDat.w));
@@ -247,7 +255,7 @@ export async function creaImpostores(engine, grupo, { lista, ficha, pagina, foli
     const ahora = balanceo(P, F.uTime).toVar(), Q = P.add(ahora).toVar();
     // lo que la planta apoya por delante del tronco quedaría bajo el suelo: el borde de abajo se adelanta por su mismo rayo de
     // vista. Para que la imagen no se deforme, lo que se interpola va multiplicado por k y en el píxel se divide
-    const adelanta = t4.w.abs().mul(escala).mul(esq.y.mul(-0.5).add(0.5));
+    const adelanta = t6.w.abs().mul(escala).mul(esq.y.mul(-0.5).add(0.5));
     const k = max(float(0.2), float(1).sub(adelanta.div(max(length(cameraPosition.sub(Q)), 0.1)))).toVar();
     const R = mix(cameraPosition, Q, k).toVar();
     vST.assign(vec4(q.st.mul(k), esp, escala));
@@ -262,24 +270,28 @@ export async function creaImpostores(engine, grupo, { lista, ficha, pagina, foli
   const pNor = property('vec3', 'impNor'), pAO = property('float', 'impAO'), pHoja = property('float', 'impHoja'), pPropia = property('float', 'impPropia');
   const pP = property('vec3', 'impP'), pSom = property('vec3', 'impSombra'), pLuz = property('vec4', 'impLuz'), pBrillo = property('float', 'impBrillo');
 
-  const NA = ficha.acimuts, E0 = (ficha.alturas[0] * Math.PI) / 180, E1 = (ficha.alturas[1] * Math.PI) / 180;
+  const NA = ficha.acimuts, E0 = (ficha.alturas[0] * Math.PI) / 180, DE = (ficha.alturas[1] * Math.PI) / 180 - E0;
+  /** altura de cámara de la dirección D, en vistas: 0 … NE − 1 */
+  const enAltura = (D) => clamp(asin(clamp(D.y, -1, 1)).sub(E0).div(DE), 0, NE - 1);
   /** vista (ia, ie) → base de su cámara en los ejes de la planta */
   const baseVista = (ia, ie) => {
-    const az = ia.mul(TAU / NA), el = mix(float(E0), float(E1), ie);
+    const az = ia.mul(TAU / NA), el = ie.mul(DE).add(E0);
     const ca = cos(az), sa = sin(az), ce = cos(el), se = sin(el);
     return { r: vec3(ca, 0, sa.negate()), u: vec3(se.negate().mul(sa), ce, se.negate().mul(ca)), D: vec3(sa.mul(ce), se, ca.mul(ce)) };
   };
   /** (a, b) en m dentro de la vista → coordenadas del atlas */
-  const enAtlas = (ab, ia, ie, t0, t1, t2, t3) => {
-    const blo = mix(t0, t1, ie), col = blo.w, hh = mix(t3.x, t3.y, ie), cv = mix(t2.z, t2.w, ie);
-    const f = floor(ia.add(0.5).div(col)), c = ia.sub(f.mul(col));
-    const k = vec2(t2.x.div(t2.y.mul(2)), blo.z.div(hh.mul(2)));
-    return { uv: vec2(blo.x.add(c.add(0.5).mul(t2.x)).add(ab.x.mul(k.x)), blo.y.add(f.add(0.5).mul(blo.z)).sub(ab.y.sub(cv).mul(k.y))), k, dentro: step(ab.x.abs(), t2.y).mul(step(ab.y.sub(cv).abs(), hh)) };
+  const enAtlas = (ab, ia, ie, esp) => {
+    const e = int(ie), b = T.element(int(esp).mul(K).add(e)).toVar(), t3 = fila(esp, 3);
+    const hh = fila(esp, 5).element(e).toVar(), cv = fila(esp, 4).element(e);
+    const f = floor(ia.add(0.5).div(b.w)), c = ia.sub(f.mul(b.w));
+    const k = vec2(t3.x.div(t3.y.mul(2)), b.z.div(hh.mul(2))).toVar();
+    const y = ab.y.sub(cv).toVar();
+    return { uv: vec2(b.x.add(c.add(0.5).mul(t3.x)).add(ab.x.mul(k.x)), b.y.add(f.add(0.5).mul(b.z)).sub(y.mul(k.y))), k, dentro: step(ab.x.abs(), t3.y).mul(step(y.abs(), hh)) };
   };
 
   const pinta = () => {
     const esp = round(vST.z).toVar(), st = vST.xy.div(vP.w).toVar(), sitio = vP.xyz.div(vP.w).toVar(), esc = vST.w, cs = vG.xy;
-    const t = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => fila(esp, k).toVar());
+    const [t3, t6, t7, t8, t9] = [3, 6, 7, 8, 9].map((k) => fila(esp, k).toVar());
     const D = gira(normalize(vD.xyz), cs, true).toVar(); // hacia la cámara, en los ejes de la planta
     const { r, u: up } = ejes(D);
     const R = r.toVar(), U = up.toVar();
@@ -295,15 +307,15 @@ export async function creaImpostores(engine, grupo, { lista, ficha, pagina, foli
       return select(si, float(1), float(0));
     };
     const fa = atan(D.x, D.z).div(TAU).add(1).mul(NA).toVar();
-    const fe = clamp(asin(clamp(D.y, -1, 1)).sub(E0).div(E1 - E0), 0, 1);
+    const fe = enAltura(D).toVar();
     const ia = floor(fa).add(reparte(fract(fa))).mod(NA).toVar();
-    const ie = reparte(fe).toVar();
+    const ie = min(floor(fe).add(reparte(fract(fe))), NE - 1).toVar();
     const V = baseVista(ia, ie);
     const Rj = V.r.toVar(), Uj = V.u.toVar(), Dj = V.D.toVar();
 
     // --- dónde cae este píxel en esa vista: primero como si todo estuviera en el plano central y luego con su fondo
     const ab0 = vec2(st.x.mul(dot(R, Rj)).add(st.y.mul(dot(U, Rj))), st.x.mul(dot(R, Uj)).add(st.y.mul(dot(U, Uj)))).toVar();
-    const q0 = enAtlas(ab0, ia, ie, t[0], t[1], t[2], t[3]);
+    const q0 = enAtlas(ab0, ia, ie, esp);
     const kk = q0.k.toVar();
     const dUx = vec2(gx.x.mul(kk.x), gx.y.mul(kk.y).negate()).toVar(), dUy = vec2(gy.x.mul(kk.x), gy.y.mul(kk.y).negate()).toVar();
     const pie = max(length(dUx.mul(vec2(W, H))), length(dUy.mul(vec2(W, H)))).toVar(); // texeles por píxel
@@ -311,34 +323,34 @@ export async function creaImpostores(engine, grupo, { lista, ficha, pagina, foli
     const fino = tope.mul(mix(float(1), u.detalle, F.uDither)).toVar();
     dUx.mulAssign(fino); dUy.mulAssign(fino);
     const difum = max(float(1), min(u.suave, float(24).div(max(pie, 1e-3)))).toVar();
-    const fondo0 = texture(tAux, q0.uv).grad(dUx.mul(difum), dUy.mul(difum)).y.mul(2).sub(1).mul(t[3].z);
+    const fondo0 = texture(tAux, q0.uv).grad(dUx.mul(difum), dUy.mul(difum)).y.mul(2).sub(1).mul(t3.z);
     const ab = ab0.add(vec2(dot(D, Rj), dot(D, Uj)).mul(fondo0).mul(u.paralaje)).toVar();
-    const q1 = enAtlas(ab, ia, ie, t[0], t[1], t[2], t[3]);
+    const q1 = enAtlas(ab, ia, ie, esp);
     const uv = q1.uv.toVar();
     const c = texture(tCol, uv).grad(dUx, dUy).toVar();
     const nt = texture(tNor, uv).grad(dUx, dUy).xy.mul(2).sub(1).toVar();
     const ax = texture(tAux, uv).grad(dUx, dUy).toVar();
-    const d = ax.y.mul(2).sub(1).mul(t[3].z).toVar();
+    const d = ax.y.mul(2).sub(1).mul(t3.z).toVar();
 
     // --- alfa: con TRAA, la cobertura del texel contra el azar; sin él, umbral con la cobertura de cada mipmap compensada
-    const mip = clamp(log2(max(pie, 1)), 0, 4.3);
-    const cob = mip.mul(mip.mul(t[7].z).add(t[7].y)).add(1);
+    const mip = clamp(log2(max(pie, 1)), salta, 4.3);
+    const cob = mip.mul(mip.mul(t9.z).add(t9.y)).add(1);
     // (el azar ya conserva la cobertura media: solo se compensa lo que quita afilar; las matas, ralas, se afilan menos)
     const a = c.a.mul(mix(cob, sqrt(cob), F.uDither)).mul(q1.dentro);
-    pAlfa.assign(mix(a, a.sub(0.5).mul(mix(u.nitidez, min(u.nitidez, float(1.5)), t[7].w)).add(0.5), F.uDither));
+    pAlfa.assign(mix(a, a.sub(u.centro).mul(u.nitidez).add(0.5), F.uDither));
     pUmb.assign(mix(float(0.5), n.mul(0.98).add(0.01), F.uDither));
 
     // --- posición en el mundo y fundido con la planta de verdad (mismo tramado que foliage.js, al revés)
     const local = R.mul(st.x).add(U.mul(st.y)).add(D.mul(d)).toVar(); // desde el centro, sin escalar
     pP.assign(sitio.add(vD.xyz.mul(d.mul(esc))));
-    const lejos = smoothstep(t[6].x, t[6].y, length(pP.xz.sub(F.uCam.xz)).mul(F.uZoom));
+    const lejos = smoothstep(t8.x, t8.y, length(pP.xz.sub(F.uCam.xz)).mul(F.uZoom));
     const ve = max(lejos, max(vD.w.oneMinus(), step(0.5, u.ver)));
     pUmb.assign(select(n0.greaterThanEqual(ve.oneMinus()), pUmb, float(9)));
 
     // --- superficie
     // corteza u hoja, por el tono (las matas, todo hoja; la fruta, muy saturada, lleva la luz de la hoja como en la planta de verdad)
     const cr = max(c.r, 1e-3), fruta = smoothstep(0.75, 0.9, c.b.div(cr).oneMinus());
-    const hoja = max(max(smoothstep(1.0, 1.07, c.g.div(cr)), fruta), t[7].w).mul(step(0, t[4].w)).toVar();
+    const hoja = max(max(smoothstep(1.0, 1.07, c.g.div(cr)), fruta), t9.w).mul(step(0, t6.w)).toVar();
     pHoja.assign(hoja);
     const nz = sqrt(max(float(1).sub(dot(nt, nt)), 0));
     pNor.assign(gira(normalize(Rj.mul(nt.x).add(Uj.mul(nt.y)).add(Dj.mul(nz))), cs));
@@ -346,33 +358,37 @@ export async function creaImpostores(engine, grupo, { lista, ficha, pagina, foli
     const lejosTono = smoothstep(260, 120, length(positionView));
     const mancha = float(0).toVar();
     If(lejosTono.greaterThan(0), () => { mancha.assign(mx_noise_float(pP.mul(1.15)).mul(lejosTono)); });
-    const m = mancha.mul(F.uTone).mul(t[7].x).mul(hoja).mul(u.tono);
+    const m = mancha.mul(F.uTone).mul(t9.x).mul(hoja).mul(u.tono);
     const tinte = vec3(vG.w.add(1), 1, vG.w.mul(-1.6).add(1)).mul(vG.z);
     pCol.assign(c.rgb.mul(tinte).mul(vec3(m.mul(0.18).add(1), m.mul(0.09).add(1), m.mul(-0.16).add(1))).mul(m.mul(0.4).add(1)));
-    pLuz.assign(t[5]);
-    pBrillo.assign(t[3].w);
+    pLuz.assign(t7);
+    pBrillo.assign(t3.w);
 
     // --- autosombra: la vista horneada más próxima al sol hace de mapa de sombra de la planta (fondo y huecos)
     const L = gira(u.sol, cs, true).toVar();
-    const sa = round(atan(L.x, L.z).div(TAU).add(1).mul(NA)).mod(NA).toVar(), se = step(0.5, asin(clamp(L.y, -1, 1)).sub(E0).div(E1 - E0)).toVar();
+    const sa = round(atan(L.x, L.z).div(TAU).add(1).mul(NA)).mod(NA).toVar(), se = round(enAltura(L)).toVar();
     const S = baseVista(sa, se);
-    const qs = enAtlas(vec2(dot(local, S.r), dot(local, S.u)), sa, se, t[0], t[1], t[2], t[3]);
+    const qs = enAtlas(vec2(dot(local, S.r), dot(local, S.u)), sa, se, esp);
     const us = qs.uv.toVar();
-    const grueso = texture(tAux, us).grad(dUx, dUy).y.mul(2).sub(1).mul(t[3].z).sub(dot(local, S.D)); // m de copa por delante
+    const grueso = texture(tAux, us).grad(dUx, dUy).y.mul(2).sub(1).mul(t3.z).sub(dot(local, S.D)); // m de copa por delante
     const tapa = texture(tCol, us).grad(dUx, dUy).a.mul(qs.dentro);
-    const pasa = exp(max(grueso.sub(u.margen), 0).mul(esc).mul(u.sigma).negate());
-    const espalda = smoothstep(-0.8, 0.7, dot(D, L)).mul(u.frente).mul(hoja).oneMinus();
-    pPropia.assign(mix(u.propiaMin, float(1), mix(float(1), pasa, tapa)).mul(espalda));
+    const m0 = max(grueso.sub(u.margen), 0).mul(esc).toVar();
+    const pasa = max(exp(m0.mul(u.sigma).negate()), exp(m0.mul(u.apaga).negate()).mul(u.trasluz).mul(hoja));
+    const DL = dot(D, L).toVar();
+    const espalda = smoothstep(-0.8, 0.7, DL).mul(u.frente).mul(hoja).oneMinus();
+    // el mapa de sombra no llega al detalle de la hoja: lo pone el relieve de la propia vista, el fondo del píxel contra el de alrededor
+    const grano = clamp(fondo0.sub(d).mul(DL).mul(esc).mul(u.grano), -0.35, 0.7).mul(hoja).oneMinus();
+    pPropia.assign(mix(u.propiaMin, float(1), mix(float(1), pasa, tapa)).mul(espalda).mul(grano));
     // la sombra de los demás se mira por delante del rectángulo que proyecta la suya; y mientras la planta de verdad siga
     // proyectando, por delante de toda la copa
-    const sola = smoothstep(0, 5, length(pP.xz.sub(F.uCam.xz)).mul(F.uZoom).sub(t[6].y).sub(t[3].z.mul(1.5)).sub(3)).max(vD.w.oneMinus());
-    const delante = mix(t[3].z, float(0.6), sola);
+    const sola = smoothstep(0, 5, length(pP.xz.sub(F.uCam.xz)).mul(F.uZoom).sub(t8.y).sub(t3.z.mul(1.5)).sub(3)).max(vD.w.oneMinus());
+    const delante = mix(t3.z, float(0.6), sola);
     pSom.assign(pP.add(u.sol.mul(max(delante.sub(dot(local, L)), 0).mul(esc))));
   };
 
   const mat = new ImpostorMaterial({
     wrap: pLuz.x.mul(pHoja), transK: pLuz.y, transTint: vec3(1.08, pLuz.z, pLuz.w), leafK: pHoja,
-    leafNV: F.uLeafNV, leafSpec: F.uLeafSpec, leafHorizon: F.uLeafHorizon, gloss: pBrillo, propia: pPropia,
+    leafNV: F.uLeafNV, leafSpec: F.uLeafSpec, leafHorizon: F.uLeafHorizon, leafSun: F.uLeafSun, gloss: pBrillo, propia: pPropia,
   });
   mat.name = 'impostores';
   mat.preSetup = pinta;
@@ -401,10 +417,10 @@ export async function creaImpostores(engine, grupo, { lista, ficha, pagina, foli
     const q = cara(u.sol, esp, escala, giro);
     const D = gira(u.sol, giro, true).toVar();
     const { r, u: up } = ejes(D);
-    const ia = round(atan(D.x, D.z).div(TAU).add(1).mul(NA)).mod(NA).toVar(), ie = step(0.5, asin(clamp(D.y, -1, 1)).sub(E0).div(E1 - E0)).toVar();
+    const ia = round(atan(D.x, D.z).div(TAU).add(1).mul(NA)).mod(NA).toVar(), ie = round(enAltura(D)).toVar();
     const V = baseVista(ia, ie);
     const ab = vec2(q.st.x.mul(dot(r, V.r)).add(q.st.y.mul(dot(up, V.r))), q.st.x.mul(dot(r, V.u)).add(q.st.y.mul(dot(up, V.u))));
-    const { uv } = enAtlas(ab, ia, ie, fila(esp, 0), fila(esp, 1), fila(esp, 2), fila(esp, 3));
+    const { uv } = enAtlas(ab, ia, ie, esp);
     vSol.assign(uv);
     return q.C.add(q.r.mul(q.st.x).add(q.up.mul(q.st.y)).mul(escala));
   };
@@ -412,7 +428,7 @@ export async function creaImpostores(engine, grupo, { lista, ficha, pagina, foli
     const esp = round(aDat.y).toVar();
     const P = caraSol(esp).toVar();
     const cerca = length(aPos.xz.sub(F.uCam.xz)).mul(F.uZoom);
-    const sale = aDat.x.greaterThan(0).and(cerca.lessThan(fila(esp, 6).x)).and(u.ver.lessThan(0.5));
+    const sale = aDat.x.greaterThan(0).and(cerca.lessThan(fila(esp, 8).x)).and(u.ver.lessThan(0.5));
     return select(sale, vec3(0, -1e5, 0), P.add(balanceo(P, F.uTime)));
   })();
   mat.maskShadowNode = texture(tCol, vSol).a.greaterThan(0.42);
@@ -488,7 +504,7 @@ export async function creaImpostores(engine, grupo, { lista, ficha, pagina, foli
       const cae = dot(nS, u.sol).toVar(); // ladera que mira al sol: la sombra se acorta; de espaldas no hay
       const G = Q.sub(u.sol.mul(dot(nS, Q.sub(aPos.xyz)).div(max(cae, 0.12)))).toVar();
       const hacia = cameraPosition.sub(G).toVar(), dist = length(hacia).toVar();
-      const px = fila(esp, 6).w.mul(escala).mul(640).div(max(dist.mul(F.uZoom), 0.1));
+      const px = fila(esp, 8).w.mul(escala).mul(640).div(max(dist.mul(F.uZoom), 0.1));
       vK.assign(smoothstep(1.2, 5, px).mul(smoothstep(0.1, 0.35, cae)));
       return select(vK.lessThan(0.01), vec3(0, -1e5, 0), G.add(hacia.div(dist).mul(dist.mul(0.006).add(0.12))));
     })();
@@ -513,6 +529,7 @@ export async function creaImpostores(engine, grupo, { lista, ficha, pagina, foli
       for (const m of mallas) m.geometry.dispose();
       mat.dispose();
       matS?.dispose();
+      for (const t of [tCol, tNor, tAux]) t.dispose(); // se quedan en la caché de recursos, fuera de la gráfica
     },
   };
 }

@@ -102,7 +102,7 @@ sus flores, las crasas, la pita de borde amarillo, la reja y la hierba de rincó
 corteza del árbol de plaza usa la luminancia de `bark_brown_02` y la de la higuera la de `bark_willow` (Poly Haven,
 CC0, ya listadas arriba); el tronco de la palmera, `bark_brown_02`.
 
-## Personajes y animaciones (CC0)
+## Personajes (CC0) y sus movimientos (CC BY)
 Solo se usan **datos** (mallas, targets, pesos, texturas); ningún programa ni código descargado. Detalle y fechas de
 descarga en docs/assets/CHARACTERS.md → «Fuentes y licencias».
 - **Cuerpo, cabeza y esqueleto:** malla base hm08, grupos de vértices, esqueleto MPFB2 «game engine» (53 huesos) y
@@ -117,10 +117,17 @@ descarga en docs/assets/CHARACTERS.md → «Fuentes y licencias».
 - **Uniforme, camuflaje «Barrio» y equipo** (chaleco, cinchas MOLLE, bolsillos, casco, gorra, radio, rodilleras,
   botas, guantes): modelados y texturizados para este proyecto con scripts propios (Blender + numpy). El patrón de
   camuflaje es original (no copia ningún patrón militar real) y no hay insignias reales.
-- **Animaciones:** [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app) (`static/assets/human/animations`,
-  arte CC0 1.0 según `LICENSE-CC0.MD`; el código de la app no se usa), redirigidas offline al esqueleto del soldado:
-  rifle (reposo, andar, correr, disparar, recargar), pistola, agachado, esprint, saltos, impactos, muertes, giros y
-  lanzamiento de granada.
+- **Movimientos** (`public/assets/characters/movimiento.bdm`): capturas de personas reales. Estas dos fuentes **piden
+  reconocimiento**, aquí y en la pantalla de créditos del juego:
+  - **100STYLE**, de Ian Mason, Sebastian Starke y Taku Komura (2022), [zenodo.org/records/8127870](https://zenodo.org/records/8127870),
+    licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+  - **Open Motion Project by ACCAD/The Ohio State University**, [accad.osu.edu](https://accad.osu.edu/research/motion-lab/mocap-system-and-data),
+    licencia [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+  - **Cambios hechos:** tramos elegidos a mano, redirigidos al esqueleto del soldado, limpiados (pies clavados al suelo), pasados a
+    30 Hz y etiquetados. Los brazos con el arma, las recargas, la granada, los gestos y las caídas son propios.
+- **Clips de respaldo y muertes sin física:** [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app)
+  (`static/assets/human/animations`, arte CC0 1.0 según `LICENSE-CC0.MD`; el código de la app no se usa), redirigidos offline al
+  esqueleto del soldado.
 - El cuerpo anterior (Quaternius, *Universal Base Characters*, CC0 1.0) ya no se carga en el juego.
 
 ## Audio — grabaciones CC0

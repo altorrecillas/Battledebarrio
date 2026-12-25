@@ -45,6 +45,16 @@ def _baja_caja(C, a_lin, b_lin, h=0.0008, tapa=True, fondo=True, dens=1.0):
     return B
 
 
+def espalda(A, B, C, mat='cordura', M=None):
+    """Cierra la bolsa por detrás: sobre un chaleco curvo se ve su dorso al mirarla de perfil (abierta, dejaba ver el cielo a través)."""
+    E = plano([0, 0, .0004], [-1, 0, 0], [0, 1, 0])
+    a, h, b = Alta(), C.h, Baja()
+    capa(a, E, np.linspace(-C.w / 2 - .0006, C.w / 2 + .0006, 30), np.linspace(0, h, 30), 0.0, mat)
+    b.sup(E, np.array([-C.w / 2 - .0009, 0, C.w / 2 + .0009]), np.array([0, h]), h=.0004, dens=.22)
+    A.une(a, *(() if M is None else (M,)))
+    B.une(b, *(() if M is None else (M,)))
+
+
 def lin_caja(C, extra=0):
     """Líneas de la malla baja a lo largo del recorrido (cantos redondos con 2 cortes) y en altura."""
     w, d, rc, L = C.w, C.d, C.rc, C.L
@@ -153,6 +163,7 @@ def portacargador_abierto(semilla=1, con_cargador=True, w=0.078, h=0.112, d=0.03
         B.cinta(c[k], N[k], .0127, .0018)
         k = np.unique(np.linspace(0, len(c2) - 1, 5).astype(int))
         B.cinta(c2[k], -N2[k], .0117, .0014, dorso=True)
+    espalda(A, B, C)
     return A, B, C
 
 
@@ -268,6 +279,7 @@ def portacargador_tapa(semilla=3, w=.080, h=.142, d=.040):
     B.bm(bm_caja(.034, .042, .0082, .0022, 1), M @ tras(0, -.0015, .0035))
     # cabo suelto de la cincha con goma recogedora
     presilla(A, S, [0], [Lb * .55], .021, vertical=False, base=.0062)
+    espalda(A, B, C)
     return A, B, C
 
 
@@ -309,6 +321,7 @@ def bolsa_utilidad(semilla=5, w=.148, h=.142, d=.058, filas=(.030, .080)):
     B.tapa_caja(T2, np.linspace(-w / 2, w / 2, 4), np.linspace(0, T2.sv[-1], 3), .0008, dens=.45)
     k = np.linspace(0, len(c) - 1, 7).astype(int)
     B.cinta(c[k], np.stack([c[k, 0] * 14, np.ones(7), np.zeros(7)], 1), .0194, .0018, dorso=True)
+    espalda(A, B, C)
     return A, B, C
 
 
@@ -348,6 +361,7 @@ def botiquin(semilla=8, w=.158, h=.118, d=.066):
     B.tapa_caja(T2, np.linspace(-w / 2, w / 2, 4), np.linspace(0, T2.sv[-1], 3), .0008, dens=.45)
     k = np.linspace(0, len(c) - 1, 7).astype(int)
     B.cinta(c[k], -Nn[k], .0244, .002, dorso=True)
+    espalda(A, B, C)
     return A, B, C
 
 
@@ -372,6 +386,7 @@ def bolsa_admin(semilla=11, w=.176, h=.118, d=.024):
     B.tapa_caja(T, np.linspace(-w / 2, w / 2, 4), np.linspace(0, T.sv[-1], 2), .001)
     T2 = C.tapa('abajo')
     B.tapa_caja(T2, np.linspace(-w / 2, w / 2, 4), np.linspace(0, T2.sv[-1], 2), .0008, dens=.45)
+    espalda(A, B, C)
     return A, B, C
 
 
@@ -415,6 +430,7 @@ def bolsa_radio(semilla=13, w=.070, h=.112, d=.040):
     B.bm(bm_torno([(0, .0221), (.005, .0221), (.0079, .0060), (.0079, 0)][::-1], 10), Mk(.0185, zc))
     k = np.linspace(0, len(c) - 1, 8).astype(int)[1:]
     B.cinta(c[k], N[k], .0113, .0016)
+    espalda(A, B, C)
     return A, B, C, np.array([.0185, top + .021, zc])
 
 
@@ -454,6 +470,7 @@ def porta_pistola(semilla=17, w=.074, h=.082, d=.028):
         B.bm(bm_caja(.0300, .0090, .0200, .0022, 1), tras(s * .0178, h + .0215, d * .5))
         B.bm(bm_caja(.0275, .045, .0170, .003, 1), tras(s * .0178, h - .004, d * .5), quita=lambda f: abs(f.normal.y) > .9)
         capa(A, F, lineas(s * q * .5 - .012, s * q * .5 + .012, .002, .001), h * .5 + .0095 * np.linspace(-1, 1, 7), lambda a, b: .0012, 'elastico', r=.0006, base=.0004)
+    espalda(A, B, C)
     return A, B, C
 
 

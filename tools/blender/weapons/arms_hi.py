@@ -43,6 +43,7 @@ POSES = os.path.join(HI, 'poses.json')
 ARMAS = ('toro_ar', 'bravo_pistol', 'chispa_smg', 'trueno_sg', 'halcon_sr', 'knife', 'frag')
 HUESOS = ('hand', 'forearm', 'index_01', 'index_02', 'index_03', 'middle_01', 'middle_02', 'middle_03', 'ring_01',
           'ring_02', 'ring_03', 'pinky_01', 'pinky_02', 'pinky_03', 'thumb_01', 'thumb_02', 'thumb_03')
+PALMA_L = np.array([0.0, 0.050, -0.0175, 1.0])          # bdb_arms.PALM_C
 hp = lambda f: os.path.join(HI, f)
 
 
@@ -1446,7 +1447,7 @@ def empuja(X, T, ng, W, hondo=.0042, aire=.0004, paso=.0008, vueltas=7, tope=.00
     return int(fijo.sum()), float(np.linalg.norm(D, axis=1).max() * 1e3)
 
 
-def arm_mesh(R, k, Ms=None, arma=None, nota=None):
+def arm_mesh(R, k, Ms=None, arma=None, nota=None, malla=None):
     co, lv, uv, sid, w = (R[k + '_' + q] for q in ('co', 'lv', 'uv', 'sid', 'w'))
     co = co.astype(np.float64)
     if Ms is not None:
@@ -1454,7 +1455,12 @@ def arm_mesh(R, k, Ms=None, arma=None, nota=None):
         if arma is not None:
             pz = R[k + '_pz']
             T = lv.reshape(-1, 3)
-            m = empuja(co, T[pz[T[:, 0]] == 0], int((pz == 0).sum()), arma)
+            T, ng = T[pz[T[:, 0]] == 0], int((pz == 0).sum())
+            if malla is not None:              # pose de bdb_manos: su malla de distancias da un ajuste sin arrugas
+                import bdb_manos
+                m = bdb_manos.saca(malla, co, T, ng)
+            else:
+                m = empuja(co, T, ng, arma)
             if nota is not None:
                 nota.append('%d vért del guante fuera del arma (hasta %.1f mm)' % m)
     tri = np.arange(len(lv)).reshape(-1, 3)
@@ -1472,7 +1478,7 @@ def arm_mesh(R, k, Ms=None, arma=None, nota=None):
     first = first[o]
     idx = rk[inv].reshape(-1, 3)
     idx = idx[(idx[:, 0] != idx[:, 1]) & (idx[:, 1] != idx[:, 2]) & (idx[:, 0] != idx[:, 2])]
-    return P[first], N[first], U[first], idx, co
+    return P[first], N[first], U[first], idx, co, lv[first]
 
 
 def elbow(co, palm=np.zeros(3)):
@@ -1485,7 +1491,8 @@ class Glb:
         s.j, s.B = load(p)
         s.over = {}
 
-    def swap(s, mesh, P, N, U, idx):
+    def swap(s, mesh, P, N, U, idx, piel=None):
+        """piel: (huesos, pesos) por vértice (n, 4), si la mano tiene gestos (nodo['extras']['piel'])"""
         pr = s.j['meshes'][mesh]['primitives']
         assert len(pr) == 1
         pr = pr[0]
@@ -1505,6 +1512,8 @@ class Glb:
         pr['attributes'] = dict(POSITION=add(P, 5126, 'VEC3', 34962, mm=True), NORMAL=add(N, 5126, 'VEC3', 34962),
             TEXCOORD_0=add(U, 5123, 'VEC2', 34962, True))
         pr['indices'] = add(idx.astype('<u4' if big else '<u2'), 5125 if big else 5123, 'SCALAR', 34963)
+        if piel:
+            pr['attributes'].update(JOINTS_0=add(piel[0].astype('u1'), 5121, 'VEC4', 34962), WEIGHTS_0=add(piel[1].astype('u1'), 5121, 'VEC4', 34962, True))
 
     def save(s, p):
         """reescribe el binario sin las mallas viejas; el resto de los bytes no cambia"""
@@ -1565,13 +1574,57 @@ class Glb:
         return os.path.getsize(p)
 
 
-def poses_guardar(clave, Ms):
+def poses_guardar(clave, Ms, malla=None):
     """bdb_arms apunta aquí la pose de cada brazo: {hueso: matriz 4x4 de reposo a espacio del arma, ejes de Blender}"""
-    d = json.load(open(POSES)) if os.path.exists(POSES) else {}
-    d[clave] = {n: [[float(x) for x in f] for f in M] for n, M in zip(HUESOS, Ms)}
+    import fcntl
     os.makedirs(HI, exist_ok=True)
+    cerrojo = open(POSES + '.lock', 'w')            # dos armas a la vez: leer y escribir sin pisarse
+    fcntl.flock(cerrojo, fcntl.LOCK_EX)
+    d = json.load(open(POSES)) if os.path.exists(POSES) else {}
+    if not malla and 'malla' in d.get(clave, {}):   # hornear un arma entera no pisa la mano resuelta con bdb_manos
+        log('%s: se conserva la pose de bdb_manos' % clave)
+        return
+    d[clave] = {n: [[float(x) for x in f] for f in M] for n, M in zip(HUESOS, Ms)}
+    if malla:                                  # malla de distancias con la que se resolvió (bdb_manos), en la misma carpeta
+        d[clave]['malla'] = malla
     json.dump(d, open(POSES + '.tmp', 'w'))
     os.replace(POSES + '.tmp', POSES)
+
+
+PADRE = (-1, 0, 0, 2, 3, 0, 5, 6, 0, 8, 9, 0, 11, 12, 0, 14, 15)
+# articulaciones de la mano izquierda en reposo (origen de cada hueso de HUESOS en el esqueleto de arms.blend); la derecha, con x al revés
+ARTIC_L = ((0, 0, 0), (0, 0, 0), (.0300, .0950, .0010), (.0262, .1388, .0010), (.0239, .1642, -.0008), (.0098, .0995,
+           .0018), (.0089, .1485, .0018), (.0084, .1779, -.0003), (-.0108, .0960, .0010), (-.0076, .1419, .0010),
+           (-.0056, .1698, -.0010), (-.0285, .0875, -.0008), (-.0222, .1230, -.0008), (-.0185, .1441, -.0023), (.0215,
+           .0200, -.0105), (.0479, .0526, -.0237), (.0659, .0768, -.0372))
+
+
+def piel_gestos(w, p, gestos, T, lado='L'):
+    """Gestos de una mano (la de apoyo: coger el cargador, tirar de la maneta…; la derecha: índice fuera del gatillo): la malla del GLB sigue siendo la mano que sujeta
+    el arma, y cuatro pesos por vértice (8 bytes) la dejan pasar a otra postura con un esqueleto que monta el juego. Devuelve
+    ((huesos, pesos), extras): extras['piel'] = {centro: articulaciones respecto a la palma, gestos: {nombre: {pos: palma en
+    el espacio del arma, giro: cuaternión de la mano, q: giro de cada hueso respecto a su padre}}}, en ejes de glTF y con la
+    mano que sujeta como postura cero. La piel lineal desde esa postura se aparta 0,3 mm de media de la malla buena."""
+    o = np.argsort(-w, 1, kind='stable')[:, :4]
+    v = np.take_along_axis(w, o, 1)
+    v = v / v.sum(1, keepdims=True) * 255
+    e = np.floor(v).astype(int)
+    e[:, 0] += 255 - e.sum(1)
+    o = np.where(e > 0, o, 0)
+    C = np.array([[1., 0, 0], [0, 0, 1], [0, -1, 0]])
+    M = [T @ np.array(p[n]) for n in HUESOS]
+    cen = [(m @ np.r_[np.multiply(a, (1 if lado == 'L' else -1, 1, 1)), 1])[:3] for m, a in zip(M, ARTIC_L)]
+    f = lambda a, d=5: [round(float(x), d) for x in np.ravel(a)]
+    quat = lambda m: f(np.roll(dq(np.block([[C @ m @ C.T, np.zeros((3, 1))], [np.zeros((1, 3)), np.ones((1, 1))]]))[0], -1))
+    out = {}
+    for n, g in gestos.items():
+        A = M[0] @ np.linalg.inv(T @ np.array(g['hand']))
+        B = [A @ T @ np.array(g[h]) @ np.linalg.inv(m) for h, m in zip(HUESOS, M)]
+        for i in range(1, len(B)):             # cadena rígida: el hijo gira alrededor de su articulación
+            assert np.linalg.norm((B[i] - B[PADRE[i]]) @ np.r_[cen[i], 1]) < 2e-4
+        out[n] = {'pos': f(C @ (np.array(g['hand']) @ PALMA_L)[:3]), 'giro': quat(A[:3, :3].T),
+                  'q': [quat(b[:3, :3] if q < 0 else B[q][:3, :3].T @ b[:3, :3]) for b, q in zip(B, PADRE)]}
+    return (o, e), {'piel': {'centro': [f(C @ c) for c in cen], 'gestos': out}}
 
 
 def swap(armas=ARMAS, desde=GLB_DIR, a=GLB_DIR):
@@ -1586,14 +1639,36 @@ def swap(armas=ARMAS, desde=GLB_DIR, a=GLB_DIR):
             assert not nd.get('rotation') and not nd.get('scale')
             k, p = nd['name'][4], poses[w + '/' + nd['name']]
             t = nd.get('translation') or (0, 0, 0)
+            if k == 'L':
+                # el nodo de la mano de apoyo es el centro de su palma: si la pose ha cambiado, se muda con ella
+                c = np.array(p['hand']) @ PALMA_L
+                c = [float(c[0]), float(c[2]), float(-c[1])]
+                if np.linalg.norm(np.subtract(c, t)) > 5e-5:
+                    nota.append('palma movida %.1f mm' % (1e3 * np.linalg.norm(np.subtract(c, t))))
+                    for x in g.j['nodes']:
+                        if x.get('name') in ('Arm_L', 'LeftHand'):
+                            x['translation'] = c
+                    t = c
             T = np.eye(4)
             # el nodo lleva la palma: se resta en ejes de Blender
             T[:3, 3] = -t[0], t[2], -t[1]
             Ms = [T @ np.array(p[n]) for n in HUESOS]
             old = acc(g.j, g.B, g.j['meshes'][nd['mesh']]['primitives'][0]['attributes']['POSITION'])
             # las variantes (Arm_R_Bolt) están posadas contra piezas movidas: no se comparan con el arma en reposo
-            P, N, U, idx, _ = arm_mesh(R, k, Ms, arma + T[:3, 3] if len(nd['name']) == 5 else None, nota)
-            g.swap(nd['mesh'], P, N, U, idx)
+            def malla(p):
+                f = hp(p.get('malla', '-'))
+                if not os.path.exists(f):
+                    return None
+                z = np.load(f)
+                return dict(lo=z['lo'] + T[:3, 3], h=float(z['h']), D=z['mm'].astype(np.float32) / 1e3)
+            P, N, U, idx, _, vi = arm_mesh(R, k, Ms, arma + T[:3, 3] if len(nd['name']) == 5 else None, nota, malla(p))
+            piel = None
+            nd.pop('extras', None)
+            gs = {q.rsplit('.', 1)[1]: poses[q] for q in sorted(poses) if q.startswith(w + '/' + nd['name'] + '.')}
+            if gs:
+                piel, nd['extras'] = piel_gestos(R[k + '_w'][vi], p, gs, T, k)
+                nota.append('gestos ' + ' '.join(gs))
+            g.swap(nd['mesh'], P, N, U, idx, piel)
             nota.append('%s %d tris, %d vért, codo a %.1f mm del anterior' % (nd['name'], len(idx), len(P),
                     1e3 * np.linalg.norm(elbow(P) - elbow(old))))
         log('%-13s %.2f MB  %s' % (w, g.save(os.path.join(a, w + '.glb')) / 1e6, ' | '.join(nota)))

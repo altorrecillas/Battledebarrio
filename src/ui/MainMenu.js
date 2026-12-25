@@ -316,9 +316,13 @@ export class MainMenu {
       Efectos visuales (humo, fogonazos, chispas, impactos y casquillos) generados por código.</p>
       <h3>Recursos CC0 (dominio público)</h3>
       <p><b>Poly Haven</b> (polyhaven.com) — texturas, HDRI y modelos de atrezo.<br>
-      <b>Quaternius</b> — cuerpo base de los soldados (Universal Base Characters).<br>
-      <b>Mesh2Motion</b> — animaciones de los soldados.<br>
+      <b>MakeHuman y MPFB</b> — cuerpo base, rasgos y pieles de los soldados.<br>
+      <b>Mesh2Motion</b> — animaciones de respaldo de los soldados.<br>
       <b>The Free Firearm Sound Library, BigSoundBank, Kenney</b> y otros autores — grabaciones de sonido.</p>
+      <h3>Movimiento de los soldados</h3>
+      <p><b>100STYLE</b>, de Ian Mason, Sebastian Starke y Taku Komura, 2022 (zenodo.org/records/8127870) — CC BY 4.0.<br>
+      <b>Open Motion Project by ACCAD/The Ohio State University</b> (accad.osu.edu) — CC BY 3.0.<br>
+      Capturas de personas reales recortadas, limpiadas y adaptadas al esqueleto del juego.</p>
       <h3>Datos abiertos (mapa Albanchez)</h3>
       <p>Edificios: <b>Dirección General del Catastro</b>.<br>
       Terreno y arbolado: derivado del LiDAR PNOA 2020-21, <b>REDIAM, Junta de Andalucía</b> (CC BY 4.0).<br>

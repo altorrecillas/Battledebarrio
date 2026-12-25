@@ -23,6 +23,8 @@ const _xz = new THREE.Vector2();
 // plantas diminutas (macetas de ~0,5 m: el mapa pone ~600 en los balcones) no se dibujan más allá de esta distancia:
 // a 70 m ocupan ~6 px de alto a 1080p y su LOD1 (~300 triángulos de tarjetas) es puro coste de micro-triángulos
 const TINY_CULL = 70;
+// piezas pequeñas de pared (contador, buzón, mazo de cable): a 55 m ocupan menos de 10 px. El farol y la cortina, algo más lejos
+const PARED_CULL = [[/^(meter_box|mailbox_wall|cable_bundle)_/, 55], [/^(wall_lantern_forja|door_curtain)_/, 80]];
 // `?vegrow=1` (o `?vegrow=x,z,y,eje,regex,yaw;...`, ver vegrowPlacements): filas con TODA la vegetación del kit
 // (category 'vegetation' del manifest) para juzgarla de cerca; por defecto en el eje de la avenida (x 35) desde
 // z −30 hacia +Z.
@@ -411,10 +413,13 @@ export async function loadKitProps(engine, root, list, { envDiffuse, arboles = n
       const sets = [set0, makeSet(lod1, 1)];
       const dist = [lodDist];
       if (lod2 && ex.lod2_dist > lodDist) { sets.push(makeSet(lod2, 2)); dist.push(ex.lod2_dist); }
-      dist.push(tinyVeg ? TINY_CULL : Infinity);
+      dist.push(tinyVeg ? TINY_CULL : PARED_CULL.find(([r]) => r.test(id))?.[1] ?? Infinity);
       const esfera = new THREE.Box3().setFromObject(lod0).getBoundingSphere(new THREE.Sphere());
-      // con impostor: la planta de verdad deja de dibujarse en cuanto está entera al otro lado del cambio
-      const fin = rango ? { rango, r: Math.hypot(esfera.radius, esfera.center.x, esfera.center.z) * Math.max(...items.map((p) => p.scale || 1)) + 2 } : null;
+      // con impostor: la planta de verdad deja de dibujarse en cuanto está entera al otro lado del cambio, y hasta entonces no baja de
+      // detalle: el impostor está hecho del modelo fino y pasar por el simplificado eran dos cambios de copa seguidos. (A través de la
+      // mira el cambio cae más lejos, y en ese trecho sí se ve el simplificado.)
+      const r = rango && Math.hypot(esfera.center.x, esfera.center.z) + esfera.radius;
+      const fin = rango ? { rango, r: matrices.map((m) => r * m.getMaxScaleOnAxis() + 0.5) } : null;
       const L = { items, matrices, sets, dist, dist2: dist.map((d) => d * d), lodDist, fin,
         state: new Int8Array(items.length).fill(-1), at: new THREE.Vector2(Infinity, Infinity),
         esferas: matrices.map((m) => ({ p: esfera.center.clone().applyMatrix4(m).toArray(), r: esfera.radius * m.getMaxScaleOnAxis() + 0.35 })) };
@@ -504,14 +509,18 @@ export async function loadKitProps(engine, root, list, { envDiffuse, arboles = n
       });
       inst.count = idx.length;
       inst.visible = idx.length > 0;
-      inst.instanceMatrix.needsUpdate = true;
-      if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+      if (!idx.length) continue;
+      // solo se sube lo que se dibuja: el búfer tiene hueco para todas las plantas del mapa
+      for (const at of [inst.instanceMatrix, inst.instanceColor]) {
+        if (!at) continue;
+        at.clearUpdateRanges();
+        at.addUpdateRange(0, idx.length * at.itemSize);
+        at.needsUpdate = true;
+      }
       // esfera envolvente solo de las instancias activas (+ margen del viento): cada LOD se recorta por
       // separado en la vista y en cada cascada de sombra (las cercanas no entran en las cascadas lejanas)
-      if (idx.length) {
-        inst.computeBoundingSphere();
-        inst.boundingSphere.radius += 0.35;
-      }
+      inst.computeBoundingSphere();
+      inst.boundingSphere.radius += 0.35;
     }
   };
   function update(dt, camera) {
@@ -530,12 +539,16 @@ export async function loadKitProps(engine, root, list, { envDiffuse, arboles = n
     antes.p.copy(camPos);
     antes.zoom = uZoom.value;
     for (const L of lods) {
-      if (L.fin) for (let k = 0; k < L.dist.length; k++) L.dist2[k] = Math.min(L.dist[k], L.fin.rango.value.y / uZoom.value + L.fin.r) ** 2;
+      const acaba = L.fin ? L.fin.rango.value.y / uZoom.value : 0;
       let dirty = false;
       for (let i = 0; i < L.items.length; i++) {
         const p = L.items[i].pos;
-        const d2 = (p[0] - camPos.x) ** 2 + (p[2] - camPos.z) ** 2;
+        let d2 = (p[0] - camPos.x) ** 2 + (p[2] - camPos.z) ** 2;
         let want = 0; // sets.length = no se dibuja
+        if (L.fin) { // distancia a su lado más próximo
+          const d = Math.max(0, Math.sqrt(d2) - L.fin.r[i]);
+          d2 = d >= acaba ? Infinity : d * d;
+        }
         while (want < L.sets.length && d2 >= L.dist2[want]) want++;
         if (L.state[i] !== want) { L.state[i] = want; dirty = true; }
       }

@@ -23,6 +23,7 @@ FONDO, PASO, POYO = 0.80, 1.40, 0.40     # mostrador, pasillo de servicio y poyo
 ACERO = (0.56, 0.57, 0.58, 0.30)
 CROMO = (0.66, 0.66, 0.68, 0.12)
 GALVA = (0.42, 0.44, 0.45, 0.48)
+CANTO = (0.44, 0.45, 0.45, 0.32)     # frente de los cantos de acero, en 'flat': de metal solo reflejaba el suelo y salía negro
 MARMOL = (0.62, 0.61, 0.57, 0.24)
 LOSA = (0.66, 0.65, 0.61, 1.0)           # azulejo liso de las encimeras ('glazed')
 TABLA = (0.50, 0.335, 0.175, 0.8)        # madera de chopo de las cajas de fruta ('flat')
@@ -460,7 +461,8 @@ def puesto(B, x0, x1, nombre, color, dibujo, encimera=None, mostrador=True, poyo
                 caja(B, F, a, b, 0.08 + (ye - 0.15) * q / 2, 0.08 + (ye - 0.15) * (q + 1) / 2, -FONDO + 0.035, -FONDO + 0.05, (0.70, 0.70, 0.67, 0.35), 'k')
             caja(B, F, b - 0.06, b - 0.045, 0.45, 0.60, -FONDO + 0.015, -FONDO + 0.035, ACERO, 'k', 'steel')
         if encimera:
-            caja(B, F, -W + 0.07, W - 0.07, ye - 0.04, ye, -FONDO, 0.0, encimera[0], 'fktb', encimera[1])
+            caja(B, F, -W + 0.07, W - 0.07, ye - 0.04, ye, -FONDO, 0.0, encimera[0], 'ktb', encimera[1])
+            caja(B, F, -W + 0.07, W - 0.07, ye - 0.04, ye, -FONDO, 0.0, CANTO, 'f')
         else:
             caja(B, F, -W + 0.07, W - 0.07, ye - 0.04, ye, -FONDO, 0.0, MARMOL, 'fkb')
             B.box_frame('glazed', F, -W + 0.07, W - 0.07, ye - 0.04, ye, -FONDO, 0.0, LOSA, 'lm', faces='t')
@@ -507,7 +509,8 @@ def fluorescente(B, F, u0, u1, v, w, k=0.20, col=(0.90, 0.96, 1.0)):
 def vitrina(B, F, u0, u1, y=0.93, h=0.38):
     """Vitrina de cristal sobre el mostrador: bandeja y repisa de acero, frente de cristal en dos paños y luz arriba."""
     w0, w1, wt = -FONDO + 0.06, -0.03, -0.44
-    caja(B, F, u0, u1, y, y + 0.03, w0, w1, ACERO, 'frlt', 'steel')
+    caja(B, F, u0, u1, y, y + 0.03, w0, w1, ACERO, 'rlt', 'steel')
+    caja(B, F, u0, u1, y, y + 0.03, w0, w1, CANTO, 'f')
     caja(B, F, u0, u1, y + h - 0.025, y + h, w0, wt, ACERO, 'fkrltb', 'steel')
     prof = [(w1, y + 0.03), (w1 - 0.02, y + 0.19), (wt, y + h - 0.012)]
     for (a, b) in zip(prof, prof[1:]):
@@ -631,7 +634,8 @@ def pez(B, F, u, y, w, L, rng, ang=0.0, lomo=(0.07, 0.10, 0.13), panza=(0.66, 0.
 def pescaderia(B, F, W, atras, rng):
     # cama de hielo inclinada hacia el cliente: bandeja de acero con borde y superficie rota
     u0, u1, y0, y1, w0, w1 = -W + 0.25, W - 1.15, 0.97, 1.17, -FONDO + 0.07, -0.05
-    caja(B, F, u0 - 0.02, u1 + 0.02, 0.93, 1.0, w1, w1 + 0.02, ACERO, 'fkt', 'steel')
+    caja(B, F, u0 - 0.02, u1 + 0.02, 0.93, 1.0, w1, w1 + 0.02, ACERO, 'kt', 'steel')
+    caja(B, F, u0 - 0.02, u1 + 0.02, 0.93, 1.0, w1, w1 + 0.02, CANTO, 'f')
     caja(B, F, u0 - 0.02, u1 + 0.02, 0.93, y1 + 0.03, w0 - 0.02, w0, ACERO, 'fkt', 'steel')
     for u in (u0 - 0.02, u1):
         P = [F.p(u, 0.93, w1), F.p(u, 1.0, w1), F.p(u, y1 + 0.03, w0), F.p(u, 0.93, w0)]
@@ -1953,10 +1957,13 @@ def puerta_portal(B, F, a, h, hojas, madera=ROBLE):
         for (p0, p1, y0, y1, c) in ((x0, x0 + q, 0.035, H, 'fr'), (x1 - q, x1, 0.035, H, 'fl'), (x0 + q, x1 - q, 0.035, 0.23, 'ft'), (x0 + q, x1 - q, 0.92, 1.04, 'ftb'), (x0 + q, x1 - q, H - 0.11, H, 'fb')):
             caja(B, F, p0, p1, y0, y1, 0.0, 0.045, madera, c, 'varnish')
         P = (x0 + q, x1 - q)
-        B.poly('varnish', [F.p(P[0], 0.23, 0.02), F.p(P[1], 0.23, 0.02), F.p(P[1], 0.92, 0.02), F.p(P[0], 0.92, 0.02)], tuple(x * 0.8 for x in madera[:3]) + (1.0,), 'vc')
-        for (y0, y1) in ((0.27, 0.55), (0.60, 0.88)):                       # cuarterones en punta de diamante achatada
+        for (y0, y1) in ((0.265, 0.555), (0.595, 0.885)):                   # cuarterones en punta de diamante achatada
             b, c = 0.035, 0.05
             o = [F.p(P[0] + b, y0, 0.02), F.p(P[1] - b, y0, 0.02), F.p(P[1] - b, y1, 0.02), F.p(P[0] + b, y1, 0.02)]
+            e0, e1 = (0.23, 0.575) if y0 < 0.4 else (0.575, 0.92)           # moldura en bisel hasta el cerco: abierta, la ranura salía negra
+            e = [F.p(P[0], e0, 0.044), F.p(P[1], e0, 0.044), F.p(P[1], e1, 0.044), F.p(P[0], e1, 0.044)]
+            for i in range(4):
+                B.poly('varnish', [e[i], e[(i + 1) % 4], o[(i + 1) % 4], o[i]], tuple(x * 0.78 for x in madera[:3]) + (1.0,), 'vc', frame=F)
             n = [F.p(P[0] + b + c, y0 + c, 0.042), F.p(P[1] - b - c, y0 + c, 0.042), F.p(P[1] - b - c, y1 - c, 0.042), F.p(P[0] + b + c, y1 - c, 0.042)]
             B.poly('varnish', n, madera, 'vc', frame=F)
             for i in range(4):

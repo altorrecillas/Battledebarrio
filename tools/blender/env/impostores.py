@@ -6,13 +6,13 @@ Dos pasos (el segundo no necesita Blender):
     bash gpu.sh blender -P tools/blender/env/impostores.py -- [ids…]     # 1. vistas: _work/impostores/<id>.npz
     python3 tools/blender/env/impostores.py                              # 2. atlas:  public/assets/env/impostors/
 
-Qué se guarda de cada planta (del GLB publicado: LOD0, o LOD1 en las matas. Hay que repetirlo si cambia el modelo)
-  AZ acimuts × 2 alturas de cámara (EL, grados), en ortográfica, alrededor del centro de su caja. Por vista:
+Qué se guarda de cada planta (del GLB publicado, su LOD0. Hay que repetirlo si cambia el modelo)
+  AZ acimuts × 3 alturas de cámara (EL, grados), en ortográfica, alrededor del centro de su caja. Por vista:
   · color sin luz (sRGB) y cobertura en alfa. El color es EXACTAMENTE el que calcula src/world/foliage.js para la hoja (verde
     natural, variación por racimo) menos lo que depende del sitio (tinte por ejemplar y manchas de tono: las pone el juego);
   · normal doblada de la copa con el relieve de la hoja, vista desde esa cámara y llevada al lado visible como en foliage.js. Dos canales: z = √(1−x²−y²);
   · oclusión de la copa y fondo (distancia al plano que pasa por el centro), a la mitad de resolución como la normal.
-  Las hojas se leen con el mipmap `MIP` de su atlas y su umbral compensado: es lo que se ve en el juego a la distancia del cambio.
+  Las hojas se leen a su tamaño, con el umbral 0,5: el horno promedia y sale la cobertura de verdad.
 
 Atlas (página) = <pagina>_color.webp (RGBA), _normal.webp y _aux.webp (R oclusión, G fondo); lado múltiplo de 8 para que casen los
 bloques de compresión. El color se extiende fuera del alfa (sin halos). impostores.json lleva la posición de cada bloque y la
@@ -36,17 +36,17 @@ SALIDA = os.path.join(RAIZ, 'public', 'assets', 'env', 'impostors')
 OBRA = os.path.join(AQUI, '_work', 'impostores')
 
 AZ = 12
-EL = (4.0, 36.0)
-MIP = {'scrub': 1, 'esparto': 1}    # las matas se cambian más cerca, y desde su LOD1 (ralo: con el LOD0 engordaban); el resto, 3
+EL = (0.0, 18.0, 36.0)          # a intervalos iguales (impostors.js cuenta con ello)
+TEX = 1024                     # lado al que se leen las texturas del kit: la hoja entera, sin mipmap, con su recorte de verdad
 MARGEN = 6                     # px libres a cada lado de una vista
-# id: (página, píxeles por metro)
+# id: (página, píxeles por metro). A 1080p y 80° de campo, una planta a d metros ocupa 643 / d píxeles por metro
 PLANTAS = {
-    'olive_tree_01': ('campo', 34), 'olive_tree_02': ('campo', 36), 'almond_tree_01': ('campo', 34), 'almond_tree_02': ('campo', 36),
-    'fig_tree_01': ('campo', 31), 'mulberry_tree_01': ('campo', 28), 'pine_tree_01': ('campo', 23), 'pine_tree_02': ('campo', 26),
-    'plaza_tree_01': ('campo', 34), 'plaza_tree_02': ('campo', 34),
-    'prickly_pear_01': ('campo', 56), 'agave_01': ('campo', 44), 'agave_02': ('campo', 26),
-    'dry_shrub_01': ('campo', 90), 'dry_shrub_02': ('campo', 100), 'esparto_01': ('campo', 80),
-    'orange_tree_01': ('citricos', 38), 'orange_tree_02': ('citricos', 38), 'orange_tree_03': ('citricos', 42),
+    'olive_tree_01': ('campo', 29), 'olive_tree_02': ('campo', 30), 'almond_tree_01': ('campo', 29), 'almond_tree_02': ('campo', 30),
+    'fig_tree_01': ('campo', 27), 'mulberry_tree_01': ('campo', 25), 'pine_tree_01': ('campo', 21), 'pine_tree_02': ('campo', 23),
+    'plaza_tree_01': ('campo', 29), 'plaza_tree_02': ('campo', 30),
+    'prickly_pear_01': ('campo', 36), 'agave_01': ('campo', 34), 'agave_02': ('campo', 27),
+    'dry_shrub_01': ('campo', 54), 'dry_shrub_02': ('campo', 66), 'esparto_01': ('campo', 54),
+    'orange_tree_01': ('citricos', 32), 'orange_tree_02': ('citricos', 32), 'orange_tree_03': ('citricos', 34),
 }
 # albedo de cada especie de hoja: SPECIES en src/world/foliage.js
 NORMAL = {'citrus': 0.6, 'olive': 0.45, 'almond': 0.5, 'fig': 0.6, 'mulberry': 0.6, 'pine': 0.4, 'plaza': 0.5, 'scrub': 0.4, 'esparto': 0.3}   # y su normalScale
@@ -54,8 +54,11 @@ ALBEDO = {'citrus': 0.92, 'olive': 1.0, 'almond': 1.0, 'fig': 0.95, 'mulberry': 
 
 
 # brillo medido en el juego, planta de verdad / impostor, a la distancia del cambio y con el sol en todas las posiciones
-BRILLO = {'almond_tree_01': 0.85, 'almond_tree_02': 0.94, 'fig_tree_01': 0.82, 'mulberry_tree_01': 0.93, 'olive_tree_01': 0.92, 'olive_tree_02': 0.96,
-          'pine_tree_01': 0.93, 'pine_tree_02': 0.89, 'plaza_tree_01': 0.98, 'plaza_tree_02': 0.93, 'prickly_pear_01': 0.88, 'agave_01': 0.96, 'agave_02': 0.96, 'dry_shrub_01': 0.92, 'esparto_01': 0.88}
+BRILLO = {'almond_tree_01': 0.98, 'almond_tree_02': 1.13, 'fig_tree_01': 0.9, 'mulberry_tree_01': 0.89, 'olive_tree_01': 0.92, 'olive_tree_02': 0.97,
+          'pine_tree_01': 0.81, 'pine_tree_02': 0.84, 'plaza_tree_01': 0.96, 'plaza_tree_02': 1.02, 'prickly_pear_01': 0.84, 'agave_01': 0.93,
+          'agave_02': 1.02, 'dry_shrub_01': 0.84, 'esparto_01': 0.69, 'dry_shrub_02': 0.93,
+          'orange_tree_01': 0.88, 'orange_tree_02': 0.88, 'orange_tree_03': 0.88}
+FRUTA = 1.35                   # la naranja mide 2 px en el atlas y se apaga al mezclarse con las hojas de alrededor
 
 
 def base_vista(az, el):
@@ -139,7 +142,7 @@ def una_planta(bpy, core, pid, tmp):
     J = glb.j
     raiz = next(n for n in J['nodes'] if n.get('name') == pid)
     especie = raiz.get('extras', {}).get('foliage')
-    lod = next(n for n in J['nodes'] if n.get('name') == pid + ('_LOD1' if especie in MIP else '_LOD0'))
+    lod = next(n for n in J['nodes'] if n.get('name') == pid + '_LOD0')
     partes = []
     for p in J['meshes'][lod['mesh']]['primitives']:
         A = p['attributes']
@@ -250,18 +253,18 @@ def una_planta(bpy, core, pid, tmp):
 
 
 def material(bpy, glb, q, especie, dr, tmp):
-    M, mip = q['mat'], MIP.get(especie, 3)
+    M = q['mat']
     pbr = M['pbrMetallicRoughness']
     lee = lambda k: lee_imagen(bpy, glb, k['index'], tmp) if k else None
     col, orm = lee(pbr.get('baseColorTexture')), lee(M.get('occlusionTexture') or pbr.get('metallicRoughnessTexture'))
-    red = max(1, col.shape[0] // (1024 >> mip))
+    red = max(1, col.shape[0] // TEX)
     alfa = reduce(col[..., 3:4], red)
     rgb = reduce(a_lineal(col[..., :3]), red)
-    ao = reduce(orm[..., :1], max(1, orm.shape[0] // (1024 >> mip))) if orm is not None else np.ones((4, 4, 1), np.float32)
+    ao = reduce(orm[..., :1], max(1, orm.shape[0] // TEX)) if orm is not None else np.ones((4, 4, 1), np.float32)
     rel = lee(M.get('normalTexture'))
     fuerza = NORMAL.get(especie, 0.5) if q['hoja'] else 1.0
     if rel is not None:
-        rel = reduce(rel[..., :2], max(1, rel.shape[0] // (1024 >> mip)))
+        rel = reduce(rel[..., :2], max(1, rel.shape[0] // TEX))
     rug = float(orm[..., 1][col[..., 3] > 0.5].mean()) if orm is not None and orm.shape[:2] == col.shape[:2] else 0.75
     if q['hoja']:
         # mismo cálculo que `hoja` en foliage.js (colorNode)
@@ -339,7 +342,7 @@ def material(bpy, glb, q, especie, dr, tmp):
         v0, v1 = np.array((0.66, 0.71, 0.59)) * alb, np.array((0.86, 0.85, 0.79)) * alb
         f = vec('ADD', tuple(v0), vec('SCALE', tuple(v1 - v0), k=veg.outputs[0]))
         c = vec('MULTIPLY', c, f)
-        opaco = mat('GREATER_THAN', tc.outputs[1], 0.5 / (1 + 0.22 * mip))
+        opaco = mat('GREATER_THAN', tc.outputs[1], 0.5)
     else:
         opaco = 1.0
     # normal en los ejes de la vista (la copia está girada) y al lado visible: n + V·max(0, 0,1 − n·V)
@@ -416,17 +419,18 @@ def coloca(bloques, ancho):
 
 def empaqueta():
     from PIL import Image
+    faltan = [i for i in PLANTAS if not os.path.exists(os.path.join(OBRA, i + '.npz'))]
+    if faltan:                                                              # publicar un atlas a medias dejaría el mapa sin esas plantas
+        sys.exit(f'[impostores] faltan las vistas de {", ".join(faltan)}: hornéalas antes (paso 1)')
     paginas, plantas, peso = {}, {}, 0
     for pag in dict.fromkeys(p for p, _ in PLANTAS.values()):
-        ids = [i for i, (p, _) in PLANTAS.items() if p == pag and os.path.exists(os.path.join(OBRA, i + '.npz'))]
+        ids = [i for i, (p, _) in PLANTAS.items() if p == pag]
         D = {i: np.load(os.path.join(OBRA, i + '.npz')) for i in ids}
         Q = {i: json.loads(str(D[i]['meta'])) for i in ids}
-        if not ids:
-            continue
         bl = []
         for i in ids:
             q = Q[i]
-            for e in range(2):
+            for e in range(len(EL)):
                 bl.append(((i, e), [(nc, nc * q['tw'], (AZ // nc) * q['th'][e]) for nc in (12, 6, 4, 3, 2)]))
         bl.sort(key=lambda b: -b[1][0][1] * b[1][0][2])
         W, mejor = 0, None
@@ -442,10 +446,13 @@ def empaqueta():
         for i in ids:
             q = Q[i]
             C, N, X = (D[i][k].astype(np.float32) for k in ('color', 'normal', 'aux'))
-            C[..., :3] *= BRILLO.get(i, 1.0)
+            k = np.full(C.shape[:-1] + (1,), BRILLO.get(i, 1.0), np.float32)
+            if q['especie'] == 'citrus':
+                k += (FRUTA - k) * np.clip((C[..., :1] / np.maximum(C[..., 1:2], 1e-4) - 1.1) / 0.5, 0, 1) * (C[..., 2:3] < C[..., :1] * 0.2)
+            C[..., :3] *= k
             v0, tw = 0, q['tw']
-            cob = [[], []]
-            for e in range(2):
+            cob = [[] for _ in EL]
+            for e in range(len(EL)):
                 th = q['th'][e]
                 x0, y0, nc = pos[(i, e)]
                 for k in range(AZ):
@@ -465,10 +472,9 @@ def empaqueta():
                         cob[e].append(cobertura(a))
                 v0 += th
             q['cob'] = np.mean(cob, (0, 1)).round(3).tolist()
-            lo, hi = [{'x': pos[(i, e)][0], 'y': pos[(i, e)][1], 'col': pos[(i, e)][2], 'h': q['th'][e], 'cv': round(sum(q['alto'][e]) / 2, 4)} for e in range(2)]
-            a = C[..., 3]
+            bloques = [{'x': pos[(i, e)][0], 'y': pos[(i, e)][1], 'col': pos[(i, e)][2], 'h': q['th'][e], 'cv': round(sum(q['alto'][e]) / 2, 4)} for e in range(len(EL))]
             plantas[i] = {'pagina': pag, 'pie': pie(i), 'especie': q['especie'], 'w': q['tw'], 'ppm': q['ppm'], 'centro': [round(v, 4) for v in q['C']], 'fondo': round(q['dr'], 4),
-                          'tam': [round(v, 3) for v in q['tam']], 'rug': round(q['rug'], 3), 'vistas': [lo, hi], 'cob': q['cob']}
+                          'tam': [round(v, 3) for v in q['tam']], 'lod': lod_dist(i), 'rug': round(q['rug'], 3), 'vistas': bloques, 'cob': q['cob']}
         os.makedirs(SALIDA, exist_ok=True)
         fich = {}
         for nom, a, op in (('color', color, dict(quality=82, alpha_quality=75)), ('normal', normal, dict(quality=92, use_sharp_yuv=True)), ('aux', aux, dict(quality=88, use_sharp_yuv=True))):
@@ -486,9 +492,15 @@ def empaqueta():
         paginas[pag] = {'tam': [W, H], **fich}
         print(f'[impostores] {pag}: {W}×{H}, {len(ids)} plantas, lleno al {ocupa:.0%}, {vram:.1f} MB en la gráfica')
     t = os.path.join(SALIDA, '.tmp_impostores.json')
-    json.dump({'version': 1, 'acimuts': AZ, 'alturas': list(EL), 'paginas': paginas, 'plantas': plantas}, open(t, 'w'), separators=(',', ':'))
+    json.dump({'version': 2, 'acimuts': AZ, 'alturas': list(EL), 'paginas': paginas, 'plantas': plantas}, open(t, 'w'), separators=(',', ':'))
     os.replace(t, os.path.join(SALIDA, 'impostores.json'))
     print(f'[impostores] descarga {peso / 1e6:.2f} MB')
+
+
+def lod_dist(pid):
+    """distancia (m) a la que el juego pasaría al modelo simplificado: ahí acaba el cambio al impostor."""
+    n = next(n for n in Glb(os.path.join(PROPS, pid + '.glb')).j['nodes'] if n.get('name') == pid)
+    return n.get('extras', {}).get('lod_dist', 28)
 
 
 def pie(pid):
@@ -521,6 +533,6 @@ if __name__ == '__main__':
     except ImportError:
         dentro = False
     if dentro:
-        vistas(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else list(PLANTAS))
+        vistas((sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []) or list(PLANTAS))
     else:
         empaqueta()

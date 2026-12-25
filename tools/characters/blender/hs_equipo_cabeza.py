@@ -168,6 +168,13 @@ def casquete(A, B, V, mat, relieve=None, naz=300, nt=150, grosor=.008, dentro='e
     P = V.ev(AZ, T) - V.nor(AZ, T) * (np.array([0, grosor, grosor * 2.2])[None])[..., None]
     P[:, 0] = V.ev(la, np.zeros(m + 1))
     B.rejilla(P[:-1], np.linspace(0, .60, m + 1), np.array([0, .02, .05]), cu=True, gira=True, dens=.5 * dens)
+    # techo por dentro: sin él, mirando desde abajo se veía el cielo a través de la copa
+    q = m // 4
+    lt3 = np.array([.31, .60, .84, 1.0])
+    AZ, T = np.meshgrid(la[::4], lt3, indexing='ij')
+    P = V.ev(AZ, T) - V.nor(AZ, T) * (grosor * np.array([2.0, 1.4, 1.3, 1.3]))[None, :, None]
+    P[:, -1] = P[:, -1].mean(axis=0)
+    B.rejilla(P[:-1], np.linspace(0, .40, q + 1), np.array([0, .04, .08, .10]), cu=True, gira=True, dens=.25 * dens)
 
 
 def ribete_borde(A, B, V, mat='goma', r=.0042, n=360):
@@ -213,11 +220,13 @@ def barboquejo(cu, V, A, B, az_d=50, az_t=128):
         o = np.array([0, c[1], p[2]])
         d = unit(np.array([p[0], p[1] - c[1], 0]))
         return piel(cu, o, d, h)
+    alto_gafas = lambda z_: .0042 * math.exp(-((z_ - cu.ojo_z - .008) / .020) ** 4)          # pasa por encima de la patilla de las gafas
+
     def tramo(a, b, n=9, h=.0030, libre=.25):
         out = []
         for u in np.linspace(0, 1, n):
             q = a * (1 - u) + b * u
-            s = cara(q, h)
+            s = cara(q, h + alto_gafas(q[2]))
             o = np.array([0, c[1], q[2]])
             rq, rs = np.linalg.norm((q - o)[:2]), np.linalg.norm((s - o)[:2])
             out.append(s if rs > rq else o + (q - o) * 1.0)
@@ -502,7 +511,14 @@ def casco_funda(cu):
     e0 = V.el_borde(az)
     t = (el - e0) / (math.pi / 2 - e0)
     N = V.nor(az, t)
-    C = V.ev(az, t) + N * (np.maximum(rel(az, t, V), .0032) + .0002)[..., None]
+    # se apoya en lo que más sale de la funda a todo su ancho (arrugas y vuelo del borde): si no, la tela asomaba a manchas por el canto de abajo
+    C0 = V.ev(az, t)
+    alza = np.full(n + 1, .0032)
+    for dz in np.linspace(-.0135, .0135, 9):
+        tq = np.clip(t + dz / V.radio(az, el) / (math.pi / 2 - e0), 0, 1)
+        alza = np.maximum(alza, ((V.ev(az, tq) + V.nor(az, tq) * rel(az, tq, V)[..., None] - C0) * N).sum(-1))
+    print('   goma del casco: se levanta med %.1f máx %.1f mm' % (np.median(alza) * 1e3, alza.max() * 1e3))
+    C = C0 + N * (np.minimum(alza, .0095) + .0004)[..., None]
     C = np.vstack([suaviza(C[:-1][:, None], 3, cu=True)[:, 0], [[0, 0, 0]]])
     C[-1] = C[0]
     cinta(A, C, N, .024, .0016, 'elastico', cerrado=True)
@@ -894,7 +910,7 @@ def gafas(cu, caras=('Head_f1', 'Head_f5')):
     """Gafas balísticas envolventes de lente única con montura superior, puente y patillas."""
     A, B = Alta(), Baja()
     zc = cu.ojo_z + .003
-    an, r, cy = _arco_cara(cu, zc, .0070, 55)
+    an, r, cy = _arco_cara(cu, zc, .0070, 51.5)
     s = np.concatenate([[0], np.cumsum(np.hypot(np.diff(np.sin(an) * r), np.diff(np.cos(an) * r)))])
     s -= s[-1] / 2
     fn = lambda a, b: np.stack([np.sin(np.interp(a, s, an)) * (np.interp(a, s, r) - .0028 * (b / .02) ** 2), cy - np.cos(np.interp(a, s, an)) * (np.interp(a, s, r) - .0028 * (b / .02) ** 2), zc + b], -1)

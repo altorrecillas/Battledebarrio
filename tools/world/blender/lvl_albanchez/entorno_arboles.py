@@ -30,6 +30,8 @@ CAUCE = np.array([(-350, -120), (-300, -76), (-253, -55), (-144, -45), (-85, -86
 SOTO = [(2, -62), (38, -48), (62, -30), (88, 5), (100, 45), (104, 85), (96, 125), (120, 170)]                  # barranco del este: olmos, ailantos, higueras, zarzas
 PINAR = [(-62, -78), (-88, -50), (-97, -15), (-93, 40), (-118, 78), (-150, 118), (-185, 170)]               # pinos de la carretera
 COPA = {'pine_tree_01': .42, 'pine_tree_02': .30, 'plaza_tree_01': .42, 'plaza_tree_02': .38, 'mulberry_tree_01': .28}      # a qué parte del alto empieza la copa
+# el pinar que tapa el talud entre la Huerta y la carretera de abajo (foto 040): el LiDAR trae sus copas mayores; las demás se siembran a su lado
+PINOS = [(-85.5, 7.0), (-81.5, 14.0), (-83.0, 28.0), (-86.0, 42.0), (-91.5, 56.0), (-99.0, 70.0), (-109.0, 74.0), (-113.0, 48.0), (-104.0, 36.0), (-97.0, 22.0), (-90.5, 12.0)]
 DURO = ('asfalto', 'acera', 'adoquin_rojo', 'adoquin_gris', 'hormigon', 'losa', 'cemento', 'canto', 'escalera')
 VERDES = ('campo', 'barranco', 'bancal', 'tierra')                  # el talud de la Huerta es gunita: ahí no crece nada (fotos 040 y 055)
 # aquí no crece nada, se pisa o tapa algo que se tiene que ver: (x, z, radio)
@@ -249,6 +251,26 @@ def arboles(ctx, S, siembra):
         siembra.tapa(px, pz, KIT[c][1] / 2 * s)
         if ctx.prop(c, px, pz, g, y=float(D.altura(px, pz)), escala=s) is not False:
             nk += 1
+    r, puestos = b.azar('pinar'), []
+    for _ in range(1400):
+        px, pz = r.uniform(-113, -81), r.uniform(7, 74)
+        if len(puestos) >= 34 or not b.dentro_anillos([PINOS], np.array([px]), np.array([pz]))[0] or any(math.dist((px, pz), q) < 3.7 for q in puestos):
+            continue
+        t, _ = S.zona(np.array([px]), np.array([pz]))
+        va = float(S.a_calle(np.array([px]), np.array([pz]))[0])
+        if t[0] not in VERDES or va < 2.6 or float(S.a_casa(np.array([px]), np.array([pz]))[0]) < 5:
+            continue
+        c = 'pine_tree_01' if r.random() < .55 else 'pine_tree_02'
+        s = r.uniform(.85, 1.3) if c == 'pine_tree_01' else r.uniform(1.0, 1.5)
+        puestos.append((px, pz))
+        ya.append((px, pz, KIT[c][1] / 2 * s))
+        if px > -99.5 and va < 12 and ctx.prop(c, px, pz, r.uniform(0, 6.28), escala=round(s, 2)) is not False:
+            siembra.tapa(px, pz, KIT[c][1] / 2 * s * .9)
+            nk += 1
+        else:
+            siembra.pon(c, px, pz, r, s)
+            n += 1
+    print(f'[entorno] pinar de la carretera: {len(puestos)} pinos')
     orden = np.argsort(np.minimum(via, 60) - .5 * np.minimum(h, 12), kind='stable')
     mat = A[cerca, 5] == 3
     for i in orden:

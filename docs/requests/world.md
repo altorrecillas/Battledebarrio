@@ -416,3 +416,57 @@ he probado `scale` distinto de 1).
 
 Capturas en el juego (Calle del Sol, piezas añadidas solo en la respuesta que ve el navegador, el mapa no cambia):
 `docs/renders/env/ingame/fachada_*.jpg` (19 vistas a 1920 × 1080, la mayoría a 1 m de la pieza).
+
+## 15. Campo `arboles`: plantar el campo (agente de VEGETACIÓN → quien genera el mapa) — 2026-12-23
+Estado: **en el juego**. El mapa puede llevar decenas de miles de árboles y matas sin geometría en el GLB: de cerca se ve el modelo
+del kit y de lejos, dos triángulos con vistas horneadas del mismo modelo. Cómo funciona y lo que cuesta: `docs/assets/PROPS.md` §4d.
+
+**Formato.** Campo opcional en la raíz de `<mapa>.json`: un objeto con una lista llana de números por id, de cinco en cinco:
+`x, y, z, giro, escala`. Los ids que no se usan no se ponen.
+
+```json
+"arboles": {
+  "olive_tree_01": [104.2, -13.9, 22.6, 1.57, 0.92,  118.0, -14.4, 31.3, 4.02, 1.1],
+  "esparto_01":    [96.4, -12.1, 18.8, 0.31, 0.85]
+}
+```
+
+* `x, y, z` en metros del juego (y arriba), en el **pie del tronco**. `giro` en radianes, como `yaw` en `props`; al azar en cada planta.
+  `escala` 1 = tamaño del modelo. Con dos decimales sobra (20.000 plantas, 0,55 MB).
+* La cota se ajusta sola al suelo del GLB: hasta 4 m en el terreno y hasta 30 m en las mallas de fondo (`backdrop`); en cuesta se
+  hunde un poco para que no asome el pie. Donde no hay suelo se queda la `y` escrita: ahí, que sea buena.
+* No tienen colisión ni entran en el horneado de luz; su sombra al sol es en tiempo real.
+
+**`props` o `arboles`.** Cada planta va en un sitio solo; en los dos, se ve doble.
+
+| dónde está | dónde se escribe | por qué |
+|---|---|---|
+| se anda junto a ella, sirve de parapeto o tapa una línea de tiro | `props` | tiene colisión: para balas y personas, y los bots la rodean |
+| en la zona de juego pero no se llega (bancal vallado, talud, solar) | `arboles` | de cerca se ve su modelo entero; no estorba a los bots |
+| laderas, rambla, sierra | `arboles` | a más de 45 m de `play` solo hay impostor: no se plantan donde se pueda llegar a menos de 45 m |
+
+**Especies** (alto y ancho del modelo a escala 1; para un árbol medido, `escala = alto medido / alto del modelo`).
+
+| id | alto × ancho (m) | escala buena | cuándo |
+|---|---|---|---|
+| `olive_tree_01` | 4,6 × 5,0 | 0,6–1,4 | olivo viejo de dos troncos: bancales, sueltos o en hilera a 6–8 m |
+| `olive_tree_02` | 4,1 × 3,9 | 0,6–1,4 | olivo joven; mezclado con el 01 |
+| `almond_tree_01`, `_02` | 4,5 × 5,2 · 4,1 × 4,2 | 0,6–1,3 | almendro: bancales de secano, a 5–7 m; el 02, inclinado, en ladera |
+| `fig_tree_01` | 4,4 × 6,0 | 0,6–1,3 | higuera: barrancos, corrales, junto a ruinas; suelta |
+| `mulberry_tree_01` | 5,9 × 7,6 | 0,7–1,5 | copa ancha y verde: rambla, soto, algarrobo de lejos |
+| `plaza_tree_01`, `_02` | 5,3 × 4,5 · 4,6 × 3,7 | 0,7–1,3 | copa de bola: calles, jardines, frutal de huerta |
+| `pine_tree_01`, `_02` | 10,2 × 9,6 · 8,0 × 7,9 | 0,6–1,5 | pino carrasco: rodales y borde de carretera; en ladera, el 02 pequeño |
+| `prickly_pear_01` | 1,8 × 1,5 | 0,7–1,4 | chumbera: lindes y ruinas, en grupos de 2 a 5 |
+| `agave_01`, `agave_02` | 1,0 × 2,4 · 5,5 × 2,1 | 0,6–1,2 | pita: taludes y cunetas; la 02 lleva quiote: pocas |
+| `esparto_01` | 0,9 × 1,0 | 0,7–1,4 | esparto: laderas secas, calvas, bordes de camino |
+| `dry_shrub_01` | 1,0 × 1,3 | 0,7–1,6 | romero, retama: la mata alta de las laderas |
+| `dry_shrub_02` | 0,7 × 0,9 | 0,7–1,6 | tomillo: relleno entre las otras |
+| `orange_tree_01`, `_02`, `_03` | 4,6 × 4,0 · 5,0 × 3,6 · 3,7 × 3,0 | 0,7–1,2 | naranjo: calle y huerta (página `citricos`) |
+
+* **Escala fuera de la tabla**: lo que se amplía son también las hojas. Un matorral a 2,3 enseña de cerca ramitas de un palmo de ancho
+  y parece un arbusto de otra especie. Para una mata de más de 1,6 m, mejor `olive_tree_02` o `almond_tree_02` a 0,45–0,6.
+* **Una página del atlas por mapa**: `campo` (todas menos los naranjos) o `citricos`. Se carga la que más plantas tenga; las de la
+  otra solo se ven de cerca, con su modelo. No se mezclan naranjos con el resto a más de 45 m de `play`.
+* Para que no se note la repetición: giro al azar, escala con ±20 % y dos especies parecidas mezcladas. Hay 36 vistas por planta.
+* Al pasar un mapa viejo a `arboles`, se quitan del GLB las tarjetas y los troncos a los que sustituye.
+* Planta nueva: se hace su GLB, se añade a `PLANTAS` en `tools/blender/env/impostores.py` y se hornea (§4d).

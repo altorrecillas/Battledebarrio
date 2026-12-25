@@ -519,16 +519,15 @@ def mamposteria_cal(n, ver):
         c_ = L.corte(c_, L.cuantil(c_, q), 0.0028) * (0.25 + 0.75 * zona)
         h -= e * c_
         falta = falta + c_ * e / 0.0069
-    # arrugas y grietas cortas: líneas finas por donde la costra se cuartea, casi todas tumbadas o en diagonal
-    gr = 0
-    for ang, est, q in ((-0.30, 3.2, 0.9885), (0.70, 2.8, 0.9930), (1.40, 2.4, 0.9950)):
-        r = L.ruido(0.022, 0.22, 1.5, ang=ang, est=est)
-        lin_ = -np.abs(r)
-        corr = L.ruido(0.06, 0.6, 0.9, ang=ang, est=1.8) + 1.1 * (zona - 0.5)
-        k = lin_ - 0.55 * tramo(1.2, -0.4, corr)
-        gr = np.maximum(gr, L.corte(k, L.cuantil(k, q), 0.0017))
+    # grietas cortas y quebradas por donde la costra se cuartea. (Salían del paso por cero de un ruido, y de cerca eran garabatos de tinta.)
+    tr, an = [], []
+    for k in range(46):
+        q = L.grieta(*az.uniform(0, L.lado, 2), az.normal(0.35 if k % 3 else np.pi / 2, 0.55), az.uniform(0.25, 0.9) if k < 10 else az.uniform(0.05, 0.22), vaiven=0.70, ramas=0.045)
+        tr += q
+        an += [az.choice([0.0008, 0.0011, 0.0015])] * len(q)
+    gr = np.minimum(L.difumina(np.clip(L.lineas(tr, an), 0, 1), 0.0007) * 1.4, 1) * (0.25 + 0.75 * zona)
     gr *= 1 - 0.8 * pano
-    h += 0.0022 * L.difumina(gr, 0.007) * 2.2 - 0.0042 * gr
+    h += 0.0022 * L.difumina(gr, 0.007) * 2.2 - 0.0022 * gr
     # grano: arena y grumos de cal, y la marca de la brocha donde está más cargada
     corro = tramo(-0.6, 1.4, L.ruido(0.10, 1.1, 0.8))
     h += L.pend(L.ruido(0.0035, 0.014, 0.5), 0.070) * (0.45 + 0.55 * corro) * (1 - 0.40 * pano) + L.pend(L.ruido(0.012, 0.05, 0.9), 0.075) * (1.0 - 0.6 * pano)
@@ -555,7 +554,7 @@ def mamposteria_cal(n, ver):
     pal = lin_pal(('#7d7467', 3), ('#857259', 3), ('#6d675f', 3), ('#8c7c64', 2))
     barro = mezcla(barro, pal[az.integers(0, len(pal), m)][ID] * (1 + 0.10 * L.ruido(0.004, 0.03, 0.6, est=3))[..., None], tramo(0.55, 0.8, perfil))
     c = mezcla(c, barro * 0.95, 0.90 * pel)
-    c = mezcla(c, (0.27, 0.195, 0.125), 0.62 * gr * (1 - pel))
+    c = mezcla(c, (0.27, 0.205, 0.145), 0.50 * gr * (1 - pel))
     guarda('mamposteria_cal', L, h, c, (0.92 + 0.04 * np.clip(cav, 0, 1)).astype(F), ver, disp=h - onda, liso=0.0025)
 
 

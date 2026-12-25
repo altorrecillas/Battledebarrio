@@ -22,7 +22,7 @@ import {
   normalViewGeometry, positionView, positionViewDirection, normalView, dFdx, dFdy, fwidth, max, mix, sin, dot,
   pow, log2, screenCoordinate, interleavedGradientNoise, diffuseContribution, specularColorBlended, specularF90,
   roughness, BRDF_GGX, BRDF_Lambert, diffuseColor, positionWorld, vertexStage, mx_noise_float, DFGLUT, specularColor,
-  reflectVector, smoothstep, property, length,
+  reflectVector, smoothstep, property, length, clamp,
 } from 'three/tsl';
 import { LevelMaterial } from './materials.js';
 import { normalTexel } from '../core/TextureCompressor.js';
@@ -32,28 +32,31 @@ const FOL_AMB = !/[?&]folamb=0\b/.test(globalThis.location?.search || '');
 
 // Ajustes por especie: envoltura de la difusa, translucidez (color relativo al albedo) y brillo.
 export const SPECIES = {
-  citrus: { wrap: 0.35, trans: [1.08, 1.15, 0.38], transK: 1.25, rough: 1.0, normalScale: 0.6, albedo: 0.92, tone: 1.25 },
-  pittosporum: { wrap: 0.35, trans: [1.08, 1.15, 0.38], transK: 1.0, rough: 1.0, normalScale: 0.55, albedo: 0.95 },
-  boxwood: { wrap: 0.3, trans: [1.08, 1.15, 0.6], transK: 0.8, rough: 1.1, normalScale: 0.5, albedo: 1.0 },
-  geranium: { wrap: 0.4, trans: [1.08, 1.15, 0.4], transK: 1.1, rough: 1.1, normalScale: 0.55, albedo: 1.1 },
-  gitanilla: { wrap: 0.4, trans: [1.08, 1.15, 0.4], transK: 1.1, rough: 1.0, normalScale: 0.55, albedo: 1.1 },
+  citrus: { wrap: 0.35, trans: [1.08, 1.15, 0.38], transK: 1.25, rough: 1.0, normalScale: 0.6, albedo: 0.92, tone: 1.25, cob: [0.012, -0.004] },
+  pittosporum: { wrap: 0.35, trans: [1.08, 1.15, 0.38], transK: 1.0, rough: 1.0, normalScale: 0.55, albedo: 0.95, cob: [-0.023, 0.005] },
+  boxwood: { wrap: 0.3, trans: [1.08, 1.15, 0.6], transK: 0.8, rough: 1.1, normalScale: 0.5, albedo: 1.0, cob: [0.014, -0.006] },
+  geranium: { wrap: 0.4, trans: [1.08, 1.15, 0.4], transK: 1.1, rough: 1.1, normalScale: 0.55, albedo: 1.1, cob: [-0.025, 0.008] },
+  gitanilla: { wrap: 0.4, trans: [1.08, 1.15, 0.4], transK: 1.1, rough: 1.0, normalScale: 0.55, albedo: 1.1, cob: [-0.031, 0.01] },
   // flora de Albanchez (props/dryland.py)
-  almond: { wrap: 0.35, trans: [1.08, 1.15, 0.38], transK: 1.0, rough: 1.0, normalScale: 0.5, albedo: 1.0 },
-  olive: { wrap: 0.3, trans: [1.08, 1.05, 0.6], transK: 0.6, rough: 1.15, normalScale: 0.45, albedo: 1.0, tone: 0.7 },
-  fig: { wrap: 0.35, trans: [1.08, 1.15, 0.38], transK: 1.1, rough: 1.05, normalScale: 0.6, albedo: 0.95 },
-  vine: { wrap: 0.35, trans: [1.08, 1.15, 0.38], transK: 1.1, rough: 1.0, normalScale: 0.55, albedo: 1.0 },
-  bougainvillea: { wrap: 0.4, trans: [1.08, 1.1, 0.6], transK: 1.0, rough: 1.0, normalScale: 0.5, albedo: 1.05 },
-  esparto: { wrap: 0.45, trans: [1.08, 1, 0.6], transK: 0.7, rough: 1.1, normalScale: 0.3, albedo: 1.0 },
-  scrub: { wrap: 0.35, trans: [1.08, 1.05, 0.6], transK: 0.5, rough: 1.15, normalScale: 0.4, albedo: 1.0 },
-  mulberry: { wrap: 0.35, trans: [1.08, 1.15, 0.38], transK: 1.1, rough: 0.95, normalScale: 0.6, albedo: 0.95 },
-  plaza: { wrap: 0.35, trans: [1.08, 1.15, 0.38], transK: 1.0, rough: 1.0, normalScale: 0.5, albedo: 1.0 },
+  almond: { wrap: 0.35, trans: [1.08, 1.15, 0.38], transK: 1.0, rough: 1.0, normalScale: 0.5, albedo: 1.0, cob: [-0.012, 0.008] },
+  olive: { wrap: 0.3, trans: [1.08, 1.05, 0.6], transK: 0.6, rough: 1.15, normalScale: 0.45, albedo: 1.0, tone: 0.7, cob: [-0.048, 0.017] },
+  fig: { wrap: 0.35, trans: [1.08, 1.15, 0.38], transK: 1.1, rough: 1.05, normalScale: 0.6, albedo: 0.95, cob: [-0.006, 0.004] },
+  vine: { wrap: 0.35, trans: [1.08, 1.15, 0.38], transK: 1.1, rough: 1.0, normalScale: 0.55, albedo: 1.0, cob: [-0.027, 0.011] },
+  bougainvillea: { wrap: 0.4, trans: [1.08, 1.1, 0.6], transK: 1.0, rough: 1.0, normalScale: 0.5, albedo: 1.05, cob: [-0.013, 0.004] },
+  esparto: { wrap: 0.45, trans: [1.08, 1, 0.6], transK: 0.7, rough: 1.1, normalScale: 0.3, albedo: 1.0, cob: [-0.007, 0.015] },
+  scrub: { wrap: 0.35, trans: [1.08, 1.05, 0.6], transK: 0.5, rough: 1.15, normalScale: 0.4, albedo: 1.0, cob: [-0.053, 0.029] },
+  mulberry: { wrap: 0.35, trans: [1.08, 1.15, 0.38], transK: 1.1, rough: 0.95, normalScale: 0.6, albedo: 0.95, cob: [0.007, -0.002] },
+  plaza: { wrap: 0.35, trans: [1.08, 1.15, 0.38], transK: 1.0, rough: 1.0, normalScale: 0.5, albedo: 1.0, cob: [0.012, -0.004] },
   // agujas de pino carrasco: más gruesas y cerosas, transmiten menos luz
-  pine: { wrap: 0.3, trans: [1.08, 1.05, 0.38], transK: 0.55, rough: 0.95, normalScale: 0.4, albedo: 1.0, tone: 0.8 },
-  basil: { wrap: 0.4, trans: [1.08, 1.15, 0.38], transK: 1.2, rough: 0.9, normalScale: 0.5, albedo: 1.0 },
-  tuft: { wrap: 0.45, trans: [1.08, 1, 0.6], transK: 0.7, rough: 1.1, normalScale: 0.3, albedo: 1.05 },
-  garden: { wrap: 0.4, trans: [1.08, 1.15, 0.38], transK: 1.0, rough: 0.95, normalScale: 0.55, albedo: 1.05 },
+  pine: { wrap: 0.3, trans: [1.08, 1.05, 0.38], transK: 0.55, rough: 0.95, normalScale: 0.4, albedo: 1.0, tone: 0.8, cob: [-0.016, 0.007] },
+  basil: { wrap: 0.4, trans: [1.08, 1.15, 0.38], transK: 1.2, rough: 0.9, normalScale: 0.5, albedo: 1.0, cob: [-0.01, 0.002] },
+  tuft: { wrap: 0.45, trans: [1.08, 1, 0.6], transK: 0.7, rough: 1.1, normalScale: 0.3, albedo: 1.05, cob: [-0.031, 0.014] },
+  garden: { wrap: 0.4, trans: [1.08, 1.15, 0.38], transK: 1.0, rough: 0.95, normalScale: 0.55, albedo: 1.05, cob: [-0.011, 0.003] },
   default: { wrap: 0.35, trans: [1.08, 1.15, 0.38], transK: 1.0, rough: 1.0, normalScale: 0.55, albedo: 1.0 },
 };
+
+/** sesgo de mipmap de las hojas cuando hay TRAA */
+const FINO = -0.7;
 
 /** Las hojas del otro lado de la copa (vistas por los huecos) tienen la normal doblada de espaldas a la cámara:
  *  con N·V < 0 el Fresnel del especular se dispara (tarjetas blanquecinas). Se lleva la normal al hemisferio
@@ -84,13 +87,16 @@ export class FoliageLightingModel extends THREE.PhysicalLightingModel {
     reflectedLight.directDiffuse.addAssign(lightColor.mul(wrapped).mul(BRDF_Lambert({ diffuseColor: diffuseContribution })));
     // especular GGX con el N·L real (brillo de las hojas cerosas)
     // (el brillo directo usa su propia rugosidad: la del material se mantiene >= 0,62 para que el SSR no trace hojas)
+    // mirando hacia el sol, la normal doblada (la misma en toda la rama) queda rasante y toda la copa se ponía blanca, como nevada: en
+    // una copa de verdad cada hoja mira a un lado y a contraluz solo brillan unas pocas
+    const VdL = V.dot(L.negate()).clamp();
+    const deCara = smoothstep(0.0, 0.7, VdL).mul(leafK).mul(this.fp.leafSun ?? float(0)).oneMinus();
     reflectedLight.directSpecular.addAssign(
-      lightColor.mul(ndl.clamp()).mul(BRDF_GGX({ lightDirection: L, f0: specularColorBlended, f90: specularF90, roughness: this.fp.gloss ?? roughness })),
+      lightColor.mul(ndl.clamp()).mul(deCara).mul(BRDF_GGX({ lightDirection: L, f0: specularColorBlended, f90: specularF90, roughness: this.fp.gloss ?? roughness })),
     );
     // translucidez: luz que atraviesa la hoja hacia el ojo (contraluz) y la que llega por detrás de la copa
     // (difusa transmitida, lambertiana por detrás, + lóbulo hacia delante; normalizada como la difusa: 1/π.
     //  Una hoja a contraluz pleno queda ~1,5x más clara que a favor de luz, nunca quemada)
-    const VdL = V.dot(L.negate()).clamp();
     const back = N.dot(L.negate()).clamp().mul(0.6).add(pow(VdL, float(4)).mul(0.9));
     reflectedLight.directDiffuse.addAssign(
       lightColor.mul(back).mul(leafK).mul(this.fp.transK).mul(BRDF_Lambert({ diffuseColor: diffuseContribution })).mul(this.fp.transTint),
@@ -156,6 +162,8 @@ export function createFoliage(engine) {
   const uLeafSpec = uniform(1); // escala del especular del ambiente en las hojas (depuración A/B)
   const uLeafHorizon = uniform(1); // oclusión del horizonte en el reflejo del cielo de las hojas (0 = sin; A/B)
   const uLeafNat = uniform(1); // verde natural (ver colorNode; 0 = el de la textura; A/B)
+  const uFino = uniform(0); // sesgo de mipmap de las hojas con TRAA (lo limpia él): de media distancia se siguen viendo hojas
+  const uLeafSun = uniform(0.75); // cuánto se apaga el brillo del sol en las hojas mirando hacia él (0 = nada; A/B)
   const uLeafBack = uniform(1); // luz de rebote transmitida por la hoja (0 = sin; A/B)
   const uWindDir = uniform(new THREE.Vector2(0.8, 0.6).normalize());
   const uStrength = uniform(1);
@@ -237,7 +245,7 @@ export function createFoliage(engine) {
     const leafK = float(1).sub(sf);
     const m = new FoliageMaterial({
       wrap: sp.wrap, transK: sp.transK, transTint: vec3(...sp.trans), leafK,
-      leafNV: uLeafNV, leafSpec: uLeafSpec, leafHorizon: uLeafHorizon,
+      leafNV: uLeafNV, leafSpec: uLeafSpec, leafHorizon: uLeafHorizon, leafSun: uLeafSun,
     });
     m.name = src.name + (solid ? '+' + solid.name : '');
     m.envDiffuseNode = envDiffuse;
@@ -247,7 +255,7 @@ export function createFoliage(engine) {
     m.alphaTest = 0.5; // pase de sombras (y referencia del umbral)
 
     const vUv = uv();
-    const tex = texture(tx.map, vUv);
+    const tex = texture(tx.map, vUv).bias(uFino);
     const stex = texture(sx.map, vUv);
     // compensación de mip: el alfa medio de los mips bajos cae y las copas lejanas se vaciarían
     const size = tx.map.image ? vec2(tx.map.image.width || 1024, tx.map.image.height || 1024) : vec2(1024, 1024);
@@ -255,7 +263,8 @@ export function createFoliage(engine) {
     const dx = dFdx(st);
     const dy = dFdy(st);
     const mip = max(float(0), log2(max(dot(dx, dx), dot(dy, dy))).mul(0.5));
-    const alpha = mix(tex.a.mul(mip.mul(0.22).add(1)), float(1), sf);
+    const m1 = clamp(mip.add(uFino), 0, 6.5), cob = sp.cob ?? [0, 0];
+    const alpha = mix(tex.a.mul(m1.mul(m1.mul(cob[1]).add(cob[0])).add(1)), float(1), sf);
     // variación por racimo (fase) sobre el tinte por instancia (instanceColor, multiplica después)
     const vary0 = mix(vec3(0.66, 0.71, 0.59), vec3(0.86, 0.85, 0.79), veg.x).mul(sp.albedo ?? 1);
     // manchas de la copa (~1 m): c > 0 más cálida y clara (brotes al sol), c < 0 más fría y oscura. Por vértice
@@ -282,7 +291,7 @@ export function createFoliage(engine) {
     // normal: perturbación del mapa de normales sobre la normal doblada SIN invertir en la cara trasera
     // (TBN por derivadas; las dos texturas se muestrean siempre: nada de muestreos en flujo no uniforme)
     const nA = tx.normalMap || sx.normalMap || tx.map, nB = sx.normalMap || tx.normalMap || tx.map;
-    const nTex = mix(normalTexel(texture(nA, vUv), nA), normalTexel(texture(nB, vUv), nB), sf).mul(2).sub(1);
+    const nTex = mix(normalTexel(texture(nA, vUv).bias(uFino), nA), normalTexel(texture(nB, vUv), nB), sf).mul(2).sub(1);
     const hasN = tx.normalMap || sx.normalMap ? 1 : 0;
     const nScale = mix(float(sp.normalScale * (tx.normalMap ? 1 : 0)), float((solid?.normalScale?.x ?? 1) * (solid?.normalMap ? 1 : 0)), sf).mul(hasN);
     m.derivadas = () => { dPx.assign(dFdx(positionView)); dPy.assign(dFdy(positionView)); dUx.assign(dFdx(vUv)); dUy.assign(dFdy(vUv)); };
@@ -407,12 +416,13 @@ export function createFoliage(engine) {
     uTimePrev.value = uTime.value;
     uTime.value += Math.min(dt, 0.1);
     frame = (frame + 1) % 64;
-    uFrame.value = frame;
     uDither.value = engine?.pipeline?.preset?.traa ? 1 : 0;
+    uFino.value = uDither.value * FINO;
+    uFrame.value = uDither.value ? frame : 0; // sin TRAA nadie promedia el tramado: quieto, o parpadea
   }
 
   return {
-    uniforms: { uTime, uTimePrev, uFrame, uDither, uTone, uLeafNV, uLeafSpec, uLeafHorizon, uLeafNat, uLeafBack, uWindDir, uStrength, uMainAmp, uBranchAmp, uFlutterAmp, uCam, uZoom },
+    uniforms: { uTime, uTimePrev, uFrame, uDither, uTone, uLeafNV, uLeafSpec, uLeafHorizon, uLeafNat, uLeafBack, uFino, uLeafSun, uWindDir, uStrength, uMainAmp, uBranchAmp, uFlutterAmp, uCam, uZoom },
     foliageMaterial, mascaraLejos, mergeParts, applyWind, prepareGeometry, instanceTint, update,
   };
 }

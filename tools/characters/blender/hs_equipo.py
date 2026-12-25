@@ -997,6 +997,10 @@ def etapa_geo(trabajo, cuerpo, solo=None):
                 at.data.foreach_set(_campo(at), np.concatenate([t[j] for t in TE]).astype(np.float32).ravel())
         CL.bind(ob, cu.arm)
         tris[nom] = sum(len(x) - 2 for x in F)
+    # brazalete y rodilleras, ceñidos a la tela en movimiento (posturas reales del motor)
+    import hs_equipo_cenir as CE
+    if os.path.exists(CE.POSTURAS) and {'G_Armband', 'G_KneePads'} <= set(p for p, _ in piezas) and P.tdelta is not None:
+        CE.cine(bpy.data.objects.get, cu.arm, cu.outfit, CE.angulos())
     # malla alta: se guarda para el horno
     np.savez(os.path.join(trabajo, 'atlas.npz'), dens=dens, nombres=np.array([c.nombre for c in L]))
     guarda = {}

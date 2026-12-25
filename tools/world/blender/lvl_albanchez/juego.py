@@ -565,12 +565,12 @@ def _corta(S, B, ctx, tid, a, c, fuera):
     for i in range(m):
         s = largo / 2 + (i - (m - 1) / 2) * paso * esc
         x, z = en(s, 0)
-        ctx.prop(pieza, x, z, yaw + (0 if ancho else math.pi) + r.uniform(-.03, .03), y=S.y(x, z) - .03, escala=round(esc, 3))      # el letrero, hacia quien llega
+        ctx.prop(pieza, x, z, yaw + r.uniform(-.03, .03), y=S.y(x, z) - .03, escala=round(esc, 3))      # el letrero, hacia quien llega
     if ancho:                                        # y detrás, valla de obra
         m2 = max(1, int(math.ceil((largo - .3) / 3.72)))
         for i in range(m2):
             x, z = en(largo / 2 + (i - (m2 - 1) / 2) * 3.72, 1.0)
-            ctx.prop('fence_panel_01', x, z, yaw + math.pi, y=S.y(x, z) - .03)
+            ctx.prop('fence_panel_01', x, z, yaw, y=S.y(x, z) - .03)
     # plano invisible: nadie se cuela por los lados
     n = max(1, int(largo / 2.5))
     pts, tr = [], []
@@ -622,13 +622,13 @@ TRASTOS = [
     ('explanada', 10, 1, 'car_sedan_01', 0.2, 1.4, COCHE), ('explanada', 24, -1, 'cement_sacks_01', 0.3, .8, None), ('mirador', 5, 1, 'planter_concrete_01', 0, 1.0, None),
     # calles estrechas: bultos arrimados a la pared (vida.BULTOS), uno cada 15-20 m por aceras alternas
     ('cuesta', 31, 1, 'maceton', 0, .38, None), ('cuesta', 84, -1, 'cajas', 0, .24, None), ('cuesta', 168, -1, 'maceton', 0, .38, None),
-    ('garcia', 52, 1, 'lena', 0, .27, None), ('garcia', 64, -1, 'cajas', 0, .24, None), ('garcia', 30, 1, 'maceton', 0, .38, None),
-    ('san_fernando', 42, 1, 'cajas', 0, .24, None), ('san_fernando', 53, -1, 'maceton', 0, .38, None), ('san_fernando', 68, 1, 'lena', 0, .27, None),
+    ('garcia', 52, 1, 'lena', 0, .27, None), ('garcia', 64, -1, 'maceton', 0, .38, None), ('garcia', 30, 1, 'maceton', 0, .38, None),
+    ('san_fernando', 42, 1, 'maceton', 0, .38, None), ('san_fernando', 53, -1, 'maceton', 0, .38, None), ('san_fernando', 68, 1, 'lena', 0, .27, None),
     ('parba', 10, 1, 'cajas', 0, .24, None), ('parba', 33, -1, 'maceton', 0, .38, None), ('parba', 78, -1, 'lena', 0, .27, None),
-    ('virgen', 10, 1, 'maceton', 0, .38, None), ('virgen', 38, -1, 'cajas', 0, .24, None), ('virgen', 62, 1, 'maceton', 0, .38, None),
+    ('virgen', 10, 1, 'maceton', 0, .38, None), ('virgen', 38, -1, 'lena', 0, .27, None), ('virgen', 62, 1, 'maceton', 0, .38, None),
     ('san_gil', 24, 1, 'maceton', 0, .38, None), ('san_gil', 41, -1, 'cajas', 0, .24, None), ('san_juan', 15, 1, 'maceton', 0, .38, None),
-    ('centro', 14, 1, 'maceton', 0, .38, None), ('centro', 36, -1, 'cajas', 0, .24, None),
-    ('molina', 14, -1, 'cajas', 0, .24, None), ('sin_salida', 17, 1, 'maceton', 0, .38, None), ('juan_franco', 32, 1, 'maceton', 0, .38, None),
+    ('centro', 14, 1, 'maceton', 0, .38, None), ('centro', 36, -1, 'lena', 0, .27, None),
+    ('molina', 14, -1, 'lena', 0, .27, None), ('sin_salida', 17, 1, 'maceton', 0, .38, None), ('juan_franco', 32, 1, 'maceton', 0, .38, None),
     ('carretera', 80, 1, 'car_hatch_01', 0, 1.2, COCHE),
     ('carretera', 122, -1, 'car_sedan_01', 0, 1.2, COCHE), ('rampa_este', 20, 1, 'pallet_wood_01', 0, .8, None), ('fuente', 32, 1, 'bidones', 0, .6, None),
 ]
@@ -694,6 +694,11 @@ def trastos(S, B, ctx):
             break
         else:
             faltan.append(f'{pid} en {tid} {s0} ({max(set(por), key=por.count)})')
+    # pinturas de los noventa: sin esto eran dieciséis coches blancos iguales. None = el blanco de fábrica, que en el pueblo sigue siendo el que más hay
+    pinta = [(.40, .43, .46), None, (.20, .018, .016), (.34, .285, .215), None, (.028, .060, .145), (.085, .10, .125), None, (.045, .085, .060), (.02, .02, .022), (.56, .56, .54)]
+    for i, c in enumerate(p for p in ctx.props if p['id'].startswith('car_') and 'color' not in p):
+        if pinta[i % len(pinta)]:
+            c['color'] = list(pinta[i % len(pinta)])
     print(f'[juego] {n} de {len(TRASTOS)} objetos arrimados a las paredes' + (', sin sitio: ' + ', '.join(faltan) if faltan else ''))
 
 

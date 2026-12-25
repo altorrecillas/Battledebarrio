@@ -195,6 +195,7 @@ def build(only=None):
             traceback.print_exc()
             if estricto:
                 raise
+    _despeja_borde(ctx, B)
     for kp in B.kitprops:
         ctx.add_prop('kit', kp['pos'], kp['yaw'], round(kp['scale'], 3), id=kp['id'],
                      **{k: v for k, v in kp.items() if k not in ('id', 'pos', 'yaw', 'scale')})
@@ -209,6 +210,9 @@ def build(only=None):
         B.probes = [(0.0, float(ctx.suelo(0, 0)) + 1.6, 0.0)]
     global _ctx
     _ctx = ctx
+    if not only and not ctx.solo_desgaste and os.environ.get('ALB_SIN_PODA') != '1':
+        from . import oculto                              # necesita mathutils: solo dentro de Blender
+        oculto.poda(B, ctx)
     _agrupa(B)
     _baja_oclusor(B)
     if 'juego' in ctx.modulos:
@@ -277,6 +281,25 @@ def _agrupa(B, chica=2500, tope=12000):
     print(f'[albanchez] mallas: {antes} trozos de {geo.CELL:.0f} m agrupados en {luego}')
 
 
+def _despeja_borde(ctx, B):
+    """Ningún tronco sobre el límite de juego: entre su bulto y la pared invisible quedaba una cuña por la que se podía atravesar la ladera."""
+    if ctx.datos is None:
+        return
+    x0, z0, x1, z1 = ctx.datos.ZONA
+    for d in [*ctx.props, *B.kitprops]:
+        x, y, z = d['pos']
+        if '_tree_' not in d['id'] or not (z0 < z < z1 or x0 < x < x1):
+            continue
+        for k, a, s in ((0, x0, -1), (0, x1, 1), (2, z0, -1), (2, z1, 1)):
+            if abs(d['pos'][k] - a) < 1.4:
+                n = [x, y, z]
+                n[k] = a + s * 1.9
+                n[1] = y + float(ctx.suelo(n[0], n[2])) - float(ctx.suelo(x, z))
+                d['pos'] = [round(float(v), 3) for v in n]
+                print(f"[albanchez] {d['id']} apartado del límite: {x:.1f}, {z:.1f} -> {n[0]:.1f}, {n[2]:.1f}")
+                break
+
+
 def _baja_oclusor(B):
     """El oclusor del horneado es una rejilla de 4 m a la cota del terreno menos 30 cm: en los bancales, la hondonada y el foso
     corta por la cuerda y asomaba hasta 4 m por encima del suelo dibujado, que se hornearía negro. Aquí se envuelve para que cada nudo
@@ -343,6 +366,13 @@ def _importancia(cen, mat):
     p = LY.PLAY
     fuera = (x < p['x0'] - 3) | (x > p['x1'] + 3) | (z < p['z0'] - 3) | (z > p['z1'] + 3)
     imp[fuera] = np.minimum(imp[fuera], 0.2)
+    oc = getattr(_ctx, 'lm_oculto', None)                 # lo que no se ve desde ningún sitio no gasta atlas (oculto.py)
+    if oc:
+        from .oculto import _llave
+        for i in range(len(cen)):
+            k = _llave(x[i], y[i], z[i])
+            if any((k[0] + a, k[1] + c, k[2] + d) in oc for a in (0, -1, 1) for c in (0, -1, 1) for d in (0, -1, 1)):
+                imp[i] = min(imp[i], 0.15)
     return imp
 
 
@@ -473,7 +503,20 @@ def _instala_ganchos():
         for ob, i0, i1 in zip(objs, cortes, cortes[1:]):
             ob.data.color_attributes['_bake'].data.foreach_set('color', col[i0:i1].ravel())
 
-    lmpack.pack, bake.unwrap, bake.add_ground_occluder, bake.bake_pass_each = pack, unwrap, oclusor, cada
+    suaviza0 = bake.suaviza
+
+    def suaviza(me, e, *a, **k):
+        """Luz por vértice con el color templado. En un canto de pocos centímetros un solo rebote (una puerta pintada, el cielo del fondo del
+        portal) teñía la cara entera de azul, rosa o magenta; el lightmap de al lado reparte ese tinte en muchos téxeles. Se conserva la luma."""
+        e = np.maximum(np.asarray(suaviza0(me, e, *a, **k), float), 0)
+        Y, M = e @ np.array([.2126, .7152, .0722]), e.max(1)
+        s_ = (M - e.min(1)) / np.maximum(M, 1e-9)
+        t = np.where(s_ > .16, .16 + (s_ - .16) * .30, s_)
+        k_ = np.where(s_ > 1e-6, t / np.maximum(s_, 1e-6), 1.0)[:, None]
+        r = Y[:, None] + (e - Y[:, None]) * k_
+        return r * (Y / np.maximum(r @ np.array([.2126, .7152, .0722]), 1e-9))[:, None]
+
+    lmpack.pack, bake.unwrap, bake.add_ground_occluder, bake.bake_pass_each, bake.suaviza = pack, unwrap, oclusor, cada, suaviza
 
 
 try:

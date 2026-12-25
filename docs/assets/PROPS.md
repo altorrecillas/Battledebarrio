@@ -560,8 +560,9 @@ Datos reales del manifiesto (LOD0, glTF x·y·z en m: ancho × alto × fondo). C
 
 ## 4d. Impostores: árboles de lejos y campo `arboles` del mapa
 
-A partir de unos 35 m (17 m las matas, 72 m como mucho los pinos) las plantas de la tabla de abajo dejan de dibujarse con su
-modelo y pasan a **dos triángulos** con vistas horneadas del propio modelo. Con eso el mapa puede plantar miles sin geometría.
+A partir de unos 32 m (16–20 m las matas, 40–44 m los pinos) las plantas de la tabla de abajo dejan de dibujarse con su modelo y
+pasan a **dos triángulos** con vistas horneadas del propio modelo. Con eso el mapa puede plantar miles sin geometría. El cambio acaba
+en el `lod_dist` del kit: se pasa del modelo fino al impostor, y el simplificado (LOD1) solo se ve a través de la mira.
 
 **Horneado** (`tools/blender/env/impostores.py`; repetir para cada planta cuyo GLB cambie):
 
@@ -570,11 +571,11 @@ bash gpu.sh blender -P tools/blender/env/impostores.py -- olive_tree_01   # vist
 python3 tools/blender/env/impostores.py                                   # atlas  → public/assets/env/impostors/
 ```
 
-* 12 acimuts × 2 alturas de cámara (4° y 36°), en ortográfica. Por vista: color sin luz con cobertura en el alfa (el mismo
+* 12 acimuts × 3 alturas de cámara (0°, 18° y 36°), en ortográfica, del modelo fino (LOD0). Por vista: color sin luz con cobertura en el alfa (el mismo
   cálculo de hoja que `foliage.js`), normal de la copa con el relieve de la hoja, oclusión y fondo (distancia al plano central).
 * Color extendido fuera del alfa (sin halos) y, por planta, la corrección de cobertura de cada mipmap.
-* Dos páginas: `campo` (3584×3456, 24,8 MB en la gráfica) y `citricos` (los tres naranjos, 2048×1216, 5,0 MB en la gráfica). Un mapa carga solo la que más usa.
-  Descarga total 4,3 MB.
+* Dos páginas: `campo` (3584×3776, 27,1 MB en la gráfica) y `citricos` (los tres naranjos, 4096×704, 5,8 MB en la gráfica). Un mapa carga solo la que más usa.
+  Descarga total 5,4 MB.
 * Planta nueva: añadirla a `PLANTAS` (página y píxeles por metro) y, si su especie de hoja es nueva, a `NORMAL` y `ALBEDO`. `BRILLO` es
   la corrección medida en el juego entre la planta de verdad y su impostor.
 
@@ -586,12 +587,16 @@ python3 tools/blender/env/impostores.py                                   # atla
   al sol, que sirve de mapa de sombra; las sombras de lo demás salen de las cascadas.
 * Cambio tramado y complementario con la planta de verdad, por distancia de cada píxel y descontando el zoom de la mira
   (`lejania` en `foliage.js`, `rangoImpostor` en `impostors.js`).
+* Lo que el mapa de sombra no resuelve (unas hojas sobre otras) lo pone el relieve guardado de la propia vista (`grano`).
+* La última cascada del sol no pasa de 150 m alrededor de la zona de juego (`World.js`): una casa suelta en la sierra la estiraba y
+  en calidad Baja las laderas se quedaban sin sombra.
 * Sombra: hasta 70 m de la zona de juego (`play` del JSON), en las cascadas, con un rectángulo de cara al sol. Más lejos, la silueta
   tendida sobre la ladera, todas en un dibujo: así la última cascada no tiene que abarcar la sierra.
 * Velocidad solo la del balanceo para el TRAA: que el rectángulo gire con la cámara no cuenta como movimiento.
 * Las que no llegan a 1,3 px de alto no se dibujan.
-* Coste medido con 19.000 plantas (alta, 1080p, RTX 3060 Ti, WebGL2): de 0,1 a 0,6 ms según lo que se vea, con ±0,2 de error, y de
-  7 a 10 dibujos en el pase principal.
+* Coste medido con 33.600 plantas (alta, 1080p, RTX 3060 Ti, WebGL2, con las sombras): de 0,4 a 0,65 ms según lo que se vea, con ±0,1 de
+  error, y de 8 a 13 dibujos en el pase principal.
+* Sin TRAA (Baja) no hay tramado: umbral fijo, con la cobertura de cada mipmap corregida, y el atlas a la resolución de `texMax`.
 * Depuración: `?impostores=0` los quita; `__BDB_IMPOSTORES.uniforms.ver.value = 1` los fuerza a cualquier distancia.
 
 **Campo `arboles` del JSON del mapa** (opcional). Un objeto con una lista por id de planta; cada lista es llana, de cinco en
@@ -620,25 +625,25 @@ cinco números: `x, y, z, giro, escala`.
 
 | id | página | alto del modelo, `tam[1]` (m) | px por m | cambio a impostor (m) |
 |---|---|---|---|---|
-| `olive_tree_01` | campo | 4.55 | 34 | 34–41 |
-| `olive_tree_02` | campo | 4.08 | 36 | 30–37 |
-| `almond_tree_01` | campo | 4.47 | 34 | 33–40 |
-| `almond_tree_02` | campo | 4.09 | 36 | 30–37 |
-| `fig_tree_01` | campo | 4.42 | 31 | 36–44 |
-| `mulberry_tree_01` | campo | 5.88 | 28 | 47–57 |
-| `pine_tree_01` | campo | 10.19 | 23 | 72–88 |
-| `pine_tree_02` | campo | 7.97 | 26 | 59–72 |
-| `plaza_tree_01` | campo | 5.30 | 34 | 39–48 |
-| `plaza_tree_02` | campo | 4.61 | 34 | 34–42 |
-| `prickly_pear_01` | campo | 1.79 | 56 | 17–21 |
-| `agave_01` | campo | 0.98 | 44 | 17–21 |
-| `agave_02` | campo | 5.46 | 26 | 40–49 |
-| `dry_shrub_01` | campo | 0.98 | 90 | 17–21 |
-| `dry_shrub_02` | campo | 0.66 | 100 | 17–21 |
-| `esparto_01` | campo | 0.92 | 80 | 17–21 |
-| `orange_tree_01` | citricos | 4.57 | 38 | 34–41 |
-| `orange_tree_02` | citricos | 5.02 | 38 | 37–45 |
-| `orange_tree_03` | citricos | 3.69 | 42 | 27–33 |
+| `olive_tree_01` | campo | 4.55 | 29 | 26–32 |
+| `olive_tree_02` | campo | 4.08 | 30 | 26–32 |
+| `almond_tree_01` | campo | 4.47 | 29 | 26–32 |
+| `almond_tree_02` | campo | 4.09 | 30 | 26–32 |
+| `fig_tree_01` | campo | 4.42 | 27 | 26–32 |
+| `mulberry_tree_01` | campo | 5.88 | 25 | 29–36 |
+| `pine_tree_01` | campo | 10.19 | 21 | 35–44 |
+| `pine_tree_02` | campo | 7.97 | 23 | 32–40 |
+| `plaza_tree_01` | campo | 5.30 | 29 | 26–32 |
+| `plaza_tree_02` | campo | 4.61 | 30 | 26–32 |
+| `prickly_pear_01` | campo | 1.79 | 36 | 22–28 |
+| `agave_01` | campo | 0.98 | 34 | 22–28 |
+| `agave_02` | campo | 5.46 | 27 | 22–28 |
+| `dry_shrub_01` | campo | 0.83 | 54 | 16–20 |
+| `dry_shrub_02` | campo | 0.53 | 66 | 13–16 |
+| `esparto_01` | campo | 0.95 | 54 | 14–18 |
+| `orange_tree_01` | citricos | 4.57 | 32 | 24–30 |
+| `orange_tree_02` | citricos | 5.02 | 32 | 24–30 |
+| `orange_tree_03` | citricos | 3.69 | 34 | 24–30 |
 
 ## 5. Known limitations
 

@@ -33,7 +33,7 @@ PIEDRA = (1.0, 0.91, 0.77, 1.0)
 PIEDRA_T = (1.0, 0.88, 0.70, 1.0)                          # la de la torre, más cálida y con más mortero
 TEJA = (1.0, 0.90, 0.76, 1.0)
 TEJA_C = (0.96, 0.82, 0.68, 1.0)
-SILLAR = (0.47, 0.37, 0.29, 1.0)                            # travertino pardo, sobre `alb_cal_vieja` (la tirolesa parecía corcho)
+SILLAR = (1.0, 0.70, 0.47, 1.0)                              # toba parda y porosa (foto 065), sobre `alb_zocalo`: grano de medio centímetro, sin regueros
 MORTERO_P = b.hexa('#b98c6d', M_CAL)
 
 
@@ -258,14 +258,14 @@ class Muro:
             for i in range(n):
                 c = ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))
                 Q.append([P3_[q] for q in c]); N.append([nr[q] for q in c]); T.append([(G[q][0] + du, G[q][1] + dv) for q in c])
-        z.quads(s.B, 'alb_cal_vieja', Q, T, W, k, 'vc', N, s.C)
+        z.quads(s.B, 'alb_zocalo', Q, T, W, k, 'vc', N, s.C)
         bo = [(i, 0) for i in range(n)] + [(n, j) for j in range(m)] + [(i, m) for i in range(n, 0, -1)] + [(0, j) for j in range(m, 0, -1)]
         Q, N, T = [], [], []
         for a, c in zip(bo, bo[1:] + bo[:1]):
             h = -V if a[1] == c[1] == 0 else V if a[1] == c[1] == m else U if a[0] == c[0] == n else -U
-            Q.append([P3_[a], P3_[c], s.p(G[c][0], G[c][1], -.03), s.p(G[a][0], G[a][1], -.03)]); N.append(h)
+            Q.append([P3_[a], P3_[c], s.p(G[c][0], G[c][1], .001), s.p(G[a][0], G[a][1], .001)]); N.append(h)      # hasta la cara del muro: más adentro el canto se horneaba negro
             T.append([(du, dv), (du + .16, dv), (du + .16, dv + .06), (du, dv + .06)])
-        z.quads(s.B, 'alb_cal_vieja', Q, T, N, k, 'vc', celda=s.C)
+        z.quads(s.B, 'alb_zocalo', Q, T, N, k, 'vc', celda=s.C)
 
     def calca(s, nombre, u0, u1, y0, y1, color=(1, 1, 1, 1), w=0.004, gira=False):
         r = calcas.rect_uv(nombre)

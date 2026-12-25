@@ -26,7 +26,8 @@ RN, RS = 3.0, 3.45                                                        # radi
 TN, TS = -2.25, 6.70                                                      # ejes de los muretes del norte y del sur
 GROSOR, ALTO, TAPA = 0.40, 0.45, 0.05
 NEGRO = (0.022, 0.022, 0.024, 1)
-OCRES = [(1.0, 0.70, 0.36), (0.98, 0.62, 0.29), (1.0, 0.80, 0.52), (0.80, 0.47, 0.22), (1.0, 0.90, 0.68), (0.62, 0.40, 0.22), (1.0, 0.72, 0.40), (0.88, 0.54, 0.26)]
+# travertino ocre: con el doble de saturación, y la veta de pie, los muretes parecían de tablas de pino
+OCRES = [(0.96, 0.78, 0.55), (0.90, 0.70, 0.47), (1.0, 0.86, 0.68), (0.80, 0.61, 0.42), (1.0, 0.92, 0.78), (0.70, 0.55, 0.40), (0.95, 0.79, 0.58), (0.86, 0.66, 0.45)]
 
 
 def xz(s, t):
@@ -374,9 +375,11 @@ def murete(B, cota, i, L0, L1, e0, e1, celda):
         k = r.uniform(-0.0012, 0.0014)
         q = lambda M, y: (M[0] + h[0] * k, y, M[1] + h[2] * k)  # noqa: E731
         P.append([q(A2, y0a), q(C2, y0c), q(C2, yc), q(A2, ya)])
-        alto = min(0.62, max(ya - y0a, yc - y0c))
-        u, v = pp.losa_uv(r, alto, min(0.285, ancho))
-        w = min(0.285, ancho)
+        alto = max(ya - y0a, yc - y0c)
+        q_ = max(pp.LOSAS, key=lambda k_: k_[2] - (0.2 * r.random() if k_[2] > alto + 0.05 else 0))       # una sola piedra por placa: si es más corta que la placa, se estira
+        alto = min(alto, q_[2] - 0.04)
+        u, v = q_[0] + 0.015 + r.random() * max(0.0, q_[2] - alto - 0.04), q_[1] + 0.008 + r.random() * max(0.0, 0.284 - min(0.275, ancho))
+        w = min(0.275, ancho)
         U.append([(u, v), (u, v + w), (u + alto, v + w), (u + alto, v)])
         H.append(h)
         t = r.choice(OCRES)
@@ -393,13 +396,13 @@ def murete(B, cota, i, L0, L1, e0, e1, celda):
                 y0 = [float(v) - 0.12 for v in cota.calle(*zip(xz(*p), xz(*q)))]
             else:
                 y0 = [plano(*p) - 0.02, plano(*q) - 0.02]
-            losa_(p, q, plano(*p) + ALTO, plano(*q) + ALTO, y0[0], y0[1], h)
+            losa_(p, q, plano(*p) + ALTO + 0.03, plano(*q) + ALTO + 0.03, y0[0], y0[1], h)      # hasta dentro de la albardilla: a ras quedaba una rendija
     for L, s in ((L0, -1), (L1, 1)):                                      # testas
         (p, n), (q, _) = eje(L, g), eje(L, -g)
         t = _n3((-n[1] * s, n[0] * s))
         m = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
         for a, c in ((p, m), (m, q)):
-            losa_(a, c, plano(*a) + ALTO, plano(*c) + ALTO, plano(*a) - 0.25, plano(*c) - 0.25, t)
+            losa_(a, c, plano(*a) + ALTO + 0.03, plano(*c) + ALTO + 0.03, plano(*a) - 0.25, plano(*c) - 0.25, t)
     z.quads(B, 'alb_losa', P, U, H, np.array(K), 'vc', celda=celda)
     z.quads(B, 'alb_cal', F, None, FH, (0.27, 0.19, 0.12, 1), 'vc', celda=celda)
     # albardilla: piezas de 60 cm, cantos matados
@@ -409,7 +412,7 @@ def murete(B, cota, i, L0, L1, e0, e1, celda):
     for a, c in zip(Lt, Lt[1:]):
         a, c = a + 0.0015, c - 0.0015
         f = r.uniform(0.86, 1.0)
-        t = r.choice(OCRES[2:5:2] + [(1, 0.90, 0.72), (1, 0.84, 0.60)])
+        t = r.choice(OCRES[2:5:2] + [(1, 0.92, 0.80), (0.97, 0.87, 0.71)])
         kk = (t[0] * f, t[1] * f, t[2] * f, 1)
         u, v = pp.losa_uv(r, min(c - a, 0.6), 0.28)
         n0, n1 = eje(a)[1], eje(c)[1]

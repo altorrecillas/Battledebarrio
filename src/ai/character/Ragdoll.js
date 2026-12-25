@@ -1203,6 +1203,7 @@ export class Ragdoll {
       this.kd = kd;
     }
     av.correctores?.(); // huesos auxiliares (giro de antebrazo, codo, hombro…), si el avatar los tiene
+    av.caraMuerta?.();
     av.model.updateMatrixWorld(true);
     if (this.arma) {
       const c = this.comArma;

@@ -796,8 +796,7 @@ export class Bot {
           else { h.a.add(_d); h.b.add(_d); }
         }
         this._hbOffsetFrom.copy(this.visualPos);
-        av.root.position.copy(this.visualPos);
-        av.root.rotation.y = this.yaw;
+        av.arrastra(this.visualPos, this.yaw);
       }
     }
     this.hitboxes = av.hitboxes;

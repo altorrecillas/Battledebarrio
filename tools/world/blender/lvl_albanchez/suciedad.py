@@ -260,8 +260,9 @@ class Pintor:
             s.fuera += 1
             return 0
         Q = [[p for i, p in enumerate(q) if i == 0 or p != q[i - 1]] for q in L.tolist()]
-        cu = sorted({-a, a} | ({-a + funde[0]} if funde[0] else set()) | ({a - funde[1]} if funde[1] else set()))
-        cv = sorted({-h, h} | ({-h + funde_v[0]} if funde_v[0] else set()) | ({h - funde_v[1]} if funde_v[1] else set()))
+        # los cortes del desvanecido, solo si caen dentro: en un trozo más corto que su desvanecido la calca se alargaba y pisaba la celda vecina del atlas
+        cu = sorted({-a, a} | {q for q in (-a + funde[0], a - funde[1]) if -a < q < a})
+        cv = sorted({-h, h} | {q for q in (-h + funde_v[0], h - funde_v[1]) if -h < q < h})
         u0, v0, u1, v1 = uv or C.rect_uv(nombre)
         u0, u1 = u0 + (u1 - u0) * recorte[0], u0 + (u1 - u0) * recorte[1]
         if voltea:
@@ -549,7 +550,7 @@ def fachada(P, pa, r):
             q = pa.p(e.u + r.uniform(-0.05, 0.05), e.v - 0.02)                 # la mano de cemento con que se recibió el armario
             if r.random() < 0.5:
                 if P.libre('remiendo_b', q, 9):
-                    P.pon('remiendo_b', q, pa.U, (0, 1, 0), 0.8 * r.uniform(0.8, 1.05), 0.8 * r.uniform(1.0, 1.2), tinte(r), r.uniform(0.75, 1.0), PARCHES, voltea=r.random() < 0.5, gira=r.random() < 0.5)
+                    P.pon('remiendo_b', q, pa.U, (0, 1, 0), 0.8 * r.uniform(0.8, 1.05), 0.8 * r.uniform(1.0, 1.2), tinte(r), r.uniform(0.6, 0.85), PARCHES, voltea=r.random() < 0.5, gira=r.random() < 0.5)
             else:
                 P.pon('oxido_b', pa.p(e.u + r.choice((-0.10, 0.10)), e.v - 0.32 - 0.2), pa.U, (0, 1, 0), 0.10, 0.4, tinte(r), 0.7, HIERRO, w=(-0.03, 0.05))
         elif e.tipo == 'farol' and r.random() < 0.6 * k:
@@ -598,7 +599,7 @@ def fachada(P, pa, r):
         u = min(max(u, 0.05), W - 0.05)
         q = pa.p(u, vv)
         if P.libre(nom, q, 12):
-            P.pon(nom, q, pa.U, (0, 1, 0), A, A * r.uniform(0.85, 1.2), tinte(r, r.choice([(1, 1, 1), (1, 0.95, 0.86), (0.9, 0.92, 0.95)])), 1.0, PARCHES, voltea=r.random() < 0.5, gira=r.random() < 0.5, cubre=0.3)
+            P.pon(nom, q, pa.U, (0, 1, 0), A, A * r.uniform(0.85, 1.2), tinte(r, r.choice([(1, 1, 1), (1, 0.96, 0.89), (0.95, 0.96, 0.98)])), r.uniform(0.62, 0.85), PARCHES, voltea=r.random() < 0.5, gira=r.random() < 0.5, cubre=0.3)
     if cal and min(pa.tin[:3]) < 0.97 and r.random() < (0.20 + 0.30 * v) * k and W > 1.5:
         u, A = r.uniform(0.4, W - 0.4), r.uniform(0.8, 1.2)
         vv = pa.pie(u) + r.uniform(0.35, 1.6)
@@ -949,8 +950,7 @@ CAMBIA = {'metal_paint': ('alb_chapa', 1.0, False),            # salía casi neg
 
 
 def materiales(B):
-    """Cambios de material sin tocar a quien dibuja: CAMBIA, y la gunita del gran muro, hecha con cal teñida de pardo → alb_gunita. Si algún día los
-    demás módulos los piden ya por su nombre, esto no encuentra nada y no hace nada. Devuelve [(material nuevo, punto, normal)] para ir a mirarlos."""
+    """Cambios de material sin tocar a quien dibuja: CAMBIA. Si los demás módulos los piden ya por su nombre, no encuentra nada y no hace nada. Devuelve [(material nuevo, punto, normal)] para ir a mirarlos."""
     with open(os.path.join(os.path.dirname(C.__file__), '..', '..', 'public', 'assets', 'env', 'textures', 'materials.json')) as h:
         M = json.load(h)
     M = M.get('materials', M)
@@ -971,32 +971,8 @@ def materiales(B):
             g = np.cross(p[1] - p[0], p[2] - p[0])
             if np.linalg.norm(g) > 0.15:
                 donde.append((f'{clave[0]}→{nuevo}', p.mean(0).round(2).tolist(), (g / np.linalg.norm(g)).round(2).tolist()))
-    g, caja = 0, []
-    for clave in [k for k in B.buckets if k[0] == 'alb_cal' and k[1] == 'lm']:
-        q = B.buckets[clave]
-        if q.nrm is None or not q.npoly:
-            continue
-        i, fuera = 0, []
-        for p in q.polys:                                          # malla fina, de triángulos, con normales propias y parda: solo el gran muro
-            k = np.array(q.col[4 * i:4 * (i + len(p))]).reshape(-1, 4)
-            x, z = q.verts[3 * p[0]], q.verts[3 * p[0] + 2]
-            fuera.append(len(p) == 3 and MURO[0] < x < MURO[2] and MURO[1] < z < MURO[3] and bool((k[:, 0] > 1.35 * k[:, 2]).all()) and k[:, 2].max() < 0.55)
-            i += len(p)
-        if not any(fuera):
-            continue
-        d = B.bucket('alb_gunita', 'lm', clave[2])
-        for pts, uv, col, su, nr, isl in saca(q, fuera):
-            uv = [a / (.8, 1.1)[j % 2] for j, a in enumerate(uv)]           # las lenguas ya van en la textura: fuera el estirado
-            K = np.array(col).reshape(-1, 4)
-            K[:, :3] = np.clip(K[:, :3] / (.46, .35, .235) * 1.06, 0, 1) ** (1.0, 1.0, 1.05)
-            _mete(d, pts, uv, K.ravel().tolist(), su, nr, isl)
-            caja += pts
-            g += 1
-    print(f'[suciedad] caras que cambian de material: {dict(n)}; {g} de cal parda a alb_gunita', np.round([np.min(caja, 0), np.max(caja, 0)], 1).tolist() if caja else '')
+    print(f'[suciedad] caras que cambian de material: {dict(n)}')
     return donde
-
-
-MURO = (-60.0, -75.0, 40.0, 60.0)
 
 
 def _mete(d, pts, uv, col, suave, nr, isla):

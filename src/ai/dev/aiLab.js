@@ -3,6 +3,7 @@
 //   ?view=lineup  variantes en fila: pose=idle|aim|walk|run|sprint|crouch|crouchwalk|strafe|back|reload|fire|death|mix
 //                 team=A|B|all · side=front|back|left · close=1&i=k (primer plano)
 //   ?view=anim    un soldado desplazándose de verdad: speed=m/s dir=fwd|back|left|right crouch=1 (deslizamiento de pies)
+//   ?map=albanchez  mapa (por defecto calle_del_sol)
 //   ?arena=1      arena de pruebas en lugar de calle_del_sol · difficulty=recluta|regular|veterano · nohud=1
 import * as THREE from 'three/webgpu';
 import { Engine } from '../../core/Engine.js';
@@ -33,7 +34,7 @@ async function boot() {
   if (!URLP.has('arena')) {
     try {
       const { createWorld } = await import('../../world/World.js');
-      world = await createWorld(engine, { mapId: 'calle_del_sol', quality: settings.quality });
+      world = await createWorld(engine, { mapId: str('map', 'calle_del_sol'), quality: settings.quality });
     } catch (e) {
       console.error('[lab] createWorld falló; arena de pruebas', e);
       engine.collision.clear();

@@ -460,8 +460,8 @@ def trasera(B, ctx, celda):
     U, N = (fr.U[0], fr.U[2]), (fr.W[0], fr.W[2])
     for u, v, w, L, k in ((7.7, 20.2, 0.5, 2.6, 0.95), (8.3, 18.6, 1.0, 2.4, 0.8), (9.0, Y_IMP, 0.7, 1.2, 0.6), (0.5, Y_IMP, 0.7, 1.5, 0.6), (4.0, Y_IMP, 1.2, 0.9, 0.4)):
         B.wear.append(dict(t='drip', p=fr.p(u, v, 0), U=U, W=N, w=w, L=L, k=k, s=r.randrange(1 << 20)))
-    for n, u, v, a, h, k in (('churrete_gargola', 7.62, 19.35, 0.30, 1.05, 0.55), ('humedad_a', 8.35, 18.0, 0.62, 0.45, 0.45), ('desconchon_bajo', 7.45, sv(7.4) + 0.42, 0.33, 0.40, 0.95),
-                             ('remiendo_a', 8.85, 16.2, 0.55, 0.65, 0.45), ('grieta_a', 7.35, 18.05, 0.42, 0.42, 0.8)):
+    for n, u, v, a, h, k in (('churrete_gargola', 7.62, 19.35, 0.30, 1.05, 0.55), ('desconchon_bajo', 7.45, sv(7.4) + 0.42, 0.33, 0.40, 0.95),
+                             ('remiendo_a', 8.85, 16.2, 0.55, 0.65, 0.0), ('grieta_a', 7.35, 18.05, 0.42, 0.42, 0.8)):
         pp.calca(B, n, [fr.p(u - a, v - h, 0.004), fr.p(u + a, v - h, 0.004), fr.p(u + a, v + h, 0.004), fr.p(u - a, v + h, 0.004)], fr.W, (0.95, 0.92, 0.86, k), celda)
     # cables a media altura, caja y bajante en el rincón con la casa de al lado
     _tubo_paredes(B, fr, [(0.0, 17.16), (1.2, 17.08), (2.6, 17.12), (3.75, 17.07)], 0.018, celda)

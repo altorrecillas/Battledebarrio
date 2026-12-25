@@ -1,8 +1,13 @@
-# Battle de Barrio - poses de agarre por arma (ronda 3): cierra los dedos hasta tocar de verdad la empuñadura, el guardamanos y el cargador.
-#   blender -b --factory-startup -P tools/characters/blender/hs_agarre.py -- --out DIR [--armas toro_ar,…] [--ver]
+# Battle de Barrio - poses de agarre por arma de los soldados: las dos manos cogen el arma como una persona.
+#   blender -b --factory-startup -P tools/characters/blender/hs_agarre.py -- --out DIR [--armas toro_ar,…] [--manos izda,dcha,cargador]
 # Entrada: public/assets/weapons/tp/*_tp.glb y la mano de hs_manos.py. Salida: DIR/agarres.json, en el formato de
 # src/ai/character/motion/armas3p.js (y = muñeca→nudillos, n = hacia dónde mira la palma, p = punto de la palma, en ejes del arma;
 # dedos [índice, corazón, anular, meñique, pulgar] × [nudillo, medio, punta] en grados alrededor de X local, y `abre` alrededor de Z local).
+#
+# Cada agarre sale de una sola búsqueda (CMA-ES, 26 variables: giro y sitio de la mano, 16 giros de los dedos y 4 del pulgar) con:
+#   - contacto: palma y yemas apoyadas, nada dentro del arma (campo de distancias con los huecos del guardamanos tapados);
+#   - brazo: con el hombro donde lo pone CapaArma.js en cada postura (BRAZOS), codo abajo y muñeca con flexión, desvío y giro naturales;
+#   - dedos: rangos de una mano real, en cascada (cada uno algo más cerrado que el anterior), juntos y sin cruzarse; pulgar doblado.
 import bpy, sys, os, json, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
@@ -14,7 +19,8 @@ import hs_manos as MA
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..'))
 DED = MA.DEDOS
-HOLGURA = 0.0008                                        # el guante apoya: se da por tocado a menos de esto (m)
+G2R = np.pi / 180
+L1, L2 = 0.2570, 0.2714                                 # brazo y antebrazo del soldado (m)
 
 
 def arg(n, d=None):
@@ -28,58 +34,84 @@ def rot(eje, a):
     return np.eye(3) + s * K + (1 - c) * (K @ K)
 
 
+def rotv(v):
+    a = np.linalg.norm(v)
+    return rot(v / a, a) if a > 1e-9 else np.eye(3)
+
+
+uni = lambda v: np.asarray(v, float) / np.linalg.norm(v)
+
+
+def base(y, n):
+    """Filas: ejes anatómicos de la mano en el arma (x = y × n, y = muñeca→nudillos, n = palma)."""
+    y = uni(y)
+    x = uni(np.cross(y, n))
+    return np.stack([x, y, np.cross(x, y)])
+
+
 class Mano:
     """Mano de la malla del juego en ejes anatómicos: x = y × n…, con cinemática directa. lado 1 = derecha."""
 
     def __init__(self, M, D, lado, tipo='entero'):
         m = M.malla(tipo)
         E = np.array([-1.0, 1, 1]) if lado else np.ones(3)
+        s = '_r' if lado else '_l'
         self.lado = lado
         self.P = m['P'] * E
-        self.N = m['N'] * E
         self.F = m['F'][:, [0, 2, 1]] if lado else m['F']
-        J = {b: (np.array(D.J[b + '_l'][0]) * E, np.array(D.J[b + '_l'][1]) * E, D.J[b + '_l'][2]) for b in
-             ['hand'] + [f'{d}_0{k}' for d in DED for k in (1, 2, 3)]}
-        # ejes locales de cada falange (Blender) → en la derecha son los del hueso derecho
-        Jr = lambda b: MA.mat_hueso(np.array(D.J[b + ('_r' if lado else '_l')][0]), np.array(D.J[b + ('_r' if lado else '_l')][1]), D.J[b + ('_r' if lado else '_l')][2])
-        self.o = np.array(D.J['hand' + ('_r' if lado else '_l')][0])
-        h = lambda b: np.array(D.J[b + ('_r' if lado else '_l')][0])
-        y = h('middle_01') - self.o
-        y /= np.linalg.norm(y)
+        Jr = lambda b: MA.mat_hueso(np.array(D.J[b + s][0]), np.array(D.J[b + s][1]), D.J[b + s][2])
+        h = lambda b: np.array(D.J[b + s][0])
+        self.o = h('hand')
+        y = uni(h('middle_01') - self.o)
         x = (h('index_01') - h('pinky_01')) * (1 if lado else -1)
-        n = np.cross(x, y)
-        n /= np.linalg.norm(n)
-        x = np.cross(y, n)
-        self.A = np.stack([x, y, n])                    # filas: ejes anatómicos en el modelo
+        n = uni(np.cross(x, y))
+        self.A = np.stack([np.cross(y, n), y, n])       # filas: ejes anatómicos en el modelo
         self.J = [[h(f'{d}_0{k}') for k in (1, 2, 3)] for d in DED]
         self.X = [[Jr(f'{d}_0{k}')[0] for k in (1, 2, 3)] for d in DED]
         self.Z = [[Jr(f'{d}_0{k}')[2] for k in (1, 2, 3)] for d in DED]
-        s = '_l'
         W = m['W']
         self.w = np.zeros((len(self.P), 16))
         for i, d in enumerate(DED):
             for k in (1, 2, 3):
-                self.w[:, 1 + i * 3 + k - 1] = W[:, D.bidx[f'{d}_0{k}{s}']]
+                self.w[:, 1 + i * 3 + k - 1] = W[:, D.bidx[f'{d}_0{k}_l']]
         self.w[:, 0] = 1 - self.w[:, 1:].sum(1)
         self.duenio = self.w.argmax(1)
         self.sel = [np.nonzero(self.w[:, j] > 0.01)[0] for j in range(16)]
         self.palma = y * 0.078 + n * 0.021
-        # horquilla entre el pulgar y el índice: el vértice del valle (el más retrasado entre los dos nudillos)
-        P0 = (self.P - self.o) @ self.A.T
-        a, b = (self.J[0][0] - self.o) @ self.A.T, (self.J[4][1] - self.o) @ self.A.T
-        q = a * 0.42 + b * 0.58
-        self.horquilla = int(np.argmin(((P0 - q) ** 2).sum(1) + 1e3 * (self.duenio == 0) * 0))
+        P0 = self.P0 = (self.P - self.o) @ self.A.T
+        # flexión que ya trae cada articulación en reposo (grados): los rangos son de la mano, no del hueso
+        self.rep = np.zeros((5, 3))
+        for i in range(4):
+            q = [(j - self.o) @ self.A.T for j in self.J[i]]
+            tip = P0[self.duenio == 3 + i * 3]
+            q.append(tip[np.argmax(np.linalg.norm(tip - q[2], axis=1))])
+            a = [np.degrees(np.arctan2(b[2] - c[2], np.linalg.norm((b - c)[:2]))) for c, b in zip(q[:-1], q[1:])]
+            self.rep[i] = [a[0], a[1] - a[0], np.clip(a[2] - a[1], 0, 12)]
+        # yemas: cara de la palma de cada falange
+        self.yemas = []
+        for i in range(5):
+            f = []
+            for j in range(3):
+                k = np.nonzero(self.duenio == 1 + i * 3 + j)[0]
+                c = self.P[k] - self.J[i][j]
+                a, l = c @ self.Z[i][j], np.linalg.norm(c, axis=1)
+                f.append(k[(a > np.quantile(a, 0.62)) & (l > np.quantile(l, 0.25))])
+            self.yemas.append(f)
+        pal = np.nonzero(self.duenio == 0)[0]
+        self.zona = pal[(P0[pal, 2] > 0.006) & (P0[pal, 1] > 0.03)]
+        self.dedo = [np.nonzero((self.duenio >= 1 + i * 3) & (self.duenio <= 3 + i * 3))[0] for i in range(5)]
+        self.piel = np.nonzero(P0[:, 1] > 0.012)[0]      # el puño no choca: lo deforma la manga
 
     def pose(self, dedos, abre=(0, 0, 0, 0, 0)):
-        """Vértices y normales en ejes del modelo (origen en la muñeca) con los giros dados (grados)."""
+        """Vértices en ejes del modelo (origen en la muñeca) con los giros dados (grados) y giro y traslado de cada hueso."""
         T = [(np.eye(3), np.zeros(3))]
         for i in range(5):
             R, t = np.eye(3), np.zeros(3)
             for k in range(3):
                 # q = reposo · giroZ(abre) · giroX(flexión): en el modelo, alrededor de los ejes de reposo por la cabeza del hueso
-                Q = rot(self.X[i][k], np.radians(dedos[i][k]))
+                Q = rot(self.X[i][k], dedos[i][k] * G2R)
                 if k == 0 and abre[i]:
-                    Q = rot(self.Z[i][k], np.radians(abre[i])) @ Q
+                    Q = rot(self.Z[i][k], abre[i] * G2R) @ Q
                 c = self.J[i][k] - self.o
                 t = t + R @ (c - Q @ c)
                 R = R @ Q
@@ -89,18 +121,11 @@ class Mano:
         for j, (R, t) in enumerate(T):
             s = self.sel[j]
             P[s] += self.w[s, j:j + 1] * (P0[s] @ R.T + t)
-        return P, None, T
+        return P, T
 
-    def al_arma(self, P, y, n, p, vec=False):
-        y = np.array(y, float) / np.linalg.norm(y)
-        x = np.cross(y, np.array(n, float))
-        x /= np.linalg.norm(x)
-        n = np.cross(x, y)
-        B = np.stack([x, y, n])                         # filas: ejes anatómicos en el arma
-        R = B.T @ self.A                                # modelo → arma
-        if vec:
-            return P @ R.T
-        return (P - self.palma) @ R.T + np.array(p)
+    def al_arma(self, P, B, p):
+        """Modelo → arma con la base B (filas x, y, n) y la palma en p."""
+        return (P - self.palma) @ (B.T @ self.A).T + p
 
 
 def arma(idn):
@@ -118,14 +143,28 @@ def arma(idn):
         F.append(np.array([t.vertices[:] for t in me.loop_triangles]) + b)
         b += len(P)
     V, F = np.concatenate(V), np.concatenate(F)
-    return V, F, BVHTree.FromPolygons(V.tolist(), F.tolist())
+    return V, F
+
+
+def tapa(V, F):
+    """Cierra el borde abierto de la muñeca con un abanico (para saber qué queda dentro)."""
+    ed = {}
+    for t in F:
+        for a, b in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])):
+            ed.setdefault((min(a, b), max(a, b)), []).append((a, b))
+    E = [v[0] for v in ed.values() if len(v) == 1]
+    if not E:
+        return V, F
+    c = V[[a for a, _ in E]].mean(0)
+    return np.concatenate([V, c[None]]), np.concatenate([F, np.array([[b, a, len(V)] for a, b in E])])
 
 
 class Campo:
-    """Distancia con signo al arma en una rejilla de 3 mm. Dentro = paridad de cortes por columnas en los tres ejes (mayoría): no depende
-    de hacia dónde miren las normales de la malla reducida."""
+    """Distancia con signo en una rejilla de 3 mm. Dentro = paridad de cortes por los tres ejes, o hueco al que no se llega desde fuera
+    por un paso de 1 cm (el guardamanos es un tubo con ranuras: para una mano es macizo)."""
 
-    def __init__(self, bvh, V, lo, hi, h=0.003):
+    def __init__(self, V, F, lo, hi, h=0.003, R=0.005):
+        bvh = BVHTree.FromPolygons(V.tolist(), F.tolist())
         lo, hi = np.maximum(lo, V.min(0) - 0.03), np.minimum(hi, V.max(0) + 0.03)
         self.lo, self.h = lo, h
         n = np.maximum(((hi - lo) / h).astype(int) + 1, 2)
@@ -139,7 +178,6 @@ class Campo:
             for iu, a in enumerate(ax[u]):
                 for iv, b in enumerate(ax[v]):
                     o = np.zeros(3)
-                    # un pelo fuera de la rejilla para no dar en aristas
                     o[u], o[v], o[e] = a + 1.7e-5, b + 2.3e-5, V[:, e].min() - 0.01
                     q, cor = Vector(o), []
                     for _ in range(40):
@@ -161,359 +199,483 @@ class Campo:
         for i, p in enumerate(G):
             r = bvh.find_nearest(p, 0.03)
             d[i] = r[3] if r[0] is not None else 0.03
-        self.d = np.where(voto >= 2, -1, 1) * d.reshape(n)
+        d = d.reshape(n)
+        # lo que se alcanza desde los costados con una bola de radio R, rebanada a rebanada (a lo largo no: el guardamanos es un tubo abierto)
+        libre = np.pad(d > R, 1, constant_values=False)
+        libre[0] = libre[-1] = True
+        fuera = np.zeros_like(libre)
+        fuera[0] = fuera[-1] = True
+        while True:
+            m = fuera.copy()
+            for e in range(2):
+                a, b = [slice(None)] * 3, [slice(None)] * 3
+                a[e], b[e] = slice(1, None), slice(None, -1)
+                a, b = tuple(a), tuple(b)
+                m[a] |= fuera[b]
+                m[b] |= fuera[a]
+            m &= libre
+            if (m == fuera).all():
+                break
+            fuera = m
+        K = 7
+        fp = np.pad(fuera[1:-1, 1:-1, 1:-1], K)
+        do = np.full(n, K * h)
+        r = np.arange(-K, K + 1)
+        of = np.stack(np.meshgrid(r, r, r, indexing='ij'), -1).reshape(-1, 3)
+        l = np.linalg.norm(of, axis=1)
+        for i in np.argsort(-l):
+            if l[i] <= K:
+                a, b, c = of[i] + K
+                do[fp[a:a + n[0], b:b + n[1], c:c + n[2]]] = l[i] * h
+        den = (voto >= 2) | (do > R + 1.2 * h)
+        for _ in range(3):                              # sin costras sueltas entre la pared y el hueco
+            c = np.zeros(n, dtype=np.int8)
+            p = np.pad(den, 1)
+            for e in range(3):
+                for s in (0, 2):
+                    sl = [slice(1, -1)] * 3
+                    sl[e] = slice(s, s + n[e])
+                    c += p[tuple(sl)]
+            den |= (c >= 4) & (d < 2.5 * h)
+        self.d = np.where(den, -np.maximum(d, do - R), d).astype(np.float32)
         self.n = n
 
     def __call__(self, P):
         q = np.clip((P - self.lo) / self.h, 0, self.n - 1.001)
         i = q.astype(int)
         f = q - i
-        o = 0
-        for a in (0, 1):
-            for b in (0, 1):
-                for c in (0, 1):
-                    w = (f[:, 0] if a else 1 - f[:, 0]) * (f[:, 1] if b else 1 - f[:, 1]) * (f[:, 2] if c else 1 - f[:, 2])
-                    o = o + w * self.d[i[:, 0] + a, i[:, 1] + b, i[:, 2] + c]
+        D, n = self.d.ravel(), self.n
+        b = (i[:, 0] * n[1] + i[:, 1]) * n[2] + i[:, 2]
+        sx, sy = n[1] * n[2], n[2]
+        x, y, z = f.T
+        c0 = (D[b] * (1 - z) + D[b + 1] * z) * (1 - y) + (D[b + sy] * (1 - z) + D[b + sy + 1] * z) * y
+        c1 = (D[b + sx] * (1 - z) + D[b + sx + 1] * z) * (1 - y) + (D[b + sx + sy] * (1 - z) + D[b + sx + sy + 1] * z) * y
         fuera = np.linalg.norm(P - np.clip(P, self.lo, self.lo + self.h * (self.n - 1)), axis=1)
-        return o + fuera
+        return c0 * (1 - x) + c1 * x + fuera
 
 
-def dist(campo, P, tope=0.03):
-    return np.minimum(campo(P), tope)
+class Union:
+    def __init__(self, *c):
+        self.c = c
+
+    def __call__(self, P):
+        return np.minimum.reduce([c(P) for c in self.c])
 
 
-CIERRE = dict(indice=(1.0, 1.05, 0.55), otros=(0.85, 1.10, 0.62), pulgar=(0.30, 0.9, 0.9))
-TOPE = [(82, 100, 60), (85, 102, 62), (85, 102, 62), (85, 102, 62), (32, 55, 65)]
+# ---------------------------------------------------------------------------------------------------------------- brazo
+# hombro y polo del codo en ejes del arma en cada postura, medidos en el motor (CapaArma.js), y lo que pesa cada una
+BRAZOS = {  # arma → postura → mano: (hombro, polo). Con --brazos JSON se cambian por otros
+    'toro_ar': {
+        'apunta': dict(izda=((-0.279, -0.023, 0.215), (-0.042, -0.955, 0.293)), dcha=((0.101, -0.006, 0.348), (0.193, -0.808, 0.555))),
+        'prep': dict(izda=((-0.307, 0.038, 0.253), (-0.503, -0.742, -0.293)), dcha=((0.085, -0.009, 0.317), (0.182, -0.982, -0.047))),
+        'baja': dict(izda=((-0.276, 0.154, 0.23), (-0.43, -0.708, -0.551)), dcha=((0.067, -0.002, 0.368), (-0.011, -0.969, -0.245))),
+        'corre': dict(izda=((-0.37, 0.135, -0.108), (-0.208, -0.901, 0.379)), dcha=((-0.203, 0.35, 0.192), (-0.276, -0.16, 0.948))),
+        'arriba': dict(izda=((-0.276, -0.033, 0.245), (0.012, -0.827, 0.561)), dcha=((0.102, 0.038, 0.36), (0.24, -0.598, 0.764))),
+        'abajo': dict(izda=((-0.282, 0.005, 0.196), (-0.094, -0.995, 0.002)), dcha=((0.1, -0.034, 0.321), (0.152, -0.945, 0.289))),
+        'recarga': dict(izda=((-0.28, 0.164, 0.211), (-0.557, -0.743, 0.37))),
+    },
+    'chispa_smg': {
+        'apunta': dict(izda=((-0.272, -0.04, 0.257), (-0.042, -0.955, 0.293)), dcha=((0.101, -0.025, 0.402), (0.193, -0.808, 0.555))),
+        'prep': dict(izda=((-0.285, 0.042, 0.25), (-0.311, -0.887, -0.34)), dcha=((0.08, -0.011, 0.375), (0.163, -0.986, -0.037))),
+        'baja': dict(izda=((-0.254, 0.14, 0.251), (-0.387, -0.704, -0.595)), dcha=((0.063, -0.003, 0.424), (-0.026, -0.97, -0.241))),
+        'corre': dict(izda=((-0.37, 0.135, -0.054), (-0.208, -0.901, 0.379)), dcha=((-0.203, 0.35, 0.246), (-0.276, -0.16, 0.948))),
+        'arriba': dict(izda=((-0.25, -0.041, 0.267), (0.012, -0.827, 0.561)), dcha=((0.103, 0.024, 0.422), (0.24, -0.598, 0.764))),
+        'abajo': dict(izda=((-0.282, -0.011, 0.241), (-0.094, -0.995, 0.002)), dcha=((0.1, -0.05, 0.367), (0.152, -0.945, 0.289))),
+        'recarga': dict(izda=((-0.283, 0.157, 0.255), (-0.559, -0.749, 0.355))),
+    },
+    'trueno_sg': {
+        'apunta': dict(izda=((-0.224, -0.083, 0.143), (-0.042, -0.955, 0.293)), dcha=((0.108, -0.068, 0.334), (0.193, -0.808, 0.555))),
+        'prep': dict(izda=((-0.241, -0.038, 0.098), (-0.313, -0.883, -0.35)), dcha=((0.114, -0.099, 0.241), (0.148, -0.989, -0.029))),
+        'baja': dict(izda=((-0.228, 0.048, 0.129), (-0.497, -0.589, -0.6)), dcha=((0.092, -0.106, 0.292), (-0.038, -0.97, -0.239))),
+        'corre': dict(izda=((-0.37, 0.05, -0.102), (-0.208, -0.901, 0.379)), dcha=((-0.203, 0.265, 0.198), (-0.276, -0.16, 0.948))),
+        'arriba': dict(izda=((-0.22, -0.091, 0.157), (0.012, -0.827, 0.561)), dcha=((0.113, -0.029, 0.33), (0.24, -0.598, 0.764))),
+        'abajo': dict(izda=((-0.231, -0.066, 0.133), (-0.094, -0.995, 0.002)), dcha=((0.106, -0.103, 0.32), (0.152, -0.945, 0.289))),
+    },
+    'halcon_sr': {
+        'apunta': dict(izda=((-0.247, -0.017, 0.217), (-0.042, -0.955, 0.293)), dcha=((0.101, -0.002, 0.394), (0.193, -0.808, 0.555))),
+        'prep': dict(izda=((-0.275, 0.047, 0.22), (-0.313, -0.884, -0.347)), dcha=((0.082, -0.007, 0.36), (0.152, -0.988, -0.031))),
+        'baja': dict(izda=((-0.24, 0.145, 0.217), (-0.429, -0.699, -0.563)), dcha=((0.056, -0.003, 0.412), (-0.096, -0.968, -0.187))),
+        'corre': dict(izda=((-0.37, 0.14, -0.062), (-0.208, -0.901, 0.379)), dcha=((-0.203, 0.355, 0.238), (-0.276, -0.16, 0.948))),
+        'arriba': dict(izda=((-0.23, -0.022, 0.233), (0.012, -0.827, 0.561)), dcha=((0.102, 0.042, 0.407), (0.24, -0.598, 0.764))),
+        'abajo': dict(izda=((-0.264, 0.009, 0.21), (-0.094, -0.995, 0.002)), dcha=((0.1, -0.03, 0.367), (0.152, -0.945, 0.289))),
+        'recarga': dict(izda=((-0.255, 0.151, 0.21), (-0.591, -0.71, 0.381))),
+    },
+    'bravo_pistol': {
+        'apunta': dict(izda=((-0.213, -0.107, 0.492), (0.013, -0.954, 0.298)), dcha=((0.167, -0.092, 0.56), (0.293, -0.807, 0.511))),
+        'prep': dict(izda=((-0.234, -0.076, 0.492), (-0.349, -0.891, -0.266)), dcha=((0.173, -0.125, 0.503), (0.212, -0.975, -0.066))),
+        'baja': dict(izda=((-0.246, -0.011, 0.468), (-0.388, -0.72, -0.576)), dcha=((0.121, -0.151, 0.558), (0.013, -0.967, -0.253))),
+        'corre': dict(izda=((-0.199, 0.102, 0.402), (-0.508, -0.761, -0.404)), dcha=((0.172, -0.039, 0.486), (0.128, -0.958, 0.255))),
+        'arriba': dict(izda=((-0.189, -0.077, 0.513), (0.03, -0.828, 0.559)), dcha=((0.158, -0.046, 0.566), (0.307, -0.621, 0.72))),
+        'abajo': dict(izda=((-0.226, -0.105, 0.489), (-0.003, -0.999, 0.012)), dcha=((0.167, -0.11, 0.557), (0.28, -0.925, 0.256))),
+        'recarga': dict(izda=((-0.216, 0.09, 0.455), (-0.513, -0.758, 0.399))),
+    },
+}
+PESO = dict(apunta=1.0, prep=0.7, baja=0.35, corre=0.45, arriba=0.12, abajo=0.12, recarga=1.0)
 
 
-def cierra(H, bvh, y, n, p, abre, dedos=range(5), paso=5.0, hol=0.0015):
-    """Cierre rápido (para elegir la colocación): dedos en gancho que giran por el nudillo hasta tocar y luego cierran las puntas."""
-    G = [[-12, 42, 24] for _ in range(4)] + [[0, 10, 10]]
-    for fase in (0, 1, 2):
-        act = set(dedos)
-        for it in range(26):
-            if not act:
-                break
-            for i in act:
-                G[i][fase] += paso
-            P, _, _ = H.pose(G, abre)
-            Q = H.al_arma(P, y, n, p)
-            for i in list(act):
-                m = (H.duenio >= 1 + i * 3 + fase) & (H.duenio <= 3 + i * 3)
-                if dist(bvh, Q[m], 0.012).min() < hol or G[i][fase] >= TOPE[i][fase]:
-                    if dist(bvh, Q[m], 0.012).min() < -0.001:
-                        G[i][fase] -= paso
-                    act.discard(i)
-    return G, None
+def cruz(a, b):
+    return np.stack([a[..., 1] * b[..., 2] - a[..., 2] * b[..., 1], a[..., 2] * b[..., 0] - a[..., 0] * b[..., 2], a[..., 0] * b[..., 1] - a[..., 1] * b[..., 0]], -1)
 
 
-def envuelve(H, bvh, y, n, p, G, abre, i, rg, n_it=260):
-    """Ajuste fino de un dedo que rodea el arma: cada falange con su yema a ras, sin meterse, con flexiones naturales."""
-    k = [np.nonzero(H.duenio == 1 + i * 3 + j)[0] for j in range(3)]
-    pal = [q[((H.P[q] - H.J[i][j]) @ H.Z[i][j]) > np.quantile((H.P[q] - H.J[i][j]) @ H.Z[i][j], 0.6)] for j, q in enumerate(k)]
-    kk = np.concatenate(k)
-    x = np.array(list(G[i]) + [abre[i]], float)
-    lo, hi = np.array([-15, 0, 0, -9.0]), np.array(list(TOPE[i]) + [9.0])
-
-    def coste(x):
-        g, a = [list(v) for v in G], list(abre)
-        g[i], a[i] = list(x[:3]), x[3]
-        P, _, _ = H.pose(g, a)
-        Q = H.al_arma(P, y, n, p)
-        c = sum(w * (np.clip(np.sort(dist(bvh, Q[q], 0.02))[:max(3, len(q) // 2)].mean() - 0.0012, 0, 1) / 0.002) ** 2 for w, q in zip((0.5, 0.9, 1.3), pal))
-        d = dist(bvh, Q[kk], 0.012)
-        c += 9e4 * (np.clip(-d - 0.0008, 0, 1) ** 2).sum()
-        # las puntas doblan menos que el nudillo medio y la apertura es pequeña
-        c += 0.8 * (max(0, x[2] - 0.8 * x[1] - 6) / 10) ** 2 + 0.05 * x[3] ** 2 + 0.4 * (max(0, 12 - x[1]) / 10) ** 2
-        # sin cruzarse con los vecinos
-        o = np.nonzero((H.duenio > 0) & ~np.isin(H.duenio, (1 + i * 3, 2 + i * 3, 3 + i * 3)) & (H.duenio < 13))[0][::3]
-        if len(o):
-            dd = np.linalg.norm(Q[kk][::3][:, None] - Q[o][None], axis=2).min()
-            c += (max(0, 0.0022 - dd) / 0.0008) ** 2
-        return c
-    best = (coste(x), x)
-    for it in range(n_it):
-        s_ = 1.0 if it < n_it * 0.4 else 0.35 if it < n_it * 0.75 else 0.1
-        z = np.clip(best[1] + rg.normal(size=4) * np.array([14, 18, 14, 3]) * s_, lo, hi)
-        c = coste(z)
-        if c < best[0]:
-            best = (c, z)
-    return best
+_T = np.arange(-4, 5) * 0.2
+_CT, _ST = np.cos(_T)[None, :, None], np.sin(_T)[None, :, None]
 
 
-def nota(H, bvh, y, n, p, G, abre, tang=None):
-    """Coste de una colocación: penetración, hueco de la palma y yemas sin tocar."""
-    P, N, _ = H.pose(G, abre)
-    Q = H.al_arma(P, y, n, p)
-    pal = np.nonzero(H.duenio == 0)[0]
-    P0 = (H.P - H.o) @ H.A.T
-    zona = pal[(P0[pal, 2] > 0.006) & (P0[pal, 1] > 0.02)]
-    d = dist(bvh, Q[zona], 0.02)
-    dt = dist(bvh, Q[pal], 0.03)
-    pen = np.clip(-dt - 0.0015, 0, 1)
-    hueco = np.sort(np.clip(d, 0, 0.02))[:max(8, len(d) // 3)].mean()
-    c = 25000 * (pen ** 2).sum() + 300 * pen.max() + 120 * hueco
-    if tang is not None:                                # la horquilla, arriba y pegada a la espalda de la empuñadura
-        c += 0.22 * (((Q[H.horquilla] - tang) / np.array([0.006, 0.004, 0.004])) ** 2).sum()
-    y_ = 0
-    for i in range(1, 4):
-        ii = np.nonzero((H.duenio == 3 + i * 3))[0]
-        y_ += np.clip(dist(bvh, Q[ii], 0.02).min(), 0, 0.02)
-    dd = dist(bvh, Q[H.duenio > 0], 0.012)
-    c += 60 * y_ + 12000 * (np.clip(-dd - 0.002, 0, 1) ** 2).sum()
+def muneca(B, W, S, polo, lado):
+    """Para varias posturas a la vez (S y polo: k × 3): flexión (+ palma), desvío (+ hacia el índice), giro (0 = pulgar arriba, + palma
+    arriba), en grados, y lo que falta para llegar. El codo se coloca igual que en CapaArma._alivia."""
+    v = W - S
+    L0 = np.sqrt((v * v).sum(1))
+    d = v / L0[:, None]
+    L = np.minimum(L0, (L1 + L2) * 0.998)
+    co = np.clip((L1 * L1 + L * L - L2 * L2) / (2 * L1 * L), -1, 1)
+    si = np.sqrt(1 - co * co)
+    a = polo - d * (d * polo).sum(1, keepdims=True)
+    a /= np.sqrt((a * a).sum(1, keepdims=True))
+    g = 1 if lado else -1
+    b = cruz(d, a) * g
+    ix = B[0] * g
+
+    def ang(h):                                         # h: hacia dónde cae el codo (… × 3)
+        q = (1,) * (h.ndim - 2)
+        D = d.reshape(len(d), *q, 3)
+        f = (D * (L - L1 * co).reshape(-1, *q, 1) - h * (L1 * si).reshape(-1, *q, 1)) / L2
+        e = cruz(h, D)
+        return np.arctan2(-(f @ B[2]), f @ B[1]), -(f @ ix), np.arctan2(-(cruz(f, e) @ B[2]), -(e @ B[2]) * g)
+    fl, de, su = ang(a[:, None] * _CT + b[:, None] * _ST)
+    fl = fl + 0.15
+    dc = de + 0.22 if lado else de                      # la empuñadura pide a la derecha algo de desvío hacia el meñique
+    ds = np.maximum(0, np.abs(su - 0.15) - 1.2)
+    af = np.maximum(0, _T - (0.2 if lado else 0.5))      # el codo no se levanta como un ala
+    w = np.exp(-0.5 * (fl * fl * 7 + dc * dc * 34 + _T * _T * 5 + af * af * 90 + ds * ds * 14)) + 1e-30
+    t = ((w @ _T) / w.sum(1))[:, None]
+    h = a * np.cos(t) + b * np.sin(t)
+    fl, de, su = ang(h)
+    return np.degrees(fl), np.degrees(np.arcsin(np.clip(de, -1, 1))), np.degrees(su), L0 - (L1 + L2) * 0.965, S + d * (L1 * co)[:, None] + h * (L1 * si)[:, None]
+
+
+pos = lambda x: np.maximum(0.0, x)
+
+
+def coste_muneca(B, W, brazos, lado):
+    S, q, w = brazos
+    fl, de, su, falta, _ = muneca(B, W, S, q, lado)
+    h = lambda t: np.where(t < 2, t * t, 4 * t - 4)     # cuadrático cerca y lineal lejos: una postura imposible no manda sobre las demás
+    af, ad = np.abs(fl), np.abs(de + 13) if lado else np.abs(de)
+    return float(w @ (1.6 * h(pos(np.abs(fl + 6) - 12) / 8) + 2 * h(pos(af - 28) / 4) + 1.3 * h(pos(ad - 5) / 6) + 2 * h(pos(ad - 14) / 3)
+                      + h(pos(np.abs(su - 10) - 72) / 9) + h(pos(falta) / 0.008)))
+
+
+# ---------------------------------------------------------------------------------------------------------------- dedos
+# rangos naturales de la articulación (con la flexión de reposo sumada): nudillo, medio, punta; el índice puede ir más estirado
+LO = np.array([[14, 22, 8], [20, 25, 10], [20, 25, 10], [20, 25, 10]], float)
+HI = np.array([[66, 85, 48], [68, 85, 48], [68, 85, 48], [70, 85, 48]], float)
+
+
+def coste_dedos(H, x, suelto=False):
+    """suelto: el índice va por su cuenta (gatillo) y no cuenta para la cascada."""
+    g = x[6:18].reshape(4, 3) + H.rep[:4]
+    ab = x[18:22]
+    lo = LO
+    if suelto:
+        lo = LO.copy()
+        lo[0] = 2, 8, 4
+    c = ((pos(lo - g) / 5) ** 2).sum() + ((pos(g - HI) / 5) ** 2).sum()
+    # la punta acompaña al medio
+    c += ((pos(np.abs(g[:, 2] - 0.55 * g[:, 1] - 2) - 8) / 8) ** 2).sum()
+    # cascada: cada dedo, algo más cerrado que el anterior y sin saltos
+    if suelto:
+        c += 0.4 * (pos(abs(ab[0]) - 6) / 4) ** 2
+        g, ab = g[1:], ab[1:]
+    e = np.diff(g.sum(1))
+    c += ((pos(-e) / 10) ** 2).sum() + ((pos(e - 28) / 10) ** 2).sum()
+    c += 0.6 * ((pos(np.abs(np.diff(g[:, 0])) - 12) / 8) ** 2).sum() + 0.6 * ((pos(np.abs(np.diff(g[:, 1])) - 14) / 8) ** 2).sum()
+    # juntos
+    c += 0.5 * ((ab / 6) ** 2).sum() + ((pos(np.abs(ab) - 10) / 3) ** 2).sum()
+    # pulgar relajado: las dos falanges algo dobladas
+    t = x[22:26]
+    c += ((pos(np.array([-20, 12, 15]) - t[:3]) / 4) ** 2).sum() + ((pos(t[:3] - np.array([38, 48, 48])) / 4) ** 2).sum() + (pos(abs(t[3]) - 28) / 4) ** 2
     return c
 
 
-def ajusta(H, bvh, y, n, p, abre, rg, intentos=60, dp=0.010, da=12, dedos=(1, 2, 3), tang=None):
-    """Búsqueda local de la colocación de la mano alrededor de la inicial."""
-    y, n, p = (np.array(v, float) for v in (y, n, p))
-    y /= np.linalg.norm(y)
-    mejor = None
-    act = (y, n, p)
-    if tang is not None:                                # arranque: la horquilla ya en su sitio
-        P, _, _ = H.pose([[0, 0, 0]] * 5)
-        p = p + (tang - H.al_arma(P, y, n, p)[H.horquilla])
-        act = (y, n, p)
-    for it in range(intentos):
-        s = 1.0 if it < intentos * 0.4 else 0.45 if it < intentos * 0.75 else 0.2
-        if it == 0:
-            yy, nn, pp = act
-        else:
-            R = rot((lambda v: v / np.linalg.norm(v))(rg.normal(size=3)), np.radians(rg.normal() * da * s * 0.6))
-            yy, nn, pp = R @ act[0], R @ act[1], act[2] + rg.normal(size=3) * dp * s * np.array([0.5, 0.6, 0.6])
-        G, _ = cierra(H, bvh, yy, nn, pp, abre, dedos, paso=8.0)
-        c = nota(H, bvh, yy, nn, pp, G, abre, tang)
-        # no alejarse sin motivo de la colocación de partida
-        g = np.degrees(np.arccos(np.clip(yy @ y, -1, 1))) + 0.7 * np.degrees(np.arccos(np.clip(nn @ n / np.linalg.norm(nn) / np.linalg.norm(n), -1, 1)))
-        c += 0.05 * (np.linalg.norm(pp - p) / dp) ** 2 + 1.6 * (g / 11.0) ** 2
-        if mejor is None or c < mejor[0]:
-            mejor = (c, yy, nn, pp)
-            act = (yy, nn, pp)
-    return mejor
+class Agarre:
+    """Función de coste de una mano sobre un arma. x: [giro (rad/0,1), sitio (cm), dedos 4×3, abre 4, pulgar 3 + abre]."""
+
+    def __init__(self, H, campo, B0, p0, brazos, obj):
+        self.H, self.campo, self.B0, self.p0, self.o = H, campo, B0, np.asarray(p0, float), obj
+        self.post = list(brazos)
+        self.brazos = np.array([brazos[k][0] for k in self.post]), np.array([brazos[k][1] for k in self.post]), np.array([PESO[k] for k in self.post])
+        q = H.dedo
+        self.mu = [k[::3] for k in q]                   # muestras para que los dedos no se crucen
+        self.w0 = -H.palma
+
+    def abre(self, x):
+        B = self.B0 @ rotv(x[:3] * 0.1).T
+        p = self.p0 + x[3:6] * 0.01
+        G = np.vstack([x[6:18].reshape(4, 3), x[22:25]])
+        return B, p, G, np.append(x[18:22], x[25])
+
+    def __call__(self, x, det=False):
+        H, o = self.H, self.o
+        B, p, G, ab = self.abre(x)
+        P, T = H.pose(G, ab)
+        Q = H.al_arma(P, B, p)
+        c = {}
+        d = np.minimum(self.campo(Q), 0.03)
+        pen = pos(-d[H.piel] - 0.0006)
+        c['dentro'] = 2.2e5 * (pen ** 2).sum() + (pen.max() / 0.0012) ** 2
+        z = np.sort(pos(d[H.zona]))
+        c['palma'] = o.get('palma', 1.0) * (np.minimum(z[:int(len(z) * o.get('apoyo', 0.3))].mean(), 0.02) / 0.0022) ** 2
+        s = 0
+        for i in range(5):
+            for j, w in enumerate(o.get('toca_pulgar', (0, 0.5, 1.2)) if i == 4 else (0.12, 0.45, 1.3)):
+                y = d[H.yemas[i][j]]
+                hu = pos(np.sort(y)[:max(3, len(y) // 4)].mean() - 0.0006)
+                s += w * o.get('dedo', (1, 1, 1, 1, 1))[i] * min((hu / 0.0022) ** 2, 2 * hu / 0.0022)
+        c['yemas'] = s
+        c['dedos'] = coste_dedos(H, x, 'suelto' in o)
+        # dedos vecinos: ni se meten uno en otro ni dejan hueco
+        s = 0
+        for a, b in ((0, 1), (1, 2), (2, 3), (4, 0), (4, 1)):
+            qa, qb = Q[self.mu[a]], Q[self.mu[b]]
+            m = np.sqrt(max(0.0, ((qa * qa).sum(1)[:, None] + (qb * qb).sum(1)[None] - 2 * qa @ qb.T).min()))
+            s += (pos(0.0032 - m) / 0.0008) ** 2
+            if a < 3 and not (a == 0 and 'suelto' in o):  # las yemas, seguidas
+                ya, yb = Q[H.yemas[a][2]].mean(0), Q[H.yemas[b][2]].mean(0)
+                s += (pos(np.linalg.norm(ya - yb) - 0.0205) / 0.004) ** 2
+        c['vecinos'] = s
+        W = H.al_arma(np.zeros((1, 3)), B, p)[0]
+        c['muneca'] = coste_muneca(B, W, self.brazos, H.lado) * o.get('muneca', 1.0)
+        # preferencias de cada agarre
+        s = 0
+        if 'n' in o:
+            a = np.degrees(np.arccos(np.clip(B[2] @ uni(o['n']), -1, 1)))
+            s += (pos(a - o.get('n_tol', 12)) / o.get('rig', 8)) ** 2
+        if 'y' in o:
+            a = np.degrees(np.arccos(np.clip(B[1] @ uni(o['y']), -1, 1)))
+            s += (pos(a - o.get('y_tol', 12)) / o.get('rig', 8)) ** 2
+        if 'rodea' in o:                                # las yemas dan la vuelta a la empuñadura
+            s += sum((pos(Q[H.yemas[i][2], 0].mean() * o['rodea'] + 0.009) / 0.005) ** 2 for i in (1, 2, 3))
+        if 'p' in o:
+            s += ((pos(np.abs(p - o['p']) - np.array(o.get('p_tol', (0.012, 0.012, 0.012)))) / 0.004) ** 2).sum()
+        jt = lambda i, k: H.al_arma((T[1 + i * 3 + k][0] @ (H.J[i][k] - H.o) + T[1 + i * 3 + k][1])[None], B, p)[0]
+        tip = Q[H.yemas[4][2]].mean(0)
+        if 'pulgar' in o:                               # hacia dónde apunta, de la segunda falange a la yema
+            a = np.degrees(np.arccos(np.clip(uni(tip - jt(4, 1)) @ uni(o['pulgar']), -1, 1)))
+            s += (pos(a - o.get('pulgar_tol', 14)) / 9) ** 2
+        if 'pulgar_en' in o:
+            s += (pos(np.linalg.norm(tip - o['pulgar_en']) - 0.004) / 0.005) ** 2
+        if 'indice_en' in o:
+            s += (pos(np.linalg.norm(Q[H.yemas[0][2]].mean(0) - o['indice_en']) - 0.002) / 0.003) ** 2
+        if 'alto' in o:                                 # las yemas no asoman por encima
+            s += sum((pos(Q[H.dedo[i], 1].max() - o['alto']) / 0.004) ** 2 for i in range(5))
+        c['gusto'] = s
+        t = sum(c.values())
+        return (t, c, Q, B, p, G, ab) if det else t
 
 
-def yema(H, i):
-    """Vértices de la yema (cara de la palma de la falange de la punta)."""
-    k = np.nonzero(H.duenio == 3 + i * 3)[0]
-    c = (H.P[k] - H.J[i][2])
-    pal = c @ H.Z[i][2]                                  # +Z local = hacia la palma
-    lej = np.linalg.norm(c, axis=1)
-    return k[(pal > np.quantile(pal, 0.65)) & (lej > np.quantile(lej, 0.35))]
-
-
-def apunta(H, bvh, y, n, p, G, abre, i, meta, ini, rango, rg, n_it=260, toca=1.0, lado=None):
-    """Busca flexiones y apertura del dedo i para llevar la yema a `meta` apoyando el dedo sin meterlo en el arma."""
-    k = np.nonzero((H.duenio >= 1 + i * 3) & (H.duenio <= 3 + i * 3))[0]
-    yi = yema(H, i)
-    meta = np.array(meta, float)
-    x = np.array(ini, float)                              # nudillo, medio, punta, apertura
-    lo, hi = np.array(rango, float).T
-    ref = x.copy()
-
-    def coste(x, kp=1.0):
-        g = [list(v) for v in G]
-        g[i] = list(x[:3])
-        a = list(abre)
-        a[i] = x[3]
-        P, N, _ = H.pose(g, a)
-        Q = H.al_arma(P, y, n, p)
-        c = (np.linalg.norm(Q[yi].mean(0) - meta) / 0.004) ** 2
-        d = dist(bvh, Q[k], 0.012)
-        c += kp * 60000 * (np.clip(-d - 0.0008, 0, 1) ** 2).sum() + toca * (np.clip(d.min(), 0, 0.012) / 0.0015) ** 2
-        c += 0.5 * (((x - ref) / 30) ** 2).sum()
-        if lado is not None:                                # sin pasar por dentro de los otros dedos
-            o = np.nonzero((H.duenio > 0) & ~np.isin(H.duenio, (1 + i * 3, 2 + i * 3, 3 + i * 3)))[0][::2]
-            dd = np.linalg.norm(Q[k][::2][:, None] - Q[o][None], axis=2).min()
-            c += (max(0, 0.0035 - dd) / 0.001) ** 2
-        return c
-    # primero llega a la meta casi sin mirar los choques y luego se le exige cada vez más no meterse en el arma
-    best = (1e9, x)
-    for f, kp in ((0.25, 0.02), (0.25, 0.15), (0.5, 1.0)):
-        best = (coste(best[1], kp), best[1])
-        m = int(n_it * f)
-        for it in range(m):
-            s_ = 1.0 if it < m * 0.4 else 0.4 if it < m * 0.7 else 0.12
-            z = np.clip(best[1] + rg.normal(size=4) * np.array([14, 16, 12, 7]) * s_, lo, hi)
-            c = coste(z, kp)
-            if c < best[0]:
-                best = (c, z)
+def cma(f, x0, s0, rg, gen=700, pop=22, tol=1e-3):
+    """CMA-ES de libro (Hansen 2016), con sigmas iniciales por variable."""
+    n = len(x0)
+    mu = pop // 2
+    w = np.log(pop / 2 + 0.5) - np.log(np.arange(1, mu + 1))
+    w /= w.sum()
+    me = 1 / (w ** 2).sum()
+    cc, cs = (4 + me / n) / (n + 4 + 2 * me / n), (me + 2) / (n + me + 5)
+    c1 = 2 / ((n + 1.3) ** 2 + me)
+    cm = min(1 - c1, 2 * (me - 2 + 1 / me) / ((n + 2) ** 2 + me))
+    ds, en = 1 + 2 * max(0, np.sqrt((me - 1) / (n + 1)) - 1) + cs, np.sqrt(n) * (1 - 1 / (4 * n) + 1 / (21 * n * n))
+    m, s, C, pc, ps = np.zeros(n), 1.0, np.eye(n), np.zeros(n), np.zeros(n)
+    Bm, Dm = np.eye(n), np.ones(n)
+    best = (f(x0), np.array(x0, float))
+    u = best[0]
+    for g in range(gen):
+        if g % 6 == 0:
+            Dm, Bm = np.linalg.eigh((C + C.T) / 2)
+            Dm = np.sqrt(np.maximum(Dm, 1e-14))
+        Z = rg.normal(size=(pop, n))
+        Y = (Z * Dm) @ Bm.T
+        X = m + s * Y
+        F = np.array([f(x0 + a * s0) for a in X])
+        k = np.argsort(F)
+        if F[k[0]] < best[0]:
+            best = (F[k[0]], x0 + X[k[0]] * s0)
+        yw = w @ Y[k[:mu]]
+        m = m + s * yw
+        ps = (1 - cs) * ps + np.sqrt(cs * (2 - cs) * me) * (Bm @ ((Bm.T @ yw) / Dm))
+        hs = np.linalg.norm(ps) / np.sqrt(1 - (1 - cs) ** (2 * (g + 1))) < (1.4 + 2 / (n + 1)) * en
+        pc = (1 - cc) * pc + hs * np.sqrt(cc * (2 - cc) * me) * yw
+        Yk = Y[k[:mu]]
+        C = (1 - c1 - cm) * C + c1 * (np.outer(pc, pc) + (1 - hs) * cc * (2 - cc) * C) + cm * (Yk.T * w) @ Yk
+        s *= np.exp((cs / ds) * (np.linalg.norm(ps) / en - 1))
+        if g % 120 == 119:
+            if u - best[0] < tol * max(1, best[0]):
+                break
+            u = best[0]
     return best
 
 
-# colocación de partida (la del motor de movimiento, medida a ojo) y puntos del arma en metros, ejes del arma
-_D = dict(y=[0.25, -0.3, -0.92], n=[-0.96, -0.07, -0.24], p=[0.019, -0.008, 0.014])
-ARMAS = {
-    'toro_ar': dict(dcha=_D, izda=dict(y=[0.34, -0.12, -0.93], n=[0.72, 0.69, 0.1], p=[-0.02, 0.059, -0.232]), gatillo=(0.001, 0.030, -0.068),
-                    marco=(0.021, 0.050, -0.076), mag=[0, -0.105, -0.142]),
-    'chispa_smg': dict(dcha=_D, izda=dict(y=[-0.22, -0.16, -0.96], n=[0.96, 0, -0.24], p=[-0.018, 0.002, -0.218]), gatillo=None, marco=None,
-                       mag=[0, -0.085, -0.1]),
-    'trueno_sg': dict(dcha=dict(y=[0.2, -0.42, -0.88], n=[-0.97, -0.05, -0.2], p=[0.019, -0.012, 0.02]),
-                      izda=dict(y=[0.4, -0.05, -0.9], n=[0.5, 0.86, 0.15], p=[-0.013, -0.011, -0.41]), gatillo=None, marco=None, mag=None),
-    'halcon_sr': dict(dcha=_D, izda=dict(y=[0.36, -0.1, -0.92], n=[0.55, 0.83, 0.1], p=[-0.015, 0.03, -0.27]), gatillo=None, marco=None,
-                      mag=[0, -0.03, -0.152]),
-    'bravo_pistol': dict(dcha=dict(y=[0.16, -0.12, -0.98], n=[-0.98, -0.05, -0.16], p=[0.016, -0.012, 0.012]),
-                         izda=dict(y=[0.05, -0.42, -0.9], n=[0.97, 0.05, -0.1], p=[-0.036, -0.024, -0.012]), gatillo=None, marco=None,
-                         mag=[0, -0.075, 0.008]),
+SIG = np.array([2.0] * 3 + [0.8] * 3 + [12.0, 14, 9] * 4 + [3.0] * 4 + [9, 9, 9, 7])
+FLEX0 = [20, 45, 22] + [28, 52, 25] + [32, 54, 26] + [34, 54, 26]
+
+
+def busca(H, campo, y, n, p, brazos, obj, rg, flex=FLEX0, pulgar=(0, 18, 20, 0), veces=5):
+    """Varios tanteos cortos desde sitios algo distintos; se afinan los dos mejores."""
+    f = Agarre(H, campo, base(y, n), p, brazos, obj)
+    T = []
+    for v in range(veces):
+        x0 = np.concatenate([rg.normal(size=3) * 1.2 * (v > 0), rg.normal(size=3) * 0.4 * (v > 0), flex, np.zeros(4), pulgar])
+        T.append(cma(f, x0, SIG, rg, gen=170, pop=16))
+    T.sort(key=lambda t: t[0])
+    T = [cma(f, x, SIG * 0.35, rg, gen=420, pop=20) for _, x in T[:2]]
+    c, x = min(T, key=lambda t: t[0])
+    print('  tanteos', [round(float(t[0]), 1) for t in T], flush=True)
+    return f, cma(f, x, SIG * 0.12, rg, gen=160)
+
+
+# ---------------------------------------------------------------------------------------------------------------- armas
+# de dónde parte cada búsqueda y qué se quiere de ella (metros, ejes del arma)
+BAJO = dict(y=(0.55, 0.12, -0.83), n=(0.42, 0.89, 0.18))  # guardamanos en la palma: por debajo y algo por la izquierda
+IZDA = {
+    'toro_ar': dict(**BAJO, z=-0.292, obj=dict(muneca=1.8, n=(0.55, 0.82, 0.12), n_tol=16, pulgar=(0.05, 0.22, -0.97), alto=0.104, p=(-0.004, 0.05, -0.292), p_tol=(0.012, 0.02, 0.012))),
+    'halcon_sr': dict(**BAJO, z=-0.312, R=0.0085, obj=dict(muneca=1.5, n=(0.55, 0.82, 0.12), n_tol=16, pulgar=(0.05, 0.22, -0.97), alto=0.110, p=(-0.004, 0.036, -0.312), p_tol=(0.012, 0.02, 0.014))),
+    'trueno_sg': dict(**BAJO, z=-0.392, obj=dict(muneca=1.8, n=(0.55, 0.82, 0.12), n_tol=16, pulgar=(0.05, 0.18, -0.97), alto=0.036, p=(-0.004, -0.014, -0.392), p_tol=(0.012, 0.02, 0.012))),
+    'chispa_smg': dict(y=(0.5, 0.05, -0.86), n=(0.86, 0, 0.5), p=(-0.018, 0.004, -0.232), flex=[48, 66, 30] * 1 + [52, 68, 32] + [54, 68, 32] + [56, 66, 32], pulgar=(5, 25, 25, 0),
+                       obj=dict(p=(-0.018, 0.0, -0.232), p_tol=(0.012, 0.016, 0.014), n=(0.86, 0.05, 0.5), n_tol=22, pulgar=(0.9, 0.1, -0.42), pulgar_tol=35)),
+    'bravo_pistol': dict(y=(0.42, -0.30, -0.86), n=(0.88, 0.12, 0.42), p=(-0.03, -0.010, -0.014), flex=[52, 32, 14] + [50, 34, 16] + [50, 36, 18] + [48, 38, 18], pulgar=(-5, 14, 16, 0),
+                         obj=dict(pulgar=(0.12, 0.12, -0.98), pulgar_tol=14, pulgar_en=(-0.0205, 0.030, -0.074), apoyo=0.2, toca_pulgar=(0, 0.4, 1.0))),
 }
+# la derecha en la empuñadura: horquilla alta, corazón-meñique cerrados alrededor, pulgar por la izquierda; el índice va aparte
+DCHA = dict(
+    toro_ar=dict(y=(0.18, -0.12, -0.976), n=(-0.952, -0.199, -0.196), p=(0.0133, 0.0022, 0.0348)),
+    chispa_smg=dict(y=(0.18, -0.12, -0.976), n=(-0.946, -0.149, -0.26), p=(0.0103, -0.0104, 0.034)),
+    trueno_sg=dict(y=(0.15, -0.28, -0.948), n=(-0.975, -0.073, -0.165), p=(0.0282, 0.0035, 0.0383)),
+    halcon_sr=dict(y=(0.18, -0.12, -0.976), n=(-0.957, -0.157, -0.208), p=(0.013, -0.0307, 0.0367)),
+    bravo_pistol=dict(y=(0.14, -0.04, -0.99), n=(-0.966, -0.189, -0.142), p=(0.0185, -0.001, 0.0265), p_tol=(0.008, 0.005, 0.008), pulgar_en=(-0.0225, 0.043, -0.036)))
+# el cargador: palma por la izquierda, dedos por delante y pulgar por detrás o a lo largo
+CARG = dict(y=(0.35, 0.40, -0.85), n=(0.90, -0.1, 0.42))
+MAG = dict(toro_ar=(0, -0.105, -0.142), chispa_smg=(0, -0.085, -0.1), halcon_sr=(0, -0.03, -0.152), bravo_pistol=(0, -0.075, 0.008))
+
+
+def ficha(f, x):
+    """Lo que se guarda y lo que se mide de un agarre."""
+    t, c, Q, B, p, G, ab = f(x, True)
+    H = f.H
+    red = lambda v, k=1: [round(float(a), k) for a in v]
+    d = f.campo(Q)
+    W = H.al_arma(np.zeros((1, 3)), B, p)[0]
+    an = dict(zip(f.post, np.round(np.stack(muneca(B, W, f.brazos[0], f.brazos[1], H.lado)[:3], 1)).astype(int).tolist()))
+    y = [min(float(np.sort(d[k[2]])[:max(3, len(k[2]) // 4)].mean()), 0.03) for k in H.yemas]
+    med = dict(coste=round(float(t), 2), partes={k: round(float(v), 2) for k, v in c.items()}, dentro_mm=round(float(-min(d[H.piel].min(), 0)) * 1000, 2),
+               yemas_mm=red(np.array(y) * 1000), palma_mm=round(float(np.sort(pos(d[H.zona]))[:len(H.zona) // 3].mean()) * 1000, 2), muneca=an,
+               dedos=[red(g, 0) for g in (G[:4] + H.rep[:4])] + [red(G[4], 0)])
+    return dict(y=red(B[1], 3), n=red(B[2], 3), p=red(p, 4)), dict(flex=[red(g) for g in G], abre=red(ab)), med, Q
 
 
 def gatillo(V, F):
     """Localiza el gatillo: pieza delgada (|x| < 3,5 mm) delante de la empuñadura, dentro del guardamonte."""
-    par = np.arange(len(V))
-    key = np.round(V * 20000).astype(np.int64)
-    _, inv = np.unique(key, axis=0, return_inverse=True)
+    _, inv = np.unique(np.round(V * 20000).astype(np.int64), axis=0, return_inverse=True)
+    inv = inv.ravel()
     par = np.arange(inv.max() + 1)
 
-    def find(a):
+    def raiz(a):
         while par[a] != a:
             par[a] = par[par[a]]
             a = par[a]
         return a
     for f in inv[F]:
-        r = find(f[0])
-        par[find(f[1])] = r
-        par[find(f[2])] = r
-    lab = np.array([find(a) for a in inv])
+        r = raiz(f[0])
+        par[raiz(f[1])] = r
+        par[raiz(f[2])] = r
+    lab = np.array([raiz(a) for a in inv])
     best = None
     for l in np.unique(lab):
         q = V[lab == l]
         mn, mx = q.min(0), q.max(0)
-        c = (mn + mx) / 2
-        e = mx - mn
+        c, e = (mn + mx) / 2, mx - mn
         if e[0] < 0.0075 and abs(c[0]) < 0.002 and 0.012 < e[1] < 0.045 and e[2] < 0.03 and -0.13 < c[2] < -0.02 and -0.03 < c[1] < 0.07:
-            # la cara delantera a dos tercios de la hoja
-            yy = mn[1] + 0.35 * e[1]
-            s = q[np.abs(q[:, 1] - yy) < 0.006]
-            z = s[:, 2].min() if len(s) else mn[2]
+            y = mn[1] + 0.35 * e[1]                     # la cara delantera a un tercio de la hoja
+            k = q[np.abs(q[:, 1] - y) < 0.006]
             if best is None or e[1] > best[0]:
-                best = (e[1], (0.0, float(yy), float(z)))
-    return best[1] if best else None
+                best = (e[1], (0.0, float(y), float(k[:, 2].min() if len(k) else mn[2])))
+    return np.array(best[1] if best else (0.001, 0.030, -0.068))
 
 
-def resuelve(idn, M, D, rg):
-    V, F, bvh0 = arma(idn)
-    A = ARMAS[idn]
-    res = {}
-    gt = gatillo(V, F) or A['gatillo'] or (0.0, 0.030, -0.066)
-    tang = None
-    if idn != 'trueno_sg':                              # espalda de la empuñadura a la altura del gatillo: rayo desde atrás
-        for dy in np.arange(0.010, -0.02, -0.002):
-            h = bvh0.ray_cast(Vector((0.0, gt[1] + dy, 0.09)), Vector((0, 0, -1)), 0.12)
-            if h[0] is not None and h[0].z < 0.045:
-                tang = np.array(h[0]) + (0, -0.004, 0.0015)
-                break
-    t0 = time.time()
-    cd = Campo(bvh0, V, np.array([-0.09, -0.12, -0.15]), np.array([0.09, 0.12, 0.10]))
-    iz = np.array(A['izda']['p'])
-    ci = Campo(bvh0, V, iz - (0.09, 0.09, 0.16), iz + (0.09, 0.11, 0.12))
-    print('  gatillo', np.round(gt, 4), 'espalda', tang, 'campos', round(time.time() - t0, 1), 's', flush=True)
-    red = lambda v, k=1: [round(float(a), k) for a in v]
-    dd = lambda G, ab: dict(flex=[red(g) for g in G], abre=red(ab))
-    info = dict(gt=red(gt, 4))
+def resuelve(idn, M, D, R, manos):
+    V, F = arma(idn)
+    bvh = BVHTree.FromPolygons(V.tolist(), F.tolist())
+    r = json.loads(json.dumps(R.get(idn, {})))
+    r.setdefault('dedos', {})
+    med = r.setdefault('medida', {})
+    rg = np.random.default_rng(int(arg('--semilla', '7')))
+    caja = lambda c, a=(0.10, 0.10, 0.14): (np.array(c) - a, np.array(c) + a)
+    br = lambda l, sin=('recarga',): {k: v[l] for k, v in BRAZOS[idn].items() if l in v and k not in sin}
+    vista = {}
+    Hi, Hd = Mano(M, D, 0), Mano(M, D, 1)
 
-    def rodea(H, bvh, y, n, p, dedos):
-        G, _ = cierra(H, bvh, y, n, p, [0] * 5, dedos, paso=4.0)
-        ab = [0.0] * 5
-        cs = []
-        for i in dedos:
-            c, x = envuelve(H, bvh, y, n, p, G, ab, i, rg)
-            G[i], ab[i] = list(x[:3]), float(x[3])
-            cs.append(round(c, 1))
-        return G, ab, cs
-    # ---------------- mano derecha
-    H = Mano(M, D, 1)
-    d = A['dcha']
-    G0, _ = cierra(H, cd, d['y'], d['n'], d['p'], [0] * 5, (1, 2, 3))
-    info['partida'] = nota(H, cd, d['y'], d['n'], d['p'], G0, [0] * 5, tang)
-    c, y, n, p = min((ajusta(H, cd, d['y'], d['n'], d['p'], [0] * 5, rg, 260, da=18, tang=tang) for _ in range(2)), key=lambda t: t[0])
-    G, abre, info['dedos'] = rodea(H, cd, y, n, p, (1, 2, 3))
-    info['coste'] = c
-    # pulgar: rodea la empuñadura por la izquierda, por encima del corazón
-    mp = (-0.021, gt[1] - 0.008, gt[2] + 0.034)
-    if idn == 'trueno_sg':                              # caña recta: el pulgar cruza por encima
-        z = gt[2] + 0.052
-        h = bvh0.ray_cast(Vector((-0.012, 0.12, z)), Vector((0, -1, 0)), 0.3)
-        mp = tuple(np.array(h[0]) + (0, 0.001, 0)) if h[0] is not None else mp
-    info['pulgar'], x = apunta(H, cd, y, n, p, G, abre, 4, mp, (10, 25, 20, 0), ((-25, 40), (0, 60), (0, 70), (-35, 35)), rg, 420, 1.0, lado=1)
-    G[4], abre[4] = list(x[:3]), float(x[3])
-    # índice estirado sobre el armazón, fuera del guardamonte
-    rn = ((-20, 60), (0, 70), (0, 45), (-25, 25))
-    info['indice'], xi = apunta(H, cd, y, n, p, G, abre, 0, (0.021, gt[1] + 0.018, gt[2] - 0.006), (8, 12, 6, 0), rn, rg, 600, 1.0)
-    info['gatillo'], xt = apunta(H, cd, y, n, p, G, abre, 0, (gt[0] + 0.001, gt[1], gt[2] - 0.0015), (30, 40, 20, 0), rn, rg, 900, 0.0)
-    G1, a1 = [list(xi[:3])] + G[1:], [float(xi[3])] + abre[1:]
-    G2, a2 = [list(xt[:3])] + G[1:], [float(xt[3])] + abre[1:]
-    res['dcha'] = dict(y=red(y, 3), n=red(n, 3), p=red(p, 4))
-    res['dedos'] = dict(empuna=dd(G1, a1), gatillo=dd(G2, a2))
-    # ---------------- mano izquierda: guardamanos y cargador
-    H2 = Mano(M, D, 0)
+    def guarda(nom, sitio, f, x):
+        r[sitio], r['dedos'][nom], med[nom], vista[nom] = ficha(f, x)
+        print(idn, nom, json.dumps(med[nom]), flush=True)
+    if 'dcha' in manos:
+        A, gt = DCHA[idn], gatillo(V, F)
+        campo = Campo(V, F, *caja((A['p'][0], A['p'][1] - 0.02, -0.02)))
+        o = dict(suelto=1, n=A['n'], n_tol=14, y=A['y'], y_tol=10, rig=3.5, rodea=1, p=A['p'], p_tol=A.get('p_tol', (0.008, 0.010, 0.010)), dedo=(0, 1, 1, 1, 1), pulgar=(0.05, -0.2, -0.97), pulgar_tol=28, toca_pulgar=(0, 0.3, 0.8),
+                 indice_en=gt + (0.021, 0.018, -0.006), muneca=0.6)
+        if 'pulgar_en' in A:
+            o['pulgar_en'] = A['pulgar_en']
+        f, (c, x) = busca(Hd, campo, A['y'], A['n'], A['p'], br('dcha'), o, rg, [10, 15, 8] + [46, 66, 32] + [48, 68, 34] + [50, 68, 34], (0, 20, 22, 0))
+        guarda('empuna', 'dcha', f, x)
+        # con el dedo en el gatillo solo cambia el índice
+        g = Agarre(Hd, campo, f.B0, f.p0, br('dcha'), dict(o, indice_en=gt + (0.002, 0, -0.0015)))
+        k = [6, 7, 8, 18]
 
-    def izquierda(y0, n0, p0, nom, da, av):
-        nonlocal ci
-        c, y, n, p = min((ajusta(H2, ci, y0, n0, p0, [0] * 5, rg, 200, da=da, dedos=(0, 1, 2, 3)) for _ in range(2)), key=lambda t: t[0])
-        G, ab, cs = rodea(H2, ci, y, n, p, (0, 1, 2, 3))
-        base = H2.al_arma(H2.J[4][1][None] - H2.o, y, n, p)[0]
-        h = bvh0.find_nearest(base + np.array(av), 0.12)
-        mt = np.array(h[0]) if h[0] is not None else base + np.array(av)
-        cg, x = apunta(H2, ci, y, n, p, G, ab, 4, mt, (5, 12, 10, 0), ((-25, 40), (0, 60), (0, 65), (-35, 35)), rg, 380, 1.0, lado=1)
-        G[4], ab[4] = list(x[:3]), float(x[3])
-        info[nom] = (round(float(c), 2), cs, round(float(cg), 1))
-        res['dedos'][nom] = dd(G, ab)
-        return dict(y=red(y, 3), n=red(n, 3), p=red(p, 4))
-    d = dict(A['izda'])
-    if idn in ('toro_ar', 'trueno_sg', 'halcon_sr'):    # guardamanos sobre la palma: los dedos suben por la derecha y el pulgar por la izquierda
-        z = d['p'][2]
-        h = bvh0.ray_cast(Vector((-0.004, -0.12, z)), Vector((0, 1, 0)), 0.3)
-        d = dict(y=[0.56, 0.02, -0.83], n=[0.30, 0.93, 0.22], p=[-0.004, (h[0].y if h[0] is not None else d['p'][1]) - 0.001, z])
-    if idn == 'bravo_pistol':                           # la izquierda abraza a la derecha: los dedos ya colocados también son obstáculo
-        P, _, _ = H.pose(G1, a1)
-        Q = H.al_arma(P, y, n, p)
-        V2 = np.concatenate([V, Q])
-        ci = Campo(BVHTree.FromPolygons(V2.tolist(), np.concatenate([F, H.F + len(V)]).tolist()), V2, iz - (0.09, 0.09, 0.16), iz + (0.09, 0.11, 0.12))
-    res['izda'] = izquierda(d['y'], d['n'], d['p'], 'guarda', 12, (0.004, 0.026, -0.050))
-    if A['mag']:
-        m = np.array(A['mag'], float)
-        ci = Campo(bvh0, V, m - (0.09, 0.10, 0.12), m + (0.09, 0.10, 0.12))
-        res['cargador'] = izquierda((0.12, 0.42, -0.9), (0.98, 0.1, 0.16), m + (-0.018, 0, 0), 'cargador', 14, (0.012, 0.02, -0.02))
-    return res, info, (V, F, cd, ci, bvh0)
-
-
-def medida(H, bvh, C, dedos, abre):
-    """Milímetros: penetración máxima y dedos que tocan (a menos de 1,5 mm)."""
-    P, _, _ = H.pose(dedos, abre)
-    Q = H.al_arma(P, C['y'], C['n'], C['p'])
-    d = dist(bvh, Q, 0.02)
-    toca = [bool(d[(H.duenio >= 1 + i * 3) & (H.duenio <= 3 + i * 3)].min() < 0.0015) for i in range(5)]
-    return dict(dentro_mm=round(float(-min(d.min(), 0)) * 1000, 2), tocan=int(sum(toca)))
+        def solo(z):
+            q = x.copy()
+            q[k] = z
+            return g(q)
+        c, z = min((cma(solo, x[k] + d, SIG[k] * 0.6, rg, gen=160, pop=10) for d in (np.zeros(4), np.array([12.0, 25, 10, 0]))), key=lambda t: t[0])
+        q = x.copy()
+        q[k] = z
+        guarda('gatillo', 'dcha', g, q)
+    if 'izda' in manos:
+        A = IZDA[idn]
+        if 'p' in A:
+            p = np.array(A['p'])
+        else:                                           # la palma, tocando el guardamanos por debajo
+            h = bvh.ray_cast(Vector((-0.004, -0.12, A['z'])), Vector((0, 1, 0)), 0.3)
+            p = np.array((-0.004, h[0].y - 0.002, A['z']))
+        campo = Campo(V, F, *caja(p), R=A.get('R', 0.005))  # R: radio que ya no cabe por las ranuras
+        if idn == 'bravo_pistol':                       # la izquierda abraza a la derecha
+            q = Hd.al_arma(Hd.pose(r['dedos']['empuna']['flex'], r['dedos']['empuna']['abre'])[0], base(r['dcha']['y'], r['dcha']['n']), np.array(r['dcha']['p']))
+            campo = Union(campo, Campo(*tapa(q, Hd.F), *caja(p)))
+        f, (c, x) = busca(Hi, campo, A['y'], A['n'], p, br('izda'), A['obj'], rg, A.get('flex', FLEX0), A.get('pulgar', (0, 18, 20, 0)))
+        guarda('guarda', 'izda', f, x)
+    if 'cargador' in manos and idn in MAG:
+        m = np.array(MAG[idn], float)
+        campo = Campo(V, F, *caja(m))
+        o = dict(n=CARG['n'], n_tol=30, p=m + (-0.018, 0, 0), p_tol=(0.014, 0.012, 0.022), toca_pulgar=(0, 0.3, 0.9))
+        f, (c, x) = busca(Hi, campo, CARG['y'], CARG['n'], m + (-0.022, 0, 0), br('izda', [k for k in BRAZOS[idn] if k != 'recarga']), o, rg, [36, 50, 24] + [40, 54, 26] + [42, 54, 28] + [44, 54, 28], (0, 20, 20, 0))
+        guarda('cargador', 'cargador', f, x)
+    return r, vista, (V, F, Hi, Hd)
 
 
 if __name__ == '__main__':
     out = arg('--out', '/tmp/bdb_cabezas')
     os.makedirs(out, exist_ok=True)
+    if arg('--brazos'):
+        BRAZOS.update(json.load(open(arg('--brazos'))))
     t0 = time.time()
     D = HB.Data(faces={})
     M = MA.Manos(D, tipos=('entero',))
     ruta = os.path.join(out, 'agarres.json')
-    R = json.load(open(ruta)) if os.path.exists(ruta) else {}
-    for idn in (arg('--armas') or ','.join(ARMAS)).split(','):
-        rg = np.random.default_rng(7)
-        r, info, (V, F, cd, ci, bvh0) = resuelve(idn, M, D, rg)
-        iz = np.array(r['izda']['p'])
-        cg = Campo(bvh0, V, iz - (0.09, 0.09, 0.16), iz + (0.09, 0.11, 0.12))
-        H, H2 = Mano(M, D, 1), Mano(M, D, 0)
-        r['medida'] = {k: medida(H if k in ('empuna', 'gatillo') else H2, cd if k in ('empuna', 'gatillo') else cg if k == 'guarda' else ci, r['dcha'] if k in ('empuna', 'gatillo') else r['izda'] if k == 'guarda' else r['cargador'],
-                                 v['flex'], v['abre']) for k, v in r['dedos'].items()}
+    for idn in (arg('--armas') or ','.join(IZDA)).split(','):
+        R = json.load(open(ruta)) if os.path.exists(ruta) else {}
+        r, vista, (V, F, Hi, Hd) = resuelve(idn, M, D, R, arg('--manos', 'dcha,izda,cargador').split(','))
+        R = json.load(open(ruta)) if os.path.exists(ruta) else {}
         R[idn] = r
-        print(idn, round(time.time() - t0, 1), {k: (round(float(v), 2) if isinstance(v, float) else v) for k, v in info.items()}, json.dumps(r['medida']), flush=True)
         json.dump(R, open(ruta + '.tmp~', 'w'), indent=1)
         os.replace(ruta + '.tmp~', ruta)
-        # vista: arma + manos (z del arma a lo largo de x)
         W = lambda Q: np.stack([Q[:, 2], -Q[:, 0], Q[:, 1]], 1)
-        for nom, l in (('empuna', (('empuna', 'dcha', H), ('guarda', 'izda', H2))), ('gatillo', (('gatillo', 'dcha', H),)),
-                       ('cargador', (('cargador', 'cargador', H2),))):
-            a = dict(co_a=W(V), f_a=F)
-            for j, (ded, sit, h) in enumerate(l):
-                if ded not in r['dedos']:
-                    continue
-                P, _, _ = h.pose(r['dedos'][ded]['flex'], r['dedos'][ded]['abre'])
-                a[f'co_pelo{j}'], a[f'f_pelo{j}'] = W(h.al_arma(P, r[sit]['y'], r[sit]['n'], r[sit]['p'])), h.F
-            np.savez(os.path.join(out, f'ag_{idn}_{nom}.npz'), **a)
+        for k, Q in vista.items():
+            np.savez(os.path.join(out, f'ag_{idn}_{k}.npz'), co_a=W(V), f_a=F, co_pelo0=W(Q), f_pelo0=(Hd if k in ('empuna', 'gatillo') else Hi).F)
+        print(idn, round(time.time() - t0, 1), 's', flush=True)

@@ -10,10 +10,10 @@ RTX 3060 Ti, and the result is exported as one GLB plus a gameplay JSON that `sr
 | Entry point | `src/world/World.js` → `createWorld(engine, { mapId: 'calle_del_sol', quality })` (contract: docs/ARCHITECTURE.md) |
 | Test URL | `http://127.0.0.1:5174/?dev=1&nobots=1&fps=1` (+ `&cam=x,y,z,yawDeg,pitchDeg`, `&freecam=1`) |
 | Playable area | x −44…42, z −56…68 (86 × 124 m of streets) inside a ~140 × 160 m built block |
-| Geometry | 381,174 static tris in 58 meshes (one per material × lighting mode: draw calls matter more than tris) + 1,177 instanced kit props of 46 kinds (vehicles, street furniture, rooftop and facade clutter, orange trees, planters, pots) |
+| Geometry | 606,251 static tris in 59 meshes (one per material × lighting mode: draw calls matter more than tris; 381,174 before the interiors were furnished) + 1,195 instanced kit props of 50 kinds (vehicles, street furniture, rooftop and facade clutter, orange trees, planters, pots) |
 | Draw calls (in game) | 242–301 over 22 views incl. HUD, viewmodel and the 41 kit props (budget 1500) |
 | Frame rate | 2560×1440, Alta preset, RTX 3060 Ti, WebGL2, uncapped: 267–327 fps in the six heaviest views (target ≥ 60) |
-| Download | GLB 20.5 MB + lightmap 9.4 MB + desgaste 0.4 MB + rejilla de luz 1.45 MB + JSON 0.19 MB + texturas propias 79.6 MB + cielo 2.5 MB ≈ **114 MB** (+ 35.1 MB de los 46 modelos del kit que instancia ≈ 149 MB) — horneado y publicado el 2026-12-23 06:42 |
+| Download | GLB 26.3 MB + lightmap 9.4 MB + desgaste 0.4 MB + rejilla de luz 1.45 MB + malla de navegación 0.13 MB + JSON 0.21 MB (horneado y publicado el 2026-12-25 11:34); el resto, medido el 2026-12-23: texturas propias 79.6 MB + cielo 2.5 MB (≈ **120 MB** en total) + 35.1 MB de los 46 modelos del kit de entonces |
 
 Screenshots: `docs/renders/world/final_*.jpg` (22 views, eye height 1.65 m, in engine, Alta, 1600×900; overview in
 `final_contact_sheet.jpg`). Interior checks: `lightmap_fix_check.jpg` (sniper house ×4, bar wall at Ultra, fountain),
@@ -425,6 +425,45 @@ cobertura se recalcula con las medidas del kit (`props.kit_cover`).
   las piezas suaves de los cubos con normales propias (`paint`, `flat`) dejan de salir facetadas
   (`geo.corner_normals`).
 
+### Interiores (diciembre 2026)
+Todas las salas en las que se entra están amuebladas y con sus acabados: **Cervecería La Parra** (sala y trastienda),
+**casa del francotirador** (abajo zaguán, taller, almacén, paso y lavadero; arriba dormitorio, cocina, salón y comedor),
+los **dos zaguanes** del patio y el **mercado cubierto** (seis puestos en los que se entra y puestos sueltos). La obra
+(muros, forjados, escaleras, techos) sigue en `structures.py`; lo demás lo ponen `int_bar.py`, `int_casa.py` e
+`int_mercado.py`, que llama `structures.vestir()`, y las piezas que comparten están en `int_comun.py`. El azar va con
+semillas propias (`PAL.rng_for('casa_tonel', …)`): retocar una sala no mueve nada de otra ni de la calle. Todo es
+original: ni marcas, ni obras, ni personas reales.
+
+* **Atlas `estancias`** (un solo material): lo impreso y lo pintado, 76 celdas (cuadros, fotos, carteles, etiquetas,
+  género, aparatos, telas, cartón, sacos, precios) y la franja de portadas del quiosco. `atlas_interiores.py` es la
+  tabla (nombre → píxeles y metros) y la comparten quien dibuja (`make_interiores.py`) y quien coloca
+  (`int_comun.lamina`, `cuadro`, `lata_impresa`, `carton`…). Añadir una celda o cambiarla de tamaño mueve el reparto:
+  hay que redibujar el atlas **y** recompilar el mapa.
+* **Materiales sin textura propia**: `varnish` (madera barnizada, veta a lo largo del eje v), `enamel` (chapa esmaltada;
+  alfa = desgaste), `glazed` (azulejo de 15 cm; alfa ≥ 0,75 = liso de ese color, < 0,75 = blanco con dibujo) y `flat`
+  (alfa = rugosidad). La veta de cada tabla se orienta sola con su lado más largo (`int_comun.veta`).
+* **Sombra de contacto**: las bombillas del juego no dan sombra y el mueble no entra en el lightmap, así que cada mueble
+  con colisión lleva debajo una mancha blanda (`int_comun.sombras_de`, material `decals`, alfa por vértice, recortada a
+  la sala); bajo una lámpara la sombra se corre hacia fuera de la luz (`sombra_luz`).
+* **Luz por vértice**: los muebles van en modo `vc` (una muestra por esquina). Una pieza de más de 2 m sale a manchas, o
+  negra si una esquina cae dentro de un muro: las `caja` de los tres módulos la parten a lo largo. Un hueco sin fondo
+  visible (la ranura de un cuarterón) también sale negro: se cierra con una moldura en bisel. Las superficies de más de
+  0,45 m² van al lightmap. Un canto de `steel` que solo ve el suelo se refleja negro: mejor `flat`.
+* **Juego**: puertas, escaleras y rutas con 1,30 m libres o más (el pasillo de servicio tras los puestos del mercado va
+  corrido de punta a punta, 1,38 m en lo más justo). Lo que estorba lleva su colisionador a medida, y nada por debajo de
+  25 cm; lo macizo para las balas (`shoot=True`), la ropa tendida no. La malla de navegación llega ya a la primera
+  planta y a la azotea de la casa: `structures.ramp` da la rampa con las caras hacia arriba (antes recast no las veía).
+* **Malla de navegación**: se publica hecha (`calle_del_sol_nav.bin` y el campo `nav` del JSON). Último paso de **cada**
+  compilación: `node tools/world/hornea_nav.mjs calle_del_sol [--mapas carpeta]`, y `--comprueba` para verificarla.
+* **Coste** (1080p, Alta, WebGL2, mismas cámaras, antes → después): plaza 642 → 743 llamadas de dibujo y 3,9 → 4,6 M de
+  triángulos; avenida 628 → 716 y 5,0 → 5,5 M; bar 534 → 594; taller 695 → 788; salón 699 → 794; comedor 725 → 823 y
+  5,3 → 5,9 M (la peor de las medidas); mercado 413 → 480. Texturas 1157 → 1174 MB. Parte de las llamadas viene de que `fabric`,
+  `varnish` y `steel` han pasado de los 15.000 triángulos con los que `src/world/cells.js` parte una malla en celdas.
+* **Ver una sala**: `node tools/test/engine.mjs --views vistas.json --out carpeta shots`, con `BDB_MAPAS=<carpeta>` para
+  una compilación de prueba; `vistas.json` es una lista de `{ n, ojo, yaw, pitch, fov }`.
+* **Capturas** a 1080p, Alta: `docs/renders/world/after/after_int_*.jpg`; antes y después en
+  `docs/renders/world/cmp_interiores.jpg`.
+
 ### Quiosco de prensa
 `lvl/props.py kiosk()` + `_quiosco_prensa()`: expositores laterales con revistas inclinadas, baldas interiores,
 portadas colgadas con pinza, montones de periódicos, mostrador y rótulo «LIBRERÍA PAPELES». Las 18 portadas son
@@ -440,8 +479,8 @@ sin(πt) + oscilación de cada banderín creciente hacia la punta + aleteo), con
 anterior en `positionPrevious` para que el TRAA no los emborrone.
 
 ### Zonas (`rooms` en el JSON)
-32 cajas: 10 interiores (bar y trastienda, casa del francotirador baja / alta, dos zaguanes, arco, mercado oeste /
-este, metro) y 22 exteriores (tramos de calle y plazas sin solaparse). Cada una con `probe` a 1,6 m del suelo,
+37 cajas: 15 interiores (bar y trastienda, los siete cuartos de la casa del francotirador, dos zaguanes, arco,
+mercado oeste / este, metro) y 22 exteriores (tramos de calle y plazas sin solaparse). Cada una con `probe` a 1,6 m del suelo,
 comprobada contra colisores, copas y fuente. Las interiores llevan además `openings`: centro de cada hueco de paso
 (puerta abierta, arco, paso sin hoja, boca de escalera abierta al cielo) a 1,2 m del suelo, detectado solo con los
 colisores (`zones.find_openings`); el audio los usa para que lo de dentro se oiga por la puerta.
@@ -513,9 +552,11 @@ python3 -P tools/world/encode_lightmap.py
 python3 -P tools/world/make_wear.py [--preview /tmp/wear.png]
 # (optional) rehacer las zonas / nombre / minimapa del JSON (sin rehornear)
 python3 -P tools/world/patch_json.py --fields rooms
+# 5. malla de navegación, siempre lo último (4 s): si no cuadra con el mapa, el juego la recalcula al desplegar
+node tools/world/hornea_nav.mjs calle_del_sol
 ```
 Orden al publicar en `public/assets/env/maps/` (otros agentes juegan a la vez): primero los archivos nuevos
-(lightmap, desgaste), luego el GLB y al final el JSON que los referencia.
+(lightmap, desgaste), luego el GLB, la rejilla de luz y la malla de navegación, y al final el JSON que los referencia.
 
 Quick geometry test without Blender (pure Python):
 `cd tools/world/blender && PYTHONPATH=../:. python3 -c "from lvl import level as LV; B,ctx,lots=LV.build(); print(B.tri_count)"`.
@@ -632,6 +673,9 @@ Un punto por metro en planta (más separados en mapas grandes) y 7 capas entre 0
 | `blender/lvl/layout.py` | lots (buildings), streets, ground zones, spawns, menu cameras |
 | `blender/lvl/building.py` | facade generator: floors, windows, balconies, shutters, doors, shop fronts, cornices, string courses, stone bases, drainpipes, roofs, party walls |
 | `blender/lvl/structures.py` | enterable interiors and big structures: bar, sniper house, patio + zaguanes, arch passage, market hall, metro entrance, kiosk, scaffolding |
+| `blender/lvl/int_bar.py`, `int_casa.py`, `int_mercado.py`, `int_comun.py` | muebles y acabados de cada sala (`construir(B, ctx, lot)`, los llama `structures.vestir`) y las piezas que comparten: láminas del atlas, latas, cartones, veta de la madera, sombras de contacto |
+| `atlas_interiores.py`, `make_interiores.py` | atlas `estancias`: tabla de celdas (píxeles y metros) y el dibujo de cada una, original y por guion |
+| `hornea_nav.mjs` | malla de navegación precalculada (`<map>_nav.bin` + campo `nav` del JSON), con el código del propio juego; último paso de cada compilación |
 | `blender/lvl/specials.py`, `props.py` | street furniture and set dressing (procedural props: lamps, benches, bins, dumpsters, planters, trees, fountain, chairs/tables, parasols, fences, crates, pallets…) + cover points; kit props placement |
 | `blender/lvl/ground.py`, `decal_place.py` | ground zones with curbs / gutters / macro variation; ~830 decals placed procedurally |
 | `blender/lvl/geo.py`, `palette.py` | geometry builder (frames, boxes, cylinders, sweeps, tubes; buckets by material × mode × cell), colour palette (ochre, terracotta, rosa palo, light blue, off-white, stone) |
@@ -764,8 +808,8 @@ shadow change): bar 15.3 ms total (SSR 4.5, contact 0.4, AO 1.1, bloom 0.16), av
 ### Lo que todavía delata un videojuego (revisión a 1920×1080, Alta, diciembre 2026)
 * **Interiores de tienda** procedurales: baldas de verdad y género por tipo de tienda, pero el género está pintado
   en la pared (sin paralaje propio) y las paredes laterales solo tienen baldas pintadas; a menos de 1 m se nota.
-* **Botellas, vasos y tazas** de 8 lados, opacas (vidrio sin líquido ni transparencia); las etiquetas son de color
-  liso con una franja, sin texto.
+* **Botellas, vasos y tazas** opacos: el líquido y el vidrio son dos tonos del mismo cuerpo, sin transparencia. El
+  género fresco del mercado (carne, pescado) aguanta a 3 m, no a 1.
 * **Carteles y pegatinas** planos (sin papel arrugado, grosor ni bordes levantados).
 * **Andamio**: tubos lisos de pintura mate (no acero galvanizado) y tablones que se repiten; la malla tiene
   pliegues y huecos reales, pero de muy cerca (< 1 m) se nota la repetición del punto cada 0,25 m.

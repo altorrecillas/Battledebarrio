@@ -1,6 +1,6 @@
 {
   "name": "battle-de-barrio",
-  "version": "0.39.0",
+  "version": "0.40.0",
   "private": true,
   "type": "module",
   "description": "Battle de Barrio - shooter en primera persona con Three.js",

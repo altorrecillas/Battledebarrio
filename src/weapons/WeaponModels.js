@@ -804,6 +804,36 @@ async function applySharedArms(engine, root) {
   await applyArmsMaterial(engine, list);
 }
 
+/**
+ * Mano con gestos (docs/assets/WEAPONS.md §4.2): la malla del GLB es la mano sujetando el arma; con sus pesos y las
+ * articulaciones de extras.piel se monta aquí un esqueleto colgado del propio nodo, cuya postura cero es esa. Deja en el
+ * nodo `gestures`: { nombre: { pos: palma en el arma, quat: giro de la mano, q: [giro de cada hueso] } }.
+ */
+const HAND_PARENT = [-1, 0, 0, 2, 3, 0, 5, 6, 0, 8, 9, 0, 11, 12, 0, 14, 15]; // muñeca, antebrazo, 4 dedos × 3, pulgar × 3
+const _v3 = new THREE.Vector3();
+function skinArm(o) {
+  const d = o?.userData.piel;
+  if (!d || !o.isMesh || !o.geometry.attributes.skinIndex) return;
+  const m = THREE.Mesh.prototype.copy.call(new THREE.SkinnedMesh(o.geometry, o.material), o, false);
+  const bones = d.centro.map((c, i) => {
+    const b = new THREE.Bone();
+    const p = HAND_PARENT[i];
+    b.position.fromArray(c);
+    if (p >= 0) b.position.sub(_v3.fromArray(d.centro[p]));
+    return b;
+  });
+  bones.forEach((b, i) => (i ? bones[HAND_PARENT[i]] : m).add(b));
+  const parent = o.parent;
+  o.removeFromParent();
+  parent.add(m);
+  m.updateWorldMatrix(true, true);
+  m.bind(new THREE.Skeleton(bones));
+  m.gestures = {};
+  for (const k in d.gestos) {
+    const g = d.gestos[k];
+    m.gestures[k] = { pos: new THREE.Vector3(...g.pos), quat: new THREE.Quaternion(...g.giro), q: g.q.map((q) => new THREE.Quaternion(...q)) };
+  }
+}
 function prepareMeshes(root) {
   root.traverse((o) => {
     if (o.isMesh) {
@@ -868,6 +898,8 @@ export async function loadWeaponModel(engine, def) {
       const url = `${BASE}assets/weapons/${entry.file}`;
       const gltf = await engine.assets.gltf(url);
       root = engine.assets.cloneGltf ? engine.assets.cloneGltf(gltf) : gltf.scene.clone(true);
+      skinArm(root.getObjectByName('Arm_L'));
+      skinArm(root.getObjectByName('Arm_R'));
       await Promise.all([applySharedArms(engine, root), applyWeaponMaterials(engine, root, id)]);
       source = 'glb';
     } catch (e) {

@@ -9,6 +9,7 @@ import { getFXTextures } from './FXTextures.js';
 import { ParticleRenderer, particleTemplate, fxLighting } from './Particles.js';
 import { BeamRenderer } from './Beams.js';
 import { DecalSystem } from './Decals.js';
+import { attribute, mix, smoothstep } from 'three/tsl';
 import { ChunkSystem, rockGeometry, splinterGeometry, shardGeometry, shellGeometry } from './Debris.js';
 import { LightPool } from './LightPool.js';
 
@@ -97,7 +98,11 @@ export class FXSystem {
 
     // Casquillos: en el mundo (persisten unos segundos) y en el viewmodel (primer tramo del vuelo)
     const brassMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.32, metalness: 0.9, vertexColors: true });
-    const sgMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.5, metalness: 0.15, vertexColors: true });
+    const sgMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.42, metalness: 0, vertexColors: true });
+    // cartucho de escopeta: culote de latón y tubo de plástico en la misma malla; el verde del color por vértice los distingue
+    const laton = smoothstep(0.08, 0.1, attribute('color', 'vec3').y);
+    sgMat.metalnessNode = laton;
+    sgMat.roughnessNode = mix(0.45, 0.32, laton);
     this.shellGeos = { brass: shellGeometry('rifle'), pistol: shellGeometry('pistol'), shotgun: shellGeometry('shotgun') };
     this.worldShells = {
       brass: new ChunkSystem({ geometry: this.shellGeos.brass, material: brassMat, capacity: 64, name: 'shellsW', gravity: 9.81 }),

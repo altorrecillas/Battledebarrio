@@ -86,13 +86,13 @@ export class Engine {
     this.vmSun.name = 'vmSun';
     this.vmScene.add(this.vmSun);
     this.vmScene.add(this.vmSun.target);
-    // sombra propia del arma y los brazos: caja de 1,2 m delante de la cámara, 1 mm por texel (?vmshadow=0 la quita)
+    // sombra propia del arma y los brazos: caja de 1,2 m delante de la cámara, 0,6 mm por texel (?vmshadow=0 la quita)
     const vs = this.vmSun.shadow;
-    vs.mapSize.set(1024, 1024);
+    vs.mapSize.set(2048, 2048);
     Object.assign(vs.camera, { left: -0.6, right: 0.6, top: 0.6, bottom: -0.6, near: 0.05, far: 2.4 });
-    vs.bias = -0.0008;
-    vs.normalBias = 0.0015;
-    vs.radius = 1.6;
+    vs.bias = -0.0005;
+    vs.normalBias = 0.0011;
+    vs.radius = 2.6;
     this.vmSun.castShadow = this._vmShadow();
     // Relleno del viewmodel (el rebote que da el lightmap al mundo y que el IBL del cielo no da): con el sol bajo casi
     // todo el mapa queda a la sombra y, mirando hacia el sol o dentro de una casa, guantes y cuchillo se quedaban en

@@ -15,14 +15,15 @@ MATERIALS = {
     'alb_mamposteria_cal': dict(src='albm_mamposteria_cal', antitile=True, tile=3.9, res=2048, surface='plaster', tint=True, rough=1.0, normal=0.85, like='plaster', contrast=1.0,
                                 pom=0.030, detail='plaster', detailTile=0.42, detailStrength=0.7),
     # zócalo de cemento proyectado, muy rugoso (el tinte da los grises oscuros y los ocres)
-    'alb_zocalo':          dict(src='albm_zocalo', antitile=True, tile=2.1, res=1536, surface='concrete', tint=True, rough=1.0, normal=1.3, like='concrete', contrast=1.0,
-                                pom=0.009, detail='concrete', detailTile=0.45, detailStrength=0.6),
+    'alb_zocalo':          dict(src='albm_zocalo', antitile=True, tile=1.15, res=1536, surface='concrete', tint=True, rough=1.0, normal=0.75, like='concrete', contrast=1.0,
+                                pom=0.0045, detail='concrete', detailTile=0.45, detailStrength=0.6, wear=dict(dirt=0.42, streak=0.32, damp=0.6, salt=0.10)),
+    # (el grano mide 4-6 mm: a 2,1 m por repetición salía de centímetro y medio, como escoria; con `wear` propio porque el churretón blanco y negro del hormigón se comía el color)
     # zócalo de lajas de pizarra con junta ocre
     'alb_laja':            dict(src='albm_laja', tile=2.9, res=1536, surface='concrete', tint=True, rough=1.0, normal=1.0, like='stone', contrast=1.0,
                                 pom=0.015, detail='stone', detailTile=0.38, detailStrength=0.7),
     # mampostería vista de esquisto pardo-gris con mortero claro (iglesia, carretera, contención)
-    'alb_esquisto':        dict(src='albm_esquisto', antitile=True, tile=3.3, res=1536, surface='concrete', tint=True, rough=1.0, normal=1.0, like='stone', contrast=1.0,
-                                pom=0.026, detail='stone', detailTile=0.38, detailStrength=0.7),
+    'alb_esquisto':        dict(src='albm_esquisto', antitile=True, tile=3.3, res=1536, surface='concrete', tint=True, rough=1.0, normal=0.8, like='stone', contrast=1.0,
+                                pom=0.014, detail='stone', detailTile=0.38, detailStrength=0.7),
     # ladrillo tosco rosado-ocre con llaga ancha de cal (iglesia y ayuntamiento): 36 hiladas de 7 cm; lo ancho no repite trama
     'alb_ladrillo':        dict(src='albm_ladrillo', antitile=[36, 36], tile=2.52, res=1536, surface='brick', tint=True, rough=1.0, normal=1.0, like='brick', contrast=1.0,
                                 pom=0.014, detail='clay', detailTile=0.33, detailStrength=0.7),

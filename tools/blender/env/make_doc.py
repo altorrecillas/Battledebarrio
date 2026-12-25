@@ -125,8 +125,9 @@ lod0.traverse(o => { if (o.material?.name?.endsWith('_paint')) {         // per-
 
 IMPOSTORES = r"""## 4d. Impostores: árboles de lejos y campo `arboles` del mapa
 
-A partir de unos 35 m (17 m las matas, 72 m como mucho los pinos) las plantas de la tabla de abajo dejan de dibujarse con su
-modelo y pasan a **dos triángulos** con vistas horneadas del propio modelo. Con eso el mapa puede plantar miles sin geometría.
+A partir de unos 32 m (16–20 m las matas, 40–44 m los pinos) las plantas de la tabla de abajo dejan de dibujarse con su modelo y
+pasan a **dos triángulos** con vistas horneadas del propio modelo. Con eso el mapa puede plantar miles sin geometría. El cambio acaba
+en el `lod_dist` del kit: se pasa del modelo fino al impostor, y el simplificado (LOD1) solo se ve a través de la mira.
 
 **Horneado** (`tools/blender/env/impostores.py`; repetir para cada planta cuyo GLB cambie):
 
@@ -135,7 +136,7 @@ bash gpu.sh blender -P tools/blender/env/impostores.py -- olive_tree_01   # vist
 python3 tools/blender/env/impostores.py                                   # atlas  → public/assets/env/impostors/
 ```
 
-* 12 acimuts × 2 alturas de cámara (4° y 36°), en ortográfica. Por vista: color sin luz con cobertura en el alfa (el mismo
+* 12 acimuts × 3 alturas de cámara (0°, 18° y 36°), en ortográfica, del modelo fino (LOD0). Por vista: color sin luz con cobertura en el alfa (el mismo
   cálculo de hoja que `foliage.js`), normal de la copa con el relieve de la hoja, oclusión y fondo (distancia al plano central).
 * Color extendido fuera del alfa (sin halos) y, por planta, la corrección de cobertura de cada mipmap.
 * Dos páginas: `campo` (@CAMPO@) y `citricos` (los tres naranjos, @CITRICOS@). Un mapa carga solo la que más usa.
@@ -151,12 +152,16 @@ python3 tools/blender/env/impostores.py                                   # atla
   al sol, que sirve de mapa de sombra; las sombras de lo demás salen de las cascadas.
 * Cambio tramado y complementario con la planta de verdad, por distancia de cada píxel y descontando el zoom de la mira
   (`lejania` en `foliage.js`, `rangoImpostor` en `impostors.js`).
+* Lo que el mapa de sombra no resuelve (unas hojas sobre otras) lo pone el relieve guardado de la propia vista (`grano`).
+* La última cascada del sol no pasa de 150 m alrededor de la zona de juego (`World.js`): una casa suelta en la sierra la estiraba y
+  en calidad Baja las laderas se quedaban sin sombra.
 * Sombra: hasta 70 m de la zona de juego (`play` del JSON), en las cascadas, con un rectángulo de cara al sol. Más lejos, la silueta
   tendida sobre la ladera, todas en un dibujo: así la última cascada no tiene que abarcar la sierra.
 * Velocidad solo la del balanceo para el TRAA: que el rectángulo gire con la cámara no cuenta como movimiento.
 * Las que no llegan a 1,3 px de alto no se dibujan.
-* Coste medido con 19.000 plantas (alta, 1080p, RTX 3060 Ti, WebGL2): de 0,1 a 0,6 ms según lo que se vea, con ±0,2 de error, y de
-  7 a 10 dibujos en el pase principal.
+* Coste medido con 33.600 plantas (alta, 1080p, RTX 3060 Ti, WebGL2, con las sombras): de 0,4 a 0,65 ms según lo que se vea, con ±0,1 de
+  error, y de 8 a 13 dibujos en el pase principal.
+* Sin TRAA (Baja) no hay tramado: umbral fijo, con la cobertura de cada mipmap corregida, y el atlas a la resolución de `texMax`.
 * Depuración: `?impostores=0` los quita; `__BDB_IMPOSTORES.uniforms.ver.value = 1` los fuerza a cualquier distancia.
 
 **Campo `arboles` del JSON del mapa** (opcional). Un objeto con una lista por id de planta; cada lista es llana, de cinco en
@@ -325,9 +330,7 @@ def impostores():
     t = t.replace("@DESCARGA@", ("%.1f MB" % mb).replace(".", ","))
     filas = ["| id | página | alto del modelo, `tam[1]` (m) | px por m | cambio a impostor (m) |", "|---|---|---|---|---|"]
     for i, p in ficha["plantas"].items():
-        x, y, z = p["tam"]
-        d0 = min(72, max(17, 7.4 * max(y, 0.8 * max(x, z))))   # rangoImpostor() de src/world/impostors.js
-        filas.append("| `%s` | %s | %.2f | %d | %.0f–%.0f |" % (i, p["pagina"], y, p["ppm"], d0, d0 * 1.22))
+        filas.append("| `%s` | %s | %.2f | %d | %.0f–%.0f |" % (i, p["pagina"], p["tam"][1], p["ppm"], p["lod"] * 0.8, p["lod"]))   # rangoImpostor() de src/world/impostors.js
     return t.replace("@TABLA@", "\n".join(filas))
 
 

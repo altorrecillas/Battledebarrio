@@ -57,9 +57,15 @@ def doma(t, mat):
     y = sum(a * k for a, k in zip(t, LUMA))
     if y < 1e-4:
         return list(t)
+    if mat in ('alb_zocalo', 'alb_laja'):                               # de la foto a pleno sol sale un gris que en el juego, con su grano y su suciedad, quedaba en negro
+        k = (0.085 + 0.62 * y) / y
+        t = [a * k for a in t]
+        y *= k
     if mat == 'alb_zocalo':
         r, g, z = t
         m = (r + g) / 2
+        if z < 0.62 * m:                                                    # granito proyectado y demás pardos: igualar rojo y verde los volvía verde oliva
+            return [y + (a - y) * 0.62 for a in t]
         return [(r + (m - r) * 0.6) * 1.06, (g + (m - g) * 0.6) * 0.98, 0.93 * min(z, m * (0.95 + 0.12 * max(0.0, z / m - 1.0)))]
     if mat in PIEDRAS:
         return [y * (max(1e-4, a) / y) ** 0.5 * q for a, q in zip(t, (1.06, 1.0, 0.91))]
@@ -98,7 +104,7 @@ AZOTEAS = [(('alb_ladrillo', (0.46, 0.27, 0.19, 1.0)), 22), (('concrete', (0.70,
 # enfoscado de cemento sin pintar: la textura concrete tira mucho a amarillo y sin compensar las medianeras salen verde oliva
 GRIS_CEMENTO = (0.74, 0.79, 1.0, 1.0)
 ZOCALOS = [(('alb_zocalo', pal('zocalo_rugoso_punta_era', '#66625c', 'alb_zocalo', 1.12), 0.025, False), 17), (('alb_zocalo', pal('zocalo_rugoso_virgen', '#5d5a52', 'alb_zocalo', 1.12), 0.025, False), 16),
-           (('alb_zocalo', pal('zocalo_gris_azulado', '#74767c', 'alb_zocalo'), 0.012, True), 11), (('alb_zocalo', pal('zocalo_gris_oscuro', '#383835', 'alb_zocalo', 2.0), 0.015, False), 12),
+           (('alb_zocalo', pal('zocalo_gris_azulado', '#74767c', 'alb_zocalo'), 0.012, True), 11), (('alb_zocalo', pal('zocalo_gris_oscuro', '#383835', 'alb_zocalo', 1.15), 0.015, False), 12),
            (('alb_zocalo', pal('zocalo_granito_proyectado', '#65543f', 'alb_zocalo', 1.15), 0.02, True), 9), (('alb_laja', pal('laja_gris_azulada', '#54554f', 'alb_laja', 1.2), 0.03, True), 6),
            (('alb_laja', pal('laja_gris_clara', '#878070', 'alb_laja'), 0.03, True), 5), (('alb_laja', pal('laja_ocre', '#8f6a48', 'alb_laja'), 0.03, False), 5),
            (('alb_cal', pal('zocalo_ocre', '#b58f55', 'alb_cal'), 0.004, False), 4), (None, 13)]
@@ -198,6 +204,14 @@ CADENAS = {(ct.TORRE, 4): [dict(u=(0.0, 1.0), y=(11.55, 16.55), lado=0)],
 
 # medianeras que asoman sobre el tejado de la casa de al lado y llevan fachada medida (la torre de la foto 025)
 SOBRE = {(ct.TORRE, 0)}
+
+# Traseras que dan a la Huerta y se ven enteras desde la carretera: cada cuerpo con su encalado y su bajante (sitio en tanto por uno del ancho),
+# que de lejos es lo que separa una casa de otra. {parte: (material, tinte, bajante o None)}
+TRASERAS = {
+    '2673514WG7227S_part1': ('alb_cal', (1.0, 0.985, 0.95), 0.93), '2673515WG7227S_part1': ('alb_cal', (0.98, 0.90, 0.74), None), '2673515WG7227S_part2': ('alb_mamposteria_cal', (0.96, 0.93, 0.87), 0.06),
+    '2673516WG7227S_part1': ('alb_cal_vieja', (0.98, 0.965, 0.93), 0.965), '2673517WG7227S_part1': ('alb_mamposteria_cal', (0.90, 0.86, 0.78), 0.03),
+    '2673518WG7227S_part2': ('alb_cal', (0.97, 0.975, 0.97), None), '2673518WG7227S_part1': ('alb_cal_vieja', (0.95, 0.90, 0.80), None),
+    '2673519WG7227S_part2': ('alb_cal', (0.96, 0.93, 0.86), 0.5)}
 
 # retoques a mano: {(id de parte, índice de arista o None): dict(campo=valor)} sobre Fachada
 AFINADO = {
@@ -781,8 +795,29 @@ def plan(D, reservada=lambda pid: None, zona=True):
                 _cierra(c, f)
                 if a.largo > 0.9 and a.anillo == 0:
                     _adorna(c, f, ppal)
+    for pid, (mat, tin, baj) in TRASERAS.items() if zona else ():
+        for f in casas[pid].fachadas if pid in casas else ():
+            if f.arista.tipo == 'calle' and f.arista.calle not in ('huerta', 'carretera') or f.W < 1.0:
+                continue
+            f.muro = (mat, c4(tin))
+            if baj and f.W > 3:
+                u = f.W * baj if 0.1 < baj < 0.9 else 0.22 if baj < 0.5 else f.W - 0.22
+                if not any(h.u0 - 0.15 < u < h.u1 + 0.15 for h in f.huecos):
+                    f.extras.append(Extra('bajante', u, 0.0, dict(color=(0.55, 0.54, 0.50, 1))))
+            for h in f.huecos:                                             # lo bajo, con reja
+                if h.tipo == 'ventana' and h.v0 - f.suelo_en(h.uc) < 4.0 and 'reja' not in h.d:
+                    h.d['reja'] = 'barrotes'
     if zona:
         _indice_reales(casas)
+    for f in casas['2673516WG7227S_part2'].fachadas if '2673516WG7227S_part2' in casas else ():
+        if f.i == 2:                                                       # García López 5: las del balcón van dentro del hueco, no colgadas a paño, y cada una a su altura
+            for h, k in zip([h for h in f.huecos if h.tipo == 'balcon'], (0.62, 1.0, 0.86)):
+                h.d.update(cierre='persiana', persiana=k, fondo=0.27)
+            for h, k in zip([h for h in f.huecos if h.tipo == 'ventana' and h.v0 > 18], (1.0, 0.45, 0.92)):
+                h.d.update(persiana=k, fondo=0.25)
+            for h in f.huecos:
+                if h.tipo == 'ventana' and h.v0 < 16:
+                    h.d.update(fondo=0.25)
     for (pid, i), d in AFINADO.items():
         for f in casas[pid].fachadas if pid in casas else ():
             if i is None or f.i == i:

@@ -272,7 +272,7 @@ def dibuja_fachada(B, ctx, casa, f, vec, celda):
     # ---- lo que cuelga
     for e in f.extras:
         _extra(B, ctx, casa, f, fr, e, ops, r, celda)
-    if f.detalle > 1 and a.tipo == 'calle' and W > 0.8:
+    if (f.detalle > 1 and a.tipo == 'calle' or p.id in cp.TRASERAS) and W > 0.8:
         _desgaste(B, fr, f, st, ops, r)
 
 
@@ -313,30 +313,39 @@ def _de_la_ficha(B, ctx, casa, f, fr, ops, zoc, corte, tin, r, celda):
         mat = 'alb_cal'                                                   # enfoscado, bloque o cal: el mismo grano, cada uno con su color
         c = cp._hexa(k['color'], cp.BASES[mat], mat) if k.get('color') else ENFOSCADO
         if k.get('material'):                                             # medio hastial de cada cosa: llega hasta la esquina
-            u0, u1 = 0.03 if u0 < 1.5 else u0, W - 0.03 if W - u1 < 1.5 else u1
+            u0, u1 = 0.03 if u0 < 1.5 else u0 - (0.0 if bloque else 0.16), W - 0.03 if W - u1 < 1.5 else u1       # la mitad de cal monta sobre la de bloque: entre las dos asomaba el paño, negro del horneado
         x = u0
         v0 = max(v0, min(f.suelo_en(u0), f.suelo_en(u1)) - 0.1) if v0 > f.suelo_en((u0 + u1) / 2) - 1 else v0
-        v1 = min(v1, f.tope_en(u0) - 0.06, f.tope_en(u1) - 0.06)
+        v1 = min(v1, f.tope_en(u0) - 0.06, f.tope_en(u1) - 0.06) + (0.06 if k.get('material') else 0.0)
         corta = sorted((o.u0 - 0.03, o.u1 + 0.03) for o in ops if o.u1 > u0 and o.u0 < u1 and o.v1 > v0 and o.v0 < v1 and not (o.v0 > v0 + 0.05 and o.v1 < v1 - 0.05))
         for a, c1 in corta + [(u1, u1)]:
-            if a - x > 0.3:
+            if a - x > (0.3 if k.get('material') else max(0.3, min(0.7, 0.42 * (v1 - v0)))):        # una tira alta y estrecha se leía como una hoja pegada a la pared
                 dentro_ = [o for o in ops if o.u0 > x + 0.02 and o.u1 < a - 0.02 and o.v0 > v0 and o.v1 < v1]
-                z.mancha(B, fr, x, a, v0, v1, mat, c, celda, r, (f.zocalo[5] if zoc else 0.0) + 0.007, (0, 0, 0, 0) if bloque else (0, 0, 1, 1) if k.get('material') else (0, 1, 1, 1), dentro_, bloque and f.vis < 25)
+                z.mancha(B, fr, x, a, v0, v1, mat, c, celda, r, (f.zocalo[5] if zoc else 0.0) + (0.012 if k.get('material') and not bloque else 0.007), (0, 0, 0, 0) if bloque else (0, 0, 0, 1) if k.get('material') else (0, 1, 1, 1), dentro_, bloque and f.vis < 25)
             x = max(x, c1)
     e = q.get('enredadera')
     for k in ([e] if isinstance(e, dict) else e or ()):
         flor = 'trepadora' in str(k.get('descripcion'))
         u = sum(k['u']) / 2                                               # el tronco sale entre las puertas, no delante de una
         u = min((u + s * i * 0.1 for i in range(16) for s in (-1, 1) if not any(o.v0 - f.suelo_en(o.uc) < 0.6 and o.u0 - 0.3 < u + s * i * 0.1 < o.u1 + 0.3 for o in ops)), key=lambda x: abs(x - u), default=u)
-        _trepa(B, fr, f, u, k['y'][1], abs(k['u'][1] - k['u'][0]), 'bougainvillea_wall_02' if flor else 'grapevine_wall_02')
+        _trepa(B, fr, f, u, k['y'][1], abs(k['u'][1] - k['u'][0]), 'bougainvillea_wall_02' if flor else 'grapevine_wall_02', ops)
 
 
-def _trepa(B, fr, f, u, alto, ancho, pid):
-    """Planta trepadora del kit pegada al muro, con el pie en el suelo."""
+def _trepa(B, fr, f, u, alto, ancho, pid, ops=()):
+    """Planta trepadora del kit pegada al muro, con el pie en el suelo; su copa nunca tapa una puerta (de ventana, solo el borde)."""
     w0, h0 = {'bougainvillea_wall_02': (2.90, 3.17), 'grapevine_wall_02': (4.24, 3.37)}[pid]
     g = f.suelo_en(u)
-    e = min(1.6, max(0.55, ((ancho / w0) + (alto - g) / h0) / 2))
-    B.kitprop(pid, fr.p(u, g - 0.03, 0.01), math.atan2(fr.W[0], fr.W[2]), e, nocol=True)
+    e0 = min(1.6, max(0.55, ((ancho / w0) + (alto - g) / h0) / 2))
+    for k in range(9):                                                    # cada vez más chica y, con cada tamaño, el sitio libre más cercano
+        e = e0 * (1.0 - 0.07 * k)
+        m = w0 * e / 2
+        for x in sorted(np.arange(0.35, max(0.4, f.W - 0.3), 0.1), key=lambda q: abs(q - u)):
+            if abs(x - u) > 4.0:
+                break
+            sin_puerta = not any(o.v0 - f.suelo_en(o.uc) < 0.8 and o.u0 - 0.06 < x + m and o.u1 + 0.06 > x - m for o in ops)
+            if sin_puerta and not any(o.v0 - g < h0 * e and o.u0 + 0.15 < x + m * 0.8 and o.u1 - 0.15 > x - m * 0.8 for o in ops):
+                B.kitprop(pid, fr.p(x, f.suelo_en(x) - 0.03, 0.01), math.atan2(fr.W[0], fr.W[2]), round(e, 3), nocol=True)
+                return
 
 
 def _desgaste(B, fr, f, st, ops, r):
@@ -510,7 +519,7 @@ def _hueco(B, ctx, casa, f, fr, o, ops, mat, tin, zoc, corte, romo, r, celda):
                 ab = _sala(B, casa, f, fr, o, -prof - 0.02, r, celda, 'zaguan', r.uniform(1.9, 2.7))
                 if ab > 1.6:
                     q = fr.p(o.u0 + 0.20 if r.random() < 0.5 else o.u1 - 0.20, o.v0 + 0.01, -prof - ab + 0.35)
-                    B.kitprop(r.choice(('shrub_pot_045', 'pot_basil_01', 'pot_geraniums_01')), q, r.uniform(0, 6.28), 1.0, nocol=True)
+                    B.kitprop(r.choice(('aspidistra_pot_01', 'pot_basil_01', 'aspidistra_pot_01', 'pot_geraniums_01')), q, r.uniform(0, 6.28), .9, nocol=True)
             z.puerta(B, fr, o, d.get('clase', 'madera'), color, celda, r, prof, d.get('dibujo', 'plafones'), int(d.get('hojas') or 1), bool(d.get('montante')),
                      (cp._tinte(d, 'color_cortina', None, None) or r.choice(z.CORTINAS)) if c else None, bool(d.get('tablon')),
                      cerca=cerca, abierta=ab > 0, colgada=bool(d.get('kit')))
@@ -543,7 +552,9 @@ def _macetas(B, fr, u0, u1, v, w, n, r, repisa=False):
     yaw = math.atan2(fr.W[0], fr.W[2])
     for i in range(n):
         u = u0 + (u1 - u0) * (i + 0.5 + r.uniform(-0.2, 0.2)) / n
-        pid = r.choice(['pot_geraniums_01', 'pot_geraniums_01', 'pot_gitanilla_01', 'pot_basil_01'])
+        if r.random() < 0.35:                                             # no todos los tiestos de la repisa están ocupados
+            continue
+        pid = r.choice(['pot_geraniums_01', 'pot_gitanilla_01', 'pot_basil_01'])
         B.kitprop(pid, fr.p(u, v, w), yaw + r.uniform(-1.5, 1.5), r.uniform(0.6, 0.75) if repisa else r.uniform(0.72, 1.0))
 
 
@@ -649,7 +660,7 @@ def _corona(B, casa, f, fr, d0, d1, vec, r, celda):
         n = max(1, int((L + e1 - ini) / z.T_TEJA + 0.1))
         alto = tl - f.suelo_en(0.0)
         z.hilera(B, A + U * ini + D * vuelo, U, D, N, n, 0.46, r, celda, st.blanco, 3, tinte=st.teja[1], canto=cp.c4((0.99, 0.97, 0.93), 0.92 if st.blanco else 0.55),
-                 canales=alto < 4.0 and f.vis < 14, relleno=alto > 3.5 or f.vis > 9, hondo=0.075, lejos=alto > 4.4)
+                 canales=alto < 4.0 and f.vis < 14, relleno=alto > 3.5 or f.vis > 9, hondo=0.075, lejos=2 if f.vis > 16 else f.vis > 7.5 or alto > 5.4)
     # molduras bajo el alero (estilo.json: pico de gorrión, cornisa con canecillos, filas de rasilla, losa)
     top = [(u, v - 0.03) for u, v in f.tope]
     ladrillo = ('alb_ladrillo', cp.pal('rasilla_alero', '#8a6a4c', 'alb_ladrillo', 1.3))
@@ -881,9 +892,9 @@ def _mazo_kit(B, fr, lin, r):
 
 def _mazo(B, casa, f, fr, lin, r, celda, n, kit=False):
     cerca = min(v - f.suelo_en(u) for u, v in lin) < 3.7 and f.detalle > 1
-    neg = b.azar('mazo negro', casa.parte.id, f.i).random() <= 0.45
+    neg = b.azar('mazo negro', str(f.arista.calle or casa.parte.id)).random() <= 0.45      # por calles: si no, cambiaba de negro a blanco en cada medianera
     muro = (f.muro or casa.estilo.muro)[1]
-    if kit:
+    if kit and neg:
         for q in _mazo_kit(B, fr, lin, r):
             z.cables(B, fr, [tuple(k) for k in q], celda, r, 1, muro, True, True)
         return
@@ -928,11 +939,22 @@ def _extra(B, ctx, casa, f, fr, e, ops, r, celda):
     elif t == 'cables':
         lin = _ruta(f, d.get('ini', v), d.get('fin', v), r)
         if len(lin) > 1:
+            for lado, k in (('sube_ini', 0), ('sube_fin', -1)):
+                q = 0.07 if k == 0 else f.W - 0.07
+                if d.get(lado) and not any(h.u0 - 0.1 < q < h.u1 + 0.1 and h.v1 > lin[k][1] for h in f.huecos) and f.tope_en(q) - lin[k][1] > .5:
+                    z.cables(B, fr, [(q, lin[k][1]), (q, f.tope_en(q) - 0.03)], celda, b.azar('sube', casa.parte.id, f.i, k), 1, casa.estilo.muro[1], negro=True)
             _mazo(B, casa, f, fr, lin, r, celda, d.get('n'), bool(d.get('kit')))
+            if f.detalle > 1:
+                for lado, k in (('muere_ini', 0), ('muere_fin', -1)):
+                    if d.get(lado):
+                        z.caja_empalme(B, fr, 0.075 if k == 0 else f.W - 0.075, lin[k][1], celda)
     elif t == 'cables_altos':                                             # segundo mazo, más fino y sin unir con el de la casa de al lado
         lin = _ruta(f, d.get('ini', v), d.get('fin', v), r)
         if len(lin) > 1:
             z.cables(B, fr, lin, celda, r, 1, casa.estilo.muro[1], negro=True)
+            if f.detalle > 1:
+                for k in (0, -1):
+                    z.caja_empalme(B, fr, min(max(lin[k][0], 0.075), f.W - 0.075), lin[k][1], celda)
     elif t == 'dintel_madera':
         w, h = float(d.get('ancho') or 1.4) / 2, float(d.get('alto') or 0.18) / 2
         z.caja(B, 'alb_madera', fr, u - w, u + w, v - h, v + h, 0.0, 0.035, cp.pal('madera_tablon_viejo', '#4b3929', 'alb_madera'), 'frltb', celda=celda)
@@ -966,7 +988,7 @@ def _extra(B, ctx, casa, f, fr, e, ops, r, celda):
         a, h = float(d.get('ancho') or 1.2) / 2, float(d.get('alto') or 1.0) / 2
         lad = t == 'parche_ladrillo'
         q = [o for o in ops if o.u0 > u - a + 0.02 and o.u1 < u + a - 0.02 and o.v0 > v - h and o.v1 < v + h]
-        if not any(o.u1 > u - a and o.u0 < u + a and o.v1 > v - h and o.v0 < v + h and o not in q for o in ops):
+        if min(f.W - 0.03, u + a) - max(0.03, u - a) > max(0.3, min(0.7, 0.84 * h)) and not any(o.u1 > u - a and o.u0 < u + a and o.v1 > v - h and o.v0 < v + h and o not in q for o in ops):
             z.mancha(B, fr, max(0.03, u - a), min(f.W - 0.03, u + a), max(v - h, f.suelo_en(u) - 0.05), v + h, 'alb_ladrillo' if lad else 'alb_cal', (1.0, 0.78, 0.66, 1) if lad else ENFOSCADO, celda, r, ondas=(1, 1, 1, 1), huecos=q)
     elif t == 'peldano':
         a, y = float(d.get('ancho') or 1.2) / 2, v
@@ -1188,6 +1210,7 @@ def _faroles_y_cables(B, ctx, casas, dentro):
     def fuera_de_huecos(f, u, v):
         """la altura más cercana a v en la que el gancho cae en pared y no en una ventana o un balcón"""
         tapa = [(h.v0 - 0.15, h.v1 + 0.2) for h in f.huecos if h.u0 - 0.2 < u < h.u1 + 0.2] + [(h.v0 - 0.3, h.v0 + 1.05) for h in f.huecos if h.tipo == 'balcon' and h.u0 - 0.5 < u < h.u1 + 0.5]
+        tapa += [(h.v0 - 0.3, float(h.d['jaula']['hasta_y']) + 0.25) for h in f.huecos if isinstance(h.d.get('jaula'), dict) and h.d['jaula'].get('hasta_y') and h.u0 - 0.9 < u < h.u1 + 0.9]   # sin atravesar los barrotes
         c = [v] + [q + s for a, d in tapa for q, s in ((a, -0.02), (d, 0.02))]
         c = [q for q in c if not any(a < q < d for a, d in tapa) and f.suelo_en(u) + 3.3 < q < f.tope_en(u) - 0.25]
         return min(c, key=lambda q: abs(q - v)) if c else None
@@ -1223,6 +1246,9 @@ def _faroles_y_cables(B, ctx, casas, dentro):
         if va is None or vb is None or min(va, vb) - f.suelo_en(u) < 3.3:
             continue
         cel = geo.cell_of((A[0] + C[0]) / 2, (A[1] + C[1]) / 2)
+        for p, y, m in ((A, va, f.arista.normal), (C, vb, o.normal)):
+            q = 0.03 if p is A else 0.0
+            z.caja_empalme(B, geo.Frame((p[0] - m[0] * q, y - 0.03, p[1] - m[1] * q), (m[1], 0.0, -m[0]), (0, 1, 0), (m[0], 0.0, m[1])), 0.0, 0.0, cel)
         for k in range(r.choice([1, 1, 2])):
             z.cable_aereo(B, (A[0] - f.arista.normal[0] * 0.04, va - 0.05 * k, A[1] - f.arista.normal[1] * 0.04), (C[0], vb - 0.09 * k, C[1]), d * r.uniform(0.02, 0.05), 0.011 if k == 0 else 0.007, cel, seg=3)
         hechos.append(A)
@@ -1257,6 +1283,20 @@ def _une_cables(casas):
             m = (e.v + x.v) / 2
             m = min(max(m, f.suelo_en(f.W) + 2.2, g.suelo_en(0.0) + 2.2), _bajo_alero(f, f.W), _bajo_alero(g, 0.0))
             e.d['fin'] = x.d['ini'] = m
+    # si la pared sigue recta en otra casa sin cables, el mazo quedaba cortado en seco: ahí sube pegado a la raya hasta el alero
+    todas = [f for c in casas.values() for f in c.fachadas if f.vis < 60]
+    con = {id(f) for f, e in F}
+    for f, e in F:
+        for lado, p in (('sube_fin', f.arista.a), ('sube_ini', f.arista.b)):
+            for g in todas:
+                if g is f or id(g) in con or np.dot(g.arista.normal, f.arista.normal) < .88:
+                    continue
+                if math.dist(p, g.arista.b if lado == 'sube_fin' else g.arista.a) < .12:
+                    e.d[lado] = True
+    ini = {k(f.arista.a) for f, e in F}
+    for f, e in F:                                                        # el que no sigue ni sube muere en una caja
+        e.d['muere_fin'] = not e.d.get('sube_fin') and k(f.arista.a) not in en
+        e.d['muere_ini'] = not e.d.get('sube_ini') and k(f.arista.b) not in ini
 
 
 def _rotulos(B):
@@ -1306,7 +1346,7 @@ _ZOC = ('alb_zocalo', cp._hexa('#66625c', cp.BASES['alb_zocalo'], 'alb_zocalo'))
 _LAJA, _LAJAC = ('alb_laja', cp._hexa('#5d5e58', cp.BASES['alb_laja'], 'alb_laja')), ('alb_laja', cp._hexa('#a08a66', cp.BASES['alb_laja'], 'alb_laja'))
 # el andén de 2671404 y su vecina (foto 015) lo hace fuente.anden_vera
 DELANTE = [
-    dict(parte='2772117WG7227S_part4', i=1, losa=[(2.4, 7.05, 11.49, 11.49)], vuelo=1.1, piso=_ROJO, muro=_ZOC, baranda=[[(2.46, 0.06), (2.46, 1.04), (5.75, 1.04)]], tapa=[(2.4, 7.2)], macetas=[(2.05, 0.35, 'shrub_pot_045', 1.3)]),
+    dict(parte='2772117WG7227S_part4', i=1, losa=[(2.4, 7.05, 11.49, 11.49)], vuelo=1.1, piso=_ROJO, muro=_ZOC, baranda=[[(2.46, 0.06), (2.46, 1.04), (5.75, 1.04)]], tapa=[(2.4, 7.2)], macetas=[(2.05, 0.35, 'aspidistra_pot_01', 1.0)]),
     dict(parte='2772117WG7227S_part3', i=1, tapa=[(-0.2, 1.3)]),            # el final de la misma plataforma
     dict(parte='2772905WG7227S_part1', i=3, losa=[(2.3, 5.2, -1.25, -1.25)], canto=0.17, macizo=3.75, curva=1.1, vuelo=1.15, peldanos=[(0.05, 2.3, -2.98, -1.25, 9)], ancho=1.0,
          piso=_ROJO, muro=_LAJAC, baranda=[[(0.10, 0.95), (2.3, 0.95), (2.3, 1.10), (4.10, 1.10), (4.62, 0.97), (4.98, 0.64), (5.14, 0.10)]], tapa=[(4.2, 5.1)]),
@@ -1314,11 +1354,11 @@ DELANTE = [
          pretil=[(6.95, 2.05), (9.3, 3.45), (13.0, 4.55), (14.25, 4.55)], tapa=[(13.1, 14.3)]),
     dict(parte='2772914WG7227S_part1', i=3, losa=[(-1.0, 1.16, 8.36, 7.98)], vuelo=1.0, piso=_ROJO, muro=_MURO_CAL, tapa=[]),
     dict(parte='2772901WG7227S_part1', i=2, losa=[(-0.3, 3.31, -4.48, -4.44)], vuelo=1.15, piso=_ROJO, muro=_MURO_H, tapa=[(1.7, 2.8)],
-         macetas=[(0.0, 0.45, 'pot_geraniums_01', 1.5), (0.35, 0.85, 'shrub_pot_045', 1.4), (0.75, 0.30, 'pot_basil_01', 1.5)]),
+         macetas=[(0.0, 0.45, 'pot_geraniums_01', 1.5), (0.35, 0.85, 'agave_pot_01', 1.0), (0.75, 0.30, 'pot_basil_01', 1.5)]),
     dict(parte='2772928WG7227S_part2', i=5, losa=[(4.6, 10.45, -1.98, -1.94)], vuelo=1.0, piso=_HORMO, muro=_MURO_HO, tapa=[(6.4, 7.6)]),
     dict(parte='2772927WG7227S_part2', i=1, losa=[(0.03, 4.17, -0.80, -0.80)], vuelo=0.9, piso=_HORMO, muro=_MURO_HO, tapa=[(0.3, 1.5)]),
     dict(parte='2773804WG7227S_part2', i=1, losa=[(1.4, 6.2, -9.92, -9.92)], vuelo=1.1, piso=_ROJO, muro=('alb_ladrillo', (0.80, 0.52, 0.42, 1)),
-         baranda=[[(2.55, 1.04), (6.14, 1.04), (6.14, 0.06)]], tapa=[(3.9, 5.1)], macetas=[(5.65, 0.45, 'shrub_pot_045', 1.7)]),
+         baranda=[[(2.55, 1.04), (6.14, 1.04), (6.14, 0.06)]], tapa=[(3.9, 5.1)], macetas=[(5.65, 0.45, 'aspidistra_pot_01', 1.1)]),
 ]
 
 
@@ -1460,14 +1500,15 @@ def patio_delantero(B, ctx):
     a = p.aristas[0]
     fr, _ = b.marco(a.a, a.b, 0.0)
     celda = geo.cell_of(*p.centro)
-    Y, F, U0, U1 = 8.42, 2.15, 0.02, 4.72                # cota del suelo, fondo y extremos
+    Y, F, U0, U1 = 8.42, 2.15, 0.0, 4.72                # cota del suelo, fondo y extremos
     roj, cal = (.92, .56, .43, 1), (1, .99, .97, 1)
     suelo = lambda u, w: float(ctx.suelo(fr.p(u, 0, w)[0], fr.p(u, 0, w)[2]))  # noqa: E731
     b.tapa(B, 'alb_adoquin_rojo', [[(fr.p(u, 0, w)[0], fr.p(u, 0, w)[2]) for u, w in ((U0, 0), (U0, F), (U1, F), (U1, 0))]], Y, (.92, .84, .78, 1))
     hondo = min(suelo(u, w) for u in (U0, U1) for w in (0.1, F)) - .4
     z.caja(B, 'alb_cal', fr, U0, U1, hondo, Y - .12, 0, F, cal, 'frl', 'lm', celda)
+    z.caja(B, 'alb_cal', fr, U0 - .012, U0 + .10, hondo, Y - .12, -.10, .06, cal, 'flk', 'vc', celda)      # monta sobre la fachada: la esquina de la casa va redondeada y quedaba una rendija
     z.caja(B, 'alb_ladrillo', fr, U0 - .02, U1 + .02, Y - .12, Y + .06, F - .20, F + .02, roj, 'frltk', 'vc', celda)
-    z.caja(B, 'alb_ladrillo', fr, U0 - .02, U0 + .20, Y - .12, Y + .06, 0, F - .20, roj, 'lrt', 'vc', celda)
+    z.caja(B, 'alb_ladrillo', fr, U0 - .02, U0 + .20, Y - .12, Y + .06, -.10, F - .20, roj, 'lrtk', 'vc', celda)
     paso = (3.86, 4.50)                                  # la entrada, entre los dos pilares de arriba
     for u, w, h in ((U0 + .17, F - .19, 9.70), (3.62, F - .19, 9.55), (U1 - .02, F - .19, 9.60)):
         z.caja(B, 'alb_ladrillo', fr, u - .21, u + .21, Y, h, w - .21, w + .21, roj, 'frlk', 'vc', celda)
@@ -1490,8 +1531,8 @@ def patio_delantero(B, ctx):
     z.caja(B, 'alb_cal', fr, *paso, hondo, y1 - .03, F, F + .34, cal, 'frl', 'vc', celda)
     b.tapa(B, 'alb_adoquin_rojo', [[(fr.p(u, 0, w)[0], fr.p(u, 0, w)[2]) for u, w in ((paso[0], F), (paso[0], F + .34), (paso[1], F + .34), (paso[1], F))]], y1, (.92, .84, .78, 1))
     r = b.azar('patio de la casa 1')
-    for i, (pid, u, w) in enumerate((('shrub_pot_045', .55, .45), ('pot_geraniums_01', 1.0, 1.72), ('pot_gitanilla_01', 1.45, 1.75), ('pot_basil_01', 1.9, 1.70), ('shrub_pot_045', 2.45, 1.62),
-                                     ('pot_geraniums_01', 2.95, 1.74), ('pot_basil_01', .5, 1.2), ('pot_gitanilla_01', .52, 1.68), ('pot_geraniums_01', 2.35, .30), ('shrub_pot_045', 4.45, .35))):
+    for i, (pid, u, w) in enumerate((('palm_pot_01', .75, .75), ('pot_geraniums_01', 1.0, 1.72), ('pot_gitanilla_01', 1.45, 1.75), ('pot_basil_01', 1.9, 1.70), ('aspidistra_pot_01', 2.45, 1.62),
+                                     ('pot_geraniums_01', 2.95, 1.74), ('pot_basil_01', .5, 1.2), ('pot_gitanilla_01', .52, 1.68), ('pot_geraniums_01', 2.35, .30), ('agave_pot_01', 4.45, .45))):
         q = fr.p(u, Y, w)
         ctx.prop(pid, q[0], q[2], r.uniform(0, 6.28), y=q[1], escala=r.uniform(.9, 1.25))
 

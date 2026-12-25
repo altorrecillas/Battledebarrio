@@ -808,8 +808,8 @@ def remiendo(c, s, w, h, color):
     u, v = np.abs(c.x - c.W / 2) / w, np.abs(c.y - c.H / 2) / h
     d = (u ** 3.2 + v ** 3.2) ** (1 / 3.2) + 0.10 * n + 0.010 * f
     dentro = paso(0.004, 0.012, c.canto())
-    m = paso(1.008, 0.992, d) * dentro
-    c.echa(paso(1.12, 1.0, d + 0.02 * f) * paso(0.004, 0.03, c.canto()) * 0.30, color, 0.95)
+    m = paso(1.05, 0.90, d + 0.05 * f) * dentro                     # el canto se afina en unos 8 cm y va a mordiscos: a cuchillo parecía pegado con cinta
+    c.echa(paso(1.22, 0.96, d + 0.05 * f) * paso(0.004, 0.05, c.canto()) * 0.40, color, 0.95)
     c.echa(m, color, 0.93)
     g = c.ruido(0.002, 0.03, s + 2, beta=0.7)
     N = c.ruido(0.06, 0.6, s + 8, beta=1.3)
@@ -834,11 +834,11 @@ def remiendo(c, s, w, h, color):
 
 
 def remiendo_a(c):
-    remiendo(c, c.s, 0.44, 0.40, '#8b867d')
+    remiendo(c, c.s, 0.41, 0.37, '#a39d92')
 
 
 def remiendo_b(c):
-    remiendo(c, c.s, 0.32, 0.26, '#9a9388')
+    remiendo(c, c.s, 0.29, 0.24, '#aba498')
 
 
 def remiendo_cal(c):
@@ -999,12 +999,17 @@ def hojas_rincon(c):
 
 
 def linea_pintura(c):
-    """Raya amarilla de no aparcar, gastada por las ruedas (001)."""
-    f = c.ruido(0.006, 0.05, c.s, beta=0.6)
-    n = c.ruido(0.10, 0.8, c.s + 1)
-    m = paso(0.004, -0.002, np.abs(c.y - c.H / 2) - 0.050 - 0.0015 * f) * paso(-0.95, 0.5, f + 0.65 * n + 0.45)
-    c.echa(m * 0.90, '#b1914a', 0.80, sube=0.0006)
-    c.tine(paso(0, 2, n) * 0.5, (0.78, 0.74, 0.66))
+    """Pintura vial gastada (máscara blanca, se tiñe): ocupa la celda entera de canto a canto. Los bordes se los come el árido y por dentro
+    asoma el asfalto en las crestas del grano, en roces de rueda y en alguna grieta (003 y 013)."""
+    g = c.ruido(0.004, 0.016, c.s, beta=0.3)                      # árido
+    f = c.ruido(0.012, 0.09, c.s + 1, beta=0.7)
+    n = c.ruido(0.10, 0.9, c.s + 2)
+    e = np.minimum(c.y, c.H - c.y)                                # distancia al canto de la raya
+    m = paso(-0.001, 0.007, e - 0.004 - 0.0035 * f - 0.0025 * g)
+    m *= paso(-1.55, -0.55, 0.75 * g + 0.70 * f + 0.55 * n + 0.10)       # desconchado: más donde coincide el roce
+    m *= 1 - 0.75 * paso(0.035, 0.0, np.abs(c.ruido(0.05, 0.5, c.s + 3, beta=1.3))) * paso(-0.4, 0.6, n)      # grietas del firme
+    c.echa(m * (0.90 + 0.06 * np.clip(f, -1, 1)), '#ffffff', 0.72, sube=0.0005)
+    c.tine(paso(-0.6, 1.8, f + 0.5 * n) * 0.45, (0.72, 0.71, 0.68))
 
 
 # ------------------------------------------------------------------------------------------------ pintura, cables y cintas

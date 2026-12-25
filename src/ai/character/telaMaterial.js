@@ -19,6 +19,7 @@ import * as THREE from 'three/webgpu';
 import {
   attribute, positionLocal, positionPrevious, positionWorld, normalWorldGeometry, normalViewGeometry, positionViewDirection, frontFacing, select, texture, uv, vec2, vec3, vec4, float, mix, uniform, varying, floor, fract, max, dot, smoothstep, If, Fn,
 } from 'three/tsl';
+import { aclara } from './equipoMaterial.js';
 import { normalTexel } from '../../core/TextureCompressor.js';
 
 export const ATRIBUTOS_TELA = ['_delta', '_flex'];
@@ -159,7 +160,7 @@ export function telaDosCaras(m) {
 // ------------------------------------------------------------------ material
 /**
  * @param {{uniforme: THREE.Texture, bodyN: THREE.Texture, bodyORM: THREE.Texture, suelto?: boolean}} tex  suelto: normal y ORM son solo la mitad del uniforme
- * @param {object} info  uniforme.json (tex_uniforme.py)
+ * @param {object} info  uniforme.json (tex_uniforme.py); luz: cuánto se aclara el color (1 = como está pintado)
  * @returns nodos { color, normal, rugosidad, ao, especular, brillo, brilloRug, metal } para conectaPiel()
  */
 export function nodosTela(tex, info) {
@@ -213,7 +214,7 @@ export function nodosTela(tex, info) {
   const esGoma = id.sub(TEJIDO.GOMA).abs().lessThan(0.5).select(float(1), float(0));
   const fibra = esCuero.add(esGoma).oneMinus();
   const metal = smoothstep(0.35, 0.65, orm.b);
-  const color = col.rgb.mul(tono).mul(cav.mul(0.34).add(0.70));
+  const color = aclara(col.rgb, info?.luz ?? 1).mul(tono).mul(cav.mul(0.34).add(0.70));
   return {
     color,
     normal: n.mul(0.5).add(0.5),

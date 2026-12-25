@@ -1,41 +1,42 @@
-// Recursos de los soldados realistas: base humana MakeHuman (CC0) con esqueleto MPFB2 «game engine» (CC0),
-// construida por tools/characters/blender/build_human.py:
-//   public/assets/characters/soldier_hr.glb          esqueleto + uniforme + botas + 6 cabezas (caras) + ojos/cejas/
-//                                                    pestañas por cara + todas las piezas de equipo, con _LOD1/_LOD2
-//   public/assets/characters/soldier_hr_anims.glb    30 clips de Mesh2Motion (CC0) redirigidos a ese esqueleto
-//   public/assets/characters/tex/*.webp              atlas de uniforme (por bando), caras, equipo (por bando)
-// Cada variante (bando + cara + equipo) se fusiona en 2 mallas con skinning → 2 draw calls por soldado:
-//   cuerpo (opaco): Outfit + Boots + Head_fX   · equipo (alpha test): piezas G_* + Eyes/Brows/Lashes_fX
-// Las geometrías fusionadas (3 LOD) se comparten entre los bots de la variante; los materiales se clonan por
-// soldado con ownMaterial (ambient.js) y comparten texturas y programa de sombreado.
+// Recursos de los soldados: cuerpo, uniforme y equipo propios (tools/characters/unir.sh, docs/assets/CHARACTERS.md):
+//   public/assets/characters/soldado.glb             esqueleto (92 huesos) + uniforme + botas + 6 cabezas con pelo y manos + piezas de equipo,
+//                                                    cada malla con _LOD1 y _LOD2 (el pelo, solo en LOD0)
+//   public/assets/characters/soldado.json            ficha: variantes, huesos que cuelgan, puntos de referencia y datos de la tela
+//   public/assets/characters/movimiento.bdm          base de capturas del motor de movimiento (motion/, docs/assets/MOVIMIENTO.md)
+//   public/assets/characters/soldier_hr_anims.glb    30 clips: muertes sin muñeco articulado y respaldo si falta la base de capturas
+//   public/assets/characters/tex/*.webp              7 atlas propios por bando: 4 del cuerpo y 3 del equipo (5 son comunes a los dos bandos)
+// Cada variante (bando + cara + equipo) se funde en 2 mallas con esqueleto → 2 llamadas de dibujo por soldado:
+//   cuerpo: Outfit + Boots + Head_fX + Hands_fX + Hair_fX   ·   equipo: piezas G_*
+// Las geometrías fundidas (3 LOD) se comparten entre los bots de la variante; los materiales se clonan por soldado con ownMaterial (ambient.js) y
+// comparten texturas y programa de sombreado.
 import * as THREE from 'three/webgpu';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ownMaterial } from './ambient.js';
-import { makeBodyMaterial, makeGearMaterial } from './soldierMaterials.js';
+import { materialEquipo } from './equipoMaterial.js';
+import { conectaPiel, MaterialSoldado } from './pielMaterial.js';
+import { nodosTela, instalaFlexion, completaTela, entrelazaTela, telaDosCaras } from './telaMaterial.js';
 
 const BASE = import.meta.env.BASE_URL || '/';
 export const CHAR_DIR = `${BASE}assets/characters/`;
-const MODEL = 'soldier_hr';
-const KEEP_ATTRS = ['position', 'normal', 'uv', 'skinIndex', 'skinWeight'];
+const MODELO = 'soldado';
+const CLIPS = 'soldier_hr_anims';
+const TEX = {
+  uniforme: 'tex/uniforme_{team}.webp', cabezas: 'tex/cabezas.webp', cuerpoN: 'tex/cuerpo_normal.webp', cuerpoORM: 'tex/cuerpo_orm.webp',
+  equipo: 'tex/equipo_{team}.webp', equipoN: 'tex/equipo_normal.webp', equipoORM: 'tex/equipo_orm.webp',
+};
+// Aclarado por bando: con los colores horneados tal cual, a la sombra costaba ver a los soldados y distinguir los bandos.
+const LUZ = { A: { uniforme: 1.25, equipo: 1.45 }, B: { uniforme: 1.35, equipo: 1.7 } };
+const ATRIBUTOS = ['position', 'normal', 'uv', 'skinIndex', 'skinWeight', '_delta', '_flex', 'tangent'];
 const LOWER_RE = /^(root|pelvis|thigh_|calf_|foot_|ball_)/;
 export const LOD_LEVELS = 3;
 
-// Variantes (deben coincidir con VARIANTS de build_human.py): cara + piezas de equipo
-const CORE = ['G_PlateFront', 'G_PlateBack', 'G_Cummerbund', 'G_Straps', 'G_Belt', 'G_Armband', 'G_Collar'];
+// Variantes: cara + piezas de equipo. Las piezas mandan desde la ficha (hs_equipo.py → equipo.json → soldado.json).
+const v = (id, face) => ({ id, face, tone: face, pieces: [] });
 export const VARIANTS = {
-  A: [
-    { id: 'lobos_asalto', face: 'f1', pieces: [...CORE, 'G_Holster', 'G_LegStraps', 'G_KneePads', 'G_Radio', 'G_Helmet', 'G_HeadsetH', 'G_CargoL'] },
-    { id: 'lobos_operador', face: 'f4', pieces: [...CORE, 'G_Holster', 'G_LegStraps', 'G_KneePads', 'G_Cap', 'G_Headset', 'G_CargoL'] },
-    { id: 'lobos_fusilero', face: 'f2', pieces: [...CORE, 'G_KneePads', 'G_CargoL', 'G_CargoR', 'G_Helmet', 'G_HeadsetH', 'G_GaiterDown', 'G_Pack'] },
-  ],
-  B: [
-    { id: 'cuervos_asalto', face: 'f5', pieces: [...CORE, 'G_Holster', 'G_LegStraps', 'G_KneePads', 'G_CargoL', 'G_Helmet', 'G_Gaiter', 'G_Glasses', 'G_Pack'] },
-    { id: 'cuervos_operador', face: 'f3', pieces: [...CORE, 'G_KneePads', 'G_CargoL', 'G_CargoR', 'G_Cap', 'G_Headset', 'G_GaiterDown', 'G_Radio'] },
-    { id: 'cuervos_fusilero', face: 'f6', pieces: [...CORE, 'G_Holster', 'G_LegStraps', 'G_KneePads', 'G_Helmet', 'G_HeadsetH', 'G_Balaclava', 'G_CargoL'] },
-  ],
+  A: [v('lobos_asalto', 'f1'), v('lobos_operador', 'f4'), v('lobos_fusilero', 'f2')],
+  B: [v('cuervos_asalto', 'f5'), v('cuervos_operador', 'f3'), v('cuervos_fusilero', 'f6')],
 };
-for (const list of [VARIANTS.A, VARIANTS.B]) for (const v of list) v.tone = v.face; // compatibilidad (antes: tono de piel)
 VARIANTS.FFA = [...VARIANTS.A, ...VARIANTS.B];
 
 export class SoldierAssets {
@@ -43,7 +44,7 @@ export class SoldierAssets {
     this.engine = engine;
     this.ready = false;
     this._geo = new Map(); // `${variantId}:${lod}` → { body, gear, tris }
-    this._mats = new Map(); // `${team}:${face}` → Promise<{ body, gear }>
+    this._mats = new Map(); // bando → Promise<{ body, gear }>
     this._tex = new Map(); // url → Promise<Texture>
     this._loading = null;
   }
@@ -56,14 +57,15 @@ export class SoldierAssets {
   async _load() {
     const A = this.engine.assets;
     const [gltf, anim, meta, man] = await Promise.all([
-      A.gltf(`${CHAR_DIR}${MODEL}.glb`),
-      A.gltf(`${CHAR_DIR}${MODEL}_anims.glb`),
-      A.json(`${CHAR_DIR}${MODEL}_anims.json`),
-      A.json(`${CHAR_DIR}${MODEL}_manifest.json`),
+      A.gltf(`${CHAR_DIR}${MODELO}.glb`),
+      A.gltf(`${CHAR_DIR}${CLIPS}.glb`),
+      A.json(`${CHAR_DIR}${CLIPS}.json`),
+      A.json(`${CHAR_DIR}${MODELO}.json`),
     ]);
     this.gltf = gltf;
     this.manifest = man;
     this.animMeta = meta.clips || {};
+    for (const x of VARIANTS.FFA) x.pieces = man.variantes[x.id];
     gltf.scene.updateMatrixWorld(true);
     this.pieces = new Map();
     gltf.scene.traverse((o) => {
@@ -71,7 +73,7 @@ export class SoldierAssets {
     });
     const bodySrc = this.pieces.get('Outfit');
     const gearSrc = this.pieces.get('G_PlateFront');
-    if (!bodySrc || !gearSrc) throw new Error(`${MODEL}.glb sin Outfit / G_PlateFront`);
+    if (!bodySrc || !gearSrc) throw new Error(`${MODELO}.glb sin Outfit / G_PlateFront`);
     this.bodySrc = bodySrc;
     this.gearSrc = gearSrc;
 
@@ -119,37 +121,41 @@ export class SoldierAssets {
     return true;
   }
 
-  _piece(name, lod) {
-    return this.pieces.get(lod ? `${name}_LOD${lod}` : name) || null;
+  /** Malla de una pieza lista para fundir: todos los atributos de ATRIBUTOS, sueltos y del mismo tipo en todas las piezas. */
+  _pieza(nombre, lod, inv) {
+    const m = this.pieces.get(lod ? `${nombre}_LOD${lod}` : nombre);
+    if (!m?.geometry.attributes.uv) return null;
+    const src = m.geometry, geo = new THREE.BufferGeometry();
+    geo.setIndex(src.index);
+    for (const n of ATRIBUTOS) {
+      const a = src.attributes[n];
+      if (!a) continue;
+      const k = n === 'normal' ? 3 : a.itemSize;
+      if (n === 'skinIndex' || (n === 'skinWeight' && !a.isInterleavedBufferAttribute)) { geo.setAttribute(n, a); continue; }
+      const f = new Float32Array(a.count * k);
+      for (let i = 0; i < a.count; i++) for (let c = 0; c < k; c++) f[i * k + c] = a.getComponent(i, c);
+      geo.setAttribute(n, new THREE.BufferAttribute(f, k));
+    }
+    const mtx = new THREE.Matrix4().multiplyMatrices(inv, m.bindMatrix);
+    if (!esIdentidad(mtx)) geo.applyMatrix4(mtx);
+    return completaTela(geo);
   }
 
-  _merge(names, lod, tpl) {
-    const inv = tpl.bindMatrixInverse;
-    const list = [];
-    for (const n of names) {
-      const m = this._piece(n, lod);
-      if (!m) continue;
-      const geo = m.geometry.clone();
-      for (const k of Object.keys(geo.attributes)) if (!KEEP_ATTRS.includes(k)) geo.deleteAttribute(k);
-      if (!geo.attributes.uv) continue;
-      const mtx = new THREE.Matrix4().multiplyMatrices(inv, m.bindMatrix);
-      if (!isIdentity(mtx)) geo.applyMatrix4(mtx);
-      if (!geo.index) geo.setIndex([...Array(geo.attributes.position.count).keys()]);
-      list.push(geo);
-    }
-    const g = list.length ? mergeGeometries(unifyAttrTypes(list), false) : new THREE.BufferGeometry();
+  _merge(nombres, lod, tpl) {
+    const list = nombres.map((n) => this._pieza(n, lod, tpl.bindMatrixInverse)).filter(Boolean);
+    const g = entrelazaTela(mergeGeometries(list, false));
     g.computeBoundingSphere();
     return g;
   }
 
-  /** Geometrías fusionadas (cacheadas) de una variante; lod 0 (~40k tris), 1 (~11k), 2 (~3k). */
+  /** Geometrías fundidas (guardadas) de una variante; lod 0 (~62k triángulos), 1 (~13k), 2 (~3k). */
   geometry(variant, lod = 0) {
     const key = `${variant.id}:${lod}`;
     let g = this._geo.get(key);
     if (g) return g;
     const f = variant.face;
-    const body = this._merge(['Outfit', 'Boots', `Head_${f}`], lod, this.bodySrc);
-    const gear = this._merge([...variant.pieces, `Eyes_${f}`, `Brows_${f}`, `Lashes_${f}`], lod, this.gearSrc);
+    const body = this._merge(['Outfit', 'Boots', `Head_${f}`, `Hands_${f}`, ...(lod ? [] : [`Hair_${f}`])], lod, this.bodySrc);
+    const gear = this._merge(variant.pieces, lod, this.gearSrc);
     const tri = (x) => (x.index ? x.index.count / 3 : 0);
     g = { body, gear, tris: tri(body) + tri(gear) };
     this._geo.set(key, g);
@@ -167,36 +173,31 @@ export class SoldierAssets {
     return p;
   }
 
-  /** Materiales compartidos por bando y cara (los clona cada soldado). */
-  materials(team, face = 'f1') {
+  /**
+   * Materiales compartidos por bando (los clona cada soldado). El cuerpo lee 4 texturas (uniforme, cabezas y los atlas [uniforme | cabezas] de normal
+   * y ORM) y el equipo 3: con las 12 que pone el motor, el cuerpo llega justo a las 16 de WebGPU.
+   */
+  materials(team) {
     const t = team === 'B' ? 'B' : 'A';
-    const key = `${t}:${face}`;
-    let p = this._mats.get(key);
+    let p = this._mats.get(t);
     if (p) return p;
-    const T = this.manifest.textures;
-    const sub = (s) => s.replace('{team}', t).replace('{face}', face);
     p = (async () => {
-      // body_normal / body_orm: uniforme + cabeza en una textura (4 texturas propias en el cuerpo en vez de 6)
-      const merged = !!(T.body_normal && T.body_orm);
-      const [uniform, uniformN, uniformORM, head, headN, headORM, gColor, gN, gORM, bodyN, bodyORM] = await Promise.all([
-        this._texture(sub(T.uniform), true),
-        merged ? null : this._texture(T.uniform_normal, false, true),
-        merged ? null : this._texture(T.uniform_orm, false),
-        this._texture(sub(T.head), true),
-        merged ? null : this._texture(T.head_normal, false, true),
-        merged ? null : this._texture(T.head_orm, false),
-        this._texture(sub(T.gear), true),
-        this._texture(T.gear_normal, false, true),
-        this._texture(T.gear_orm, false),
-        merged ? this._texture(T.body_normal, false, true) : null,
-        merged ? this._texture(T.body_orm, false) : null,
+      instalaFlexion(); // los pliegues siguen a la postura: antes de compilar ningún material
+      const [uniforme, cabeza, bodyN, bodyORM, color, normal, orm] = await Promise.all([
+        this._texture(TEX.uniforme.replace('{team}', t), true),
+        this._texture(TEX.cabezas, true),
+        this._texture(TEX.cuerpoN, false, true),
+        this._texture(TEX.cuerpoORM, false),
+        this._texture(TEX.equipo.replace('{team}', t), true),
+        this._texture(TEX.equipoN, false, true),
+        this._texture(TEX.equipoORM, false),
       ]);
-      const body = makeBodyMaterial(bodyN ? { uniform, head, bodyN, bodyORM } : { uniform, uniformN, uniformORM, head, headN, headORM },
-        `M_SoldierBody_${t}_${face}`);
-      const gear = makeGearMaterial({ color: gColor, normal: gN, orm: gORM }, `M_SoldierGear_${t}`);
+      const body = telaDosCaras(conectaPiel(new MaterialSoldado(), { cabeza, bodyN, bodyORM }, nodosTela({ uniforme, bodyN, bodyORM }, { ...this.manifest.tela, luz: LUZ[t].uniforme })));
+      body.name = `M_SoldierBody_${t}`;
+      const gear = materialEquipo({ color, normal, orm }, `M_SoldierGear_${t}`, LUZ[t].equipo);
       return { body, gear };
     })();
-    this._mats.set(key, p);
+    this._mats.set(t, p);
     return p;
   }
 
@@ -205,7 +206,7 @@ export class SoldierAssets {
     await this.load();
     const geos = [];
     for (let l = 0; l < LOD_LEVELS; l++) geos.push(this.geometry(variant, l));
-    const shared = await this.materials(team, variant.face);
+    const shared = await this.materials(team);
     // materiales propios de cada soldado: su IBL se escala con la luz ambiente del sitio (ambient.js)
     const mats = { body: ownMaterial(shared.body, this.engine.scene), gear: ownMaterial(shared.gear, this.engine.scene) };
     const model = SkeletonUtils.clone(this.template);
@@ -215,6 +216,8 @@ export class SoldierAssets {
       if (o.name === 'SoldierBody') body = o;
       else if (o.name === 'SoldierGear') gear = o;
     });
+    // las dos mallas salen de la misma piel del GLB: un solo esqueleto (matrices y textura de huesos, una vez por soldado)
+    if (gear.skeleton.bones.length === body.skeleton.bones.length) gear.bind(body.skeleton, gear.bindMatrix);
     body.geometry = geos[0].body;
     body.material = mats.body;
     gear.geometry = geos[0].gear;
@@ -227,28 +230,9 @@ export class SoldierAssets {
   }
 }
 
-function isIdentity(m) {
+function esIdentidad(m) {
   const e = m.elements;
   const id = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
   for (let i = 0; i < 16; i++) if (Math.abs(e[i] - id[i]) > 1e-5) return false;
   return true;
-}
-
-function unifyAttrTypes(list) {
-  // mergeGeometries exige el mismo tipo de array por atributo
-  for (const name of KEEP_ATTRS) {
-    const types = new Set(list.map((g) => g.attributes[name]?.array.constructor).filter(Boolean));
-    if (types.size <= 1) continue;
-    for (const g of list) {
-      const a = g.attributes[name];
-      if (!a || a.array.constructor === Float32Array) continue;
-      const f = new Float32Array(a.count * a.itemSize);
-      for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) f[i * a.itemSize + k] = a.getComponent(i, k);
-      g.setAttribute(name, new THREE.BufferAttribute(f, a.itemSize, false));
-    }
-  }
-  // solo los atributos presentes en todas
-  const common = KEEP_ATTRS.filter((n) => list.every((g) => g.attributes[n]));
-  for (const g of list) for (const k of Object.keys(g.attributes)) if (!common.includes(k)) g.deleteAttribute(k);
-  return list;
 }

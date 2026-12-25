@@ -3,7 +3,6 @@
 // giro libre y encogido al final de su vida. Sin asignaciones por frame.
 import * as THREE from 'three/webgpu';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -203,36 +202,42 @@ export function shardGeometry() {
  * o cuerpo de plástico rojo + base de latón para la escopeta.
  */
 export function shellGeometry(kind = 'rifle') {
-  const parts = [];
-  const brass = new THREE.Color(0.86, 0.62, 0.3);
-  const hull = new THREE.Color(0.55, 0.06, 0.04);
-  const paint = (geo, color) => {
-    const n = geo.getAttribute('position').count;
-    const c = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { c[i * 3] = color.r; c[i * 3 + 1] = color.g; c[i * 3 + 2] = color.b; }
-    geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
-    return geo;
-  };
-  if (kind === 'shotgun') {
-    const body = new THREE.CylinderGeometry(0.5, 0.5, 0.78, 10, 1, false).rotateX(Math.PI / 2).translate(0, 0, 0.11);
-    const base = new THREE.CylinderGeometry(0.53, 0.53, 0.22, 10, 1, false).rotateX(Math.PI / 2).translate(0, 0, -0.39);
-    parts.push(paint(body.toNonIndexed(), hull), paint(base.toNonIndexed(), brass));
-  } else {
-    const neck = kind === 'pistol' ? 0.95 : 0.72;
-    const body = new THREE.CylinderGeometry(0.5, 0.52, 1, 8, 1, false).rotateX(Math.PI / 2);
-    if (kind !== 'pistol') {
-      // cuello estrechado (fusil)
-      const pos = body.getAttribute('position');
-      for (let i = 0; i < pos.count; i++) {
-        if (pos.getZ(i) > 0.3) { pos.setX(i, pos.getX(i) * neck); pos.setY(i, pos.getY(i) * neck); }
-      }
-      body.computeVertexNormals();
+  const brass = [0.86, 0.62, 0.3], hull = [0.55, 0.06, 0.04], inside = [0.16, 0.11, 0.06], primer = [0.72, 0.68, 0.6];
+  // perfil [radio, z, color] del culote a la boca y vuelta por dentro (la vaina sale vacía); un punto repetido marca una arista viva
+  const base = (r, k = 1) => [[0, -0.485, primer], [r * 0.36, -0.485, primer], [r * 0.36, -0.485, primer], [r * 0.4, -0.5, brass], [r * 0.4, -0.5, brass],
+    [r * 0.94, -0.5, brass], [r, -0.5 + 0.012 * k, brass], [r, -0.5 + 0.05 * k, brass], [r, -0.5 + 0.05 * k, brass]];
+  const P = kind === 'shotgun'
+    ? [...base(0.55), [0.505, -0.44, brass], [0.505, -0.24, brass], [0.5, -0.225, brass], [0.5, -0.225, brass], [0.485, -0.222, hull], [0.485, -0.222, hull],
+      [0.485, 0.47, hull], [0.47, 0.5, hull], [0.41, 0.5, hull], [0.41, 0.5, inside], [0.4, 0.2, inside], [0, 0.1, inside]]
+    : kind === 'pistol'
+      ? [...base(0.53), [0.44, -0.44, brass], [0.44, -0.4, brass], [0.5, -0.36, brass], [0.5, -0.36, brass], [0.49, 0.49, brass], [0.475, 0.5, brass], [0.44, 0.5, brass],
+        [0.44, 0.5, inside], [0.42, 0.1, inside], [0, 0, inside]]
+      : [...base(0.53), [0.43, -0.455, brass], [0.43, -0.43, brass], [0.5, -0.4, brass], [0.5, -0.4, brass], [0.475, 0.24, brass], [0.46, 0.265, brass],
+        [0.365, 0.345, brass], [0.35, 0.37, brass], [0.35, 0.49, brass], [0.34, 0.5, brass], [0.3, 0.5, brass], [0.3, 0.5, inside], [0.28, 0.25, inside], [0, 0.2, inside]];
+  // normales suaves alrededor y a lo largo, salvo en las aristas marcadas
+  const n = P.length, seg = [];
+  for (let i = 0; i + 1 < n; i++) { const a = P[i], b = P[i + 1], dr = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dr, dz); seg.push(l < 1e-6 ? null : [dz / l, -dr / l, l]); }
+  const S = 14, pos = [], nor = [], col = [], idx = [];
+  for (let i = 0; i < n; i++) {
+    const a = seg[i - 1] || null, b = seg[i] || null;
+    let nr = (a ? a[0] : 0) + (b ? b[0] : 0), nz = (a ? a[1] : 0) + (b ? b[1] : 0);
+    const l = Math.hypot(nr, nz) || 1; nr /= l; nz /= l;
+    for (let k = 0; k <= S; k++) {
+      const t = (k / S) * Math.PI * 2, c = Math.cos(t), s = Math.sin(t);
+      pos.push(P[i][0] * c, P[i][0] * s, P[i][1]); nor.push(nr * c, nr * s, nz); col.push(...P[i][2]);
     }
-    const rim = new THREE.CylinderGeometry(0.55, 0.55, 0.08, 8).rotateX(Math.PI / 2).translate(0, 0, -0.5);
-    parts.push(paint(body.toNonIndexed(), brass), paint(rim.toNonIndexed(), brass));
+    if (!seg[i]) continue;
+    for (let k = 0; k < S; k++) {
+      const p = i * (S + 1) + k, q = p + S + 1;
+      if (P[i][0] > 0) idx.push(p, p + 1, q + 1);
+      if (P[i + 1][0] > 0) idx.push(p, q + 1, q);
+    }
   }
-  const g = mergeGeometries(parts, false);
-  g.computeVertexNormals();
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
   return g;
 }
 

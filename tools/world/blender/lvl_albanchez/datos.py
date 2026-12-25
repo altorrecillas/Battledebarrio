@@ -75,7 +75,8 @@ def _capa(nombre):
 
 # Retoques de planta: vértices del Catastro (mm del juego) que se corren unos palmos. La fachada de 2773903WG7227S al callejón sin salida deja
 # 1,2 m de paso en (21, -17) y en diagonal los soldados necesitan 1,7: se retranquea 0,6 m.
-RETRANQUEOS = {(23680, -14460): (432, -416), (18870, -19460): (432, -416)}
+RETRANQUEOS = {(23680, -14460): (432, -416), (18870, -19460): (432, -416),
+               (82840, 90470): (110, -207), (82700, 91130): (1400, -1265)}     # el pico del patio 2873102 doblaba su tapia como una puerta abierta en el aparcamiento
 
 
 def _corre(p):
@@ -2031,6 +2032,23 @@ def _relieve():
     return _guardado('relieve', _Relieve)
 
 
+def _nivela_muro(y, x, z, cara):
+    """El relieve de 1 m mezcla la calzada con el hoyo de la fuente, y al pie de la punta norte de su muro el asfalto se hundía 70 cm en una
+    canal. Ahí manda la calzada: casi plana hasta el muro (foto 013). cara: la de cada punto, o None si todos son de la carretera."""
+    m = (x > -33.0) & (x < -19.0) & (z > -94.0) & (z < -82.0)
+    if not m.any():
+        return y
+    if cara is not None:
+        m &= np.asarray(cara) == zona('carretera').cara
+    dx, dz = x[m] + 24.70, z[m] + 88.70                       # marco del muro (fuente.F0): u a lo largo, w hacia la fuente
+    u, w = -.71683 * dx + .69725 * dz, -.69725 * dx - .71683 * dz
+    ref = -12.885 - .015 * (4.0 + w)
+    k = np.where(u < 0, np.clip(-w / 1.2, 0, 1), 1.0) * np.clip((u + 5.5) / 1.5, 0, 1) * (w > -4.2)
+    y = np.array(y, float)
+    y[m] += k * np.maximum(0, ref - y[m])
+    return y
+
+
 @_escalar
 def altura(x, z):
     """Cota (m) del suelo terminado del juego: rasante de calle con bombeo, patios, bancales, tablero de la carretera y, fuera
@@ -2042,9 +2060,11 @@ def altura(x, z):
     forma, x, z = x.shape, x.ravel(), z.ravel()
     d = R.dentro(x, z)
     if d.all():
-        return R.en_cara(R.fina.en(x, z), x, z).reshape(forma)
+        f = R.fina.en(x, z)
+        return _nivela_muro(R.en_cara(f, x, z), x, z, f).reshape(forma)
     y = np.empty(x.shape)
-    y[d] = R.en_cara(R.fina.en(x[d], z[d]), x[d], z[d])
+    f = R.fina.en(x[d], z[d])
+    y[d] = _nivela_muro(R.en_cara(f, x[d], z[d]), x[d], z[d], f)
     y[~d] = altura_fuera(x[~d], z[~d])
     return y.reshape(forma)
 
@@ -2055,7 +2075,10 @@ def altura_zona(zid, x, z):
     R = _relieve()
     f = zona(zid).cara
     x, z = np.broadcast_arrays(np.asarray(x, float), np.asarray(z, float))
-    y = R.en_cara(np.int64(f), x.ravel(), z.ravel()).reshape(x.shape)
+    y = R.en_cara(np.int64(f), x.ravel(), z.ravel())
+    if zid == 'carretera':
+        y = _nivela_muro(y, x.ravel(), z.ravel(), None)
+    y = y.reshape(x.shape)
     return float(y) if y.ndim == 0 else y
 
 
@@ -2413,9 +2436,15 @@ class _Edificios:
         for p in ps:
             if p.cota_pb is None:
                 p.cota_pb = principal[0].cota_pb if principal else p.suelo_min + 0.12
+        tope = max(p.plantas for p in ps)
+        fachada = lambda p: any(a.tipo == 'calle' and a.largo > 1.0 and a.calle not in ('huerta', 'rambla', 'carretera') for a in p.aristas)  # noqa: E731
         dh = 0.6 * _azar(ref, 'alto') - 0.45                      # cada casa, su altura (en las fotos, 4,6-5,6 m con dos plantas)
         for p in ps:
             h = ALEROS.get(p.id, ALEROS.get(ref))
+            # la altura medida es la de la fachada: los cuerpos traseros con menos plantas en el Catastro se quedan más bajos (si no, la casa
+            # entera subía a plomo y el frente de la Huerta era un bloque de cinco pisos)
+            if h is not None and p.id not in ALEROS and p.plantas < tope and not fachada(p):
+                h = max(2.7, h * p.plantas / tope)
             if h is None:
                 n = p.plantas
                 # casa de tres plantas entre dos calles: el Catastro cuenta desde la de abajo y la puerta está en la de arriba

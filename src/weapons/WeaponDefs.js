@@ -350,7 +350,7 @@ export const WEAPONS = {
       inspect: { pos: [0.04, -0.09, -0.24], rot: [8, 30, 45] },
       // corredera = nodo Bolt (+Z 3 cm); en recarga vacía se suelta con el retén (sin llevar la mano izquierda);
       // en ADS los codos bajan y se abren en V (isósceles): se ve la trasera de la corredera y no el dorso de los guantes
-      parts: { boltTravel: 0.03, slideStop: true, adsElbow: { Arm_L: [-0.12, -0.2, 0], Arm_R: [0.13, -0.22, 0] } },
+      parts: { boltTravel: 0.03, slideStop: true, adsElbow: { Arm_L: [-0.02, -0.05, 0], Arm_R: [0.03, -0.05, 0] } },
       swayLook: 0.75,
       swayMove: 0.85,
       bob: 0.9,
@@ -452,24 +452,25 @@ export const WEAPONS = {
       scope: false,
       sight: 'bead',
       // el nodo ADS del GLB está casi encima de la mano: el ojo va 24 cm más atrás, como al encarar la escopeta
-      eyeOffset: [0, 0, -0.24],
+      eyeOffset: [0, 0, -0.19],
     },
 
     vm: {
       // cadera = pose del render FP de Blender (docs/renders/weapons/trueno_sg_fp.png). Encuadre: 6 cm más baja que
-      // antes para que la culata de madera no tape la esquina (queda el pulgar derecho y una cuña de la garganta)
-      hip: { pos: [0.145, -0.185, -0.32], rot: [2.0, -4.0, 3] },
-      sprint: { pos: [0.11, -0.18, -0.33], rot: [10, 20, 30] }, // en alto, cañón arriba-izquierda
-      crouch: { pos: [0.131, -0.178, -0.304], rot: [0, 0, -4] }, // mismo desplazamiento relativo que antes
+      // antes para que la culata de madera no tape la esquina (queda el pulgar derecho y una cuña de la garganta), y a la
+      // distancia a la que el brazo izquierdo llega de verdad a la bomba
+      hip: { pos: [0.145, -0.19, -0.265], rot: [2.0, -4.0, 3] },
+      sprint: { pos: [0.11, -0.185, -0.285], rot: [10, 20, 30] }, // en alto, cañón arriba-izquierda
+      crouch: { pos: [0.131, -0.183, -0.249], rot: [0, 0, -4] }, // mismo desplazamiento relativo que antes
       slide: { pos: [0.1, -0.135, -0.29], rot: [6, 8, -22] },
-      inspect: { pos: [0.07, -0.12, -0.31], rot: [4, 40, 16] }, // de lado: cartuchera y marcas del cajón
+      inspect: { pos: [0.07, -0.12, -0.27], rot: [4, 40, 16] }, // de lado: cartuchera y marcas del cajón
       // GLB: bomba +Z 8,5 cm con el cerrojo unido; cartucho suelto de la cartuchera (nodo Shell) a la ventana;
       // al cargar, el arma rueda a la derecha para enseñar la ventana a la mano izquierda
-      // en ADS el codo derecho baja y se abre para que el antebrazo no tape la mitad baja de la pantalla
+      // en ADS el codo izquierdo baja para que el antebrazo entre desde abajo
       parts: {
         pumpTravel: 0.085, boltWithPump: true, inspectK: 0.6,
-        shellPose: { rot: [-6, 8, -35], pos: [-0.03, 0.03, 0.02] },
-        adsElbow: { Arm_R: [0.08, -0.25, 0.05] },
+        shellPose: { rot: [-6, 8, -35], pos: [-0.03, 0.048, 0.01] },
+        adsElbow: { Arm_L: [0, -0.12, 0] },
       },
       swayLook: 1.15,
       swayMove: 1.05,
@@ -624,8 +625,8 @@ export const WEAPONS = {
       // empieza el empuje del cerrojo, 0,18 s antes de que la manivela baje, que es donde arranca la grabación
       // (docs/requests/audio.md). boltSeat = manivela abajo: la referencia de la animación
       // (Viewmodel._animBoltMag), que no se ha movido.
-      tactical: { time: 3.0, bolt: 0.35, magOut: 0.85, magIn: 1.85, boltClose: 2.27, boltSeat: 2.45, end: 3.0 },
-      empty: { time: 3.0, bolt: 0.35, magOut: 0.85, magIn: 1.85, boltClose: 2.27, boltSeat: 2.45, end: 3.0 },
+      tactical: { time: 3.0, bolt: 0.35, magOut: 0.95, magIn: 1.76, boltClose: 2.27, boltSeat: 2.45, end: 3.0 },
+      empty: { time: 3.0, bolt: 0.35, magOut: 0.95, magIn: 1.76, boltClose: 2.27, boltSeat: 2.45, end: 3.0 },
     },
 
     mobility: 0.88,

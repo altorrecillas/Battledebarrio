@@ -133,9 +133,10 @@ export function track(keys, t) {
  * Pista vectorial con curva de Hermite y tangentes de Catmull-Rom según el tiempo, «auto-clamped» por componente:
  * la velocidad es continua en las claves intermedias de un barrido (tajos y lanzamientos con inercia, sin frenar
  * en cada clave) y cero en los extremos, en las mesetas (dos claves iguales = pausa, sin pasarse) y en la primera
- * y la última clave. Claves [t, x, y, z]; escribe en out.
+ * y la última clave. Claves [t, x, y, z, parada]; escribe en out. Con `parada` la mano se detiene en esa clave (contacto).
+ * `limita`: limita la tangente para no pasarse de las claves cuando un tramo corto va junto a uno largo.
  */
-export function spline3(keys, t, out) {
+export function spline3(keys, t, out, limita = false) {
   const n = keys.length;
   if (t <= keys[0][0] || n === 1) { const k = keys[0]; out.x = k[1]; out.y = k[2]; out.z = k[3]; return out; }
   if (t >= keys[n - 1][0]) { const k = keys[n - 1]; out.x = k[1]; out.y = k[2]; out.z = k[3]; return out; }
@@ -146,9 +147,15 @@ export function spline3(keys, t, out) {
   const u = (t - k0[0]) / h, u2 = u * u, u3 = u2 * u;
   const h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = -2 * u3 + 3 * u2, h11 = u3 - u2;
   const kp = i >= 2 ? keys[i - 2] : null, kn = i + 1 < n ? keys[i + 1] : null;
+  const tan = (a, b, d, c) => { // tangente en b, entre a y d
+    if (!a || !d || b[4] || (b[c] - a[c]) * (d[c] - b[c]) <= 0) return 0;
+    const m = (d[c] - a[c]) / Math.max(1e-6, d[0] - a[0]);
+    if (!limita) return m;
+    const l = 3 * Math.min(Math.abs(b[c] - a[c]) / Math.max(1e-6, b[0] - a[0]), Math.abs(d[c] - b[c]) / Math.max(1e-6, d[0] - b[0]));
+    return clamp(m, -l, l);
+  };
   const val = (c) => {
-    const m0 = kp && (k0[c] - kp[c]) * (k1[c] - k0[c]) > 0 ? (k1[c] - kp[c]) / Math.max(1e-6, k1[0] - kp[0]) : 0;
-    const m1 = kn && (k1[c] - k0[c]) * (kn[c] - k1[c]) > 0 ? (kn[c] - k0[c]) / Math.max(1e-6, kn[0] - k0[0]) : 0;
+    const m0 = tan(kp, k0, k1, c), m1 = tan(k0, k1, kn, c);
     return h00 * k0[c] + h10 * h * m0 + h01 * k1[c] + h11 * h * m1;
   };
   out.x = val(1); out.y = val(2); out.z = val(3);

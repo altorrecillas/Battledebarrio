@@ -78,6 +78,11 @@ export const GEAR_ANIM = {
   },
 };
 
+// Arma durante la recarga con agarres: giro (°) y desplazamiento (m) mientras trabaja la mano en el brocal y en la maneta
+const FUSIL = { t: 0.26, rot: [10, 12, -28], pos: [-0.036, 0.07, -0.012], maneta: { rot: [5, 20, -6], pos: [-0.032, 0.042, -0.024] } };
+const MUNECA = 20 * DEG; // lo que dobla la muñeca antes de que la mano empiece a girar sobre el arma
+const PISTOLA = { t: 0.17, rot: [22, 8, -34], pos: [-0.02, 0.07, 0.0] };
+
 function v3(a) {
   return new THREE.Vector3(a[0], a[1], a[2]);
 }
@@ -155,15 +160,18 @@ export class Viewmodel {
       handL: new THREE.Vector3(), handR: new THREE.Vector3(),
       magPos: new THREE.Vector3(), magRot: 0, magVisible: true,
       boltPos: new THREE.Vector3(), boltRot: 0, pumpZ: 0, lower: 0,
-      chZ: 0, inspectW: 0, shellPos: new THREE.Vector3(), shellVisible: true, shellHeld: false, shellRot: 0,
+      chZ: 0, inspectW: 0, shellPos: new THREE.Vector3(), shellVisible: true, shellHeld: false, shellRot: 0, shellIn: 0,
       boltFist: false,
+      // gestos de la mano izquierda (0..1): en el cargador, en la maneta y dedos abiertos entre uno y otro (WeaponModels: skinArm)
+      gMag: 0, gCh: 0, gOpen: 0,
+      gIdx: 0, // índice derecho fuera del guardamonte (0..1)
     };
     // Fundido al cambiar o interrumpir una acción (disparar durante la inspección, cambiar de arma a mitad
     // de recarga...): las salidas parten del último estado en vez de saltar a cero.
     this._act = null;
     this._xfDur = 0.16;
     this._xfT = this._xfDur;
-    const snap = () => ({ gunPos: new THREE.Vector3(), gunRot: new THREE.Vector3(), handL: new THREE.Vector3(), handR: new THREE.Vector3(), inspectW: 0, lower: 0 });
+    const snap = () => ({ gunPos: new THREE.Vector3(), gunRot: new THREE.Vector3(), handL: new THREE.Vector3(), handR: new THREE.Vector3(), inspectW: 0, lower: 0, gMag: 0, gCh: 0, gOpen: 0, gIdx: 0 });
     this._snap = snap();
     this._prev = snap();
     this._base = [0, 0, 0, 0, 0, 0];
@@ -196,12 +204,13 @@ export class Viewmodel {
       leftHand: model.points.leftHand.clone(),
       chRest: n.ChargingHandle ? n.ChargingHandle.position.clone() : null,
       shellRest: n.Shell ? n.Shell.position.clone() : null,
+      grips: n.Arm_L?.gestures || null,
     };
     for (const s of Object.values(this.rc)) s.reset();
     this._act = null;
     this._xfT = this._xfDur;
     const p = this._prev;
-    p.gunPos.set(0, 0, 0); p.gunRot.set(0, 0, 0); p.handL.set(0, 0, 0); p.handR.set(0, 0, 0); p.inspectW = 0; p.lower = 0;
+    p.gunPos.set(0, 0, 0); p.gunRot.set(0, 0, 0); p.handL.set(0, 0, 0); p.handR.set(0, 0, 0); p.inspectW = 0; p.lower = 0; p.gMag = p.gCh = p.gOpen = p.gIdx = 0;
   }
 
   // ------------------------------------------------------------------ eventos
@@ -263,11 +272,14 @@ export class Viewmodel {
     o.shellPos.set(0, 0, 0);
     o.shellVisible = true;
     o.shellHeld = false;
+    o.shellIn = 0;
     o.shellRot = 0;
     o.boltFist = false;
+    o.gMag = o.gCh = o.gOpen = o.gIdx = 0;
   }
 
   _animReloadMag(a) {
+    if (this.model.cache.grips?.mag) return this._animReloadGrip(a);
     const o = this.out;
     const c = this.model.cache;
     const S = a.stages;
@@ -355,6 +367,87 @@ export class Viewmodel {
     }
   }
 
+  /**
+   * Recarga con los agarres resueltos de Arm_L (gestos, WEAPONS.md §4.2): la mano va de contacto en contacto (guardamanos,
+   * cargador, cargador nuevo, maneta, guardamanos) por una curva continua que solo se detiene donde toca; los dedos se abren
+   * al soltar y se cierran al llegar. `a.libera` y `a.vuelve` = cuándo suelta el arma y cuándo la vuelve a sujetar (cerrojo).
+   */
+  _animReloadGrip(a) {
+    const o = this.out, c = this.model.cache, S = a.stages, G = c.grips, t = a.t;
+    const P = this.def.vm.parts || {};
+    const tO = S.magOut, tI = S.magIn, tE = S.end, tB = S.bolt ?? -1;
+    const pistol = a.style === 'pistol';
+    const useCh = tB > 0 && !!G.ch && !!c.chRest && !!P.chTravel;
+    // ---- arma: sube y se tumba para enseñar el brocal; con una sola mano cabecea un poco, y al meter el cargador da un golpe
+    const tM = (tO + tI) * 0.5, R = pistol ? PISTOLA : FUSIL;
+    const ch = useCh ? R.maneta : null;
+    spline3([[0, 0, 0, 0], [R.t, ...R.rot], [tM, R.rot[0] - 3, R.rot[1] + 1, R.rot[2] - 3], [tI - 0.02, ...R.rot], [tI + 0.05, R.rot[0] + 4, R.rot[1] + 1, R.rot[2] + 3], ...(ch ? [[tB - 0.3, ...ch.rot], [tB - 0.02, ch.rot[0] - 2, ch.rot[1], ch.rot[2]], [tB + 0.06, ch.rot[0] + 2, ch.rot[1] + 2, ch.rot[2] + 2]] : [[tI + 0.18, R.rot[0], R.rot[1], R.rot[2] * 0.8]]), [tE, 0, 0, 0]], t, O, true);
+    o.gunRot.set(O.x * DEG, O.y * DEG, O.z * DEG);
+    spline3([[0, 0, 0, 0], [R.t, ...R.pos], [tM, R.pos[0], R.pos[1] - 0.007, R.pos[2] + 0.004], [tI - 0.02, ...R.pos], [tI + 0.05, R.pos[0], R.pos[1] + 0.011, R.pos[2] - 0.004], ...(ch ? [[tB - 0.3, ...ch.pos], [tB - 0.02, ch.pos[0], ch.pos[1], ch.pos[2] + 0.008], [tB + 0.06, ch.pos[0], ch.pos[1], ch.pos[2] - 0.006]] : [[tI + 0.18, ...R.pos]]), [tE, 0, 0, 0]], t, O, true);
+    o.gunPos.set(O.x, O.y, O.z);
+    // ---- mano izquierda, relativa a su reposo, en el espacio del arma. Quinto valor = parada (contacto)
+    const m = _v.copy(G.mag.pos).sub(c.handLRest), mx = m.x, my = m.y, mz = m.z;
+    const t0 = a.libera ?? 0.03, tC = tO - 0.05, tN = Math.max(tO + 0.24, tI - 0.44); // suelta, coge el cargador, coge el nuevo
+    const tV = a.vuelve ?? (useCh ? tE - 0.07 : Math.min(tI + 0.52, tE - 0.07)); // vuelve a sujetar
+    const K = [[0, 0, 0, 0], [t0, 0, 0, 0, 1]];
+    if (pistol) {
+      // el cargador vacío cae solo; la mano baja a por el nuevo y lo empuja con la palma
+      K.push([t0 + 0.13, mx * 0.5 - 0.055, my * 0.7 - 0.02, mz * 0.5 + 0.015], [tN, mx - 0.075, my - 0.16, mz + 0.05], [tI - 0.17, mx - 0.002, my - 0.122, mz + 0.024]);
+    } else {
+      const u = lerp(t0, tC, 0.5);
+      K.push([u, mx * 0.45 - 0.045, my * 0.6 - 0.03, mz * 0.5], [tC, mx, my, mz, 1], [tO, mx, my, mz, 1], [tO + 0.1, mx - 0.004, my - 0.09, mz + 0.018], [tN - 0.02, mx - 0.085, my - 0.215, mz + 0.07], [tI - 0.29, mx - 0.055, my - 0.175, mz + 0.045], [tI - 0.16, mx - 0.004, my - 0.1, mz + 0.016]);
+    }
+    K.push([tI - 0.045, mx, my - 0.02, mz + 0.004], [tI, mx, my, mz, 1], [tI + 0.07, mx, my, mz, 1]);
+    const toca = [[-1, t0], ...(pistol ? [] : [[tC, tO + 0.1]]), [tN, tI + 0.07]]; // intervalos con los dedos cerrados
+    if (useCh) {
+      const h = _v2.copy(G.ch.pos).sub(c.handLRest), bx = h.x, by = h.y, bz = h.z, pz = P.chTravel;
+      // rodea el arma por la izquierda, entra por fuera, tira, abre y se aparta antes de que la maneta vuelva
+      K.push([lerp(tI + 0.07, tB - 0.24, 0.5), mx - 0.06, (my + by) * 0.5, (mz + bz) * 0.5], [tB - 0.24, bx - 0.035, by + 0.01, bz - 0.012], [tB - 0.15, bx, by, bz, 1], [tB - 0.05, bx, by, bz + pz, 1],
+        [tB, bx - 0.03, by + 0.004, bz + pz + 0.012], [tB + 0.12, bx - 0.08, by - 0.035, bz + pz - 0.03]);
+      toca.push([tB - 0.15, tB - 0.045]);
+      o.gCh = track([[tI + 0.12, 0], [tB - 0.2, 1], [tB + 0.03, 1], [tV - 0.08, 0]], t);
+    }
+    // última curva: por debajo del guardamanos (pistola: por la izquierda, a envolver la otra mano)
+    K.push(pistol ? [lerp(tI + 0.07, tV, 0.55), mx * 0.35 - 0.05, my * 0.45 - 0.01, mz * 0.4 + 0.01] : [lerp(useCh ? tB + 0.12 : tI + 0.07, tV, 0.6), useCh ? -0.03 : mx * 0.35 - 0.035, useCh ? -0.05 : my * 0.35 - 0.04, mz * 0.3 + 0.01], [tV, 0, 0, 0, 1], [tE + 0.01, 0, 0, 0]);
+    toca.push([tV, 1e3]);
+    spline3(K, t, O, true);
+    o.handL.set(O.x, O.y, O.z);
+    o.gMag = useCh ? track([[t0, 0], [tC - 0.03, 1], [tI + 0.08, 1], [tB - 0.24, 0]], t) : track([[t0, 0], [pistol ? tN - 0.08 : tC - 0.03, 1], [tI + 0.08, 1], [tV - 0.06, 0]], t);
+    for (let i = 1; i < toca.length; i++) { // entre un contacto y el siguiente los dedos se abren y se vuelven a cerrar
+      const e = toca[i - 1][1], s = toca[i][0], h = (e + s) * 0.5;
+      if (t > e && t < s) o.gOpen = track([[e, 0], [Math.min(e + 0.11, h), 0.9], [Math.max(s - 0.13, h), 0.85], [s - 0.012, 0]], t);
+    }
+    o.gIdx = track([[0, 0], [0.12, 1], [tE - 0.18, 1], [tE - 0.03, 0]], t);
+    // ---- cargador
+    if (t < tO) o.magPos.set(0, 0, 0);
+    else if (t < tO + 0.08) {
+      const u = (t - tO) / 0.08;
+      o.magPos.set(0, -0.1 * u, 0.02 * u);
+      o.magRot = 10 * DEG * u;
+    } else if (t < tN - 0.02) {
+      const f = t - tO - 0.08;
+      o.magPos.set(-0.03 * f, -0.1 - 4.9 * f * f - 0.4 * f, 0.02 + 0.1 * f);
+      o.magRot = (10 + 120 * f) * DEG;
+      o.magVisible = f < 0.32;
+    } else if (t < tN + 0.03) o.magVisible = false;
+    else if (t < tI) { // el nuevo viaja con la mano
+      o.magPos.set(o.handL.x - mx, o.handL.y - my, o.handL.z - mz);
+      o.magRot = smooth01((tI - 0.16 - t) / 0.2) * 16 * DEG; // derecho antes de entrar en el brocal
+    }
+    // ---- cerrojo o corredera, y maneta (vuelve de golpe cuando la mano ya la ha soltado)
+    if (tB > 0) {
+      const back = useCh ? smooth01((t - tB + 0.15) / 0.1) * (1 - smooth01((t - tB - 0.005) / 0.04)) : track([[0, pistol ? 1 : 0], [tB - 0.02, 1], [tB + 0.025, 0]], t);
+      o.boltPos.set(0, 0, back * (P.boltTravel ?? (pistol ? 0.03 : 0.06)));
+      if (useCh) o.chZ = back * P.chTravel;
+      if (P.slideStop) {
+        const k = track([[tB - 0.02, 0], [tB + 0.03, 1], [tB + 0.2, 0]], t); // la corredera vuelve sola: pequeño golpe
+        o.gunRot.x += 4 * DEG * k;
+        o.gunRot.z -= 3 * DEG * k;
+        o.gunPos.z += 0.006 * k;
+      }
+    }
+  }
+
   _animShells(a) {
     // escopeta: start / shell / end (con o sin corredera)
     const o = this.out;
@@ -366,6 +459,7 @@ export class Viewmodel {
     const sr = SP ? SP.rot : [7, -12, 30], sp = SP ? SP.pos : [-0.025, 0.03, 0.025];
     o.gunRot.set(sr[0] * DEG * w, sr[1] * DEG * w, sr[2] * DEG * w);
     o.gunPos.set(sp[0] * w, sp[1] * w, sp[2] * w);
+    if (c.shellRest && c.grips?.mag && c.grips.ch) return this._shellHand(a);
     const port = _v.copy(c.magRest).sub(c.handLRest);
     const px = port.x - 0.01, py = port.y - 0.035, pz = port.z;
     if (a.kind === 'sgStart') {
@@ -407,6 +501,59 @@ export class Viewmodel {
       o.magVisible = false;
       if (a.pump && a.t > 0.3) this._animPump({ t: a.t - 0.3, dur: a.dur - 0.3 }, true);
     }
+  }
+
+  /**
+   * Cartucho con agarres resueltos: `mag` = pinza por la punta en la cartuchera, `ch` = tumbado bajo la ventana con el pulgar
+   * detrás. El cartucho va pegado a la mano (_shellInHand) y solo al entrar se le adelanta.
+   */
+  _shellHand(a) {
+    const o = this.out;
+    const c = this.model.cache;
+    const t = a.t;
+    const g = _v.copy(c.grips.mag.pos).sub(c.handLRest);
+    const p = _v2.copy(c.grips.ch.pos).sub(c.handLRest);
+    const hx = g.x - 0.02, hy = g.y - 0.055, hz = g.z + 0.02; // espera, por debajo y por fuera de la cartuchera
+    o.magVisible = false;
+    if (a.kind === 'sgStart') {
+      const d = a.dur;
+      spline3([[0, 0, 0, 0], [0.4 * d, -0.03, -0.055, 0.07], [d, hx, hy, hz]], t, O, true);
+      o.gMag = track([[0.12 * d, 0], [d, 1]], t);
+      o.gIdx = smooth01(t / 0.15);
+      o.gOpen = track([[0, 0], [0.25 * d, 0.9], [d, 0.6]], t);
+    } else if (a.kind === 'sgShell') {
+      spline3([[0, hx, hy, hz], [0.09, g.x, g.y, g.z, 1], [0.12, g.x, g.y, g.z, 1], [0.145, g.x - 0.028, g.y - 0.006, g.z + 0.004], [0.18, g.x - 0.026, g.y - 0.045, g.z + 0.012], [0.235, p.x, p.y - 0.006, p.z + 0.008],
+        [0.25, p.x, p.y, p.z, 1], [0.3, p.x, p.y + 0.012, p.z - 0.028, 1], [0.36, p.x - 0.02, p.y - 0.035, p.z + 0.01], [0.45, hx, hy, hz]], t, O, true);
+      o.gMag = o.gIdx = 1;
+      o.gCh = track([[0.13, 0], [0.235, 1], [0.33, 1], [0.45, 0]], t);
+      o.gOpen = track([[0, 0.6], [0.085, 0], [0.3, 0], [0.37, 0.5], [0.45, 0.6]], t);
+      if (t < 0.11) o.shellPos.set(0, 0.035 * (1 - smooth01(t / 0.06)), 0); // el siguiente cartucho baja a su hueco
+      else if (t < 0.31) { o.shellHeld = true; o.shellIn = smooth01((t - 0.25) / 0.05); }
+      else o.shellVisible = false;
+    } else {
+      const d = Math.min(a.dur, 0.36);
+      spline3([[0, hx, hy, hz], [0.66 * d, -0.018, -0.034, 0.03], [d, 0, 0, 0]], t, O, true);
+      o.gMag = track([[0, 1], [0.7 * d, 0]], t);
+      o.gIdx = 1 - smooth01(t / (0.9 * d));
+      o.gOpen = track([[0, 0.6], [0.4 * d, 0.9], [0.72 * d, 0.6], [d, 0]], t);
+    }
+    o.handL.set(O.x, O.y, O.z);
+    if (a.kind === 'sgEnd' && a.pump && t > 0.3) this._animPump({ t: t - 0.3, dur: a.dur - 0.3 }, true);
+  }
+
+  /** el cartucho en la mano: su sitio respecto a la palma pasa del de la cartuchera al de la ventana según gira la mano */
+  _shellInHand(o) {
+    const n = this.model.nodes, c = this.model.cache, G = c.grips;
+    const SP = this.def.vm.parts?.shellPort || { pos: [0, -0.012, -0.15], tilt: 12 };
+    const en = (g, pos, quat, P, Q) => { Q.copy(g.quat).invert(); P.copy(pos).sub(g.pos).applyQuaternion(Q); Q.multiply(quat); };
+    en(G.mag, c.shellRest, this.model.rest.get('Shell').quat, _a1, _qa);
+    _a3.fromArray(SP.pos);
+    en(G.ch, _a3, _qi.setFromAxisAngle(_a2.set(1, 0, 0), (90 + SP.tilt) * DEG), _a2, _qb);
+    const w = o.gCh, h = n.Arm_L;
+    n.Shell.position.copy(_a1).lerp(_a2, w).applyQuaternion(h.quaternion).add(h.position);
+    n.Shell.quaternion.copy(h.quaternion).multiply(_qa.slerp(_qb, w));
+    n.Shell.position.y += 0.012 * o.shellIn; // el pulgar lo mete en el depósito
+    n.Shell.position.z -= 0.03 * o.shellIn;
   }
 
   _animPump(a, additive = false) {
@@ -483,19 +630,22 @@ export class Viewmodel {
     const bc = S.boltSeat ?? S.boltClose;
     track3([[0, 0, 0, 0], [0.3, 5, 10, -22], [bc - 0.1, 7, 12, -24], [bc + 0.1, 2, 8, 6], [S.end, 0, 0, 0]], t, O);
     o.gunRot.set(O.x * DEG, O.y * DEG, O.z * DEG);
-    o.gunPos.set(-0.02 * track([[0, 0], [0.3, 1], [S.end - 0.2, 1], [S.end, 0]], t), 0.02 * track([[0, 0], [0.3, 1], [S.end - 0.2, 1], [S.end, 0]], t), 0);
+    const gk = track([[0, 0], [0.3, 1], [S.end - 0.2, 1], [S.end, 0]], t), gm = c.grips?.mag ? track([[0.3, 0], [S.magOut - 0.2, 1], [S.magIn + 0.15, 1], [bc - 0.1, 0]], t) : 0;
+    o.gunPos.set(-0.02 * gk, 0.02 * gk + 0.045 * gm, -0.02 * gm); // con agarre en el cargador el fusil sube: se ve trabajar la mano
     const lift = track([[S.bolt - 0.15, 0], [S.bolt - 0.05, 1], [bc - 0.05, 1], [bc + 0.05, 0]], t);
     const pull = track([[S.bolt - 0.05, 0], [S.bolt + 0.08, 1], [bc - 0.18, 1], [bc - 0.05, 0]], t);
     const P = this.def.vm.parts || {};
     o.boltRot = lift * ((P.boltLift ?? 62) - (P.boltClear?.lift ?? 0) * (1 - pull)) * DEG;
     o.boltPos.set(0, 0, pull * (P.boltTravel ?? 0.075));
-    const reachR = track([[0, 0], [S.bolt - 0.2, 1], [S.bolt + 0.15, 1], [S.bolt + 0.35, 0], [bc - 0.3, 0], [bc - 0.12, 1], [bc + 0.12, 1], [S.end - 0.1, 0]], t);
+    const reachR = track([[0, 0], [S.bolt - 0.2, 1], [S.bolt + 0.14, 1], [S.bolt + 0.32, 0], [bc - 0.3, 0], [bc - 0.12, 1], [bc + 0.12, 1], [S.end - 0.1, 0]], t);
     this._handToKnob(reachR, lift, pull);
     // mano izquierda al cargador (la pose del arma la fija este método, no la de recarga de fusil)
     const gx = o.gunRot.x, gy = o.gunRot.y, gz = o.gunRot.z;
     const qx = o.gunPos.x, qy = o.gunPos.y, qz = o.gunPos.z;
     const bz = o.boltPos.z, brot = o.boltRot, hx = o.handR.x, hy = o.handR.y, hz = o.handR.z;
-    this._animReloadMag({ t, stages: { magOut: S.magOut, magIn: S.magIn, end: S.end }, style: 'mag' });
+    // la izquierda no suelta el fusil hasta que la derecha vuelve a la empuñadura, y lo sujeta antes de que vaya a cerrar
+    this._animReloadMag({ t, stages: { magOut: S.magOut, magIn: S.magIn, end: S.end }, style: 'mag', libera: S.bolt + 0.31, vuelve: bc - 0.31 });
+    o.gIdx = 1 - reachR; // la mano del cerrojo va abierta como se ajustó al pomo
     o.gunRot.set(gx, gy, gz);
     o.gunPos.set(qx, qy, qz);
     o.boltPos.set(0, 0, bz);
@@ -511,7 +661,7 @@ export class Viewmodel {
     const yaw = track([[0.45, 0], [1.35, -16], [2.15, 14], [2.75, 0]], t) * ik;
     const roll = track([[0.45, 0], [1.5, 10], [2.35, -8], [2.75, 0]], t) * ik;
     const pitch = track([[0.45, 0], [1.2, 4], [2.0, -3], [2.75, 0]], t);
-    o.inspectW = w;
+    o.inspectW = o.gIdx = w;
     o.gunRot.x += pitch * DEG;
     o.gunRot.y += yaw * DEG;
     o.gunRot.z += roll * DEG;
@@ -669,7 +819,7 @@ export class Viewmodel {
     const o = this.out;
     const t = a.t;
     const T = KNIFE.time;
-    o.lower = Math.max(o.lower, track([[0, 0], [0.08, 1], [T - 0.16, 1], [T, 0]], t));
+    o.lower = Math.max(o.lower, track([[0, 0], [0.08, 1], [0.2, 1], [0.47, 0]], t)); // el arma sube mientras el cuchillo sale
     const rig = this.knifeRig;
     rig.visible = t < T - 0.02;
     const A = this.gearAnim.knife;
@@ -830,6 +980,7 @@ export class Viewmodel {
     const ads = c.ads;
     const nads = 1 - ads;
     this._ads = ads;
+    this._corre = c.sprint * nads;
     this._resetOut();
     const o = this.out;
 
@@ -869,8 +1020,9 @@ export class Viewmodel {
       this._act = a;
       const p = this._prev, q = this._snap;
       q.gunPos.copy(p.gunPos); q.gunRot.copy(p.gunRot); q.handL.copy(p.handL); q.handR.copy(p.handR);
-      q.inspectW = p.inspectW; q.lower = p.lower;
-      this._xfT = 0;
+      q.inspectW = p.inspectW; q.lower = p.lower; q.gMag = p.gMag; q.gCh = p.gCh; q.gOpen = p.gOpen; q.gIdx = p.gIdx;
+      // cada cartucho empieza donde acabó el anterior: fundirlo retrasaría la mano y cogería el cartucho en el aire
+      this._xfT = a?.kind === 'sgShell' && this.model.cache.grips?.ch ? this._xfDur : 0;
     }
     if (this._xfT < this._xfDur) {
       this._xfT += dt;
@@ -882,11 +1034,15 @@ export class Viewmodel {
       o.handR.lerpVectors(q.handR, o.handR, k);
       o.inspectW = lerp(q.inspectW, o.inspectW, k);
       o.lower = lerp(q.lower, o.lower, k);
+      o.gMag = lerp(q.gMag, o.gMag, k);
+      o.gCh = lerp(q.gCh, o.gCh, k);
+      o.gOpen = lerp(q.gOpen, o.gOpen, k);
+      o.gIdx = lerp(q.gIdx, o.gIdx, k);
     }
     {
       const p = this._prev;
       p.gunPos.copy(o.gunPos); p.gunRot.copy(o.gunRot); p.handL.copy(o.handL); p.handR.copy(o.handR);
-      p.inspectW = o.inspectW; p.lower = o.lower;
+      p.inspectW = o.inspectW; p.lower = o.lower; p.gMag = o.gMag; p.gCh = o.gCh; p.gOpen = o.gOpen; p.gIdx = o.gIdx;
     }
 
     // ---------------- pose base ----------------
@@ -1054,6 +1210,8 @@ export class Viewmodel {
       n.Shell.visible = o.shellVisible;
     }
     this._poseArm('Arm_L', o.handL);
+    this._gestures(o);
+    if (o.shellHeld && n.Shell && model.cache.grips?.ch) this._shellInHand(o);
     this._poseArm('Arm_R', o.handR);
     // visor telescópico: su retícula solo se enciende al acercar el ojo (de lado se veía como una cruz naranja)
     if (n.Reticle && this.def.ads.scope) n.Reticle.visible = this._ads > 0.5;
@@ -1111,8 +1269,14 @@ export class Viewmodel {
     const PA = P?.[name]; // ajustes por brazo (p. ej. Arm_R del cerrojo: casi traslación pura)
     const follow = PA?.follow ?? P?.elbowFollow ?? 0.45;
     const anchor = rig.anchor ? (PA?.anchor ?? P?.elbowAnchor ?? 0.55) : 0;
-    _a1.copy(rig.hand).sub(rig.elbow).normalize();
-    _a3.copy(rig.hand).add(off); // mano destino
+    // Mano con esqueleto que está agarrada al arma (el guardamanos se mueve con la corredera): la palma no gira sobre la
+    // pieza, la que dobla es la muñeca; lo que pase de MUNECA lo gira la mano. Al soltarse gira el brazo entero.
+    const B = nd.isSkinnedMesh ? nd.skeleton.bones : null;
+    const suelta = B ? smooth01(Math.hypot(off.x, off.y, off.z - (name === 'Arm_L' ? this.out.pumpZ : 0)) / 0.05) : 1;
+    _a1.copy(rig.hand);
+    if (B) _a1.addScaledVector(B[1].position, 1 - suelta).addScaledVector(B[0].position, 1 - suelta); // articulación de la muñeca
+    _a3.copy(_a1).add(off); // mano destino
+    _a1.sub(rig.elbow).normalize();
     _a2.copy(rig.elbow); // codo: anclado a medias a la pose base y acompañando a medias a la mano
     if (anchor > 0) _a2.lerp(rig.anchor, anchor);
     _a2.addScaledVector(off, follow);
@@ -1121,10 +1285,41 @@ export class Viewmodel {
     if (ae && this._ads > 0) { _a2.x += ae[0] * this._ads; _a2.y += ae[1] * this._ads; _a2.z += ae[2] * this._ads; }
     _a2.subVectors(_a3, _a2).normalize();
     _qa.setFromUnitVectors(_a1, _a2);
+    if (B) {
+      const g = 2 * Math.acos(clamp(_qa.w, -1, 1));
+      _qb.copy(_qa); // giro total del antebrazo
+      _qa.identity().slerp(_qb, lerp(Math.max(0, 1 - MUNECA / Math.max(g, 1e-4)), 1, suelta)); // parte que gira la mano
+      B[1].quaternion.copy(_qa).invert().multiply(_qb);
+    }
     nd.quaternion.copy(_qa).multiply(r.quat);
     // la palma (origen del nodo) cae exactamente en el destino
     _a1.copy(rig.hand).sub(r.pos).applyQuaternion(_qa);
-    nd.position.copy(_a3).sub(_a1);
+    nd.position.copy(rig.hand).add(off).sub(_a1);
+  }
+
+  /**
+   * Gestos de las manos: los dedos y la muñeca pasan a la postura del gesto y la mano gira hasta la orientación con la que se
+   * resolvió contra la pieza; la palma ya está donde manda `handL`. `gOpen` abre los dedos sobre lo que haya. En la derecha,
+   * `gIdx` (y correr) saca el índice del guardamonte.
+   */
+  _gestures(o) {
+    const L = this.model.nodes.Arm_L, G = L?.gestures;
+    if (G) {
+      const B = L.skeleton.bones;
+      for (let i = 2; i < B.length; i++) B[i].quaternion.identity(); // 0 = la mano (gira el nodo), 1 = el antebrazo (_poseArm)
+      this._mixGesture(L, B, G.mag, o.gMag);
+      this._mixGesture(L, B, G.ch, o.gCh);
+      if (G.libre && o.gOpen > 0) for (let i = 2; i < B.length; i++) B[i].quaternion.slerp(G.libre.q[i], o.gOpen);
+    }
+    const dedo = this.model.nodes.Arm_R?.gestures?.dedo;
+    const w = Math.max(o.gIdx, this._corre);
+    if (dedo) for (let i = 2; i < 5; i++) this.model.nodes.Arm_R.skeleton.bones[i].quaternion.identity().slerp(dedo.q[i], w);
+  }
+
+  _mixGesture(nd, B, g, w) {
+    if (!g || !(w > 0)) return;
+    nd.quaternion.slerp(g.quat, w);
+    for (let i = 1; i < B.length; i++) B[i].quaternion.slerp(g.q[i], w); // 0 = la mano, que ya gira con el nodo
   }
 
   /** Posición de un nodo del arma en coordenadas de la escena del viewmodel (= mundo). */

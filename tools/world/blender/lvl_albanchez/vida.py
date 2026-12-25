@@ -24,8 +24,9 @@ CALLE = dict(garcia=1, parba=1, virgen=1, san_fernando=1, san_gil=1, san_juan=1,
 # pintura de las macetas (reflectancia lineal) y la franja que a veces llevan
 ANIL, CELESTE, CAL, ALMAGRA, OCRE, VERDE = (.022, .075, .27), (.14, .33, .50), (.72, .71, .66), (.27, .045, .022), (.52, .30, .055), (.025, .12, .05)
 PINTURAS = [(ANIL, CAL), (ANIL, None), (CELESTE, CAL), (CAL, ANIL), (CAL, ALMAGRA), (CAL, None), (ALMAGRA, CAL), (OCRE, None), (VERDE, CAL), (VERDE, None)]
-PLANTAS = {'pot_geraniums_01': (.152, .24), 'pot_basil_01': (.132, .20), 'pot_gitanilla_01': (.142, .22)}     # radio del borde y alto del tiesto
+PLANTAS = {'pot_geraniums_01': (.152, .24), 'pot_basil_01': (.132, .20), 'pot_gitanilla_01': (.142, .22), 'aspidistra_pot_01': (.19, .30), 'agave_pot_01': (.20, .34), 'palm_pot_01': (.22, .40)}     # radio del borde y alto del tiesto
 CENTRO = {'pot_geraniums_01': (.0324, .0089), 'pot_basil_01': (.0292, -.0057), 'pot_gitanilla_01': (0, 0)}       # el eje del tiesto no está en el origen de la pieza
+SURTIDO = ['pot_geraniums_01', 'pot_basil_01', 'pot_basil_01', 'aspidistra_pot_01', 'aspidistra_pot_01', 'agave_pot_01']      # lo que hay a la puerta de una casa: el geranio, uno de cada seis
 MADERA_LENA = ((.31, .205, .125), (.39, .27, .165), (.23, .16, .105), (.27, .215, .165))
 
 
@@ -36,9 +37,9 @@ def c4(c, k=1.0):
 # ------------------------------------------------------------------------------------------------ piezas
 def planta(B, pid, p, yaw, k, celda, pintura=None, alto=False):
     """Planta del kit con el eje de su tiesto en p, y la capa de pintura si la lleva."""
-    c, s, (x, zz), k = math.cos(yaw), math.sin(yaw), CENTRO[pid], round(k, 3)
+    c, s, (x, zz), k = math.cos(yaw), math.sin(yaw), CENTRO.get(pid, (0, 0)), round(k, 3)
     B.kitprop(pid, (p[0] - (x * c + zz * s) * k, p[1], p[2] - (-x * s + zz * c) * k), yaw, k)
-    if pintura:
+    if pintura and pid in CENTRO:                                  # los tiestos grandes van siempre en barro
         tiesto_pintado(B, p, pid, k, pintura, celda, alto)
 
 
@@ -129,50 +130,77 @@ def fregona(B, fr, u, y, r, celda):
 
 
 def lena(B, fr, u0, u1, y, r, celda, alto=.75, fondo=.40):
-    """Leña de almendro y olivo apilada contra la pared: rollizos a testa, con el hueco negro detrás. y: cota, o función de u."""
+    """Leña de almendro y olivo apilada contra la pared: rollizos y rajas a testa, con el hueco negro detrás. y: cota, o función de u."""
     en = y if callable(y) else (lambda u: y)
-    v, fila = 0.0, 0
     U, V, W = np.array(fr.U), np.array((0, 1.0, 0)), np.array(fr.W)
-    P, H, C, E, F, T = [], [], [], [], [], []
-    while v < alto:
-        k = fila * .035                                            # la pila se cierra un poco arriba
-        u = u0 + k + (.06 if fila % 2 else 0)
-        rm = 0.0
-        while True:
-            q = r.uniform(.054, .092)
-            if u + 2 * q > u1 - k:
-                break
-            cu, cv, w1 = u + q, en(u + q) + v + q * .96, fondo + r.uniform(-.05, .05)
-            g = r.uniform(0, 1)
-            qx, qy = q * r.uniform(.90, 1.06), q * r.uniform(.86, 1.04)      # ninguno es redondo del todo
-            e = [(cu + qx * math.cos(g + math.pi * i / 3 + r.uniform(-.13, .13)) * r.uniform(.88, 1.06), cv + qy * math.sin(g + math.pi * i / 3 + r.uniform(-.13, .13)) * r.uniform(.88, 1.06)) for i in range(6)]
-            cor = c4(r.choice([(.20, .155, .115), (.26, .20, .15), (.15, .12, .095)]), r.uniform(.8, 1.2))
-            hondo = .045 if v + 2 * q < alto - .06 else w1 - .02
-            for i in range(6):
-                (a0, b0), (a1, b1) = e[i], e[(i + 1) % 6]
-                if (b0 + b1) / 2 < cv + (-.3 * q if hondo < .1 else 0):      # por debajo no se ve
-                    continue
-                P.append([fr.p(a0, b0, w1), fr.p(a1, b1, w1), fr.p(a1, b1, w1 - hondo), fr.p(a0, b0, w1 - hondo)])
-                H.append(U * ((a0 + a1) / 2 - cu) + V * ((b0 + b1) / 2 - cv))
-                C.append(cor)
-            tono = c4(r.choice(MADERA_LENA), r.uniform(.8, 1.15))
-            k1, gris = r.uniform(.80, .90), r.uniform(0, .35)
-            tono = tuple(a * (1 - gris) + .17 * gris for a in tono[:3]) + (1.0,)          # la que lleva tiempo al sol se pone gris
-            for k0, dw, c0 in ((1.0, 0.0, c4(cor, .75)), (k1, .002, tono)):                  # testa: el cerco de corteza y, dentro, la madera
-                f = [(cu + (a - cu) * k0, cv + (c - cv) * k0) for a, c in e]
-                for i in (0, 3):
-                    E.append([fr.p(*f[i], w1 + dw), fr.p(*f[i + 1], w1 + dw), fr.p(*f[i + 2], w1 + dw), fr.p(*f[(i + 3) % 6], w1 + dw)])
-                    F.append(c0 if i else c4(c0, .90))
-            u += 2 * q + .004
-            rm = max(rm, q)
-        if not rm:
-            break
-        v += rm * 1.62
-        fila += 1
-    z.quads(B, 'flat', P, None, H, np.array(C) * (1, 1, 1, .9), 'vc', celda=celda)
-    z.quads(B, 'flat', E, None, W, np.array(F) * (1, 1, 1, .85), 'vc', celda=celda)
+    P, Tp, H, M, C, E, Te, F = [], [], [], [], [], [], [], []
+    puestos = []                                                   # (u, v, radio): cada uno descansa en los de abajo
+    ancho = u1 - u0
+    for _ in range(420):
+        q = .034 + .062 * r.random() ** 1.6                        # muchos delgados y pocos gordos
+        mejor = None
+        for _ in range(16):
+            u = r.uniform(q, ancho - q)
+            v = q * .92
+            for a, h, k in puestos:                                # cota a la que toca el que tenga debajo
+                d = abs(a - u)
+                if d < k + q:
+                    v = max(v, h + math.sqrt((k + q) ** 2 - d * d) * .97)
+            borde = min(u, ancho - u)
+            if v + q > alto * min(1.0, .45 + borde / .32):         # la pila se cierra en las puntas
+                continue
+            if mejor is None or v < mejor[1]:
+                mejor = (u, v)
+        if mejor:
+            puestos.append((*mejor, q))
+    for cu, cv, q in puestos:
+        g, w1, n = r.uniform(0, 6.28), fondo + r.uniform(-.055, .055), 8 if q > .055 else 6
+        base = en(u0 + cu) + cv
+        raja = q > .06 and r.random() < .45                        # la gorda, rajada por la mitad con el hacha
+        e = []
+        for i in range(n):
+            t = g + 2 * math.pi * i / n
+            k = q * r.uniform(.90, 1.05)
+            if raja and math.cos(t - g) > .35:
+                k = q * .35 / math.cos(t - g) * r.uniform(.95, 1.05)
+            e.append((cu + k * math.cos(t), cv + k * math.sin(t)))
+        cor = c4(r.choice([(.62, .50, .41), (.74, .62, .52), (.50, .42, .36), (.60, .55, .50)]), r.uniform(.85, 1.15))
+        punta = cu < .16 or cu > ancho - .16 or cv + q > alto - .13
+        hondo = w1 - .02 if punta else .10
+        su = r.uniform(0, 3)
+        y_ = lambda b: en(u0 + cu) + b  # noqa: E731
+        for i in range(n):
+            (a0, b0), (a1, b1) = e[i], e[(i + 1) % n]
+            if (b0 + b1) / 2 < cv - (.75 if punta else -.1) * q:                       # por debajo no se ve
+                continue
+            P.append([fr.p(u0 + a0, y_(b0), w1), fr.p(u0 + a1, y_(b1), w1), fr.p(u0 + a1, y_(b1), w1 - hondo), fr.p(u0 + a0, y_(b0), w1 - hondo)])
+            L = 2 * math.pi * q / n
+            Tp.append([(su, i * L), (su, (i + 1) * L), (su + hondo, (i + 1) * L), (su + hondo, i * L)])
+            N0, N1 = U * (a0 - cu) + V * (b0 - cv), U * (a1 - cu) + V * (b1 - cv)
+            N0, N1 = N0 / np.linalg.norm(N0), N1 / np.linalg.norm(N1)
+            H.append(N0 + N1)
+            M.append([N0, N1, N1, N0])
+            C.append(cor)
+        gris = r.uniform(.1, .7)
+        tono = r.choice(MADERA_LENA)
+        tono = tuple(min(1.0, (x * (1 - gris) + .27 * gris) * r.uniform(2.2, 2.7)) for x in tono) + (1.0,)      # la que lleva tiempo al sol se pone gris
+        tu, tv = r.uniform(0, 4), r.uniform(0, 4)
+        for k0, k1, dw, c0 in ((1.0, .84, 0.0, c4(cor, .72)), (.84, .50, .001, tono), (.50, 0.0, .002, c4(tono, .82))) if q > .072 else ((1.0, .82, 0.0, c4(cor, .72)), (.82, 0.0, .001, tono)):      # testa: cerco de corteza, albura y corazón más oscuro
+            f0, f1 = ([(cu + (a - cu) * k, cv + (c - cv) * k) for a, c in e] for k in (k0, k1))
+            for i in range(0, n, 1 if k1 else 2):
+                j, m = (i + 1) % n, (i + 2) % n
+                Q = [f0[i], f0[j], f1[j], f1[i]] if k1 else [f0[i], f0[j], f0[m] if m != i else f0[j], (cu, cv)]
+                E.append([fr.p(u0 + a, y_(c), w1 + dw) for a, c in Q])
+                Te.append([(tu + (a - cu) * .7, tv + (c - cv) * .7) for a, c in Q])
+                F.append(c0)
+    z.quads(B, 'alb_madera', P, Tp, H, np.array(C), 'vc', np.array(M), celda)
+    z.quads(B, 'alb_madera', E, Te, W, np.array(F), 'vc', celda=celda)
     m = min(en(u0), en(u1))
-    z.quads(B, 'flat', [[fr.p(u0 + .06, en(u0) - .05, fondo - .1), fr.p(u1 - .19, en(u1) - .05, fondo - .1), fr.p(u1 - .32, en(u1) + alto - .06, fondo - .1), fr.p(u0 + .22, en(u0) + alto - .06, fondo - .1)]], None, W, (.012, .010, .008, .95), 'vc', celda=celda)
+    z.quads(B, 'flat', [[fr.p(u0 + .10, en(u0) - .05, fondo - .12), fr.p(u1 - .10, en(u1) - .05, fondo - .12), fr.p(u1 - .24, en(u1) + alto - .12, fondo - .12), fr.p(u0 + .24, en(u0) + alto - .12, fondo - .12)]], None, W, (.012, .010, .008, .95), 'vc', celda=celda)
+    for u, s in ((u0 + .10, 1), (u1 - .10, -1)):                   # los costados: entre rollizo y rollizo se veía la cal de detrás
+        a, c = (fr.p(u, en(u) - .05, w) for w in ((.01, fondo - .12) if s > 0 else (fondo - .12, .01)))
+        e, f = (fr.p(u + s * .14, en(u) + alto - .12, w) for w in ((fondo - .12, .01) if s > 0 else (.01, fondo - .12)))
+        z.quads(B, 'flat', [[a, c, e, f]], None, -s * U, (.014, .012, .010, .95), 'vc', celda=celda)
     B.collider_obox(fr.p((u0 + u1) / 2, m - .05, fondo / 2), (u1 - u0, alto + max(en(u0), en(u1)) - m + .05, fondo), math.atan2(fr.W[0], fr.W[2]), 'wood')
 
 
@@ -187,12 +215,12 @@ def bulto(B, ctx, tipo, x, zz, pared, y, r):
     celda = b.geo.cell_of(x, zz)
     yaw = math.atan2(-px, -pz)                                     # el frente mira a la calle
     en = lambda a, w: (x - pz * a + px * w, zz + px * a + pz * w)  # noqa: E731
-    if tipo == 'cajas':                                            # cajas de fruta vacías, en dos pilas y alguna suelta encima
+    if tipo == 'cajas':                                            # cajas de fruta vacías, en dos pilas y descolocadas
         for i, (a, n) in enumerate(((-.27, 4), (.27, r.choice((3, 4))))):
             g0 = min(y(*en(a + k, w)) for k in (-.22, .22) for w in (-.13, .13))
             for k in range(n):
-                q = en(a + r.uniform(-.015, .015), r.uniform(-.015, .015))
-                ctx.prop('crate_fruit_02', *q, yaw + r.uniform(-.05, .05) + math.pi * r.randrange(2), y=round(g0 + .268 * k, 3))
+                q = en(a + r.uniform(-.03, .03), r.uniform(-.03, .03))
+                ctx.prop('crate_fruit_02', *q, yaw + r.uniform(-.13, .13) + math.pi * r.randrange(2), y=round(g0 + .268 * k, 3))
     elif tipo == 'lena':
         A, C = en(largo / 2, f / 2), en(-largo / 2, f / 2)
         fr, W = b.marco((*A,), (*C,), 0.0)
@@ -332,10 +360,8 @@ class Vida:
 
     # -------- piezas ya colocadas en su pared
     def maceta(s, P, u, r, k=None, y=None, w=None, pintada=None, pid=None):
-        k = k or r.uniform(.82, 1.2)
-        pid = pid or r.choice(['pot_geraniums_01', 'pot_geraniums_01', 'pot_basil_01', 'pot_gitanilla_01'])
-        if pid == 'pot_gitanilla_01' and w is None and y is None:
-            pid = 'pot_geraniums_01'                               # la gitanilla cuelga: solo en alto
+        pid = pid or r.choice(SURTIDO)
+        k = k or (r.uniform(.82, 1.2) if pid in CENTRO else r.uniform(.72, .98))
         R = PLANTAS[pid][0] * k + .01
         if y is None:
             q = P.cabe_suelo(u - R, u + R, 2 * R + .02)
@@ -448,10 +474,10 @@ class Vida:
         for sg, sitio in ((-1, -a - med), (1, c - med)):
             k = min(1.1, (sitio - .03) / .31, (m['fondo'] - .05) / .31)
             u = W / 2 + sg * (med + .02)
-            while k >= .6 and r.random() < .72:                    # del lado de la puerta hacia la punta, hasta llenar
+            while k >= .6 and r.random() < .6:                    # del lado de la puerta hacia la punta, hasta llenar
                 k = min(k, r.uniform(.75, 1.1))
                 R = .158 * k
-                pid = r.choice(['pot_geraniums_01', 'pot_geraniums_01', 'pot_basil_01'])
+                pid = r.choice(['pot_geraniums_01', 'pot_basil_01', 'pot_basil_01'])
                 q = fr.p(u + sg * R, m['y'], R + .02)
                 pin = r.choice(PINTURAS) if r.random() < .6 else None
                 planta(s.B, pid, q, r.uniform(0, 6.28), k, celda, pin)
@@ -514,7 +540,7 @@ class Vida:
                 for k in (1.0, .85, .7):
                     g = P.f.suelo_en(u)
                     pie = P.cabe_suelo(u - .22, u + .22, .16, .06)
-                    if pie and P.cabe_muro(u - 1.22 * k, u + 1.22 * k, g + 1.0, g + 2.95 * k):
+                    if pie and P.cabe_muro(u - 1.5 * k, u + 1.5 * k, g + .1, g + 3.05 * k):      # 2,9 m de copa: no solapa ningún hueco
                         L.append((k * (1.0 + .25 * q) + r.uniform(0, .1), P, u, k, pie[1]))
                         break
         L.sort(key=lambda q: -q[0])
@@ -529,6 +555,30 @@ class Vida:
             s.cuenta('buganvillas', P, u)
             z.caja(s.B, 'alb_cal', P.fr, u - .30, u + .30, y - .25, y + .10, P.w0 - .01, .24, (.80, .79, .75, 1), 'frl', celda=P.celda)      # alcorque de obra con su tierra
             z.caja(s.B, 'flat', P.fr, u - .28, u + .28, y - .1, y + .075, P.w0 - .01, .22, (.075, .05, .032, 1), 't', celda=P.celda)
+
+    def tendederos(s, r, cuantas=7):
+        """Tendederos con ropa bajo una ventana o un balcón, por encima de las cabezas y separados entre sí."""
+        L = []
+        for P in s.paredes:
+            if CALLE.get(P.calle, 0) < .4 or P.W < 2.2:
+                continue
+            for h in P.f.huecos:
+                v = h.v0 - (.42 if h.tipo == 'balcon' else .19)
+                if v - 1.0 - P.f.suelo_en(h.uc) < 2.3:
+                    continue
+                for du in (0, .3, -.3, .6, -.6):
+                    if P.cabe_muro(h.uc + du - .92, h.uc + du + .92, v - 1.0, v + .02):
+                        L.append((r.random() - .5 * CALLE.get(P.calle, 0), P, h.uc + du, v))
+                        break
+        hechos = []
+        for _, P, u, v in sorted(L, key=lambda q: q[0]):
+            x, zz = P.xz(u, 0)
+            if len(hechos) >= cuantas or any(math.dist((x, zz), q) < 17 for q in hechos):
+                continue
+            s.B.kitprop('laundry_line_01', P.fr.p(u, v, .005), P.yaw, 1.0)
+            P.muro.append((u - 1.0, u + 1.0, v - 1.05, v + .1))
+            hechos.append((x, zz))
+            s.cuenta('tendederos', P, u)
 
     def lenas(s, r, cuantas=4):
         L = [P for P in s.paredes if CALLE.get(P.calle, 0) >= .4 and P.W > 1.6]
@@ -562,14 +612,14 @@ class Vida:
                 if L < 2.6 or h < .28:
                     continue
                 for a, c in ((m, o), (o, m)):
-                    if r.random() < .55:
+                    if r.random() < .72:
                         continue
                     k = r.uniform(.75, .98)
                     d = .155 * k + .05
                     q = (a[0] + (c[0] - a[0]) * d / L, p.y + .002, a[1] + (c[1] - a[1]) * d / L)
                     if s.S.holgura(q[0], q[2], p.y, .5) > .5 or s.S.holgura(q[0], q[2], p.y, .5) < .05:      # sin muro al lado estorba; dentro de él, no se ve
                         continue
-                    pid = r.choice(['pot_geraniums_01', 'pot_geraniums_01', 'pot_basil_01'])
+                    pid = r.choice(['pot_geraniums_01', 'pot_basil_01', 'pot_basil_01'])
                     planta(s.B, pid, q, r.uniform(0, 6.28), k, b.geo.cell_of(q[0], q[2]), r.choice(PINTURAS) if r.random() < .6 else None)
                     s.cuenta('macetas en la escalinata')
 
@@ -577,10 +627,11 @@ class Vida:
         r0 = b.azar('vida de calle')
         for m in getattr(s.S.terreno, 'mesetas', ()):
             r = b.azar('escalon', round(m['x'], 1), round(m['z'], 1))
-            if r.random() < .55:
+            if r.random() < .34:
                 s.escalon(m, r)
         s.escalinata(r0)
         s.buganvillas(r0)
+        s.tendederos(r0)
         s.lenas(r0, 1)
         for P in s.paredes:
             q = CALLE.get(P.calle, 0)
@@ -588,9 +639,9 @@ class Vida:
             if P.casa.estilo.vieja > .9:                          # casa cerrada: nadie riega
                 q *= .3
             for h in P.f.huecos:
-                if h.tipo == 'puerta' and not h.d.get('secundaria') and r.random() < .75 * q:
+                if h.tipo == 'puerta' and not h.d.get('secundaria') and r.random() < .52 * q:
                     s.puerta(P, h, r)
-            if r.random() < .13 * q and P.W > 1.6 and s.n.get('macetas de pared', 0) < 110:
+            if r.random() < .075 * q and P.W > 1.6 and s.n.get('macetas de pared', 0) < 60:
                 s.pano(P, r)
             if r.random() < .10 * q:                               # y algo suelto en la esquina
                 u = r.choice((.35, P.W - .35))

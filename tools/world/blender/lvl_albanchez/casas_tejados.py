@@ -231,7 +231,7 @@ def _pretiles(D, T):
             if a.tipo == 'medianera' and a.vecino in T:
                 v = T[a.vecino]
                 m = a.punto(a.largo / 2)
-                d = v.en(m) - p.alero
+                d = min(v.en(q) for q in (a.punto(a.largo * 0.06), m, a.punto(a.largo * 0.94))) - p.alero      # con el tejado de al lado en cuesta, basta una punta más baja para que haga falta
                 if d > 0.75:
                     continue                                               # el muro del vecino hace de cierre
                 if a.interna and d > -0.5:

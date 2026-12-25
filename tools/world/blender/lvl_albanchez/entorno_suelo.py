@@ -399,7 +399,7 @@ def grietas(B, ctx, S):
         return
     an = np.array([p[:2] for p in q.anillos[0]])
     r = b.azar('grietas')
-    Q, N, C = [], [], []
+    from . import terreno_piezas as pz
     alt = lambda p: float(D.altura(p[0], p[1]))  # noqa: E731
     for w0 in np.arange(an[:, 1].min() + 4, an[:, 1].max() - 2, 6.5):
         w0 = w0 + r.uniform(-1.8, 1.8)
@@ -422,17 +422,9 @@ def grietas(B, ctx, S):
             continue
         k = r.randrange(0, 3)
         pts = pts[k:]
-        e = np.gradient(np.array(pts), axis=0)
-        l = np.stack([-e[:, 1], e[:, 0]], 1) / np.maximum(1e-6, np.linalg.norm(e, axis=1))[:, None]  # noqa: E741
-        an_ = [r.uniform(.016, .042) * min(1, .35 + .3 * min(i, len(pts) - 1 - i)) for i in range(len(pts))]
-        A, Z = [pts[i] - l[i] * an_[i] for i in range(len(pts))], [pts[i] + l[i] * an_[i] for i in range(len(pts))]
-        P3 = lambda p: (p[0], alt(p) + .035, p[1])  # noqa: E731
-        for i in range(len(pts) - 1):
-            Q.append([P3(A[i]), P3(Z[i]), P3(Z[i + 1]), P3(A[i + 1])])
-            N.append((0, 1, 0))
-            C.append((*(np.array((.40, .33, .25)) * r.uniform(.7, 1.2)), 1))
-    if Q:
-        z.quads(B, 'alb_cemento', Q, None, N, np.array(C), 'vc')
+        P3 = np.array([(p[0], alt(p), p[1]) for p in pts])
+        N3 = np.array([D.normal_suelo(p[0], p[1]) for p in pts], float).reshape(-1, 3)
+        pz.grieta(B, P3, N3, ('talud', round(float(w0), 2)), .75, (.55, .46, .35), .85, alza=.02)
 
 
 def gunita(x, w, D):
@@ -472,7 +464,7 @@ def bordes(B, ctx, S, siembra, celda):
         pp, ph = (.34, .50) if mismo and salto else (.16, .30) if mismo else (.17, .46) if duro else (.08, .26)
         if T[i] == 'talud':                                                  # gunita: nada en la ladera, y al pie lo que cae y lo que brota en la rendija
             pp, ph = (.10, .40) if duro and dy[i] < -.2 or duro else (0, .05)
-        if r.random() < pp * cerca:                                          # piedra, o un corro que rueda cuesta abajo
+        if r.random() < pp * (1.0 if v < 16 else .40 if v < 28 else .10):    # piedra (lejos de las calles, pocas: son malla), o un corro que rueda cuesta abajo
             for k in range(1 + (r.random() < .3) + (r.random() < .15)):
                 t = r.uniform(.05, .13) if duro or k else r.uniform(.08, .27) ** (1.0 if r.random() < .8 else .7)
                 a, c = r.uniform(-.1, .75) + .3 * k, r.uniform(-.4, .4)

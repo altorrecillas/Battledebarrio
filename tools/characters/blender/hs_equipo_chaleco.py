@@ -572,11 +572,12 @@ def mochila(semilla=31, w=.262, h=.400, d=.118):
     E = plano([0, 0, .0004], [-1, 0, 0], [0, 1, 0])
     la, lb = lineas(-q + .003, q - .003, .004, .010, 4), lineas(.004, h - .004, .004, .010, 4)
     capa(A, E, la, lb, lambda x, y: .0016 + .0016 * sstep(.018, .026, np.abs(((y - .02) % .09) - .045)) * sstep(.010, .020, np.abs(x)), 'cordura', r=.004)
-    B.sup(E, np.linspace(-q, q, 4), np.linspace(0, h, 5), h=.0014, dens=.35)
+    B.sup(E, np.linspace(-q - .0019, q + .0019, 4), np.linspace(0, h, 5), h=.0014, dens=.35)
     b2 = Baja()
     a2 = [0, (q2 - C2.rc) * .5, q2 - C2.rc, q2 - C2.rc + math.pi / 4 * C2.rc, q2 - C2.rc + math.pi / 2 * C2.rc, C2.L / 2]
     a2 = np.array(sorted({-x for x in a2} | set(a2)))
-    from hs_equipo_bolsas import h_filas
+    from hs_equipo_bolsas import h_filas, espalda
+    espalda(A, B, C2, M=M)
     b2.sup(F2, a2, lin_filas_([0, .004, C2.h - .020, C2.h - .004, C2.h], filas2), h=h_filas(filas2, a_max=.097))
     for nom, dn in (('arriba', 1.0), ('abajo', .5)):
         T2 = C2.tapa(nom)

@@ -42,7 +42,9 @@ const NO_SHADOW_CAST = new Set(['glass', 'interior', 'cobble', 'paving', 'sidewa
 /** Qué es una malla del nivel según su material: superficie, comportamiento y si se pisa. También la usa tools/world/hornea_nav.mjs. */
 export function clasifica(mesh, defs) {
   const ud = (mesh.userData ??= {});
-  const mname = mesh.material?.name || `${ud.mat}.${ud.mode}`;
+  // el modelo se queda en la caché con los materiales ya puestos: al volver a este mapa hace falta el nombre que traía, y el de la sierra
+  // no lo conserva (farTerrain.js usa uno para sus dos mitades y salía blanca)
+  const mname = (ud.material ??= mesh.material?.name || `${ud.mat}.${ud.mode}`);
   const [mat, mode] = mname.split('.');
   const kin = defs[mat]?.like || mat; // material del que hereda el comportamiento (matlib.py)
   ud.surface = ud.surface || defs[mat]?.surface || 'concrete';
@@ -217,6 +219,10 @@ export async function createWorld(engine, { mapId = 'calle_del_sol', quality } =
   if (sky.csm?.setCasters) {
     const caja = new THREE.Box3();
     root.traverse((o) => { if (o.isMesh && o.castShadow) caja.expandByObject(o); });
+    // una casa suelta a 600 m estiraba la última capa a kilómetro y medio, con puntos de 1,5 m en Baja, y los árboles de las laderas se
+    // quedaban sin sombra: a más de 150 m de la zona de juego no se proyecta (los árboles de ahí la llevan tendida, impostors.js)
+    const zp = data.play, M = 150;
+    if (zp) caja.intersect(new THREE.Box3(new THREE.Vector3(zp.x0 - M, -Infinity, zp.z0 - M), new THREE.Vector3(zp.x1 + M, Infinity, zp.z1 + M)));
     sky.csm.setCasters(caja);
   }
 

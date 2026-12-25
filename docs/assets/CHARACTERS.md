@@ -10,69 +10,37 @@ Responsable: agente de personajes + IA.
 | Capturas | `docs/renders/characters/` |
 | Peticiones a otros equipos | `docs/requests/ai.md` |
 
-![Ronda 2: Lobos a 1,5 m a la sombra, antes y después](../renders/characters/r2_sombra_1m5_lobos.jpg)
-![Ronda 2: Cuervos a 0,7 m al sol, antes y después](../renders/characters/r2_sol_0m7_cuervos_operador.jpg)
+![Ronda 4: las seis caras a 1 m, en el juego](../renders/characters/r4_caras.jpg)
+![Ronda 4: a la sombra, arriba los anteriores y abajo los actuales](../renders/characters/r4_sombra_antes_y_ahora.jpg)
 
 ## 1. Qué hay
 
-- **Soldados realistas** (diciembre 2026, sustituyen al cuerpo estilizado de UBC): base humana **MakeHuman**
-  (malla hm08 + targets, CC0) con el esqueleto **MPFB2 «game engine»** (53 huesos, nombres UE, CC0). Todo se
-  construye por script en Blender 5.3 (`tools/characters/blender/build_human.py`) y en `python3 -I`
-  (`tools/characters/synth_textures.py`); no hay add-ons ni código descargado.
-  - **Cuerpo**: complexión de soldado (músculo 0,76, peso 0,55, altura 1,79 m). Manos con dedos de la malla base.
-  - **6 caras** (`f1`…`f6`): mezclas de etnia/edad de MakeHuman restringidas a la cabeza (sin mover el cuello),
-    con su piel fotográfica CC0, ojos (iris propio), cejas y pestañas en tarjetas con alfa, y barba/pelo
-    procedimentales sobre la piel (rapado, corto, sombra de afeitado, barba corta o cerrada).
-    - **Ronda 2 (23-12-2026)**: piel con más variación (nariz, orejas y mejillas más rojas y a manchas, moteado de
-      hemoglobina, poros también en el color), labios con el borde del bermellón difuminado y menos saturados,
-      borde del párpado con la raíz de las pestañas (arriba) y la línea de agua rosada y húmeda (abajo; rugosidad
-      0,1 en el ORM), sombra propia de la barba según lo poblada que esté y relieve fino de folículos en la normal.
-      Ojos con oclusión horneada (sombra bajo el párpado superior y en los lagrimales) y córnea de rugosidad 0,03
-      que refleja el entorno. Cejas y pestañas teñidas del color de pelo de cada cara, con variación por hebra y un
-      recorte alfa más nítido (las hebras finas sobreviven), y más resolución en el atlas (×3,5 y ×3).
-    - **Parpadeo y mirada** (solo LOD0 y a menos de 12 m): 6 huesos nuevos (`eye_l/r`, `eyelid_up_l/r`,
-      `eyelid_lo_l/r`, hijos de `Head` con la cabeza en el centro del globo) con los pesos del rig «default» de
-      MPFB2 (CC0). Parpadeo cada 2–6 s (a veces doble) de 0,22 s y movimientos sacádicos cada 0,4–2,5 s; el párpado
-      superior acompaña a la mirada vertical.
-  - **Uniforme holgado**: la camisa y el pantalón no siguen la anatomía; son una envolvente convexa por secciones con
-    holgura y caída, bajos del pantalón remetidos («blousing») sobre botas de caña alta, guantes con dedos.
-    Pliegues geométricos de baja frecuencia + pliegues finos, costuras, pespuntes y ripstop en el mapa normal.
-    - **Camuflaje «Barrio»** (propio, ronda 2): a escala real, en tres niveles. Manchas de tono medio de 8–12 cm,
-      manchas oscuras de 4–7 cm y motas claras y oscuras de 1–3 cm alargadas en vertical, con contornos fractales y
-      borde dentado de milímetros; tinta irregular dentro de cada mancha. Paleta desaturada: los Lobos en gris casi
-      neutro (a la sombra el cielo ya lo enfría; con azul en la textura parecía pintado) y los Cuervos en arena.
-      El mismo diseño se hornea en las piezas de tela del equipo (gorra, funda del casco).
-    - Ripstop de 6 mm visible de cerca en color (+7 %), rugosidad (−0,05) y relieve; pliegues ×1,05 en general y
-      hasta ×1,8 en codos, corvas e ingles, con oclusión de cavidad en el ORM; dobladillo cosido en los puños;
-      polvo y desgaste más fuertes en rodillas, codos, bajos, puños y botas.
-  - **Equipo** con albedo de nailon real (ronda 2): el negro de nailon y cuero queda en 0,03–0,06 lineal y el gris
-    pizarra y el coyote bastante por encima, así que a la sombra ya no es una mancha negra. Materiales distintos en
-    el horneado: cordura mate (rugosidad 0,86) con descolorido por zonas, cinchas MOLLE con trama fina y **canto
-    satinado** (0,48) cada 25,4 mm, presillas cosidas con hilo claro cada 38 mm, pespuntes en los cantos, plástico
-    inyectado algo brillante (0,4) con los cantos rozados, goma de suela (0,8), pintura del casco con desconchones
-    y rozaduras. Desgaste claro en cantos y costuras; polvo en lo bajo y en las caras que miran arriba. La AO
-    horneada oscurece el color solo un 25 % (antes 50 %, se sumaba a la del ORM).
-  - **Equipo** reajustado a la nueva anatomía: portaplacas con portacargadores y bolsillo administrativo,
-    faja, cinturón con hebilla y bolsillos, tirantes, collarín (tapa la unión cuello/uniforme), rodilleras, funda,
-    cintas de muslo, bolsillos de pierna, radio, mochila; casco con raíles y soporte, gorra, cascos de radio (con y
-    sin diadema), gafas balísticas, braga de cuello (subida o bajada) y pasamontañas de punto.
-- **Dos bandos con tres variantes cada uno** (cara + equipo):
+- **Soldados de la ronda 4** (25-12-2026; sustituyen por entero a los de las rondas 1-3): un GLB con un solo esqueleto, dos mallas por
+  soldado y movimiento por capturas. Todo se construye con guiones propios (Blender 5.3 y numpy); no hay add-ons ni código descargado.
+  - **Ropa**: camisa de combate y pantalón cortados como patrón y **simulados como tela** (`hs_tela*.py`, `hs_prenda.py`); los pliegues están
+    en la malla, no solo en el mapa normal, y cambian con la postura (`_delta` y `_flex`, `telaMaterial.js`). Botas aparte. Camuflaje «Barrio» propio.
+  - **Seis caras** (`hs_cabeza.py`, `tex_caras.py`): datos CC0 de MakeHuman esculpidos y con piel propia; pelo, cejas y barba con mechones, ojos y boca
+    con interior, y **expresiones** (`caraExpresion.js`): apuntar, apretar los dientes, dolor, grito, respiración al correr y cara sin vida.
+  - **Manos** con guante por cara y **agarre propio para cada arma** (`hs_agarre.py` → `manosAgarre.js`).
+  - **Equipo táctico** (`hs_equipo*.py`): chaleco con placas, portacargadores, cinturón, funda, rodilleras cosidas a la pernera, mochila, casco alto o con
+    funda, gorra, chambergo, cascos, gafas, braga, pasamontañas. Lo que cuelga se balancea (huesos `jig_*`).
+  - **Movimiento** ([MOVIMIENTO.md](MOVIMIENTO.md)): *motion matching* sobre capturas de personas reales, pies clavados, arma e IK encima. Las caídas, con
+    muñeco articulado (`Ragdoll.js`) y reacción a los impactos (`Impactos.js`).
+- **Dos bandos con tres variantes cada uno** (cara + equipo; la lista de piezas manda desde `soldado.json`):
 
-  | Variante | Cara | Cabeza |
+  | Variante | Cara | Lo que lo distingue |
   |---|---|---|
-  | `lobos_asalto` | f1 (barba corta) | casco + cascos de radio |
-  | `lobos_operador` | f4 (barba cerrada, 40-50 años) | gorra + cascos con diadema |
-  | `lobos_fusilero` | f2 | casco + cascos, braga bajada, mochila |
-  | `cuervos_asalto` | f5 | casco + braga subida + gafas, mochila |
-  | `cuervos_operador` | f3 | gorra + cascos, braga bajada, radio |
-  | `cuervos_fusilero` | f6 | casco + cascos + pasamontañas |
+  | `lobos_asalto` | f1 (barba oscura) | casco alto + cascos, gafas, radio con antena, funda y rodilleras |
+  | `lobos_operador` | f4 (barba canosa, 50 años) | gorra + cascos con diadema, bolsillo administrativo, funda |
+  | `lobos_fusilero` | f2 | casco alto + cascos, visor nocturno levantado, braga bajada, mochila, rodilleras |
+  | `cuervos_asalto` | f5 | casco con funda + gafas + braga subida, mochila, rodilleras |
+  | `cuervos_operador` | f3 | chambergo, pintura de cara, braga bajada, radio con antena, funda |
+  | `cuervos_fusilero` | f6 | casco con funda + gafas de ventisca, pasamontañas, funda y rodilleras |
 
-  - **LOS LOBOS**: camuflaje «Barrio» gris pizarra, equipo gris, brazalete cobalto `#2f6bff`, botas negras.
-  - **LOS CUERVOS**: camuflaje «Barrio» árido, equipo coyote, brazalete óxido `#ff6a2a`, botas coyote.
-- **30 animaciones** de Mesh2Motion (CC0) redirigidas al esqueleto nuevo con una **pose de referencia**: cada hueso
-  del esqueleto (en reposo en A) se alinea por el arco mínimo con el hueso del origen (en T), en orden jerárquico, y
-  el giro de la mano lo fija la línea de nudillos. Encima siguen las capas procedurales (apuntado de tronco y
-  cabeza, IK de las dos manos sobre el arma, retroceso, reacciones, sincronía de pasos).
+  - **LOS LOBOS**: verde oscuro con chaleco gris, brazalete cobalto. **LOS CUERVOS**: arena con chaleco coyote, brazalete naranja.
+  - Los colores se aclaran un poco por bando en el material (`LUZ` en `SoldierAssets.js`): tal como están horneados, a la sombra costaba ver a los
+    soldados y distinguir los bandos (el torso devolvía de 1,7 a 3 veces menos luz que en la ronda 3).
+- **Clips de respaldo**: 30 de Mesh2Motion (CC0). Solo se usan si falta `movimiento.bdm`, con `?mov=0` o en muertes sin muñeco articulado.
 - **Bots completos** en `BotManager` (sin cambios de IA en esta entrega): navmesh, percepción, IA por utilidad,
   tres dificultades, armas reales e hitboxes por hueso (se recalculan desde los huesos del esqueleto nuevo).
 
@@ -83,7 +51,9 @@ Responsable: agente de personajes + IA.
 | Malla base hm08, grupos de vértices, esqueleto y pesos «game engine» | [makehumancommunity/mpfb2](https://github.com/makehumancommunity/mpfb2) (`src/mpfb/data`), descargado el 22-12-2026 | **CC0 1.0** para los assets (`LICENSE.ASSETS.md`; el código es GPL y **no** se usa) | Cuerpo, cabeza, esqueleto de 53 huesos, pesos |
 | Targets de forma (582) | [makehumancommunity/makehuman](https://github.com/makehumancommunity/makehuman) `makehuman/data/targets` | **CC0 1.0** (`LICENSE.ASSETS.md`) | Complexión, etnia, edad y rasgos de las 6 caras |
 | Pieles, ojos, cejas, pestañas | `makehuman_system_assets_cc0.zip` de [files.makehumancommunity.org/asset_packs](https://files.makehumancommunity.org/asset_packs/) | **CC0 1.0** (el propio paquete se publica como CC0) | Texturas fotográficas de piel (remuestreadas y enriquecidas), iris, tarjetas de cejas y pestañas |
-| Animaciones | [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app), `static/assets/human/animations/*.glb` | Arte **CC0 1.0** (`LICENSE-CC0.MD`); el código de la app es MIT y no se usa | 30 clips redirigidos offline |
+| Movimiento de los soldados | [100STYLE](https://zenodo.org/records/8127870), de Ian Mason, Sebastian Starke y Taku Komura (2022) | **CC BY 4.0: hay que citarlo** | `movimiento.bdm`: tramos elegidos, redirigidos y limpiados |
+| Movimiento de los soldados | [Open Motion Project by ACCAD/The Ohio State University](https://accad.osu.edu/research/motion-lab/mocap-system-and-data) | **CC BY 3.0: hay que citarlo** | Lo mismo: carreras, arranques, frenadas, giros y rodilla en tierra |
+| Animaciones de respaldo | [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app), `static/assets/human/animations/*.glb` | Arte **CC0 1.0** (`LICENSE-CC0.MD`); el código de la app es MIT y no se usa | 30 clips redirigidos offline |
 | Uniforme, botas, equipo, texturas | Propio: script en Blender + `python3 -I` | Del proyecto | Geometría, atlas UV, horneados y síntesis procedimental |
 | Armas en 3ª persona | Agente de armas (`public/assets/weapons/tp/*_tp.glb`) | Del proyecto | Ver §4.4 |
 
@@ -97,84 +67,56 @@ Responsable: agente de personajes + IA.
   Mesh2Motion.
 - Nada reproduce uniformes, insignias ni marcas reales o de otros juegos: camuflajes, equipo y nombres son originales.
 
-Créditos (opcionales): «Human base: MakeHuman / MPFB2 (CC0)», «Animations: Mesh2Motion (CC0)».
+**Créditos obligatorios**: 100STYLE y ACCAD, en `docs/CREDITS.md` y en la pantalla de créditos (`src/ui/MainMenu.js`, `_openCredits`). MakeHuman/MPFB2 y
+Mesh2Motion (CC0) se citan también, aunque no obligan.
 
 ## 3. Assets (`public/assets/characters/`)
 
 | Fichero | Contenido |
 |---|---|
-| `soldier_hr.glb` (5,4 MB) | Esqueleto de 59 huesos: los 53 de MPFB2 «game engine» (`root`, `pelvis`, `spine_01..03`, `neck_01`, `Head`, brazos/piernas/dedos UE) + 6 de ojos y párpados (`eye_l/r`, `eyelid_up_l/r`, `eyelid_lo_l/r`, sin pistas en las animaciones). Mallas skinned: `Outfit`, `Boots`, `Head_f1..f6`, `Eyes_/Brows_/Lashes_f1..f6` y todas las `G_*`, cada una con `*_LOD1` y `*_LOD2` (las pestañas solo en LOD0, las cejas hasta LOD1). Atributos POSITION, NORMAL, TEXCOORD_0, JOINTS_0, WEIGHTS_0. Sin materiales: los pone el runtime |
-| `soldier_hr_manifest.json` | Triángulos por pieza y LOD, variantes, caras (piel, ojos, pelo, barba), puntos de referencia (altura de ojos…) y rutas de texturas |
-| `soldier_hr_anims.glb` (1,75 MB) + `.json` | 30 clips en el esqueleto nuevo; el JSON trae duración, bucle, tipo, velocidad, dirección y `phase0` |
-| `tex/uniform_{A,B}_color.webp` | Atlas del uniforme + botas por bando (camuflaje, costuras, polvo, desgaste); 2048² |
-| `tex/uniform_normal.webp`, `tex/uniform_orm.webp` | Normal (pliegues, costuras, pespuntes, ripstop, cordones, suela) 2048² y ORM (AO horneada, rugosidad) 1024², compartidos |
-| `tex/head_f{1..6}_color.webp` | Atlas RGBA de cada cara: RGB = piel fotográfica + barba/pelo/rubor/ojeras; A = 1 − 0,9·pelo (máscara suave de barba y cuero cabelludo, alfa con pérdida); 2048² |
-| `tex/head_normal.webp`, `tex/head_orm.webp` | Normal de la cabeza (arrugas, surcos, poros, folículos de la barba) 2048² y ORM (AO, rugosidad por zonas y borde húmedo del párpado, máscara de SSS en B) 1024², compartidos (misma topología en las 6 caras) |
-| `tex/body_normal.webp` (4096×2048), `tex/body_orm.webp` (2048×1024) | Los mismos normales y ORM de uniforme y cabeza juntos `[uniforme \| cabeza]`: es lo que carga el juego (4 texturas propias en el cuerpo, §4.1). Los sueltos se siguen generando como respaldo |
-| `tex/gear_{A,B}_color.webp` | Atlas RGBA del equipo + ojos/cejas/pestañas por bando (alfa recortada); 2048² |
-| `tex/gear_normal.webp`, `tex/gear_orm.webp` | Normal 2048² y ORM 1024² del equipo, compartidos |
+| `soldado.glb` (8,9 MB) | Esqueleto de 92 huesos (los 53 de siempre, con los mismos nombres, más cara, auxiliares `corr_*` y `*_twist_*`, y `jig_*`) y las mallas `Outfit`, `Boots`, `Head_f1..f6`, `Hands_f1..f6`, `Hair_f1..f6` y `G_*`, con `_LOD1` y `_LOD2` (el pelo, solo LOD0). Comprimido con `KHR_mesh_quantization` |
+| `soldado.json` | Ficha: piezas de cada variante, triángulos, puntos de referencia, huesos que cuelgan (`jig`) y medidas de la tela (`tela`) |
+| `movimiento.bdm` (3,6 MB) | Base de capturas del motor de movimiento |
+| `soldier_hr_anims.glb` + `.json` | Clips de respaldo y muertes |
+| `tex/uniforme_{A,B}.webp` | Color del uniforme y las botas, 4096×3072 |
+| `tex/cabezas.webp` | Color + alfa de las seis caras, ojos, pelo y guantes, 4096² (una casilla por cara) |
+| `tex/cuerpo_normal.webp`, `tex/cuerpo_orm.webp` | `[uniforme \| cabezas]` en una imagen: 8192×4096 y 4096×2048 |
+| `tex/equipo_{A,B}.webp`, `tex/equipo_normal.webp`, `tex/equipo_orm.webp` | Equipo: color por bando y normal a 4096², ORM a 2048² |
 
-Los ficheros del pipeline anterior (`soldier.glb`, `soldier_anims.*`, `soldier_manifest.json`, `textures/`) ya los
-retiró el integrador. Desde la ronda 2 el juego carga `tex/body_normal.webp` y `tex/body_orm.webp` en lugar de
-`uniform_normal`/`uniform_orm`/`head_normal`/`head_orm`, que se siguen publicando como respaldo (el integrador decide
-si se quitan).
+Los nombres son nuevos a propósito: un navegador con la versión anterior guardada no puede mezclar las dos. **Ya no los carga el juego** y siguen en la
+carpeta: `soldier_hr.glb`, `soldier_hr_manifest.json` y `tex/{body,gear,head,uniform}_*.webp` (13 MB); de ellos, los guiones de `tools/characters/motion` y
+`hs_uniforme.py` leen `soldier_hr.glb` como esqueleto de referencia. Tampoco usa nadie `src/ai/character/soldierMaterials.js`.
 
-**Presupuesto** (triángulos de la variante, cuerpo + equipo, medidos en el motor):
+**Presupuesto** (triángulos de la variante, cuerpo + equipo):
 
-| Variante | LOD0 | LOD1 (> 18 m) | LOD2 (> 45 m) |
+| Variante | LOD0 | LOD1 (> 13 m) | LOD2 (> 42 m) |
 |---|---|---|---|
-| lobos_asalto | 38,2k | 10,2k | 3,0k |
-| lobos_operador | 37,5k | 10,0k | 2,9k |
-| lobos_fusilero | 42,6k | 11,3k | 3,3k |
-| cuervos_asalto | 42,8k | 11,6k | 3,4k |
-| cuervos_operador | 41,9k | 11,0k | 3,2k |
-| cuervos_fusilero | 44,3k | 11,6k | 3,3k |
+| lobos_asalto | 62,9k | 13,3k | 3,4k |
+| lobos_operador | 60,3k | 12,8k | 3,2k |
+| lobos_fusilero | 61,0k | 13,6k | 3,4k |
+| cuervos_asalto | 65,0k | 13,8k | 3,4k |
+| cuervos_operador | 58,7k | 13,0k | 3,2k |
+| cuervos_fusilero | 63,0k | 13,8k | 3,4k |
 
-(23-12: +196 triángulos en LOD0 por los portacargadores de tela con tapa; en LOD1 la placa de atrás pasa de 900 y se
-diezma más, −94.)
-
-- **2 draw calls por soldado** (más el arma), como antes:
-  - **cuerpo** (`SoldierBodyMaterial`, opaco): `Outfit` + `Boots` + `Head_fX`. UV u∈[0,1] = atlas del uniforme,
-    u∈[1,2] = atlas de la cara; el shader elige por `step(1, u)`;
-  - **equipo** (`MeshStandardNodeMaterial`, alpha test 0,5): piezas `G_*` + ojos, cejas y pestañas de la cara.
-- Texturas en memoria de vídeo (con mipmaps, RGBA8): unos 300 MB para los 2 bandos y las 6 caras.
+- **2 llamadas de dibujo por soldado** (más el arma): **cuerpo** (`Outfit` + `Boots` + cabeza + manos + pelo) y **equipo** (`G_*`), con un solo esqueleto.
+- **Texturas en la gráfica**: 122 MB los dos bandos en calidad alta, ya comprimidas (BC7/BC5); la ronda 3 ocupaba 37 MB.
 
 ## 4. Runtime de personajes (`src/ai/character/`)
 
-### 4.1 `SoldierAssets` y `soldierMaterials.js`
-- `new SoldierAssets(engine)` y `await assets.load()`: carga `soldier_hr.glb`, las animaciones y el manifiesto.
-  Lo comparte toda la partida. Las texturas se cargan al pedir los materiales (con la anisotropía del preset,
-  `Assets.texture`).
-- `VARIANTS = { A: [...], B: [...], FFA: [...] }`: `{ id, face, pieces }` (debe coincidir con `VARIANTS` de
-  `build_human.py`). `variant.tone` se mantiene igual a `face` por compatibilidad.
-- `variantsFor(team)`, `geometry(variant, lod)` → `{ body, gear, tris }` (lod 0, 1, 2; fusionadas y cacheadas),
-  `instantiate(variant, team)` → `{ model, body, gear, bones, skeleton, geos: [lod0, lod1, lod2], mats }`.
-- `mats` son clones propios por soldado (`ownMaterial` de `ambient.js`, con el IBL de la escena como `envMap`);
-  `applyAmbient` / `setAmbient(k)` escalan su `envMapIntensity`. Los clones comparten nodos → un solo programa.
-- `soldierMaterials.js`:
-  - `SoldierBodyMaterial` (hereda de `MeshPhysicalNodeMaterial`) con un modelo de luz propio: difusa envolvente
-    teñida en la piel (dispersión subsuperficial barata) y transluminiscencia a contraluz en orejas y nariz
-    (máscara en el canal B del ORM de la cabeza). La tela lleva `sheen` (brillo de fibras) y especular baja; la piel,
-    F0 ≈ 2,8 %. Donde el alfa del atlas de la cara marca pelo (barba, cuero cabelludo), la rugosidad sube a 0,62,
-    la especular baja, aparece un `sheen` del color del pelo (brillo de fibras a contraluz) y se quita la
-    dispersión de la piel: la barba deja de leerse como pintura brillante. Escribe metal/rugosidad normales →
-    funciona con el SSR (MRT `metalrough`).
-  - El entorno es el de la escena: con sondas locales (`scene.environmentNode`, `src/render/ReflectionProbes.js`)
-    el material lo usa como `envNode` y refleja el sitio donde está (ver la cabecera de `ambient.js`).
-  - `makeGearMaterial`: estándar con alpha test (la córnea es opaca y de rugosidad baja, horneada en el atlas). Sin
-    retoque del color: la subida de negros que tuvo unas horas (23-12) se quitó al dejar las cajas del derecho, porque
-    apenas cambiaba nada y agrisaba el plástico negro.
-  - **Límite de 16 texturas por sombreador (WebGPU)**: el motor ya pone 12 en cada material iluminado (sombras,
-    entorno, sondas…), así que el cuerpo solo puede leer 4 propias. Con los 6 atlas sueltos llegaba a 18
-    (`tools/test/engine.mjs info` daba error). Desde la ronda 2 el normal y el ORM, que son comunes a todas las
-    caras, van en un atlas doble `[uniforme | cabeza]` (`body_normal.webp` 4096×2048, `body_orm.webp` 2048×1024)
-    que se lee con `u/2`: color del uniforme + color de la cara + normal + ORM = 4 → 16 en el cuerpo y 15 en el
-    equipo. Si el manifiesto no trae `body_normal`/`body_orm`, `SoldierAssets` vuelve a los 6 sueltos.
-  - Compresión en la GPU al cargar (`src/core/TextureCompressor.js`, del integrador): color y ORM en BC7 (el alfa
-    de pelo de las cabezas se conserva), normales en BC5 pedidas con `_texture(file, srgb, normal = true)`. Las
-    normales que el material lee a mano pasan por `normalTexel(lectura, textura)`, que rehace la Z. Una textura
-    nueva que se lea en CPU se pide con `raw: true`; `?bc=0` lo apaga para comparar.
-- `clips[name] = { full, lower, upper, meta }`, como antes.
+### 4.1 `SoldierAssets` y los materiales
+- `new SoldierAssets(engine)` y `await assets.load()`: carga el modelo, los clips de respaldo y la ficha. Lo comparte toda la partida.
+- `VARIANTS = { A: [...], B: [...], FFA: [...] }`: `{ id, face, pieces }`; las piezas se rellenan desde `soldado.json`.
+- `variantsFor(team)`, `geometry(variant, lod)` → `{ body, gear, tris }` (fundidas y guardadas), `materials(team)` (compartidos por bando) e
+  `instantiate(variant, team)` → `{ model, body, gear, bones, skeleton, geos, mats }`.
+- **Cuerpo**: un solo material para tela, piel, ojos, pelo y guantes. La parte entera de la u dice qué es: 0 tela, 1 piel, 2 ojo, 3 pelo, 4 guante.
+  `conectaPiel(new MaterialSoldado(), …)` (`pielMaterial.js`) + `nodosTela(…)` (`telaMaterial.js`). Antes de compilar hay que llamar a `instalaFlexion()` (pliegues
+  según la postura) y pasar cada malla por `completaTela()`; al final, `entrelazaTela()` junta los atributos en un búfer.
+- **Equipo**: `materialEquipo` (`equipoMaterial.js`), sin alfa recortada.
+- `mats` son clones por soldado (`ownMaterial` de `ambient.js`), con la luz ambiente del sitio.
+- **Límite de 16 texturas por sombreador (WebGPU)**: el motor pone hasta 12, así que el cuerpo solo puede leer 4 propias y el equipo 3. Por eso el normal y
+  el ORM van en atlas dobles. Compruébese con `tools/test/engine.mjs info` al añadir cualquier lectura.
+- Las normales que se leen a mano pasan por `normalTexel(lectura, textura)` y van con `vec2(1, -1)`: los mapas se hornean con +Y = +v de Blender.
+- `clips[name] = { full, lower, upper, meta }`: clips de respaldo.
 
 ### 4.2 `SoldierAvatar`
 ```js
@@ -190,7 +132,10 @@ av.muzzleWorld(outVec3); av.headPosition(outVec3); av.hitboxes; // [{type:'spher
 av.setLod(0, camDistance); av.setVisible(bool); av.dispose();
 ```
 
-**Capas de animación**
+Con `movimiento.bdm` manda el motor de [MOVIMIENTO.md](MOVIMIENTO.md) y las capas que siguen **solo valen para el camino de respaldo** (`?mov=0`).
+Comunes a los dos: hitboxes, LOD, cara y huesos auxiliares.
+
+**Capas de animación (respaldo)**
 - **Piernas**: mezcla direccional de 4 cuadrantes. El clip hacia delante se escoge por la velocidad
   (andar 1,1 → correr 2,9 → jog 4,6 → sprint 6,8 m/s). Hay versión agachada.
   - La fase se controla a mano (`timeScale = 0`) y se avanza según la distancia recorrida y la velocidad de cada
@@ -230,6 +175,9 @@ av.setLod(0, camDistance); av.setVisible(bool); av.dispose();
   eso los huesos vuelven a reposo una vez y no cuestan nada. `av.blinkHold = 0..1` fija los párpados (pruebas;
   en el laboratorio, `__lab.view({ blink: 1 })`).
 
+- **Expresión** (`caraExpresion.js`, mismas condiciones que el parpadeo): sale del estado del soldado (apuntar, esprintar, cojear) y de los gestos
+  (`playGrenade` grito, `hitReact` dolor); al caer, `caraMuerta()`.
+
 **Hitboxes** (contrato de `Combat`), actualizadas en cada pose:
 - cabeza: esfera de r 0,135 centrada en la marca `head_c` del manifiesto (1 cm más baja), fijada al hueso `Head`;
   cubre de la barbilla a lo alto del casco. En reposo queda a 1,67 m; en el idle de fusil, a ~1,60 m;
@@ -247,8 +195,8 @@ av.setLod(0, camDistance); av.setVisible(bool); av.dispose();
     de los cuaterniones y lerp de las posiciones de los 59 huesos, arma relativa a la raíz), con un paso de retraso
     (33 ms). Más lejos (20 y 15 Hz, LOD1–LOD2) la pose se queda quieta entre evaluaciones: interpolar a todos los
     bots visibles costaba ~0,4 ms más por frame con 12 bots. `bm.animInterp = false` la apaga (para medir).
-- **Malla**: LOD1 a más de 18 m (vuelve a LOD0 por debajo de 15 m) y LOD2 a más de 45 m (vuelve por debajo de
-  40 m). Las distancias se dividen por el aumento de la mira, así que con zoom se ve LOD0.
+- **Malla**: LOD1 a más de 13 m (vuelve a LOD0 por debajo de 11 m) y LOD2 a más de 42 m (vuelve por debajo de 37 m). Las distancias se
+  dividen por el aumento de la mira, así que con zoom se ve LOD0.
 - **Sombras**: el cuerpo proyecta sombra a menos de 45 m, el equipo a menos de 30 m y el arma a menos de 12 m.
 - **Mixer**: los pesos de acción por debajo de 0,004 se fuerzan a 0, porque el mixer no evalúa acciones con peso 0.
 - **Huesos**: las rotaciones procedurales no actualizan subárboles; hay un solo `updateMatrixWorld` por pose.
@@ -373,49 +321,49 @@ Se exponen en `window.__BDB_AI`.
 
 ## 7. Cómo reconstruir
 
-Requisitos: Blender 5.3 (`blender`), `python3` con numpy y Pillow (paquetes de usuario), Node para las capturas.
-Con la GPU ocupada por otros procesos, `BDB_CPU=1` hace que Cycles hornee y renderice en CPU.
+Requisitos: Blender 5.3 (`blender`), `python3` con numpy y Pillow (paquetes de usuario), un compilador de C (la tela y sus texturas) y Node para las
+capturas. Las piezas ya hechas se guardan en `tools/characters/_cache` (fuera del repositorio).
+
 ```bash
-# 1) fuentes (CC0, solo datos) → tools/characters/_cache/  (MakeHuman/MPFB2, Mesh2Motion)
-tools/characters/fetch_sources.sh
-W=/tmp/bdb_human
-# 2) geometría: cuerpo, esqueleto, uniforme, botas, 6 cabezas, ojos/cejas/pestañas, equipo, pesos, atlas UV (~6 s)
-blender -b --factory-startup -P tools/characters/blender/build_human.py -- --stage geo --work $W
-# 3) horneado: AO de uniforme y cabeza + atlas del equipo por bando (color/normal/ORM/alfa) (~5 min en CPU)
-BDB_CPU=1 blender -b --factory-startup -P tools/characters/blender/build_human.py -- --stage bake --work $W
-#    si solo cambia el equipo (p. ej. la visera), basta geo → bake → empaquetado → export: la geometría del cuerpo
-#    y las cabezas es determinista (uniform.npz y heads.npz salen idénticos) y su AO no ve el equipo
-#    si solo cambian colores o materiales del equipo, basta bake → empaquetado → export (el bake lee geo.blend);
-#    para el uniforme solo: synth_textures.py ... --only uniform (~3 min)
-# 3b) oclusión del equipo por variante (canal R de gear_orm; ~2 min en CPU, sin Cycles): tras cada bake
-blender -b $W/bake.blend -P tools/characters/blender/gear_ao.py -- $W
-# 4) síntesis de texturas de uniforme y caras (numpy, 2048²) (~10 min) y empaquetado WebP
-python3 -I tools/characters/synth_textures.py --work $W --mh tools/characters/_cache/mh_sysassets/x --res 2048
-python3 -I tools/characters/synth_textures.py --work $W --pack public/assets/characters/tex
-# 5) exportación: LOD1/LOD2 (diezmado), soldier_hr.glb y manifiesto (~3 s)
-#    --out <carpeta> exporta aparte; así se publica GLB + texturas a la vez y el juego nunca mezcla versiones
-blender -b --factory-startup -P tools/characters/blender/build_human.py -- --stage export --work $W
-# 6) animaciones: Mesh2Motion → esqueleto nuevo con pose de referencia (~1 min)
-blender -b --factory-startup -P tools/characters/blender/build_anims.py -- --rig hr
+# lo normal: montar el soldado con las piezas ya hechas (13 s) → tools/characters/_cache/salida; con --publica, además al juego y de golpe
+bash tools/characters/unir.sh [--cine] [--publica]
 ```
 
-| Script | Contenido |
-|---|---|
-| `hs_body.py` | MakeHuman: carga de hm08, targets macro (complexión) y de cara por variante (con Procrustes para no mover el cuello), proxies (ojos, cejas, pestañas), esqueleto y pesos MPFB2 |
-| `hs_fields.py` | Campos 3D: ruido, coordenadas de miembros, pliegues (codos, rodillas, tobillos, entrepierna), costuras, camuflaje |
-| `hs_outfit.py` | Uniforme holgado (envolventes convexas por secciones, caída, remetido del bajo, colisión con el cuerpo) y botas por secciones convexas con suela biselada |
-| `hs_gear.py` | Equipo reajustado a la anatomía nueva (marcas de ojos, orejas, cuello, cintura, rodillas…), pasamontañas como tela tensa estrellada, braga con envolvente convexa |
-| `hs_tex.py` | G-buffer UV en numpy: rasterizado, baricéntricas, tangentes, altura → normal por diferencias finitas en 3D, dilatado |
-| `synth_textures.py` | Texturas de uniforme (camuflaje «Barrio» `camo_barrio`, costuras, dobladillos, ripstop, cordones, polvo, desgaste, cavidades de los pliegues) y caras (piel CC0 remuestreada, barba/pelo con hebras de ruido de gradiente, rubor a manchas, moteado, poros, labios, borde húmedo del párpado, arrugas) |
-| `build_human.py` | Etapas geo / bake / export, variantes, LODs y manifiesto |
-| `char_lib.py` | Utilidades de Blender (mallas, pesos, suavizado de Taubin, render de control) |
-| `soldier_gear.py`, `soldier_bake.py` | Primitivas de equipo y materiales procedurales del atlas (del pipeline anterior, reutilizados) |
-| `gear_ao.py` | Oclusión ambiental del equipo con rayos propios (`mathutils.bvhtree`), variante a variante: ocluyen solo el cuerpo, la cabeza de esa variante y sus piezas cercanas; si una pieza la llevan varias, el valor más claro. Escribe `tex/gear_orm_r.png` y el empaquetado lo pone en el canal R de `gear_orm.webp` (rugosidad y metal no cambian) |
-| `retarget.py` | Redirección por delta de rotación de mundo con **pose de referencia** (`reference_pose`) |
-| `build_anims.py` | Lista de clips, velocidad/dirección/fase y exportación (`--rig hr` → `soldier_hr_anims`) |
-| `build_soldier.py`, `soldier_body.py` | Pipeline anterior (UBC), ya no se usa en el juego |
+Lo publicado sale idéntico byte a byte de esa orden. Para rehacer una pieza (cada guion explica sus opciones en la cabecera):
+
+| Pieza | Guion | Deja |
+|---|---|---|
+| Datos de partida (CC0) | `fetch_sources.sh` | `_cache/mh_*`, `_cache/mpfb2_data`, `_cache/m2m` |
+| Ropa y botas | `uniforme.sh` (`hs_prenda.py`, `hs_tela*.py`, `hs_botas.py`, `hs_uniforme.py`, `tex_uniforme.py`) | `_cache/tela`, `_cache/uniforme` |
+| Cabezas, pelo y manos | `blender/build_cabezas.py`, `tex_caras.py`, `tex_manos.py` | `_cache/cabezas` |
+| Agarres por arma | `blender/hs_agarre.py`, `agarres_js.py` | `src/ai/character/manosAgarre.js` |
+| Cuerpo vestido (base del equipo) | `blender/hs_unir.py -- --rehaz-base geo3.blend` (escrito, sin probar) | `_cache/equipo/base/geo3.blend` |
+| Equipo | `blender/hs_equipo.py`, `hs_equipo_texturas.py`; `hs_equipo_cenir.py` ciñe brazaletes y rodilleras a la tela | `_cache/equipo/obra` |
+| Movimiento | `motion/construye_base.py` (MOVIMIENTO.md) | `_cache/base8.bdm` |
+| Montaje | `blender/hs_unir.py` + `compacta_glb.py` | `soldado.glb`, `soldado.json` |
+| Clips de respaldo | `blender/build_anims.py -- --rig hr` | `soldier_hr_anims.*` |
+
+`tools/characters/fotos.mjs` hace capturas y tiras de movimiento de cualquier variante en el juego real. `build_human.py`, `build_soldier.py`, `synth_textures.py`,
+`gear_ao.py`, `hs_outfit.py` y `hs_gear.py` son de las rondas anteriores.
 
 ## 8. Rendimiento medido
+
+### Ronda 4 (25-12-2026)
+
+Albanchez, 1920×1080, calidad alta, WebGL2, turno en exclusiva, misma orden con los soldados de la ronda 3 y con los actuales (antes del aclarado de color, que
+no añade lecturas de textura).
+
+| Medida | Ronda 3 | Ronda 4 |
+|---|---|---|
+| Seis soldados de cerca apuntando, misma cámara: fotograma mediano | 14,6 ms | 15,3 ms |
+| Lo mismo, percentil 95 | 16,7 ms | 32,1 ms |
+| Batalla de 12 bots: animación en CPU | 0,52 ms | 0,99 ms |
+| Batalla de 12 bots: bots enteros en CPU, media / p95 | 2,8 / 4,0 ms | 3,4 / 5,2 ms |
+| Memoria de texturas de toda la escena | 1213 MB | 1297 MB |
+
+- El percentil 95 sube porque el fotograma mediano ya estaba junto a los 16,7 ms: el que se pasa espera al siguiente.
+- `tools/test/engine.mjs info`: cuerpo 14 texturas y equipo 13 en Albanchez, contando las del motor.
+- Todas las medidas son de una sola pasada.
 
 ### Ronda 2 (23-12-2026, 00:20–00:30)
 
@@ -478,7 +426,15 @@ Medido en WebGL2, 1600×900, calidad alta.
 
 ## 9. Problemas conocidos y siguientes pasos
 
-**Lo que sigue sin parecer real (ronda 2, dicho con franqueza)**
+**Ronda 4 (25-12-2026)**
+- **WebGPU, comprobado a medias**: los seis soldados se dibujan sin avisos en la arena de pruebas con un WebGPU por CPU (11-12 texturas y 6 búferes de uniformes por
+  sombreador). Falta verlo con una gráfica de verdad y en los mapas: capturas, partidas y medidas son en WebGL2.
+- **Calle del Sol en WebGPU**: `engine.mjs info` avisa de 15 materiales del suelo y las fachadas (`*.lm`) con 17 texturas útiles, una más del límite. Es del mapa,
+  no de los soldados, y ya pasaba antes de activarlos.
+- **A la sombra, los Lobos siguen siendo oscuros** aun con el aclarado (`LUZ`).
+- **Rodilla en tierra**: puede quedar unos 3 cm por encima del suelo. **Esprint**: el tronco va algo erguido, y el brazo derecho puede meterse en el chaleco.
+
+**Lo que no parecía real en la ronda 2** (barba, cejas, ojos, expresión, pliegues y manos se han rehecho en la ronda 4; se deja como historial)
 - **La barba y el pelo siguen pintados.** Ahora tienen sombra propia y relieve fino, pero a 0,7–1,5 m la barba
   cerrada se lee como una superficie con grano, sin volumen ni pelos sueltos en el contorno de la cara. Lo
   siguiente serían 2–3 conchas con alfa sobre la zona de barba (en la malla del equipo, sin draw call nueva).
@@ -528,6 +484,9 @@ Medido en WebGL2, 1600×900, calidad alta.
 - **Scripts antiguos**: `build_soldier.py` / `soldier_body.py` quedan como referencia; el juego no los usa.
 
 ## 10. Capturas (`docs/renders/characters/`)
+
+**Ronda 4 (25-12-2026)**, en el juego, WebGL2, calidad alta: `r4_caras.jpg` (las seis caras a 1 m, antes del aclarado de color), `r4_sombra_antes_y_ahora.jpg`
+(Calle del Sol a la sombra; arriba la ronda 3, abajo la 4) y `r4_poses_albanchez.jpg` (quieto, apuntando, andando, rodilla en tierra, esprint y recarga).
 
 **Ronda 2 (23-12-2026)**: antes (assets del 22-12, 19:52) y después (los publicados el 23-12, 00:57), misma
 cámara, laboratorio `view=lineup&pose=aim&team=all`, `?quality=ultra`, WebGL2. Sombra: callejón (−40,5; −10), luz

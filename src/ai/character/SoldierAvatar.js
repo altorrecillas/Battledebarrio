@@ -17,6 +17,9 @@ import { Motor } from './motion/Motor.js';
 import { turno } from './motion/Locomotor.js';
 import { Cargador3p } from './motion/Cargador3p.js';
 import { EnMano3p } from './motion/EnMano3p.js';
+import { HuesosAux } from './huesosAux.js';
+import { CaraExpresion } from './caraExpresion.js';
+import { tramadoPelo } from './pielMaterial.js';
 
 // base de movimiento: ?mov=0 la apaga (clips antiguos), ?mov=<url> prueba otra
 const MOV = (() => {
@@ -150,6 +153,7 @@ export class SoldierAvatar {
       const agarres = finos ? (await import('./manosAgarre.js').catch(() => null))?.AGARRES : null;
       this.motor = new Motor(this, base, { jig: mf?.jig, agarres });
     }
+    else this.aux = new HuesosAux(b); // con los clips antiguos: sin el motor nadie mueve los huesos auxiliares
     this.cojeraPropia = !!this.motor; // el motor ya cojea con capturas de cojera (Impactos.js no añade la suya)
     this.mixer = new THREE.AnimationMixer(this.model);
     this._setupActions();
@@ -166,6 +170,7 @@ export class SoldierAvatar {
   _setupFace() {
     const b = this.b;
     if (!b.eyelid_up_l || !b.eyelid_up_r || !b.eyelid_lo_l || !b.eyelid_lo_r) { this._face = null; return; }
+    this.cara = b.mandibula ? new CaraExpresion(b) : null; // con el esqueleto aún en reposo
     this.model.updateMatrixWorld(true);
     const qm = this.model.getWorldQuaternion(new THREE.Quaternion());
     const mk = (bone) => {
@@ -187,11 +192,16 @@ export class SoldierAvatar {
     };
   }
 
-  /** Parpadeo (cada 2-6 s, 0,22 s, a veces doble) y micro-movimientos sacádicos. Solo LOD0 y de cerca. */
-  _updateFace(dt, active) {
+  /**
+   * Parpadeo (cada 2-6 s, 0,22 s, a veces doble), micro-movimientos sacádicos y expresión. Solo LOD0 y de cerca.
+   * s: estado de update(), para la expresión (apuntar, esfuerzo, dolor); gritos y golpes los ponen playGrenade() y hitReact().
+   */
+  _updateFace(dt, active, s = null) {
     const F = this._face;
     if (!F) return;
+    if (active) tramadoPelo.value = this.engine?.preset?.traa ? 1 : 0; // las hebras reparten su recorte entre fotogramas si hay antialias temporal
     if (!active) {
+      if (F.on && this.cara) { for (const g of F.eye) g.bone.quaternion.copy(g.rest); F.on = false; }
       if (F.on) {
         for (const g of [...F.up, ...F.lo, ...F.eye]) g.bone.quaternion.copy(g.rest);
         F.on = false;
@@ -228,6 +238,17 @@ export class SoldierAvatar {
       _q.setFromAxisAngle(g.ay, F.ex);
       _q2.setFromAxisAngle(g.ax, F.ey);
       g.bone.quaternion.copy(g.rest).multiply(_q).multiply(_q2);
+    }
+    if (this.cara) {
+      const c = this.cara, v = s ? Math.hypot(s.velocity.x, s.velocity.z) : 0;
+      this._gesto = Math.max(0, (this._gesto || 0) - dt);
+      const g = this._gesto > 0 ? this._gestoN : null;
+      c.setExpresion('dolor', g === 'dolor' ? 1 : (s?.cojera || 0) * 0.45);
+      c.setExpresion('grito', g === 'grito' ? 0.8 : 0);
+      c.setExpresion('apretar', g === 'apretar' ? 0.5 : s?.sprint ? 0.35 : 0);
+      c.setExpresion('apuntar', !g && s?.aiming > 0.6 && v < 2.5 ? 1 : 0);
+      c.update(dt, { correr: smooth(2.6, 5.5, v), cerrar: k });
+      return;
     }
     // el párpado superior acompaña a la mirada vertical; al parpadear baja ~28° y el inferior sube ~5°
     const up = F.ey * 0.6 + k * 0.49;
@@ -394,6 +415,7 @@ export class SoldierAvatar {
 
   hitReact(dirWorld, amount = 20, zone = 'torso') {
     if (this.dead || !dirWorld) return;
+    this._pon('dolor', 0.35 + Math.min(0.5, amount * 0.012));
     // dirección del impacto en espacio del personaje (x derecha, z adelante)
     const yaw = this.root.rotation.y;
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
@@ -408,6 +430,7 @@ export class SoldierAvatar {
   }
 
   playReload(duration) {
+    this._pon('apretar', duration * 0.8);
     if (this.motor) return this.motor.capa.recarga(duration, this.weapon?.tpl.def);
     if (!this.upper.reload) return;
     const a = this.upper.reload;
@@ -418,6 +441,7 @@ export class SoldierAvatar {
   }
 
   playGrenade() {
+    this._pon('grito', 0.9);
     if (this.motor) return this.motor.capa.granada();
     if (!this.upper.grenade) return;
     const a = this.upper.grenade;
@@ -446,6 +470,8 @@ export class SoldierAvatar {
   revive() {
     this.dead = false;
     this.deathT = 0;
+    this._gesto = 0;
+    this.cara?.setExpresion('neutro');
     if (this._baseQ) this.model.quaternion.copy(this._baseQ);
     this._tilted = false;
     for (const a of Object.values(this.full)) { a.setEffectiveWeight(0); a.stop(); a.play(); }
@@ -505,12 +531,14 @@ export class SoldierAvatar {
     }
     this.mixer.update(dt);
     const detail = this.detail ?? 2;
-    if (this._face) this._updateFace(dt, !this.dead && detail > 0 && this._geoLod === 0 && (this._camDist ?? 0) < 12);
+    if (this._face) this._updateFace(dt, !this.dead && detail > 0 && this._geoLod === 0 && (this._camDist ?? 0) < 12, s);
     if (!this.dead && detail > 0) {
       this._procedural(dt, s, vx, vz, speed);
+      this.aux?.update();
       this.model.updateMatrixWorld(true);
     } else {
       if (this.dead || this._tilted) this._deathTilt(s);
+      this.aux?.update();
       this.model.updateMatrixWorld(true);
       this._placeWeaponFromHand();
     }
@@ -537,7 +565,7 @@ export class SoldierAvatar {
     if (turno.fr !== fr) { turno.fr = fr; turno.libre = 2; }
     M.update(dt, s, lejos === 0 && s.onGround ? this._suelo : null, lejos);
     this._raizVisible(M.x.x, M.x.y, M.x.z, M.x.yaw);
-    if (this._face) this._updateFace(dt, detail > 0 && this._geoLod === 0 && cd < 12);
+    if (this._face) this._updateFace(dt, detail > 0 && this._geoLod === 0 && cd < 12, s);
     this.root.updateWorldMatrix(true, false);
     this.model.updateMatrixWorld(true);
     this._armaMotor(M.armaP, M.armaQ, lejos);
@@ -552,6 +580,24 @@ export class SoldierAvatar {
     this.model.quaternion.setFromAxisAngle(UP, Math.PI + yaw - a);
     this._vis = this._vis || { x, y, z, yaw };
     this._vis.x = x; this._vis.y = y; this._vis.z = z; this._vis.yaw = yaw;
+  }
+
+  /**
+   * Fotogramas sin animar (lejos o fuera de pantalla): la raíz sigue a la simulación y el cuerpo va con ella. El arma y lo
+   * que lleva en la mano no cuelgan de la raíz sino de la escena, así que se les aplica el mismo desplazamiento; si no, se
+   * quedan flotando detrás del soldado hasta la siguiente animación (3-8 fotogramas).
+   */
+  arrastra(pos, yaw) {
+    const R = this.root;
+    _m.copy(R.matrixWorld).invert();
+    R.position.copy(pos);
+    R.rotation.y = yaw;
+    R.updateWorldMatrix(true, false);
+    _m.premultiply(R.matrixWorld);
+    const w = this.weapon?.root, c = this.cargador?.root, e = this.enMano?.root;
+    if (w) { w.matrix.premultiply(_m); w.matrixWorld.copy(w.matrix); }
+    if (c?.visible) { c.matrix.premultiply(_m); c.updateMatrixWorld(true); } // sus piezas tampoco se actualizan solas
+    if (e?.visible) { e.matrix.premultiply(_m); e.matrixWorld.copy(e.matrix); }
   }
 
   /** Arma (y cargador suelto en las recargas) desde la raíz visible. */
@@ -597,7 +643,7 @@ export class SoldierAvatar {
       this._deathTilt(s);
       this.motor.correctores();
     }
-    if (this._face) this._updateFace(dt, false);
+    this.caraMuerta(dt);
     this.root.updateWorldMatrix(true, false);
     this.model.updateMatrixWorld(true);
     if (this.weapon && D?.armaEnMano) {
@@ -609,7 +655,17 @@ export class SoldierAvatar {
   }
 
   /** Huesos auxiliares (giro y correctores) a partir de los principales; lo llama también el muñeco articulado. */
-  correctores() { this.motor?.correctores(); }
+  correctores() { if (this.motor) this.motor.correctores(); else this.aux?.update(); }
+
+  _pon(gesto, t) { this._gestoN = gesto; this._gesto = t; }
+
+  /** Cara sin vida: la llama el muñeco articulado en cada fotograma, porque entonces nadie llama a update(). */
+  caraMuerta(dt = 1 / 60) {
+    if (!this.cara || this._geoLod || (this._camDist ?? 0) > 12) return;
+    this.cara.setExpresion('neutro');
+    this.cara.setExpresion('muerto', 1);
+    this.cara.update(dt);
+  }
 
   // ------------------------------------------------------------------ interpolación (animación a tasa reducida)
   /**
@@ -1053,12 +1109,12 @@ export class SoldierAvatar {
   setLod(level, camDist) {
     this.visibleLod = level;
     this._camDist = camDist;
-    // mallas diezmadas a distancia: LOD1 (~11k tris) desde 18 m, LOD2 (~3k) desde 45 m; histéresis de 3-5 m
+    // mallas diezmadas a distancia (la mira ya divide camDist): LOD1 (~13k tris) desde 13 m, LOD2 (~3k) desde 42 m; histéresis de 2-5 m
     const g = this.inst.geos;
     if (g && g.length > 1) {
       const cur = this._geoLod;
-      let want = camDist > (cur >= 1 ? 15 : 18) ? 1 : 0;
-      if (want === 1 && g.length > 2 && camDist > (cur >= 2 ? 40 : 45)) want = 2;
+      let want = camDist > (cur >= 1 ? 11 : 13) ? 1 : 0;
+      if (want === 1 && g.length > 2 && camDist > (cur >= 2 ? 37 : 42)) want = 2;
       if (want !== this._geoLod) {
         this._geoLod = want;
         this.inst.body.geometry = g[want].body;
