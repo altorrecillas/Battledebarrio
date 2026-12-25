@@ -1,6 +1,7 @@
 // Motor: renderer WebGPU (con fallback WebGL2), escenas, cámaras, bucle y sistemas.
 import * as THREE from 'three/webgpu';
 import { GpuGuard } from './GpuGuard.js';
+import { ponCola } from './colaPipelines.js';
 import '../render/materialPatches.js';
 import { EventBus } from './EventBus.js';
 import { Input } from './Input.js';
@@ -151,6 +152,7 @@ export class Engine {
     await renderer.init();
     this.guard.vigila(renderer);
     const b = renderer.backend;
+    if (b?.isWebGPUBackend) ponCola(b.device, Number(URLP.get('cola') ?? 1));
     /** texturas que admite un sombreador de fragmentos en esta gráfica */
     this.maxTextures = b?.isWebGPUBackend ? Math.min(b.device.limits.maxSampledTexturesPerShaderStage, b.device.limits.maxSamplersPerShaderStage)
       : b?.gl?.getParameter(b.gl.MAX_TEXTURE_IMAGE_UNITS) ?? 16;

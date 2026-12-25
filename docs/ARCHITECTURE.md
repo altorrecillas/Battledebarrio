@@ -43,6 +43,8 @@ Parámetros de URL para desarrollo:
 - `?mode=tdm|ffa|practice`: modo de juego con `?dev=1`.
 - `?fps=1`: contador de rendimiento (backend, fps, draw calls, triángulos).
 - `?tm=aces|agx|neutral`: fuerza el tone mapping.
+- `?cola=N`: cuántos sombreadores de WebGPU se crean a la vez (1 por omisión; 0, todos a la vez, como los pide three).
+  Ver `src/core/colaPipelines.js`: pedirlos todos de golpe llega a tirar el proceso de la gráfica al cargar.
 - `?fx=-ssgi,-godrays,+motionBlur`: activa o desactiva efectos concretos sobre el preset (depuración).
 - `?bench=20`: recorre las cámaras del menú durante N segundos y deja el resultado en `window.__BDB_BENCH`
   (fps medios, 1 % bajo, draw calls, triángulos).

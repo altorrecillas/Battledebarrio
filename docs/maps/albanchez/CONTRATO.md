@@ -82,7 +82,7 @@ garage_unit, drainpipe, facade_cables, flower_pots`. Suponen el umbral en v = 0.
 
 Al acabar todos los módulos, `oculto.poda` lanza rayos entre lo que se pisa (más las cámaras del menú) y cada cara, a su centro y a sus
 esquinas. En `vc` y `nb`, el grupo de caras (60 cm, misma orientación) al que no llega ninguno se borra. En `lm` no se borra nada: lo que no se
-ve pasa a baja densidad de lightmap. Quita unos 88.000 triángulos y tarda cinco minutos.
+ve pasa a baja densidad de lightmap. Quita unos 89.000 triángulos y tarda cinco minutos.
 
 - La colisión no se toca, ni los suelos `vc`, ni la sierra, ni las calcas. Las caras grandes de espaldas al sol se quedan: dan la sombra.
 - Si aparece un agujero, se compila otra vez con `ALB_SIN_PODA=1`: si desaparece, la culpa es de la poda (muestreo corto) y no del módulo.
@@ -187,7 +187,7 @@ resolución tarda lo mismo, sobran mallas, no píxeles.
 
 ## Horneado
 
-Se publica con `--bake full`: lightmap de 4096² (12,2 téxeles por metro de media en lo que se pisa), 160 muestras por vértice y rejilla de luz para
+Se publica con `--bake full`: lightmap de 4096² (12,2 téxeles por metro), 160 muestras por vértice y rejilla de luz para
 soldados y objetos. Tarda una hora larga con la gráfica compartida. `--bake fast` (2048²) sirve para mirar, no para publicar.
 
 `level.py` cambia sobre la marcha lo que `bake.py`, `lmpack.py` y `wearmask.py` suponen en llano: densidad del lightmap según la

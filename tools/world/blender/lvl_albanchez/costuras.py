@@ -28,7 +28,10 @@ OSCURO = (.05, .045, .04, 1)
 # trozos de suelo que faltaban: (material, contorno en planta (x, z), cota)
 REMIENDOS = (
     ('alb_adoquin_rojo', [(-20.10, -11.65), (-17.12, -8.98), (-16.93, -9.24), (-19.48, -12.10)], 3.030),      # cuña entre la era baja y la escalinata
+    ('asphalt', [(-51.10, -47.44), (-50.50, -48.30), (-50.25, -48.08), (-50.92, -47.32)], -12.060),         # cuña entre la carretera y el gran muro
+    ('asphalt', [(-50.50, -48.30), (-49.74, -48.98), (-49.50, -48.72), (-50.25, -48.08)], -12.060),
 )
+ABIERTOS = ((-43.1, -73.8, 1.6),)                         # (x, z, radio): bordes que se quedan como están; aquí la cara tapaba la vista del jardín de la fuente
 
 
 def lamina(B, ctx, V, x0, z0, x1, z1):
@@ -129,7 +132,7 @@ def cose(B, ctx):
         L = float(np.linalg.norm(d))
         lado = np.array((-d[2], 0.0, d[0]))                      # d x arriba: hacia fuera del polígono
         w = np.hypot(lado[0], lado[2])
-        if L < .02 or w < 1e-6:
+        if L < .02 or w < 1e-6 or k[0] == 'alb_tierra' and any(math.hypot(p[0] + d[0] / 2 - x, p[2] + d[2] / 2 - z) < r for x, z, r in ABIERTOS):
             continue
         lado /= w
         cierra, hondo, alto, nada = True, 0.0, False, False
