@@ -9,6 +9,7 @@
 //   --mapas      carpeta con <id>.glb y <id>.json (la de una compilación en borrador, por ejemplo)
 //   --salida     dónde escribir; por defecto, la misma
 //   --comprueba  no escribe: solo dice si la malla publicada corresponde (código 1 si no)
+// Con BDB_BORRADOR=<carpeta> (la misma de tools/test/servidor.mjs), las piezas y las fichas de materiales salen de ella si están.
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -43,14 +44,25 @@ try {
   const { entradaNav } = await vite.ssrLoadModule('/src/ai/nav/NavSystem.js');
   const nav = await vite.ssrLoadModule('/src/ai/nav/construye.js');
 
+  const BORRADOR = process.env.BDB_BORRADOR && path.resolve(process.env.BDB_BORRADOR);
+  const funde = (a, b) => (a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a) && !Array.isArray(b)
+    ? Object.keys(b).reduce((o, k) => ({ ...o, [k]: k in o ? funde(o[k], b[k]) : b[k] }), a) : Array.isArray(a) && Array.isArray(b) ? [...a, ...b] : b);
+  /** Archivo de public/assets, o el del borrador si lo hay; los JSON, con sus añadidos «x.mas.equipo.json» encima. */
+  const delArbol = (f) => {
+    const pub = path.join(RAIZ, 'public/assets', f), bor = BORRADOR && path.join(BORRADOR, 'assets', f);
+    const base = bor && fs.existsSync(bor) ? bor : pub, dir = bor && path.dirname(bor);
+    if (!bor || !f.endsWith('.json') || !fs.existsSync(dir)) return fs.readFileSync(base);
+    const mas = fs.readdirSync(dir).filter((n) => n.startsWith(path.basename(f, '.json') + '.mas.') && n.endsWith('.json')).sort();
+    return mas.length ? Buffer.from(JSON.stringify(mas.reduce((o, n) => funde(o, JSON.parse(fs.readFileSync(path.join(dir, n)))), JSON.parse(fs.readFileSync(base))))) : fs.readFileSync(base);
+  };
   const lee = (url) => {
     const f = url.replace(/^.*?assets\//, '');
     const m = /^env\/maps\/([\w.-]+)$/.exec(f);
-    return fs.readFileSync(m ? path.join(MAPAS, m[1]) : path.join(RAIZ, 'public/assets', f));
+    return m ? fs.readFileSync(path.join(MAPAS, m[1])) : delArbol(f);
   };
   const cargador = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   // las texturas no hacen falta: se cambian por una vacía
-  cargador.register((parser) => { parser.loadTexture = async () => new THREE.Texture(); return { name: 'SIN_TEXTURAS' }; });
+  cargador.register((parser) => { parser.loadTexture = parser.loadTextureImage = async () => new THREE.Texture(); return { name: 'SIN_TEXTURAS' }; });
   const gltf = (url) => { const b = lee(url); return cargador.parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), ''); };
   const engine = {
     assets: { gltf, json: async (url) => JSON.parse(lee(url)), texture: async () => new THREE.Texture() },
@@ -68,7 +80,7 @@ try {
   nivel.updateMatrixWorld(true);
   const kit = await loadKitProps(engine, root, data.props || [], { envDiffuse: uniform(1) });
   const gp = buildGameplay(engine, root, data);
-  if (kit.navMesh) gp.navMeshSources.push(kit.navMesh);
+  gp.ponNav(kit.navMesh);
   const world = { navMeshSources: gp.navMeshSources, bounds: gp.bounds, spawnPoints: gp.spawnPoints };
   const e = entradaNav(world);
   const firma = nav.firma(e.positions, e.indices, e);

@@ -1,6 +1,8 @@
 // Vehículos aparcados del kit: pintura con laca y una matrícula distinta en cada coche.
 import * as THREE from 'three/webgpu';
-import { attribute, float, materialNormal, mix, smoothstep, texture, uv, varying, varyingProperty, vec2, vec3, vec4 } from 'three/tsl';
+import {
+  attribute, float, materialNormal, max, mix, normalView, positionView, positionViewDirection, smoothstep, texture, uv, varying, varyingProperty, vec2, vec3, vec4,
+} from 'three/tsl';
 import { BakedEnvNode, LevelMaterial } from './materials.js';
 
 const TINT = varyingProperty('vec3', 'vInstanceColor'); // color de la instancia, tal como lo escribe InstancedMesh
@@ -46,6 +48,114 @@ export class CarPaintMaterial extends THREE.MeshPhysicalNodeMaterial {
     const env = this.envNode || builder.environmentNode;
     return env ? new BakedEnvNode(env, this.envDiffuseNode, null) : null;
   }
+}
+
+// ---------------------------------------------------------------- coches de la costa (mp_coche_*, tools/blender/env/costa_vehiculos.py)
+// Su GLB marca cada material con extras.coche ('pintura', 'comun' o 'luna') y extras.metros (lo que mide un lado de la hoja). COLOR_0 es la
+// oclusión por vértice. La baldosa de detalle llega en clearcoatTexture: R motas de polvo, G gotas secas, B ruido de los copos.
+const OCLUSION = () => attribute('color', 'vec4').x;
+
+/** Suciedad fina de medio metro de lado: cuánta mota y cuánta gota seca hay en este punto. */
+function detalle(src, m) {
+  return texture(src.clearcoatMap, uv().mul(m / 0.5)).rgb;
+}
+
+/**
+ * Chapa de tres capas: pigmento con copos metálicos (más, cuanto más oscuro o gris es el color; el blanco es liso), barniz con su propio
+ * reflejo y suciedad encima. Color de la textura = suciedad; alfa = cuánta chapa limpia queda a la vista.
+ */
+class ChapaMaterial extends THREE.MeshPhysicalNodeMaterial {
+  static get type() {
+    return 'ChapaMaterial';
+  }
+
+  constructor(src, envDiffuse) {
+    super();
+    this.name = src.name;
+    this.side = src.side;
+    this.envDiffuseNode = envDiffuse;
+    const M = src.userData.metros;
+    if (src.map.colorSpace !== THREE.NoColorSpace) {
+      src.map.colorSpace = THREE.NoColorSpace; // son cantidades, no colores
+      src.map.needsUpdate = true;
+    }
+    const t = texture(src.map);
+    const d = detalle(src, M);
+    const ocl = OCLUSION();
+    // hoja: R = G = parte limpia, B - G = luz que pone la suciedad
+    const sucio = t.g.oneMinus().toVar();
+    const claridad = mix(float(0.33), t.b.sub(t.g).div(sucio.max(0.02)).clamp(0, 1), smoothstep(0.02, 0.1, sucio)).toVar();
+    const barro = mix(vec3(1.2, 0.98, 0.72), vec3(1.05, 1, 0.92), smoothstep(0.36, 0.46, claridad)).mul(claridad);
+    const motas = sucio.mul(d.r.mul(0.9).add(0.6)).clamp(0, 1);
+    const gotas = d.g.mul(sucio.mul(0.9).add(0.05));
+    const tapa = max(motas, gotas).toVar();
+    const vista = tapa.oneMinus();
+    // el motor multiplica después por el color de la instancia: a la suciedad se le quita antes
+    this.colorNode = vec4(mix(vec3(1), barro.div(TINT.max(0.02)), tapa), 1);
+    const claro = smoothstep(0.45, 0.7, TINT.dot(vec3(0.2126, 0.7152, 0.0722)));
+    this.metalnessNode = claro.oneMinus().mul(0.62).mul(vista);
+    this.roughnessNode = mix(mix(float(0.36), float(0.5), claro), float(0.95), tapa);
+    // copos: cada uno inclina un poco la normal del pigmento; de lejos se funden en la rugosidad
+    const cerca = smoothstep(0.8, 3.2, positionView.z.negate()).oneMinus().mul(claro.oneMinus());
+    const giro = texture(src.clearcoatMap, uv().mul(M / 0.11)).b.mul(43);
+    this.normalNode = normalView.add(vec3(giro.cos(), giro.sin(), 0).mul(cerca.mul(0.09))).normalize();
+    this.clearcoatNode = vista.mul(vista);
+    this.clearcoatRoughnessNode = tapa.mul(0.55).add(sucio.mul(0.10)).add(0.035);
+    this.clearcoatNormalNode = normalView;
+    this.aoNode = ocl;
+  }
+
+  setupEnvironment(builder) {
+    const env = this.envNode || builder.environmentNode;
+    return env ? new BakedEnvNode(env, this.envDiffuseNode, null) : null;
+  }
+}
+
+/** Piezas del atlas común: lo de siempre, con la oclusión por vértice (la cabina y los pasos de rueda no ven el cielo). */
+function materialComun(src, envDiffuse) {
+  const m = new LevelMaterial();
+  m.name = src.name;
+  m.normalMap = src.normalMap;
+  m.envDiffuseNode = envDiffuse;
+  const orm = texture(src.roughnessMap).rgb;
+  const ocl = OCLUSION();
+  m.colorNode = vec4(texture(src.map).rgb.mul(ocl.mul(0.45).add(0.55)), 1);
+  m.roughnessNode = orm.g;
+  m.metalnessNode = orm.b;
+  m.aoNode = orm.r.mul(ocl);
+  return m;
+}
+
+/** Lunas y ópticas: tinte, serigrafía y polvo en la textura; el reflejo tapa más cuanto más de lado se miran. */
+function materialLuna(src, envDiffuse) {
+  const m = new LevelMaterial();
+  m.name = src.name;
+  m.transparent = true;
+  m.depthWrite = false;
+  m.envDiffuseNode = envDiffuse;
+  const t = texture(src.map);
+  const d = detalle(src, src.userData.metros);
+  const polvo = smoothstep(0.03, 0.22, t.g).mul(t.a); // el tinte y la serigrafía son casi negros: lo claro es polvo
+  const mota = polvo.mul(d.r.mul(1.1).add(0.45)).add(d.g.mul(polvo.mul(0.6).add(0.03)));
+  const f = normalView.dot(positionViewDirection).clamp(0, 1).oneMinus().pow(5);
+  m.colorNode = vec4(t.rgb, 1);
+  m.opacityNode = mix(max(t.a.mul(mix(float(1), d.r.mul(1.1).add(0.45), polvo.clamp(0, 1))), d.g.mul(0.10)), 1, f.mul(0.85).add(0.05));
+  m.roughnessNode = mota.mul(0.8).add(0.03).clamp(0.03, 0.9);
+  m.metalnessNode = float(0);
+  return m;
+}
+
+/**
+ * Material propio de un vehículo del kit, o null si ese material no lo necesita (props.js usa entonces el de siempre).
+ * @param src material del GLB
+ */
+export function materialVehiculo(src, envDiffuse) {
+  const parte = src.userData?.coche;
+  if (parte === 'pintura' && src.clearcoatMap) return new ChapaMaterial(src, envDiffuse);
+  if (parte === 'comun') return materialComun(src, envDiffuse);
+  if (parte === 'luna' && src.clearcoatMap) return materialLuna(src, envDiffuse);
+  if (/paint/i.test(src.name) && src.clearcoat > 0 && src.map) return new CarPaintMaterial(src, envDiffuse);
+  return null;
 }
 
 // ---------------------------------------------------------------- matrículas

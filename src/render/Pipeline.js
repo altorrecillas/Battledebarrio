@@ -499,7 +499,7 @@ export class Pipeline {
 
   /** El sol es de cada mapa y los materiales reciben su sombra por contexto: al cambiar de mundo se rehace el grafo. */
   setWorld(world) {
-    const sun = world?.sun || null;
+    const sun = world?.sun?.visible === false ? null : world?.sun || null; // de noche no hay sol (sky.js): ni sombras de contacto ni microsombra
     if (sun === this._sun) return;
     this._sun = sun;
     if (this.rp && this.preset?.contact) this.build(this.preset);
@@ -595,7 +595,7 @@ export class Pipeline {
     if (!this.preset?.godrays) return;
     const sun = this.engine.world?.sun;
     const cam = this.engine.camera;
-    if (!sun) { this.u.sunFade.value = 0; return; }
+    if (!sun?.visible) { this.u.sunFade.value = 0; return; }
     const dir = _v.copy(sun.position).sub(sun.target.position).normalize();
     cam.getWorldDirection(_fwd);
     const facing = _fwd.dot(dir);

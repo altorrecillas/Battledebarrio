@@ -20,7 +20,7 @@ MATERIALS = {
     # (el grano mide 4-6 mm: a 2,1 m por repetición salía de centímetro y medio, como escoria; con `wear` propio porque el churretón blanco y negro del hormigón se comía el color)
     # zócalo de lajas de pizarra con junta ocre
     'alb_laja':            dict(src='albm_laja', tile=2.9, res=1536, surface='concrete', tint=True, rough=1.0, normal=1.0, like='stone', contrast=1.0,
-                                pom=0.015, detail='stone', detailTile=0.38, detailStrength=0.7),
+                                pom=0.015, detail='stone', detailTile=0.38, detailStrength=0.7, wear=dict(dirt=0.42, streak=0.32, damp=0.6, salt=0.10)),
     # mampostería vista de esquisto pardo-gris con mortero claro (iglesia, carretera, contención)
     'alb_esquisto':        dict(src='albm_esquisto', antitile=True, tile=3.3, res=1536, surface='concrete', tint=True, rough=1.0, normal=0.8, like='stone', contrast=1.0,
                                 pom=0.014, detail='stone', detailTile=0.38, detailStrength=0.7),

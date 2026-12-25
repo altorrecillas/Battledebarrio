@@ -5,7 +5,7 @@
 //   muneco.start(avatar, { impulso, punto, hueso, explosion, velocidad, normalSuelo, tono, estilo, mochila })
 //        impulso    Vector3 en N·s (dirección de la bala × fuerza)      punto   Vector3 del impacto (mundo; opcional)
 //        hueso      nombre del hueso alcanzado ('spine_03', 'thigh_l'…) o zona ('head' | 'torso' | 'arm' | 'leg')
-//        explosion  { posicion: Vector3, fuerza (N·s a 1 m), radio }    velocidad  Vector3 del cuerpo si no hubo observa()
+//        explosion  { posicion: Vector3, fuerza (N·s a 1 m), radio }    velocidad  Vector3 del cuerpo (y = null: la que lleve la animación)
 //        estilo     'herida' | 'suelo' | 'lacio' (si falta, se elige)   tono   multiplicador de la duración del tono (1)
 //   muneco.update(dt) → true mientras se mueve           escribe los huesos y el arma del avatar
 //   muneco.quieto, muneco.centro (Vector3 de la pelvis), muneco.golpes [{ punto, fuerza, que }] del último update
@@ -62,15 +62,15 @@ Object.assign(DE_HUESO, { spine_02: 1, neck_01: 3, head: 3, torso: 2, clavicle_l
 // otros dos ejes. 'bisagra': el eje principal es el de flexión y el vaivén se mide ya flexionado. Grados. par: N·m del músculo con tono
 // pleno; freno: roce interno (N·m·s); cede: segundos que tarda en aflojarse.
 const J = {
-  abdomen: { eje: 'arriba', giro: [-22, 22], a: [-14, 34], b: [-18, 18], par: 190, freno: 7, cede: 0.42 },
-  pecho: { eje: 'arriba', giro: [-24, 24], a: [-12, 32], b: [-16, 16], par: 170, freno: 7, cede: 0.45 },
+  abdomen: { eje: 'arriba', giro: [-22, 22], a: [-14, 34], b: [-18, 18], par: 190, freno: 7, cede: 0.36 },
+  pecho: { eje: 'arriba', giro: [-24, 24], a: [-12, 32], b: [-16, 16], par: 170, freno: 7, cede: 0.38 },
   cabeza: { eje: 'arriba', giro: [-62, 62], a: [-42, 46], b: [-34, 34], par: 26, freno: 1.0, cede: 0.4 },
-  brazo: { eje: 'largo', giro: [-75, 75], a: [-48, 112], b: [-52, 96], par: 46, freno: 1.5, cede: 0.42 },
-  antebrazo: { bisagra: 'codo', giro: [-44, 98], a: [-34, 34], b: [-6, 6], par: 34, freno: 0.8, cede: 0.42 },
-  mano: { eje: 'largo', giro: [-72, 72], a: [-58, 58], b: [-26, 26], par: 7, freno: 0.22, cede: 0.35 },
-  muslo: { eje: 'largo', giro: [-34, 34], a: [-112, 18], b: [-24, 42], par: 170, freno: 5, cede: 0.3 },
-  pierna: { bisagra: 'rodilla', giro: [-7, 138], a: [-7, 7], b: [-4, 4], par: 150, freno: 3, cede: 0.24 },
-  pie: { bisagra: 'tobillo', giro: [-24, 44], a: [-16, 16], b: [-16, 16], par: 80, freno: 1.2, cede: 0.28 },
+  brazo: { eje: 'largo', giro: [-75, 75], a: [-48, 112], b: [-52, 96], par: 46, freno: 1.5, cede: 0.18 },
+  antebrazo: { bisagra: 'codo', giro: [-44, 98], a: [-34, 34], b: [-6, 6], par: 34, freno: 0.8, cede: 0.19 },
+  mano: { eje: 'largo', giro: [-72, 72], a: [-58, 58], b: [-26, 26], par: 7, freno: 0.22, cede: 0.25 },
+  muslo: { eje: 'largo', giro: [-34, 34], a: [-112, 18], b: [-24, 42], par: 170, freno: 5, cede: 0.22 },
+  pierna: { bisagra: 'rodilla', giro: [-7, 138], a: [-7, 7], b: [-4, 4], par: 150, freno: 3, cede: 0.21 },
+  pie: { bisagra: 'tobillo', giro: [-24, 44], a: [-16, 16], b: [-16, 16], par: 80, freno: 1.2, cede: 0.17 },
 };
 // Choques entre piezas: segmento contra segmento, con el radio algo menor que el visible
 const PARES = [
@@ -257,7 +257,7 @@ export class Ragdoll {
     this.dobla ??= new Float64Array(NP - 1);
     this.t = 0; this.resto = 0; this.activo = true; this.quieto = false;
     this.golpes.length = 0; this.caido = false; this.armaCaida = false; this.armaSuelta = false; this.agarrado = false;
-    this.eTot = null; this.golpeV = 0; this.golpeI = 0; this.asienta = 0; this.frena = 1; this.kd = 0; this.rapidez = 9;
+    this.tToca = -1; this.tocado = 0; this.bajoP = this.bajoC = 1e9; this.vuela = !!explosion; this.hPel = this.hPec = 1; this.vuelco = 0; this.puja = 0; this.dx = this.dz = 0; this.lados = -1; this.eTot = null; this.golpeV = 0; this.golpeI = 0; this.asienta = 0; this.frena = 1; this.kd = 0; this.rapidez = 9;
     this.nt = 0; this.reg.fill(0); this.cn.fill(0); this.cn0.fill(0);
     const { P, Q, V, W } = this;
     const b = avatar.b;
@@ -353,7 +353,7 @@ export class Ragdoll {
       if (hay) velocidadDe(O, i, this);
     }
     if (hay && velocidad) { // si la animación iba a otra velocidad que el cuerpo (tasa reducida), manda el cuerpo
-      const dx = velocidad.x - V[0], dy = velocidad.y - V[1], dz = velocidad.z - V[2];
+      const dx = velocidad.x - V[0], dy = velocidad.y == null ? 0 : velocidad.y - V[1], dz = velocidad.z - V[2];
       const f = Math.hypot(dx, dy, dz) > 0.6 ? 1 : 0.4;
       for (let i = 0; i < NB; i++) { V[i * 3] += dx * f; V[i * 3 + 1] += dy * f; V[i * 3 + 2] += dz * f; }
     }
@@ -371,6 +371,13 @@ export class Ragdoll {
       const k = 0.45 / mt;
       for (let i = 0; i < NB; i++) { V[i * 3] += _v.x * k; V[i * 3 + 1] += _v.y * k * 0.6; V[i * 3 + 2] += _v.z * k; }
       this.fuerza = F;
+    }
+    { // hacia dónde se vence: la del tiro y la que ya llevaba
+      let x = (impulso?.x ?? 0) * 0.03 + V[6] * 0.8, z = (impulso?.z ?? 0) * 0.03 + V[8] * 0.8;
+      if (explosion) { x = P[0] - explosion.posicion.x; z = P[2] - explosion.posicion.z; }
+      const l = Math.hypot(x, z) || 1, a = (azar() - 0.5) * 0.7, c = Math.cos(a), n = Math.sin(a); x /= l; z /= l;
+      this.dx = c * x - n * z; this.dz = n * x + c * z; this.costado = azar() < 0.5 ? -1 : 1;
+      if (!explosion) for (const [i, k] of EMPUJA) { const q = pz === 3 ? k * 1.5 : k; V[i * 3] += this.dx * q; V[i * 3 + 2] += this.dz * q; } // el tronco sale; los pies se quedan
     }
     if (explosion) this._explosion(explosion, azar);
     for (let i = 0; i < NB; i++) this._topaVel(i);
@@ -400,11 +407,11 @@ export class Ragdoll {
     const quien = PIEZAS[pz].id;
     if (!estilo) estilo = cabeza || explosion ? 'lacio' : azar() < 0.62 ? 'herida' : 'suelo';
     this.estilo = estilo;
-    const g = (estilo === 'lacio' ? 0.38 : 1) * tono * (0.85 + azar() * 0.4);
+    const g = (explosion ? 0.14 : estilo === 'lacio' ? 0.38 : 1) * tono * (0.85 + azar() * 0.4);
     const lado = quien.endsWith('_l') ? 'l' : quien.endsWith('_r') ? 'r' : azar() < 0.5 ? 'l' : 'r';
     for (let j = 0; j < this.nj; j++) {
       const id = PIEZAS[this.jh[j]].id;
-      let k = g;
+      let k = explosion && !/^(cabeza|brazo|antebrazo|mano)/.test(id) ? 1.5 : g; // la explosión lo pilla encogiéndose: se dobla en el aire, cada pierna a su manera
       // una pierna cede antes que la otra: el cuerpo cae girando sobre la que aguanta
       if (/^(muslo|pierna|pie)/.test(id)) k *= id.endsWith(lado) ? 0.6 : 1.15;
       if (/^(muslo|pierna)/.test(quien) && id.endsWith(lado) && /^(muslo|pierna|pie)/.test(id)) k *= 0.4;
@@ -414,7 +421,7 @@ export class Ragdoll {
     // postura a la que tiran los músculos mientras aflojan: encogerse (tronco, caderas y rodillas), no quedarse de palo
     // (cada caída distinta: la pierna que cede se dobla del todo y la otra, a medias; el tronco se cierra si el golpe viene
     // de frente y se arquea si viene por la espalda)
-    this.encoge = estilo === 'lacio' ? 0.45 : 1;
+    this.encoge = explosion ? 0.75 : estilo === 'lacio' ? 0.45 : 1;
     let frente = 1;
     if (impulso) { gira(this.Q, 8, 0, 0, 1); const f = (impulso.x * R[0] + impulso.z * R[2]) / (Math.hypot(impulso.x, impulso.z) + 1e-6); frente = f > 0.35 ? -0.9 : f < -0.35 ? 1.15 : 0.6; }
     const tronco = frente * (0.5 + azar() * 0.7), flojo = 1 + azar() * 0.35, firme = 0.2 + azar() * 0.55;
@@ -424,7 +431,7 @@ export class Ragdoll {
       this.dobla[j] = ENCOGE[j] * (pierna ? (id.endsWith(lado) ? flojo : firme) * (0.85 + azar() * 0.3) : tronco);
     }
     // el arma: se cae al aflojarse la mano
-    this.suelta = estilo === 'lacio' ? 0.03 + azar() * 0.06 : 0.12 + azar() * 0.3;
+    this.suelta = explosion ? 0 : estilo === 'lacio' ? 0.03 + azar() * 0.06 : 0.09 + azar() * 0.22;
     if (quien.endsWith('_r') && /mano|brazo/.test(quien)) this.suelta = 0.03;
     // manos
     for (const h of this.mano) h.on = false;
@@ -466,17 +473,32 @@ export class Ragdoll {
 
   _explosion({ posicion, fuerza = 650, radio = 7 }, azar) {
     const { P, V, W } = this;
+    // lanza el cuerpo por el centro (abajo y descentrado: por eso gira) y cada miembro a su aire; nada de tablones
+    const D = Math.hypot(P[0] - posicion.x, P[1] - posicion.y, P[2] - posicion.z), sube = lim((1 - D / (radio * 1.1)) * 2.6, 0.7, 2.0), giro = (azar() - 0.5) * 7;
+    // la onda viene de abajo: barre las piernas más que el pecho y el cuerpo entero voltea
+    const hx = (P[0] - posicion.x), hz = (P[2] - posicion.z), hl = Math.hypot(hx, hz) || 1, ux = hx / hl, uz = hz / hl, vuelta = (2.6 + azar() * 1.8) * sube / 2 * (azar() < 0.8 ? 1 : -1);
+    const px = P[0], py = P[1], pz = P[2];
     for (let i = 0; i < NB; i++) {
       let dx = P[i * 3] - posicion.x, dy = P[i * 3 + 1] - posicion.y + 0.35, dz = P[i * 3 + 2] - posicion.z;
       const d = Math.hypot(dx, dy, dz) || 1e-3;
       const k = Math.max(0, 1 - d / (radio * 1.25)) ** 1.3 / Math.max(0.8, d) * fuerza;
       const area = i === ARMA ? 0.05 : i < 4 ? 0.2 : 0.055; // reparto por superficie expuesta
-      const dv = Math.min(k * area * this.im[i] * 1.6, 9);
+      const suyo = i < 4 ? 1 : 0.6 + azar() * 0.8, dv = Math.min(k * area * this.im[i] * 1.6, 7) * suyo;
       dx /= d; dy /= d; dz /= d;
-      V[i * 3] += dx * dv; V[i * 3 + 1] += dy * dv * 0.9; V[i * 3 + 2] += dz * dv;
-      const s = dv * 0.9;
-      W[i * 3] += (azar() - 0.5) * s + dz * dv * 0.5; W[i * 3 + 1] += (azar() - 0.5) * s; W[i * 3 + 2] += (azar() - 0.5) * s - dx * dv * 0.5;
+      V[i * 3] += dx * dv; V[i * 3 + 1] += dy * dv * 0.35 + sube * (i === ARMA ? 0.8 : i === 0 ? 1.2 : i === 2 ? 0.9 : i === 3 ? 0.75 : suyo * 1.05); V[i * 3 + 2] += dz * dv;
+      if (i !== ARMA) {
+        const alto = P[i * 3 + 1] - py, lejos = (P[i * 3] - px) * ux + (P[i * 3 + 2] - pz) * uz;
+        V[i * 3] -= ux * vuelta * alto; V[i * 3 + 2] -= uz * vuelta * alto; V[i * 3 + 1] += vuelta * lejos;
+        W[i * 3] -= uz * vuelta; W[i * 3 + 2] += ux * vuelta;
+      }
+      const s = dv * 0.8 + 1;
+      W[i * 3] += (azar() - 0.5) * s + dz * dv * 0.5; W[i * 3 + 1] += (azar() - 0.5) * s + (i < 4 ? giro : 0); W[i * 3 + 2] += (azar() - 0.5) * s - dx * dv * 0.5;
     }
+    // el conjunto sube a `sube` m/s, ni más ni menos: los miembros se reparten el resto entre ellos
+    let m = 0, y = 0;
+    for (let i = 0; i < NP; i++) { m += 1 / this.im[i]; y += V[i * 3 + 1] / this.im[i]; }
+    y = sube - y / m;
+    for (let i = 0; i < NP; i++) V[i * 3 + 1] += y;
   }
 
   _topaVel(i) {
@@ -522,7 +544,9 @@ export class Ragdoll {
       const cad = -DOFS(Q, this.jp[jm], this.jh[jm], jt, jm, false)[1];
       const rod = DOFS(Q, this.jp[jr], this.jh[jr], jt, jr, true)[0];
       const lm = M.Jt[jm].lim, lr = M.Jt[jr].lim;
-      jl0[jm * 6 + 2] = Math.max(lm[2], -(1.3 + Math.max(0, rod) * 0.5));
+      // y ya en el suelo se va estirando: nadie se queda hecho un ovillo
+      const est = this.tToca < 0 ? 0 : suave((this.t - this.tToca - 0.1) / 1.1);
+      jl0[jm * 6 + 2] = Math.max(lm[2] + (-1.0 - lm[2]) * est, -(1.3 + Math.max(0, rod) * 0.5));
       jl0[jr * 6] = Math.max(lr[0], Math.min(1.2, (cad - 1.2) * 0.9));
     }
   }
@@ -532,7 +556,8 @@ export class Ragdoll {
     const t = this.t;
     let algo = 0;
     for (let j = 0; j < this.nj; j++) {
-      const x = 1 - suave(t / Math.max(0.02, this.cede[j]));
+      let x = 1 - suave(t / Math.max(0.02, this.cede[j]));
+      if (this.tToca >= 0) x = Math.min(x, Math.max(0, 1 - (t - this.tToca) / 0.1)); // en el suelo ya no tira nada
       this.tono[j] = x;
       if (x > 0) algo = 1;
     }
@@ -542,8 +567,47 @@ export class Ragdoll {
     const kl = 1 - Math.exp(-dt * 7);
     for (let i = 0; i < this.nj * 6; i++) this.jl[i] += (this.jl0[i] - this.jl[i]) * kl;
     for (let k = 0; k < this.ph.length; k++) this.ph[k] = Math.min(this.pr[k], this.ph[k] + dt * 0.35);
-    if (this.arma && !this.armaSuelta && t > this.suelta) this.armaSuelta = true;
+    if (this.arma && !this.armaSuelta && t > this.suelta) this._sueltaArma();
     this._manos();
+    this._vence(dt);
+  }
+
+  /** La mano se abre: el arma sale con lo que llevaba y un poco hacia fuera del cuerpo. */
+  _sueltaArma() {
+    this.armaSuelta = true;
+    const { P, V, W } = this, a = ARMA * 3;
+    let x = P[a] - P[6], z = P[a + 2] - P[8]; const l = Math.hypot(x, z) || 1; x /= l; z /= l;
+    V[a] += x * 0.9 - z * 0.35 * this.costado; V[a + 1] = Math.min(V[a + 1], 0.4); V[a + 2] += z * 0.9 + x * 0.35 * this.costado;
+    W[a] *= 0.5; W[a + 1] *= 0.5; W[a + 2] *= 0.5;
+  }
+
+  /**
+   * Que se caiga de verdad: mientras el tronco siga encima de las piernas (o de los talones) algo lo sigue venciendo hacia donde ya va, y si
+   * se queda sentado o de rodillas, hacia un lado. Un cuerpo sin músculo no guarda el equilibrio.
+   */
+  _vence(dt) {
+    const { P, V } = this, t = this.t, suelo = this.tToca >= 0;
+    const gp = this.col?.groundHeight?.(P[0], P[2], P[1] + 0.1, 2.5), gc = this.col?.groundHeight?.(P[6], P[8], P[7] + 0.1, 2.5);
+    this.hPel = gp == null ? 0.2 : P[1] - gp; this.hPec = gc == null ? 0.2 : P[7] - gc;
+    if (this.tToca < 0 && this.tocado & 12 && t > 0.06) this.tToca = t; // pecho o cabeza
+    this.tocado = 0;
+    // lo que ya ha bajado no lo vuelve a subir nadie (salvo el vuelo de una explosión)
+    if (!this.vuela || (t > 0.3 && V[1] < -0.5)) { this.vuela = false; this.bajoP = Math.min(this.bajoP + dt * 0.02, this.hPec); this.bajoC = Math.min(this.bajoC + dt * 0.02, this.hPel); }
+    this.puja = 0;
+    if (t < 0.05 || t > 4.5 || (this.hPel < (suelo ? 0.265 : 0.245) && (suelo || this.hPec < 0.33))) { this.vuelco = Math.max(0, this.vuelco - dt); return; }
+    const vx = V[6], vz = V[8], v = Math.hypot(vx, vz), ox = P[6] - P[0], oz = P[8] - P[2], o = Math.hypot(ox, oz);
+    let x = this.dx * 0.5 + vx * 0.6 + ox * 1.6, z = this.dz * 0.5 + vz * 0.6 + oz * 1.6;
+    if (suelo || (t > 0.7 && v < 0.7)) { // atascado: de lado, sobre la cadera
+      this.vuelco += dt;
+      const ux = o > 0.08 ? ox / o : this.dx, uz = o > 0.08 ? oz / o : this.dz;
+      x = -uz * this.costado + ux * 0.25; z = ux * this.costado + uz * 0.25;
+      if (this.vuelco > 0.9) { this.costado = -this.costado; this.vuelco = 0; }
+    }
+    const l = Math.hypot(x, z) || 1;
+    this.ex = x / l; this.ez = z / l;
+    const pronto = this.estilo === 'lacio' ? 0.1 : 0;
+    if (t < 0.08) this.deRodillas = this.hPel < 0.7;
+    this.puja = suelo ? 5 : this.deRodillas ? 6.5 : t < 0.7 ? 1.5 + 5 * suave((t - 0.22 + pronto) / 0.25) : 7.5; // m/s² sobre el tronco
   }
 
   /** A dónde quieren ir las manos: a la herida, o al suelo por delante del pecho mientras se cae. */
@@ -703,11 +767,12 @@ export class Ragdoll {
   // ---------------------------------------------------------------------------------------------- un paso
   _paso(h) {
     const { P, Q, PP, QP, V, W, eL, eW, toca } = this;
-    const nb = this.arma ? NB : NP;
+    const nb = this.arma ? NB : NP, { puja, ex, ez } = this, pujaC = this.hPel > 0.265 ? 0.7 : 0;
     const ih = 1 / h;
     for (let i = 0; i < nb; i++) {
       const a = i * 3, c = i * 4;
       V[a + 1] -= G * h;
+      if (puja && i < 4) { const k = puja * (i === 0 ? pujaC : i === 1 ? 0.5 + pujaC * 0.5 : 1) * h; V[a] += ex * k; V[a + 2] += ez * k; }
       PP[a] = P[a]; PP[a + 1] = P[a + 1]; PP[a + 2] = P[a + 2];
       QP[c] = Q[c]; QP[c + 1] = Q[c + 1]; QP[c + 2] = Q[c + 2]; QP[c + 3] = Q[c + 3];
       P[a] += V[a] * h; P[a + 1] += V[a + 1] * h; P[a + 2] += V[a + 2] * h;
@@ -724,7 +789,7 @@ export class Ragdoll {
     this._contactos(h);
     // velocidades nuevas. Al asentarse, cada paso se queda en una fracción de lo que se movería: se para del todo sin saltos,
     // aunque los topes y los apoyos sigan empujándose entre sí
-    const fr = this.frena;
+    const fr = this.frena, libre = this.bajoP > 1e8, alzaP = libre ? 0 : suave((this.hPec - this.bajoP) / 0.03) * 0.96, alzaC = libre ? 0 : suave((this.hPel - this.bajoC) / 0.03) * 0.96; // el tronco ya no se incorpora
     const yace = this.caido, blando = 1 - Math.min(0.9, h * AMORTIGUA), duro = 1 - h * 10;
     for (let i = 0; i < nb; i++) {
       const a = i * 3, c = i * 4;
@@ -734,6 +799,8 @@ export class Ragdoll {
         Q[c] = QP[c]; Q[c + 1] = QP[c + 1]; Q[c + 2] = QP[c + 2]; Q[c + 3] = QP[c + 3];
         suma(Q, c, GIR[0] * fr, GIR[1] * fr, GIR[2] * fr);
       }
+      const alza = i < 2 ? alzaC : i < 4 ? alzaP : 0;
+      if (alza > 0 && P[a + 1] > PP[a + 1]) P[a + 1] = PP[a + 1] + (P[a + 1] - PP[a + 1]) * (1 - alza);
       V[a] = (P[a] - PP[a]) * ih; V[a + 1] = (P[a + 1] - PP[a + 1]) * ih; V[a + 2] = (P[a + 2] - PP[a + 2]) * ih;
       // q · qp⁻¹
       const x = Q[c], y = Q[c + 1], z = Q[c + 2], w = Q[c + 3], px = -QP[c], py = -QP[c + 1], pz = -QP[c + 2], pw = QP[c + 3];
@@ -768,7 +835,16 @@ export class Ragdoll {
     }
     const E = K + U;
     if (this.eTot !== null) {
-      const sobra = E - this.eTot - (this.hayTono ? 260 * h : 0); // mientras hay tono, los músculos ponen algo
+      const sobra = E - this.eTot - (this.hayTono ? 260 * h : 0) - this.puja * 60 * 1.2 * h; // mientras hay tono, los músculos ponen algo
+      if (sobra > 0 && this.vuela) { // lanzado por una explosión: se frena lo que se agita, no el vuelo del conjunto
+        let m = 0, x = 0, y = 0, z = 0;
+        for (let i = 0; i < NP; i++) { const q = 1 / im[i]; m += q; x += V[i * 3] * q; y += V[i * 3 + 1] * q; z += V[i * 3 + 2] * q; }
+        x /= m; y /= m; z /= m;
+        const Kc = 0.5 * m * (x * x + y * y + z * z), Kr = Math.max(1e-6, K - Kc), k = Kr > sobra ? Math.sqrt((Kr - sobra) / Kr) : 0;
+        for (let i = 0; i < NP; i++) { const q = i * 3; V[q] = x + (V[q] - x) * k; V[q + 1] = y + (V[q + 1] - y) * k; V[q + 2] = z + (V[q + 2] - z) * k; W[q] *= k; W[q + 1] *= k; W[q + 2] *= k; }
+        this.eTot = U + Kc + Kr * k * k;
+        return;
+      }
       if (sobra > 0) {
         const k = K > sobra ? Math.sqrt((K - sobra) / K) : 0;
         for (let a = 0; a < NP * 3; a++) { V[a] *= k; W[a] *= k; }
@@ -788,6 +864,14 @@ export class Ragdoll {
     if (this.t > 0.35 && V[a + 1] > 0.9) V[a + 1] = 0.9;
     const w = Math.hypot(W[a], W[a + 1], W[a + 2]);
     if (w > 9) { const k = 9 / w; W[a] *= k; W[a + 1] *= k; W[a + 2] *= k; }
+    // de punta en el suelo no se queda: se vuelca
+    const { eW } = this, inc = Math.abs(eW[a + 1]);
+    this.armaDePie = inc > 0.34;
+    if (inc > 0.3 && this.toca[ARMA]) {
+      const s = Math.sign(eW[a + 1]) || 1; let x = s * eW[a + 2], z = -s * eW[a]; const l = Math.hypot(x, z); // eje que baja la punta alta
+      if (l > 0.02) { x /= l; z /= l; } else { x = 1; z = 0; }
+      const k = 0.35 + inc * 0.35; W[a] += x * k; W[a + 2] += z * k;
+    }
   }
 
   /** Músculos (con par limitado) y topes de las articulaciones. */
@@ -992,18 +1076,46 @@ export class Ragdoll {
       if (a === ARMA && !this.arma) continue;
       // descarte rápido por centros
       const dx = P[a * 3] - P[b * 3], dy = P[a * 3 + 1] - P[b * 3 + 1], dz = P[a * 3 + 2] - P[b * 3 + 2];
-      if (dx * dx + dy * dy + dz * dz > 0.42) continue;
+      if (dx * dx + dy * dy + dz * dz > (a === ARMA ? 0.95 : 0.42)) continue;
       const d = distSeg(sw, a * 6, b * 6);
+      if (a === ARMA) { this._arma(k, b, d); continue; }
       const f = ph[k] - d;
       if (f <= 0 || d < 1e-5) continue;
       const nx = SEG[0] / d, ny = SEG[1] / d, nz = SEG[2] / d; // de b hacia a
       const corr = Math.min(f, 0.006);
-      if (a === ARMA) { // el arma no sostiene al cuerpo, y casi toda la corrección va sin velocidad
-        this._sepa(a, b, nx, ny, nz, corr, 1);
-        const PP = this.PP, q = ARMA * 3, c = corr * 0.85;
-        PP[q] += nx * c; PP[q + 1] += ny * c; PP[q + 2] += nz * c;
-      } else this._sepa(a, b, nx, ny, nz, corr, im[a] / (im[a] + im[b]));
+      this._sepa(a, b, nx, ny, nz, corr, im[a] / (im[a] + im[b]));
     }
+  }
+
+  /**
+   * El arma contra una pieza b (d: distancia entre sus ejes, en SEG la dirección). Recuerda por qué lado del cuerpo estaba: si se mete, sale
+   * por ahí, no por el otro. No sostiene al cuerpo: si queda debajo, se escurre hacia fuera por el suelo.
+   */
+  _arma(k, b, d) {
+    const { P, Q, PP, ph, pr } = this, q = ARMA * 3, L = this.ladoArma ??= new Float64Array(this.pa.length * 3), o = k * 3;
+    let nx, ny, nz;
+    if (d > 1e-4) { nx = SEG[0] / d; ny = SEG[1] / d; nz = SEG[2] / d; } else { nx = ny = nz = 0; }
+    if (this.t < 0.004 || (d > pr[k] * 0.75 && d > 1e-4)) { // a salvo: se anota el lado, en ejes de la pieza
+      giraInv(Q, b * 4, nx, ny, nz); L[o] = R[0]; L[o + 1] = R[1]; L[o + 2] = R[2];
+      if (d >= ph[k]) return;
+    } else {
+      gira(Q, b * 4, L[o], L[o + 1], L[o + 2]);
+      const m = nx * R[0] + ny * R[1] + nz * R[2], w = m < 0.35 ? 1 : 1 - (m - 0.35) / 0.65; // cuanto más torcido respecto a su lado, más manda el lado
+      nx = nx * (m < 0 ? -0.15 : 1 - w) + R[0] * w; ny = ny * (m < 0 ? -0.15 : 1 - w) + R[1] * w; nz = nz * (m < 0 ? -0.15 : 1 - w) + R[2] * w;
+      if (m < 0) d = -d;
+    }
+    let f = ph[k] - d;
+    if (f <= 0) return;
+    if (this.toca[ARMA] && b < 3 && Math.abs(ny) > 0.55) { // aplastada contra el suelo: se escurre hacia el lado más corto
+      let x = P[q] - P[b * 3], z = P[q + 2] - P[b * 3 + 2]; const l = Math.hypot(x, z);
+      if (l < 0.03) { x = this.costado; z = 0; } else { x /= l; z /= l; }
+      nx = x; ny = 0.05; nz = z; f = Math.min(f, 0.004);
+    }
+    if (ny < 0 && this.toca[ARMA]) ny = 0; // nunca contra el suelo
+    const l = 1 / (Math.hypot(nx, ny, nz) || 1); nx *= l; ny *= l; nz *= l;
+    const corr = Math.min(f, this.t < 0.02 ? 0.002 : 0.011);
+    this._sepa(ARMA, b, nx, ny, nz, corr, 1);
+    const c = corr * 0.85; PP[q] += nx * c; PP[q + 1] += ny * c; PP[q + 2] += nz * c; // casi toda la corrección va sin velocidad
   }
 
   _sepa(a, b, nx, ny, nz, c, fa) {
@@ -1092,7 +1204,7 @@ export class Ragdoll {
           suma(Q, i * 4, gx, gy, gz);
           gira(Q, i * 4, lx, ly, lz);
           x = P[a] + R[0]; y = P[a + 1] + R[1]; z = P[a + 2] + R[2];
-          toca[i] = 1;
+          toca[i] = 1; this.tocado |= 1 << i;
           // golpe más fuerte del tramo, para el sonido
           const vn = entra / h;
           if (vn > this.golpeV && vn > 0.8 && (i < 4 || i === ARMA)) { this.golpeV = vn; this.golpeI = i; }
@@ -1117,10 +1229,10 @@ export class Ragdoll {
 
   /** Roce interno de las articulaciones: tejido, ropa y equipo. */
   _roceInterno(h) {
-    const { W, jh, jp, freno, tono, iP } = this;
+    const { W, jh, jp, freno, tono, iP } = this, mas = this.tToca >= 0 ? 1 + 9 * suave((this.t - this.tToca - 0.25) / 0.9) : 1; // y en el suelo cada vez más: carne, no goma
     for (let j = 0; j < this.nj; j++) {
       const c = jh[j] * 3, p = jp[j] * 3;
-      const k = freno[j] * (1 + 2.5 * tono[j]) * h;
+      const k = freno[j] * (1 + 2.5 * tono[j]) * mas * h;
       const ic = iP[jh[j]], ip = iP[jp[j]];
       const f = k / (1 + k * (ic + ip));
       const x = (W[c] - W[p]) * f, y = (W[c + 1] - W[p + 1]) * f, z = (W[c + 2] - W[p + 2]) * f;
@@ -1131,6 +1243,7 @@ export class Ragdoll {
 
   /** Se va parando y, cuando ya no se mueve, se congela. */
   _reposo(dt) {
+    const alto = this.t < 4.6 && (this.hPel > 0.27 || (this.armaSuelta && this.armaDePie && this.t < 3));
     let v = 0;
     const { V, W } = this;
     const nb = this.arma ? NB : NP;
@@ -1141,9 +1254,10 @@ export class Ragdoll {
     // un brazo o una pierna que aún va cayendo no se queda en el aire
     let cae = false;
     if (this.t < 5) for (let i = 4; i < NP; i++) if (!this.toca[i] && V[i * 3 + 1] < -0.1) { cae = true; break; }
-    if (cae && this.asienta < 0.5) this.asienta = Math.max(0, this.asienta - dt * 1.5);
+    if (alto) this.asienta = Math.max(0, this.asienta - dt * 1.5); // aún no está tumbado, o el arma sigue de pie
+    else if (cae && this.asienta < 0.5) this.asienta = Math.max(0, this.asienta - dt * 1.5);
     else if (v > 1.1 && this.t < 3.4) this.asienta = Math.max(0, this.asienta - dt * 2);
-    else if ((v < 0.55 && this.t > 0.9 && apoya) || this.t > 3.2) this.asienta += dt / 0.65;
+    else if ((v < 0.8 && this.tToca >= 0 && this.t > this.tToca + 0.45 && apoya) || this.t > 3.2) this.asienta += dt / 0.5;
     this.frena = this.asienta <= 0 ? 1 : 1 - suave(this.asienta);
     if (this.asienta >= 1 || this.t > 7) { this.quieto = true; V.fill(0); W.fill(0); }
   }
@@ -1226,6 +1340,7 @@ export class Ragdoll {
 }
 
 // ------------------------------------------------------------------------------------------------ funciones sueltas
+const EMPUJA = [[0, 0.25], [1, 0.5], [2, 0.8], [3, 0.8], [4, 0.6], [10, 0.6]]; // m/s de más al recibir el tiro, por pieza
 const LISTA = new Uint16Array(MAX_TRI);
 const CONOCIDOS = 160, MARCA = 60000;
 const VISTOS = new Uint16Array(CONOCIDOS), NUEVO = new Uint16Array(CONOCIDOS);

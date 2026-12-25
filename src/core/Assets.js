@@ -180,6 +180,8 @@ export class Assets {
     const { json, associations } = gltf.parser || {};
     const def = json?.textures?.[associations?.get(t)?.textures];
     const im = json?.images?.[def?.extensions?.EXT_texture_webp?.source ?? def?.extensions?.EXT_texture_avif?.source ?? def?.source];
+    // atlas compartido por varios modelos, en un archivo suelto: basta su nombre (los .glb del kit están todos en la misma carpeta)
+    if (im?.uri && !im.uri.startsWith('data:')) return [im.uri, uso, t.colorSpace, t.flipY, t.wrapS, t.wrapT, t.magFilter, t.minFilter, t.channel, t.offset.x, t.offset.y, t.repeat.x, t.repeat.y, t.rotation].join('|');
     if (im?.bufferView === undefined) return null;
     const bytes = await gltf.parser.getDependency('bufferView', im.bufferView);
     return [huella(bytes), uso, t.colorSpace, t.flipY, t.wrapS, t.wrapT, t.magFilter, t.minFilter, t.channel, t.offset.x, t.offset.y, t.repeat.x, t.repeat.y, t.rotation].join('|');

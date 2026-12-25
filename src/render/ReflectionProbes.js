@@ -18,8 +18,9 @@
 import * as THREE from 'three/webgpu';
 import {
   vec3, float, uniform, cubeTexture, texture, positionWorld, mix, max, min, smoothstep, normalize, length,
-  pmremTexture, materialEnvIntensity,
+  pmremTexture, materialEnvIntensity, cameraPosition,
 } from 'three/tsl';
+import { figura } from './LightGrid.js';
 
 const SLOTS = 4; // 0,1: salas (interior) · 2,3: exterior
 const INTERIOR_EDGE = 0.2; // m: margen de fundido fuera de la caja de una sala
@@ -112,7 +113,8 @@ class ProbeEnvNode extends THREE.Node {
       const grid = this.owner.grid;
       if (!grid || mat?.userData?.baked) return sky;
       const k = max(materialEnvIntensity, 1e-4).mul(Math.PI);
-      return grid.irradiance(P, normalize(ctx.getUV(this, builder)), sky.rgb.mul(k), mat?.leafBack ?? null).div(k);
+      return grid.irradiance(P, normalize(ctx.getUV(this, builder)), sky.rgb.mul(k), mat?.leafBack ?? null,
+        figura.activa && builder.object?.isSkinnedMesh ? normalize(cameraPosition.sub(P)) : null).div(k);
     }
     // sin zonas (calidad baja) o materiales que renuncian: el cielo de siempre
     if (!this.owner.local || mat?.userData?.envProbes === false) return sky;

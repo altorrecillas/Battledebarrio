@@ -171,10 +171,10 @@ for (const task of tasks) {
       const prog = [...(e.renderer._pipelines?.programs?.fragment ?? [])]
         .map(([code, st]) => [(code.match(/uniform\s+(?:\w+p\s+)?[iu]?sampler\w+/g) || code.match(/var\s+\w+\s*:\s*sampler/g) || []).length, st.name, (code.match(/uniform\s+\w+\s*\{/g) || code.match(/var<uniform>/g) || []).length]);
       prog.sort((a, b) => b[0] - a[0]);
-      return { ...e.stats(), sondas: e.probes?.info?.(), programas: prog.length, masTexturas: prog.slice(0, 5).map((x) => `${x[1]}:${x[0]}`), pasados: prog.filter((x) => x[0] - (e.probes?.info?.().active ? 2 : 0) > 16), masBuferes: [...prog].sort((a, b) => b[2] - a[2]).slice(0, 5).map((x) => `${x[1]}:${x[2]}`), pasadosBuferes: prog.filter((x) => x[2] > 12).map((x) => [x[2], x[1]]) };
+      return { ...e.stats(), sondas: e.probes?.info?.(), programas: prog.length, masTexturas: prog.slice(0, 5).map((x) => `${x[1]}:${x[0]}`), pasados: prog.filter((x) => x[0] - (e.probes?.info?.().active ? 4 : 0) > 16), masBuferes: [...prog].sort((a, b) => b[2] - a[2]).slice(0, 5).map((x) => `${x[1]}:${x[2]}`), pasadosBuferes: prog.filter((x) => x[2] > 12).map((x) => [x[2], x[1]]) };
     });
     console.log('info', JSON.stringify(info));
-    // las sondas de reflexión suman 2 texturas y main.js las quita donde solo caben 16: no cuentan para el tope
+    // las sondas de reflexión suman 4 texturas (una por ranura) y main.js las quita donde solo caben 16: no cuentan para el tope
     if (info.pasados.length) { errors++; console.log('[ERROR] WebGPU admite 16 texturas por sombreador y estos materiales no se dibujarían:', JSON.stringify(info.pasados)); }
     if (info.pasadosBuferes.length) { errors++; console.log('[ERROR] WebGPU admite 12 búferes de uniformes por sombreador y estos materiales no se dibujarían:', JSON.stringify(info.pasadosBuferes)); }
   } else if (name === 'tris') {

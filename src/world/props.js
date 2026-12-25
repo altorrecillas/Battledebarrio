@@ -11,7 +11,7 @@ import { Fn, positionLocal, positionPrevious, uniform } from 'three/tsl';
 import { LevelMaterial } from './materials.js';
 import { createFoliage } from './foliage.js';
 import { ALCANCE_MODELO, asienta, creaImpostores, fichaImpostores, leeArboles, paginaDe, rangoImpostor } from './impostors.js';
-import { CarPaintMaterial, createPlates } from './vehicles.js';
+import { createPlates, materialVehiculo } from './vehicles.js';
 import { shadowPrefix } from '../render/SunShadows.js';
 
 const BASE = import.meta.env.BASE_URL || '/';
@@ -131,7 +131,9 @@ const quieto = /*@__PURE__*/ Fn((builder) => {
   return positionLocal;
 })();
 
-function toLevelMaterial(src, envDiffuse) {
+const FAROL = /^mp_.*_luz$/; // difusores de farolas y bombillas de los mapas de costa: encendidos solo de noche
+
+function toLevelMaterial(src, envDiffuse, farol = 0) {
   const m = new LevelMaterial();
   m.name = src.name;
   m.color.copy(src.color);
@@ -144,6 +146,7 @@ function toLevelMaterial(src, envDiffuse) {
   m.metalnessMap = src.metalnessMap;
   m.aoMap = src.aoMap;
   m.emissive.copy(src.emissive);
+  if (FAROL.test(src.name)) m.emissive.multiplyScalar(farol);
   m.emissiveMap = src.emissiveMap;
   m.transparent = src.transparent;
   m.opacity = src.opacity;
@@ -231,7 +234,7 @@ function nearShadows(set, cerca) {
  * @param {THREE.Vector3} [o.sol] dirección hacia el sol
  * @param {{x0,x1,z0,z1}} [o.zona] zona de juego
  */
-export async function loadKitProps(engine, root, list, { envDiffuse, arboles = null, sol = null, zona = null, escalaLuz = 1 }) {
+export async function loadKitProps(engine, root, list, { envDiffuse, arboles = null, sol = null, zona = null, escalaLuz = 1, noche = 0 }) {
   const { assets, collision } = engine;
   const foliage = createFoliage(engine);
   globalThis.__BDB_FOLIAGE = foliage;
@@ -372,7 +375,7 @@ export async function loadKitProps(engine, root, list, { envDiffuse, arboles = n
           if (species) {
             lm = foliage.foliageMaterial(srcMat, species, envDiffuse, null, rango);
           } else {
-            lm = isPaint && !variant && srcMat.clearcoat > 0 && srcMat.map ? new CarPaintMaterial(srcMat, envDiffuse) : toLevelMaterial(srcMat, envDiffuse);
+            lm = (!variant && materialVehiculo(srcMat, envDiffuse)) || toLevelMaterial(srcMat, envDiffuse, 12 * escalaLuz * noche);
             lm.positionNode = quieto;
             if (isVeg) foliage.applyWind(lm);
             if (rango) lm.maskNode = foliage.mascaraLejos(rango);
@@ -398,7 +401,7 @@ export async function loadKitProps(engine, root, list, { envDiffuse, arboles = n
         inst.instanceMatrix.needsUpdate = true;
         inst.userData.isPaint = isPaint && variant !== 'burned';
         inst.userData.isFoliage = !!species;
-        inst.castShadow = !isGlass;
+        inst.castShadow = !isGlass && !FAROL.test(srcMat.name || '');
         inst.receiveShadow = true;
         inst.userData.surface = isGlass ? 'glass' : surface;
         inst.userData.local = local;
@@ -427,8 +430,9 @@ export async function loadKitProps(engine, root, list, { envDiffuse, arboles = n
       lods.push(L);
     }
     // colisión (p.nocol: sin colisión, p. ej. sillas de terraza; p.noshoot: frena el paso pero no las balas, p. ej. malla)
-    const colSrc = col || lod0;
-    for (const shootable of [true, false]) {
+    // las piezas de costa (mp_*) sin nodo COL no chocan: matas, pinocha, hojarasca (su LOD0 entero serían 850.000 triángulos)
+    const colSrc = col || (id.startsWith('mp_') ? null : lod0);
+    for (const shootable of colSrc ? [true, false] : []) {
       const idx = [];
       items.forEach((p, i) => { if (!p.nocol && !p.noshoot === shootable) idx.push(i); });
       if (!idx.length) continue;

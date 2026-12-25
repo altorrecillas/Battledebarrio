@@ -431,8 +431,12 @@ Medido en WebGL2, 1600×900, calidad alta.
   sombreador). Falta verlo con una gráfica de verdad y en los mapas: capturas, partidas y medidas son en WebGL2.
 - **Calle del Sol en WebGPU**: `engine.mjs info` avisa de 15 materiales del suelo y las fachadas (`*.lm`) con 17 texturas útiles, una más del límite. Es del mapa,
   no de los soldados, y ya pasaba antes de activarlos.
-- **A la sombra, los Lobos siguen siendo oscuros** aun con el aclarado (`LUZ`).
-- **Rodilla en tierra**: puede quedar unos 3 cm por encima del suelo. **Esprint**: el tronco va algo erguido, y el brazo derecho puede meterse en el chaleco.
+- **A la sombra, los Lobos siguen siendo el bando más oscuro** aun con el segundo aclarado (`LUZ`, uniforme 1,5 y equipo 1,8).
+- **Rodilla en tierra**: puede quedar unos 3 cm por encima del suelo. **Esprint**: el brazo derecho puede rozar el chaleco.
+- **Muertes**: medidas en 176 caídas (88 por mapa, sin gráfica; `Ragdoll.js` antes → ahora). Pelvis a más de 25 cm del suelo, 34 → 2; tronco levantado más de 35°, 12 → 1;
+  el pecho vuelve a subir más de 5 cm, 28 → 3 (máximo 15,8 → 6,4 cm); fusil a más de 30° de la horizontal, 8 → 0. En 21 de las 176 el fusil tarda más de 0,8 s en quedar
+  tumbado (antes 59). Reposo a los 2,4 s de media.
+- **Tela y caras de cerca**: el borde de la barba y de la pintura de camuflaje sigue siendo recortado a menos de 1 m, y las hombreras se leen como almohadillas rígidas.
 
 **Lo que no parecía real en la ronda 2** (barba, cejas, ojos, expresión, pliegues y manos se han rehecho en la ronda 4; se deja como historial)
 - **La barba y el pelo siguen pintados.** Ahora tienen sombra propia y relieve fino, pero a 0,7–1,5 m la barba
@@ -484,6 +488,8 @@ Medido en WebGL2, 1600×900, calidad alta.
 - **Scripts antiguos**: `build_soldier.py` / `soldier_body.py` quedan como referencia; el juego no los usa.
 
 ## 10. Capturas (`docs/renders/characters/`)
+
+**Remate (25-12-2026)**: `docs/renders/galeria/soldados_{escuadra,encare,carrera,rodilla,retrato,baja}.jpg`, 1920 × 1080, en el juego, WebGL2, calidad alta (Albanchez y Calle del Sol).
 
 **Ronda 4 (25-12-2026)**, en el juego, WebGL2, calidad alta: `r4_caras.jpg` (las seis caras a 1 m, antes del aclarado de color), `r4_sombra_antes_y_ahora.jpg`
 (Calle del Sol a la sombra; arriba la ronda 3, abajo la 4) y `r4_poses_albanchez.jpg` (quieto, apuntando, andando, rodilla en tierra, esprint y recarga).

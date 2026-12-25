@@ -236,6 +236,7 @@ export class Bot {
     if (!info.dir || !this.impactos) return;
     const d = info.attacker?.position ? info.attacker.position.distanceTo(this.position) : 10;
     const r = this.impactos.golpe({ dir: info.dir, zona: info.zone, danyo: amount, arma: info.weaponId, punto: info.point, distancia: d, explosion: !!info.explosive });
+    this.avatar?.hitReact?.(info.dir, amount, info.zone); // la cara, y el arma que se va del sitio
     if (r.traspie > 0 && this.onGround) {
       const k = this.crouched ? 0.45 : 1;
       this.velocity.x += r.empuje.x * k;
@@ -252,7 +253,8 @@ export class Bot {
     const mgr = this.manager;
     const m = av.b && av._hbReady ? (mgr._munecos ??= new GrupoMunecos(mgr.collision)).pide() : null;
     if (!m) { av.die({ headshot: !!info.headshot, explosive: !!info.explosive, dir: info.dir }); return; }
-    const o = { velocidad: this.velocity, hueso: info.zone || 'torso', punto: info.point || null, mochila: av.mochila ?? true };
+    const V = this.velocity; // en el suelo, velocity.y es el -2 que lo mantiene pegado: el cuerpo no cae con eso, sino con lo que llevaba la animación
+    const o = { velocidad: { x: V.x, y: this.onGround && V.y <= 0 ? null : V.y, z: V.z }, hueso: info.zone || 'torso', punto: info.point || null, mochila: av.mochila ?? true };
     if (info.explosive && info.point && info.dir) {
       // Combat no dice dónde estalló: se deduce del daño (falla en unos decímetros)
       const d = 1.2 + 5.8 * (1 - Math.min(1, Math.max(0, amount / 150)) ** (1 / 1.4));

@@ -254,11 +254,11 @@ def arboles(ctx, S, siembra):
     r, puestos = b.azar('pinar'), []
     for _ in range(1400):
         px, pz = r.uniform(-113, -81), r.uniform(7, 74)
-        if len(puestos) >= 34 or not b.dentro_anillos([PINOS], np.array([px]), np.array([pz]))[0] or any(math.dist((px, pz), q) < 3.7 for q in puestos):
+        if len(puestos) >= 27 or not b.dentro_anillos([PINOS], np.array([px]), np.array([pz]))[0] or any(math.dist((px, pz), q) < 4.4 for q in puestos):
             continue
         t, _ = S.zona(np.array([px]), np.array([pz]))
         va = float(S.a_calle(np.array([px]), np.array([pz]))[0])
-        if t[0] not in VERDES or va < 2.6 or float(S.a_casa(np.array([px]), np.array([pz]))[0]) < 5:
+        if t[0] not in VERDES or va < 3.2 or float(S.a_duro([px], [pz])[0]) < 1.9 or math.dist((px, pz), (-83.0, 33.0)) < 7.5 or float(S.a_casa(np.array([px]), np.array([pz]))[0]) < 5:
             continue
         c = 'pine_tree_01' if r.random() < .55 else 'pine_tree_02'
         s = r.uniform(.85, 1.3) if c == 'pine_tree_01' else r.uniform(1.0, 1.5)

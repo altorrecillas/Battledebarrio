@@ -179,7 +179,11 @@ export function nodosTela(tex, info) {
   const pendiente = (t) => { const n = normalTexel(t, tex.bodyN).mul(2).sub(1); return n.xy.div(max(n.z, 0.25)); };
   const orm = texture(tex.bodyORM, uvU);
   const dF = normalTexel(texture(tex.bodyN, uvF), tex.bodyN).xy.mul(2).sub(1).mul(info.rango);
-  const pliegues = pendiente(texture(tex.bodyN, uvU)).add(dF.mul(k));
+  const esCuero = id.sub(TEJIDO.CUERO).abs().lessThan(0.5).select(float(1), float(0));
+  const esGoma = id.sub(TEJIDO.GOMA).abs().lessThan(0.5).select(float(1), float(0));
+  const fibra = esCuero.add(esGoma).oneMinus();
+  // la arruga simulada, algo más marcada: a la distancia de juego la tela tiene que leerse como tela
+  const pliegues = pendiente(texture(tex.bodyN, uvU)).add(dF.mul(k)).mul(fibra.mul(0.55).add(1));
   const oF = texture(tex.bodyORM, uvF).r.mul(2);
   const ao = orm.r.mul(mix(float(1), oF, k.clamp())).toVar('aoTela');
 
@@ -210,11 +214,9 @@ export function nodosTela(tex, info) {
   const cav = tejido.z, tono = tejido.w;
   const n = vec3(pliegues.add(tejido.xy), 1).normalize();
 
-  const esCuero = id.sub(TEJIDO.CUERO).abs().lessThan(0.5).select(float(1), float(0));
-  const esGoma = id.sub(TEJIDO.GOMA).abs().lessThan(0.5).select(float(1), float(0));
-  const fibra = esCuero.add(esGoma).oneMinus();
   const metal = smoothstep(0.35, 0.65, orm.b);
-  const color = aclara(col.rgb, info?.luz ?? 1).mul(tono).mul(cav.mul(0.34).add(0.70));
+  const color = aclara(col.rgb, info?.luz ?? 1).mul(tono).mul(cav.mul(0.34).add(0.70))
+    .mul(mix(float(1), mix(float(0.66), float(1.07), smoothstep(0.3, 0.95, ao)), fibra)); // en el fondo de los pliegues, más oscura; en las crestas, gastada
   return {
     color,
     normal: n.mul(0.5).add(0.5),

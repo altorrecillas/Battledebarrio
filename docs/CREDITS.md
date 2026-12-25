@@ -158,7 +158,8 @@ docs/assets/AUDIO.md → «Fuentes grabadas (CC0)».
   [ficha del producto](https://portalrediam.cica.es/geonetwork/srv/api/records/fb916b4f-76c4-4d8f-a3d2-4fd3641e509d).
 - **Relieve del entorno:** obra derivada de MDT05-cob1 2008-2015 CC-BY 4.0 [scne.es](https://www.scne.es/).
 - **Relieve lejano (horizonte):** obra derivada de MDT25-cob1 2008-2015 CC-BY 4.0 [scne.es](https://www.scne.es/).
-- **Color de las laderas y la sierra del horizonte** (`alb_sierra_cerca`, `alb_sierra_lejos`): Obra derivada de PNOA 2022
+- **Color de las laderas y la sierra del horizonte** (`alb_sierra_cerca`, `alb_sierra_lejos`) y, en `tools/world/albanchez/derived`,
+  dónde hay verde y tejados fuera del pueblo (`verdor.json`, `tejados_lejanos.json`): Obra derivada de PNOA 2022
   CC-BY 4.0 scne.es — [scne.es](https://www.scne.es/).
 - **Calles y puntos de interés:** © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright), datos
   disponibles bajo la licencia Open Database License (ODbL) 1.0.

@@ -423,7 +423,7 @@ export class SoldierAvatar {
     const k = clamp(amount / 35, 0.3, 1.4);
     const along = dirWorld.x * fx + dirWorld.z * fz; // >0 empuja hacia delante
     const side = dirWorld.x * rx + dirWorld.z * rz;
-    if (this.motor) return this.motor.capa.golpea(-along * 5 * k, -side * 5 * k, zone === 'head' ? 9 * k : 0);
+    if (this.motor) return this.motor.capa.golpea(-along * 5 * k, -side * 5 * k, zone === 'head' ? 9 * k : 0, amount > 40 ? 0.38 : amount > 22 ? 0.16 : 0);
     this.flinchX.kick(-along * 5 * k);
     this.flinchZ.kick(side * 5 * k);
     if (zone === 'head') this.headJolt.kick(9 * k);

@@ -137,7 +137,7 @@ def lena(B, fr, u0, u1, y, r, celda, alto=.75, fondo=.40):
     puestos = []                                                   # (u, v, radio): cada uno descansa en los de abajo
     ancho = u1 - u0
     for _ in range(420):
-        q = .034 + .062 * r.random() ** 1.6                        # muchos delgados y pocos gordos
+        q = .040 + .062 * r.random() ** 1.5                        # muchos delgados y pocos gordos
         mejor = None
         for _ in range(16):
             u = r.uniform(q, ancho - q)
@@ -154,7 +154,7 @@ def lena(B, fr, u0, u1, y, r, celda, alto=.75, fondo=.40):
         if mejor:
             puestos.append((*mejor, q))
     for cu, cv, q in puestos:
-        g, w1, n = r.uniform(0, 6.28), fondo + r.uniform(-.055, .055), 8 if q > .055 else 6
+        g, w1, n = r.uniform(0, 6.28), fondo + r.uniform(-.055, .055), 8 if q > .075 else 6
         base = en(u0 + cu) + cv
         raja = q > .06 and r.random() < .45                        # la gorda, rajada por la mitad con el hacha
         e = []
@@ -164,8 +164,8 @@ def lena(B, fr, u0, u1, y, r, celda, alto=.75, fondo=.40):
             if raja and math.cos(t - g) > .35:
                 k = q * .35 / math.cos(t - g) * r.uniform(.95, 1.05)
             e.append((cu + k * math.cos(t), cv + k * math.sin(t)))
-        cor = c4(r.choice([(.62, .50, .41), (.74, .62, .52), (.50, .42, .36), (.60, .55, .50)]), r.uniform(.85, 1.15))
-        punta = cu < .16 or cu > ancho - .16 or cv + q > alto - .13
+        cor = c4(r.choice([(.50, .56, .62), (.62, .68, .74), (.40, .46, .52), (.55, .57, .58)]), r.uniform(.85, 1.15))
+        punta = cu < .22 or cu > ancho - .22 or cv + q > alto - .13
         hondo = w1 - .02 if punta else .10
         su = r.uniform(0, 3)
         y_ = lambda b: en(u0 + cu) + b  # noqa: E731

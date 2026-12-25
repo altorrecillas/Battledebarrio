@@ -21,9 +21,9 @@ python3 -P tools/world/process_textures.py --force --only alb_cal               
 | `alb_cal` | 3,7 m | 29 mm, sin POM | 0,74 0,73 0,70 | enlucido encalado a mano: paños casi lisos que ondulan, corros de grano, bordes de capas viejas y fisuras largas (028, 030, 032) |
 | `alb_cal_vieja` | 4,3 m | 4 mm (POM 4,5) | 0,63 0,57 0,49 | cal cremosa que salta en placas de contorno limpio y deja ver el revoco pardo gris; barro, solo en alguna (025, 032) |
 | `alb_mamposteria_cal` | 3,9 m | 28 mm (POM 30) | 0,72 0,70 0,66 | la piedra se adivina, con sus caras, bajo una costra de escamas de cal de canto vivo; grietas finas con barro y uno o dos desconchones grandes (039) |
-| `alb_zocalo` | 2,1 m | 9 mm | 0,26 0,26 0,24 | cemento proyectado: escamas y pellas de 1 a 3 cm, gris neutro (028, 030, 032) |
+| `alb_zocalo` | 1,15 m | 5 mm (POM 4,5) | 0,26 0,26 0,24 | cemento proyectado: escamas y pellas de 1 a 3 cm, gris neutro (028, 030, 032) |
 | `alb_laja` | 2,9 m | 15 mm | 0,17 0,16 0,14 | lajas de pizarra de canto recto, de 12 a 45 cm y más altas que anchas, con junta ocre gris de unos 3 cm (L2-002, 048) |
-| `alb_esquisto` | 3,3 m | 30 mm (POM 26) | 0,32 0,28 0,22 | mampostería vista: piedras apaisadas de 6 a 40 cm medio hundidas en mortero claro (003, 065) |
+| `alb_esquisto` | 3,3 m | 24 mm (POM 14) | 0,32 0,28 0,22 | mampostería vista: piedras apaisadas de 6 a 40 cm medio hundidas en mortero claro (003, 065) |
 | `alb_ladrillo` | 2,52 m | 15 mm | 0,50 0,40 0,33 | 36 hiladas de 7 cm (4,2 de ladrillo rosado y 2,8 de llaga clara), soga de 28 cm, un 4 % de piezas repuestas en rojo (003, 065) |
 | `alb_teja` | 2,82 m | 114 mm (POM 75) | 0,21 0,15 0,11 | 12 calles de 23,5 cm por 8 hiladas de 35,25 cm |
 | `alb_madera` | 2,1 m | 7 mm, sin POM | 0,20 0,11 0,07 | tablas verticales de 22 a 30 cm, veta fina y barniz gastado a lo largo (L2-001) |
@@ -35,6 +35,10 @@ Publicadas a 2048 las tres de cal y a 1536 las demás (ORM a la mitad): de 1,4 a
 - El tinte solo oscurece. Tinte = color buscado / color medio, los dos en lineal.
 - Zócalo gris corriente (0,60 0,58 0,55), gris oscuro (0,45 0,44 0,43), ocre (1 0,70 0,36). En 028, 032 y 047 el zócalo da entre 0,18 y 0,27
   veces la luz de la pared, y sin azul. En el motor: con 0,60, 0,31 al sol y 0,20 en sombra; con 0,45, 0,24 y 0,15; con 0,36, 0,20 y 0,11. El tinte de antes para el oscuro (0,26 0,28 0,32) salía azul marino.
+- `alb_zocalo` va a 1,15 m y con tres cuartos de relieve: a 2,1 m las pellas parecían roca a un palmo. `casas_plan.doma` no deja bajar su tinte de 0,085 + 0,62 × el
+  pedido: más oscuro, en sombra se comía el dibujo. También hace de sillar en la iglesia (tinte 1 0,70 0,47) y de césped artificial en la glorieta (0,22 0,40 0,085).
+- `alb_esquisto`: con el POM a 26 mm la mampostería parecía de cantos rodados. En el gran muro de la carretera, tinte ocre (1 0,83 0,585) y las UV por 0,70
+  (mampuestos de dos palmos, foto 040).
 - El zócalo liso y pintado no es el proyectado: es `alb_cal` con tinte.
 - Madera: castaño oscuro (0,50 0,48 0,48). Con (0,55 0,42 0,38) sale caoba: R/G 2,3-2,6 en el motor, y la puerta de L2-001 da 1,35-1,55. Sin tinte es
   la puerta comida por el sol.
@@ -118,6 +122,8 @@ Cuidado con `--only`: procesa también los materiales de otras familias que toda
 
 `rect_uv(nombre)` da `u0, v0, u1, v1` para Blender y `TAM[nombre]` el ancho y el alto en metros. `celda(tipo, texto)` busca por contenido:
 `celda('numero', '12')`, `celda('calle', 'era')`, `celda('pintado', '12')`; devuelve `None` si no existe.
+Los números que se ven no son los de las casas de verdad: `baraja()` en `rotulos.py` pinta en cada celda otro número de las mismas
+cifras y la misma acera, así que quien coloca sigue pidiendo el del Catastro y el juego nunca lo enseña.
 
 **Cómo colocar los rótulos**
 
@@ -134,6 +140,10 @@ Cuidado con `--only`: procesa también los materiales de otras familias que toda
 - Las de `PERIODICAS` se ponen seguidas, sin separación ni recorte. En el primer y el último tramo, `COLOR_0.a` baja a 0 en 30-50 cm: si no, el corte se ve.
 - Aleros: el canto de arriba tocando la teja. Doce bocas en 2,82 m, la misma cuenta que las doce calles de `alb_teja`. Alternar `_a` y `_b`.
 - Humedades: el canto de abajo en el suelo; una de cada dos o tres fachadas, y más en la umbría. El zócalo oscuro las tapa: van en pared de cal.
+- `linea_pintura` es la pintura de la carretera: máscara blanca gastada, el color lo da `COLOR_0`. La pone `terreno_piezas.raya()`; la geometría con canto daba
+  sombra y parecía cartulina.
+- Grietas largas (gunita, ladera): `terreno_piezas.grieta()` pone `grieta_v` a trozos por una línea. No usar tiras de geometría: parecen cables.
+- Remiendos: el canto se funde en unos 8 cm y no se ponen opacos (alfa de 0,6 a 0,85).
 - `cal_borde`, `tierra_rincon` y `hojas_rincon`: el canto de arriba de la celda (v1) es la pared.
 - Tapas: una cada 12-18 m por el eje de la calle, con el texto girado al azar y `aro_mortero` debajo. Las calcas no escriben profundidad: el aro se añade a la
   malla antes que la tapa, porque manda el orden y no la altura.

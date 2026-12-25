@@ -11,14 +11,14 @@ const _p = new Float64Array(9), _q = new Float64Array(4), _qi = Float64Array.of(
 export class Pies {
   constructor(cuerpo) {
     this.c = cuerpo;
-    this.pie = [0, 1].map(() => ({ apoya: false, cual: 'bola', ax: 0, az: 0, ay: 0, ayaw: 0, ox: 0, oz: 0, vx: 0, vz: 0, oy: 0, voy: 0, h: 0, paso: -1, x0: 0, z0: 0, y0: 0, tx: 0, ty: 0, tz: 0, nx: 0, ny: 1, nz: 0, seg: 9, tot: 0, bl: 0, wx: 0, wz: 0, tarde: 0, suelta: 0, lc: 0.8, esc: 0, ex: 0, ez: 0, vh: 0, sup: null, pl: null, hs: 0 }));
+    this.pie = [0, 1].map(() => ({ apoya: false, cual: 'bola', ax: 0, az: 0, ay: 0, ayaw: 0, ox: 0, oz: 0, vx: 0, vz: 0, oy: 0, voy: 0, h: 0, paso: -1, x0: 0, z0: 0, y0: 0, tx: 0, ty: 0, tz: 0, nx: 0, ny: 1, nz: 0, seg: 9, tot: 0, bl: 0, wx: 0, wz: 0, tarde: 0, suelta: 0, lc: 0.8, esc: 0, ex: 0, ez: 0, vh: 0, sup: null, pl: null, hs: 0, as: 0, ll: 0, gx: 0, gz: 0, wgx: 0, wgz: 0, px: 0, pz: 0, med: false, fit: false, falt: 0, fbx: 0, fbz: 0, mxw: 0, mzw: 0, mcu: '', rev: false, sub: false, veces: 0, mx: 0, mz: 0, bx: 0, bz: 0, lead: 0, mundo: false, alza: 0.05, hd: null, mal: 0, wx0: 0, wz0: 0, wy0: 0 }));
     this.baja = 0; this.extra = 0; this.quietos = 0; this.yAnt = null;
     
     this.activo = true;
   }
 
   reinicia() {
-    for (const p of this.pie) { p.apoya = false; p.ox = p.oz = p.vx = p.vz = p.oy = p.voy = 0; p.paso = -1; p.h = 0; p.esc = p.ex = p.ez = p.vh = 0; p.sup = p.pl = null; }
+    for (const p of this.pie) { p.apoya = false; p.ox = p.oz = p.vx = p.vz = p.oy = p.voy = 0; p.paso = -1; p.h = 0; p.esc = p.ex = p.ez = p.vh = 0; p.sup = p.pl = null; p.mx = p.mz = p.lead = 0; p.mundo = false; p.as = p.ll = p.gx = p.gz = p.wgx = p.wgz = 0; p.med = p.rev = false; }
     this.baja = this.extra = 0; this.yAnt = null;
   }
 
@@ -54,6 +54,61 @@ export class Pies {
     p.ex = e * (dx * lx + dz * lz); p.ez = e * (dx * fx + dz * fz);
   }
 
+  /** Dónde caerá un pie que está recolocándose: [x, z, giro] de mundo. */
+  _cae(p, ctx, px, pz, yawM, t) {
+    const g = clamp((ctx.wy || 0) * t, -1.2, 1.2) + p.lead, a = ctx.yaw + g, s = Math.sin(a), c = Math.cos(a), x = px + p.mx, z = pz + p.mz;
+    CAE[0] = ctx.x + ctx.vx * t - c * x - s * z; CAE[1] = ctx.z + ctx.vz * t + s * x - c * z; CAE[2] = yawM + g;
+    return CAE;
+  }
+
+  /**
+   * Suela entera con la bola en (x, z) de mundo: cuántos de sus seis puntos pisan (6 = todos). Deja en this.alt la altura de la suela en la
+   * bola y en this.gX/gZ su inclinación: la del terreno que tiene debajo o, a caballo de un canto, la de la cuesta apoyada en lo más alto.
+   */
+  _planta(ctx, x, z, a, ref) {
+    const dx = -Math.sin(a), dz = -Math.cos(a), h = _h;
+    let hueco = false;
+    for (let i = 0; i < 6; i++) {
+      const u = SUELA[i * 2], v = SUELA[i * 2 + 1], q = ctx.suelo(x + dx * u - dz * v, z + dz * u + dx * v);
+      h[i] = q == null || q - ref > 0.4 || q - ref < -0.6 ? -1e9 : q; if (h[i] < -1e8) hueco = true;
+    }
+    if (!hueco) {
+      const pu = (h[2] - h[3]) / 0.295, pv = ((h[0] - h[1]) / 0.09 + (h[4] - h[5]) / 0.1) / 2;
+      if (Math.abs(pu) < 0.75 && Math.abs(pv) < 0.75) {
+        let top = -1e9, min = 1e9;
+        for (let i = 0; i < 6; i++) { const e = h[i] - pu * SUELA[i * 2] - pv * SUELA[i * 2 + 1]; if (e > top) top = e; if (e < min) min = e; }
+        if (top - min < 0.045) { this.alt = top - (top - min) * 0.3; this.gX = pu * dx - pv * dz; this.gZ = pu * dz + pv * dx; return 6; }
+      }
+    }
+    const c = ctx.n && ctx.n.y > 0.2, nx = c ? -ctx.n.x / ctx.n.y : 0, nz = c ? -ctx.n.z / ctx.n.y : 0;
+    let top = -1e9, n = 0;
+    for (let i = 0; i < 6; i++) { const u = SUELA[i * 2], v = SUELA[i * 2 + 1]; h[i] -= nx * (dx * u - dz * v) + nz * (dz * u + dx * v); if (h[i] > top) top = h[i]; }
+    for (let i = 0; i < 6; i++) if (top - h[i] < 0.035) n++;
+    if (n < 3) { // solo una esquina arriba: manda el nivel donde está casi toda la suela
+      for (let i = 0; i < 6; i++) { let k = 0; for (let j = 0; j < 6; j++) if (h[j] > -1e8 && Math.abs(h[i] - h[j]) < 0.035) k++; if (k > n) { n = k; top = h[i]; } }
+    }
+    this.alt = top; this.gX = nx; this.gZ = nz;
+    return Math.min(5, n);
+  }
+
+  /** De pie junto a un canto: el pie cae entero arriba o entero abajo, en el sitio más cercano; no a caballo. */
+  _canto(p, ctx, px, pz, yawM, lx, lz, fx, fz, otro) {
+    p.mx = p.bx; p.mz = p.bz; p.hd = null;
+    if (!ctx.suelo) return;
+    const D = this._cae(p, ctx, px, pz, yawM, p.dur), x = D[0], z = D[1], a = D[2], ref = ctx.y + ctx.hs;
+    let mejor = this._planta(ctx, x, z, a, ref), alt = this.alt, bx = 0, bz = 0;
+    if (mejor < 6) {
+      busca: for (const rr of RADIOS) for (let i = 0; i < 8; i++) {
+        const ex = Math.cos(i * 0.7854) * rr, ez = Math.sin(i * 0.7854) * rr, X = x + ex * lx + ez * fx, Z = z + ex * lz + ez * fz;
+        if (Math.hypot(X - otro.ax, Z - otro.az) < 0.17) continue; // no encima del otro pie
+        const k = this._planta(ctx, X, Z, a, ref);
+        if (k > mejor) { mejor = k; alt = this.alt; bx = ex; bz = ez; if (k === 6) break busca; }
+      }
+    }
+    p.mx += bx; p.mz += bz;
+    if (alt > -1e8) p.hd = alt;
+  }
+
   /**
    * ctx: { x, y, z, yaw (raíz en el mundo), dt, bits (contactos), quieto (bool), rapidez, n: {x,y,z} normal del suelo,
    *        suelo(xm, zm) → altura de mundo o null, hs (suelo bajo la raíz respecto a y), vx, vz, agacha (m que baja la pelvis), enSuelo (0..1) }
@@ -74,7 +129,7 @@ export class Pies {
     for (let s = 0; s < 2; s++) {
       const p = S[s], o = S[1 - s], f = PIERNA[s][2], b = PIERNA[s][3];
       const bits = (ctx.bits >> (s * 2)) & 3;
-      let quiere = bits !== 0 || ctx.quieto;
+      let quiere = bits !== 0 || ctx.quieto, cayo = false;
       if (w < 0.5 || !this.activo) quiere = false;
       // apoya lo que esté más bajo: el talón al llegar, la bola después (con holgura para no dudar)
       let cual = 'bola';
@@ -96,10 +151,13 @@ export class Pies {
       // --- paso de recolocación (parado)
       if (p.paso >= 0) {
         p.paso += dt / p.dur;
-        const k = suave(0, 1, p.paso);
-        p.ox = p.x0 * (1 - k); p.oz = p.z0 * (1 - k); p.oy = p.y0 * (1 - k);
+        if (p.mundo) { // parado: de donde estaba a donde va a caer (con el giro que aún le queda al cuerpo), en el mundo
+          const k = suave(p.sub ? 0.34 : 0.08, p.sub ? 0.96 : 0.9, p.paso), D = this._cae(p, ctx, px, pz, yawM, Math.max(0, 1 - p.paso) * p.dur);
+          const wx = p.wx0 + (D[0] - p.wx0) * k - ctx.x, wz = p.wz0 + (D[1] - p.wz0) * k - ctx.z;
+          p.ox = wx * lx + wz * lz - px; p.oz = wx * fx + wz * fz - pz; p.oy = envuelve(p.wy0 + envuelve(D[2] - p.wy0) * k - yawM);
+        } else { const k = suave(0, 1, p.paso); p.ox = p.x0 * (1 - k); p.oz = p.z0 * (1 - k); p.oy = p.y0 * (1 - k); }
         p.vx = p.vz = p.voy = 0;
-        if (p.paso >= 1) p.paso = -1;
+        if (p.paso >= 1) { p.paso = -1; cayo = p.mundo; }
         quiere = p.paso < 0 && quiere;
       }
       // tras un salto de toma el pie puede venir aún deprisa cuando la captura ya lo da por apoyado: se espera a que frene
@@ -122,25 +180,43 @@ export class Pies {
           const qx = px + p.ox, qz = pz + p.oz;
           p.ax = ctx.x + qx * lx + qz * fx; p.az = ctx.z + qx * lz + qz * fz;
           p.ayaw = yawM + p.oy; p.seg = 0;
+          if (cayo && ctx.suelo) { // tras un paso de recolocación: la altura de la planta donde de verdad ha caído
+            const k = this._planta(ctx, p.ax, p.az, p.ayaw, ctx.y + ctx.hs);
+            p.hd = k > 2 ? this.alt : null; p.rev = k > 5 || p.veces > 2;
+          }
         }
         const dx = p.ax - ctx.x, dz = p.az - ctx.z;
         const qx = dx * lx + dz * lz, qz = dx * fx + dz * fz;
         let ox = qx - px, oz = qz - pz, oy = envuelve(p.ayaw - yawM);
-        const d = Math.hypot(ox, oz);
         const lento = ctx.rapidez < 0.3;
-        if (lento && p.seg > 0.08 && ((o.paso < 0 && o.apoya && p.seg > 0.12 && (d > 0.12 || Math.abs(oy) > 0.42)) || d > 0.19)) {
-          // clavado pero lejos de su sitio: paso corto
-          p.paso = 0; p.dur = clamp(0.26 + d * 0.35, 0.26, 0.42); p.x0 = ox; p.z0 = oz; p.y0 = oy; p.apoya = false;
+        // de pie se mide respecto a donde debería estar (que en un bordillo no es justo donde lo pone la captura)
+        const d = lento ? Math.hypot(ox - p.mx, oz - p.mz) : Math.hypot(ox, oz), gira = lento && Math.abs(ctx.wy || 0) > 0.35;
+        let fuera = false;
+        const mal = d + Math.abs(oy) * 0.3, turno = o.paso < 0 && o.apoya && p.seg > (gira ? 0.05 : 0.12) && (!(o.mal > mal) || !(o.mal > 0.1));
+        p.mal = mal;
+        if (!lento) { p.rev = false; p.veces = 0; p.mx = p.bx; p.mz = p.bz; } else if (turno && !p.rev && p.seg > 0.2 && ctx.suelo) { // quieto: ¿la planta entera pisa?
+          p.rev = true; if (this._planta(ctx, ctx.x + (px + ox) * lx + (pz + oz) * fx, ctx.z + (px + ox) * lz + (pz + oz) * fz, p.ayaw, ctx.y + ctx.hs) < 6) { fuera = true; p.veces++; }
+        }
+        if (lento && p.seg > 0.05 && (fuera || (turno && (d > (p.pide ? 0.05 : 0.11) || Math.abs(oy) > (gira ? 0.32 : 0.4))) || d > 0.26)) {
+          // clavado pero lejos de su sitio: paso corto; girando, el pie cae ya orientado hacia donde acabará el cuerpo
+          p.pide = p.rev = false; p.paso = 0; p.mundo = true; p.dur = clamp(0.24 + d * 0.4, 0.24, 0.4); p.apoya = false;
+          p.wx0 = p.ax; p.wz0 = p.az; p.wy0 = p.ayaw; p.alza = clamp(0.03 + d * 0.12 + Math.abs(oy) * 0.02, 0.035, 0.06);
+          p.lead = gira ? clamp((ctx.falta || 0) * 0.5, -0.6, 0.6) : 0;
+          this._canto(p, ctx, px, pz, yawM, lx, lz, fx, fz, o);
+          p.sub = p.hd !== null && p.hd - ctx.y - p.h > 0.05; if (p.sub) p.dur += 0.14; // sube al escalón: primero arriba y luego adelante
         } else if (!lento && (d > 0.15 || Math.abs(oy) > 0.45) && p.tot > 0.03) {
           // en marcha el cuerpo se ha ido más de lo que da la pierna: el pie se levanta antes de tiempo
-          p.paso = 0; p.dur = 0.15; p.x0 = ox; p.z0 = oz; p.y0 = oy; p.apoya = false;
+          p.paso = 0; p.mundo = false; p.dur = 0.15; p.x0 = ox; p.z0 = oz; p.y0 = oy; p.alza = 0.05; p.apoya = false;
         } else {
           const lim = lento ? 0.3 : 0.17;
           if (d > lim) { // más no se estira: el ancla cede (se nota menos que una pierna de goma)
             const k = lim / d; ox *= k; oz *= k;
             p.ax = ctx.x + (px + ox) * lx + (pz + oz) * fx; p.az = ctx.z + (px + ox) * lz + (pz + oz) * fz;
           }
-          const ly = lento ? 0.9 : 0.45;
+          if (lento && Math.abs(oy) > 0.5) { // el que se queda pivota sobre la bola, sin prisa
+            const v = Math.min(3, (Math.abs(oy) - 0.5) * 14) * dt * Math.sign(oy); oy -= v; p.ayaw = envuelve(p.ayaw - v);
+          }
+          const ly = lento ? 1.05 : 0.45;
           if (Math.abs(oy) > ly) { oy = Math.sign(oy) * ly; p.ayaw = yawM + oy; }
         }
         p.ox = ox; p.oz = oz; p.oy = oy; p.vx = p.vz = p.voy = 0;
@@ -166,8 +242,8 @@ export class Pies {
         qMul(G, f * 4, _q, 0, G, f * 4); qMul(G, b * 4, _q, 0, G, b * 4);
       }
       let tx = P[f * 3] + p.ox, ty = P[f * 3 + 1], tz = P[f * 3 + 2] + p.oz;
-      if (!p.apoya) p.sup = null;
-      if (p.paso >= 0) ty += Math.sin(Math.PI * clamp(p.paso, 0, 1)) * 0.055;
+      if (!p.apoya) { p.sup = null; if (p.paso < 0) p.hd = null; }
+      if (p.paso >= 0) { const k = clamp(p.paso, 0, 1); ty += Math.sin(Math.PI * Math.pow(k, 0.8)) * p.alza; }
       // --- suelo de debajo
       const ux = _p[0] + p.ox, uz = _p[2] + p.oz;
       let h = gx * ux + gz * uz + ctx.hs;
@@ -176,6 +252,11 @@ export class Pies {
         const m = this._pisable(ctx, wx, wz, gx, gz, lx, lz, fx, fz), h0 = h;
         if (m != null && Math.abs(m - ctx.y - h0) > 0.05) p.esc = 0.7; else p.esc -= dt; // hay escalones cerca
         if (m != null) h = m - ctx.y;
+        if (p.paso >= 0 && p.mundo && p.hd !== null) { 
+          const a = yawM + p.oy, q = p.hd - ctx.y, t = ctx.suelo(wx - Math.sin(a) * PUNTA, wz - Math.cos(a) * PUNTA);
+          h = Math.max(h, q); if (t != null && t - ctx.y - h < 0.3) h = Math.max(h, t - ctx.y);
+          if (h > p.h) p.h += (h - p.h) * (1 - Math.exp(-dt * 24));
+        } // sube antes de llegar al escalón
         if (!p.apoya && ctx.rapidez > 0.4) {
           // en vuelo mira adónde va: así el pie ya está alto cuando llega el escalón
           const k = clamp(0.1 + ctx.rapidez * 0.05, 0.12, 0.34) / ctx.rapidez;
@@ -190,7 +271,8 @@ export class Pies {
             if (q != null && Math.abs(q - ctx.y - ctx.hs - gx * (ex * lx + ez * lz) - gz * (ex * fx + ez * fz)) > 0.06) p.esc = 0.7;
           }
         }
-        if (p.esc > 0 && m != null) {
+        if (p.apoya && ctx.rapidez < 0.3 && p.hd !== null && m != null) h = p.hd - ctx.y;
+        else if (p.esc > 0 && m != null) {
           if (p.apoya) {
             // la suela es rígida: descansa en lo más alto que tenga debajo entre el talón y la bola, y ahí se queda mientras pisa
             if (p.sup === null) {
@@ -210,11 +292,28 @@ export class Pies {
           }
         } else p.ex = p.ez = 0;
       }
+      // --- lo que pisa este pie: seis rayos bajo la suela, una vez por pisada
+      if (!p.apoya) p.med = p.fit = false;
+      else if (ctx.suelo) {
+        const X = ctx.x + ux * lx + uz * fx, Z = ctx.z + ux * lz + uz * fz;
+        if (!p.med || Math.abs(X - p.mxw) + Math.abs(Z - p.mzw) > 0.07 && p.cual === p.mcu) {
+          const a = yawM + p.oy, t = cua === 'talon' ? LARGO : cua === 'punta' ? -0.075 : 0, bxw = X - Math.sin(a) * t, bzw = Z - Math.cos(a) * t;
+          const k = this._planta(ctx, bxw, bzw, a, ctx.y + ctx.hs + gx * ux + gz * uz);
+          p.med = true; p.mxw = X; p.mzw = Z; p.mcu = p.cual; p.fit = k === 6 || (ctx.rapidez < 0.3 && this.alt > -1e8); p.px = this.gX; p.pz = this.gZ; p.falt = this.alt; p.fbx = bxw; p.fbz = bzw;
+        }
+        if (p.fit) h = p.falt + p.px * (X - p.fbx) + p.pz * (Z - p.fbz) - ctx.y;
+      } else { p.px = gx * lx + gz * fx; p.pz = gx * lz + gz * fz; }
       h *= w;
+      {
+        const k = 1 - Math.exp(-dt * (p.apoya ? 28 : 12)), mx = p.apoya ? p.px : gx * lx + gz * fx, mz = p.apoya ? p.pz : gx * lz + gz * fz;
+        p.wgx += (mx - p.wgx) * k; p.wgz += (mz - p.wgz) * k; p.gx = p.wgx * lx + p.wgz * lz; p.gz = p.wgx * fx + p.wgz * fz;
+      }
       // lo que cambia por moverse el pie sobre la cuesta se sigue al momento; solo se suaviza lo que se aparta de ella
-      const pl = (gx * ux + gz * uz) * w, hs = ctx.hs * w;
-      if (p.pl !== null && Math.abs(pl - p.pl) < 0.1) p.h += pl - p.pl + (Math.abs(hs - p.hs) < 0.03 ? hs - p.hs : 0);
-      p.pl = pl; p.hs = hs;
+      {
+        const X = ctx.x + ux * lx + uz * fx, Z = ctx.z + ux * lz + uz * fz;
+        if (p.pl !== null && w > 0.5) { const d = (gx * lx + gz * fx) * (X - p.pl) + (gx * lz + gz * fz) * (Z - p.hs); if (Math.abs(d) < 0.1) p.h += d; }
+        p.pl = X; p.hs = Z;
+      }
       if (Math.abs(h - p.h) > 0.8 || !ctx.suelo) { p.h = h; p.vh = 0; } else if (p.apoya) {
         const a = p.h; p.h += (h - p.h) * (1 - Math.exp(-dt * 40)); p.vh = dt > 0 ? (p.h - a) / dt : 0;
       } else { // en el aire, muelle crítico: sube y baja sin tirones
@@ -225,21 +324,51 @@ export class Pies {
       // en el aire, sobre un escalón que sube: el pie pasa por encima
       if (!p.apoya && h > p.h && !ctx.suelo) ty += Math.min(0.12, h - p.h) * suave(0.01, 0.06, alto);
       ty += p.h;
-      // --- planta con la pendiente (cerca del suelo)
-      if (cuesta) {
-        const k = 1 - suave(0.04, 0.2, alto) * 0.75;
-        let ax = -gx, az = -gz;
-        const m = Math.hypot(ax, az), t = Math.min(Math.atan(m), TOPE_PLANTA) * k * w;
-        if (t > 1e-3) {
-          ax /= m; az /= m;
-          qEje(_q, 0, az, 0, -ax, t); // eje horizontal perpendicular a la subida
-          // gira alrededor del punto de apoyo
-          const rx = tx - ux, ry = ty - p.h - _p[1], rz = tz - uz;
-          _p[3] = rx; _p[4] = ry; _p[5] = rz;
-          rota(_q, _p, 3);
-          tx = ux + _p[3]; ty = p.h + _p[1] + _p[4]; tz = uz + _p[5];
-          qMul(G, f * 4, _q, 0, G, f * 4); qMul(G, b * 4, _q, 0, G, b * 4);
+      // --- de pie, la planta entera en el suelo (salvo de puntillas o con la rodilla en tierra, que en la captura van muy inclinadas)
+      p.ll += ((ctx.quieto ? 1 : 0) - p.ll) * (1 - Math.exp(-dt * 10));
+      const bx = _p[0], by = _p[1], bz = _p[2]; // punto de apoyo antes de tocar la orientación
+      let giro = false;
+      if (p.ll > 0.01) {
+        c.apoyo(s, 'talon', _p, 0); const y0 = _p[1]; c.apoyo(s, 'bola', _p, 0);
+        const k = p.ll * (1 - suave(0.24, 0.46, Math.abs(y0 - _p[1]) / LARGO));
+        if (k > 0.01) {
+          const yr = c.r.yawPie[s];
+          qRot(_p, 3, G, b * 4, c.r.dedos[s], 0);
+          qEje(_q, 0, 0, 1, 0, Math.atan2(P[b * 3] - P[f * 3] + _p[3] * 0.1, P[b * 3 + 2] - P[f * 3 + 2] + _p[5] * 0.1) + (p.apoya || p.paso >= 0 ? 0 : 0) - yr);
+          for (const i of [f, b]) { qMul(_qi, 0, _q, 0, c.r.G, i * 4); qMezcla(G, i * 4, G, i * 4, _qi, 0, k); }
+          giro = true;
         }
+      }
+      // --- planta con la pendiente (cerca del suelo)
+      const gm = Math.hypot(p.gx, p.gz);
+      if (gm > 0.004) {
+        const k = 1 - suave(0.04, 0.2, alto) * 0.75, t = Math.min(Math.atan(gm), TOPE_PLANTA) * k * w;
+        if (t > 1e-3) {
+          qEje(_q, 0, -p.gz / gm, 0, p.gx / gm, t); // eje horizontal perpendicular a la subida
+          qMul(G, f * 4, _q, 0, G, f * 4); qMul(G, b * 4, _q, 0, G, b * 4);
+          giro = true;
+        }
+      }
+      if (giro) { // el pie gira sobre su punto de apoyo, no sobre el tobillo
+        const x0 = P[f * 3], y0 = P[f * 3 + 1], z0 = P[f * 3 + 2];
+        c.pos(b); c.apoyo(s, cua, _p, 0);
+        tx += bx - _p[0]; ty += by - _p[1]; tz += bz - _p[2];
+        void x0; void y0; void z0;
+      }
+      // --- asiento: la suela de la bota (lo más bajo entre talón, bola y puntera) descansa en su suelo mientras pisa; la captura la
+      //     deja a veces a unos centímetros. En el aire, si va deprisa, lo libra con holgura: ni roza ni flota.
+      {
+        P[f * 3] = tx; P[f * 3 + 1] = ty; P[f * 3 + 2] = tz; c.pos(b);
+        let bajo = 1e9;
+        for (const cu of PUNTOS) { c.apoyo(s, cu, _p, 0); const g = p.h + (p.gx * (_p[0] - ux) + p.gz * (_p[2] - uz)) * w; bajo = Math.min(bajo, _p[1] - g); }
+        const wx = ctx.x + tx * lx + tz * fx, wz = ctx.z + tx * lz + tz * fz, vp = dt > 0 && p.sx !== undefined ? Math.hypot(wx - p.sx, wz - p.sz) / dt : 0;
+        p.sx = wx; p.sz = wz;
+        if (w < 0.5) p.as += (0 - p.as) * (1 - Math.exp(-dt * 14));
+        else if (p.apoya) { const m = clamp(-bajo, -0.16, 0.16); p.as += (m - p.as) * (1 - Math.exp(-dt * 38)); if (bajo + p.as < -0.004) p.as = Math.min(0.16, -bajo - 0.004); } else {
+          const m = Math.max(0, 0.022 * suave(0.35, 1.2, vp) - bajo); p.as += (m - p.as) * (1 - Math.exp(-dt * (m > p.as ? 40 : 12)));
+          if (bajo + p.as < 0) p.as = Math.min(0.16, -bajo);
+        }
+        ty += p.as;
       }
       p.tx = tx; p.ty = ty; p.tz = tz;
     }
@@ -255,7 +384,7 @@ export class Pies {
     let falta = 0;
     for (let s = 0; s < 2; s++) {
       const p = S[s], t = PIERNA[s][0];
-      const ex = p.tx - P[t * 3], ez = p.tz - P[t * 3 + 2], r2 = Lm * Lm - ex * ex - ez * ez;
+      const ex = p.tx - P[t * 3] - (ctx.lado || 0), ez = p.tz - P[t * 3 + 2], r2 = Lm * Lm - ex * ex - ez * ez;
       const top = p.ty + (r2 > 0 ? Math.sqrt(r2) : 0);
       const nec = P[t * 3 + 1] + dy - top;
       const tope = 0.2 - 0.11 * corre;
@@ -265,7 +394,8 @@ export class Pies {
     this.extra += (falta - this.extra) * (1 - Math.exp(-dt * (falta > this.extra ? 45 : 9)));
     dy -= this.extra;
     c.p[1] += dy;
-    for (let i = 0; i < 16; i++) P[i * 3 + 1] += dy;
+    const lado = ctx.lado || 0; c.p[0] += lado;
+    for (let i = 0; i < 16; i++) { P[i * 3 + 1] += dy; P[i * 3] += lado; }
     // --- IK, sin atravesar el suelo
     for (let s = 0; s < 2; s++) {
       const p = S[s], [, , f] = PIERNA[s];
@@ -277,13 +407,6 @@ export class Pies {
         if (v > 0) { const y = P[t + 1] - Math.sqrt(v), ab = p.h + 0.12 * c.e; if (p.ty > y) p.ty += (Math.max(y, Math.min(ab, p.ty)) - p.ty) * p.bl; }
         P[f * 3 + 1] = p.ty;
       }
-      let sube = 0;
-      for (const cu of ['talon', 'bola', 'punta']) {
-        c.apoyo(s, cu, _p, 0);
-        const g = p.h + (cuesta ? (gx * (_p[0] - p.tx) + gz * (_p[2] - p.tz)) * w * 0.5 : 0);
-        sube = Math.max(sube, g - _p[1]);
-      }
-      if (sube > 0 && w > 0.5) p.ty += Math.min(sube, 0.12);
       p.bl += ((p.apoya ? 0 : 1) - p.bl) * (1 - Math.exp(-dt * (p.apoya ? 45 : 14)));
       c.piernaIK(s, p.tx, p.ty, p.tz, p.bl);
     }
@@ -292,12 +415,10 @@ export class Pies {
 }
 
 const LARGO = 0.2, PUNTA = 0.088; // de la bola al talón y a la puntera de la bota
+const CAE = new Float64Array(3);
+const _h = new Float64Array(6);
+const SUELA = [0, 0.045, 0, -0.045, 0.09, 0, -0.205, 0, -0.11, 0.05, -0.11, -0.05]; // adelante y al lado, desde la bola
+const RADIOS = [0.05, 0.1, 0.15, 0.2];
+const PUNTOS = ['talon', 'bola', 'punta'];
 const EJES = [['ox', 'vx'], ['oz', 'vz'], ['oy', 'voy']];
-function rota(q, v, i) {
-  const x = v[i], y = v[i + 1], z = v[i + 2];
-  const tx = 2 * (q[1] * z - q[2] * y), ty = 2 * (q[2] * x - q[0] * z), tz = 2 * (q[0] * y - q[1] * x);
-  v[i] = x + q[3] * tx + q[1] * tz - q[2] * ty;
-  v[i + 1] = y + q[3] * ty + q[2] * tx - q[0] * tz;
-  v[i + 2] = z + q[3] * tz + q[0] * ty - q[1] * tx;
-}
-void qEntre; void qMezcla; void _qi; void H;
+void qEntre; void H;

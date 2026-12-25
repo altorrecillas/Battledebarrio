@@ -165,7 +165,7 @@ export async function creaImpostores(engine, grupo, { lista, ficha, pagina, foli
   const ids = [...new Set(lista.map((p) => p.id))].sort();
   const tabla = [];
   for (const id of ids) {
-    const p = ficha.plantas[id], sp = SPECIES[p.especie] || SPECIES.default, v = p.vistas;
+    const p = ficha.plantas[id], sp = p.sp ? { ...SPECIES.default, ...p.sp } : SPECIES[p.especie] || SPECIES.default, v = p.vistas;
     const [d0, d1] = rangoImpostor(p);
     const m = 0.5 / p.ppm;
     // cobertura por mipmap ≈ 1 + a·m + b·m² (por mínimos cuadrados con los cinco primeros)

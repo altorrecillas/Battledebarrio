@@ -15,6 +15,11 @@
 //     G chorretones, B humedad en muros / mojado en suelos; tools/world/blender/wearmask.py) roto con un ruido
 //     de 2 mm/px (detail/grunge.jpg) por umbral → bordes nítidos; charcos con agua plana (rugosidad 0,06,
 //     opaca: la recoge el SSR) que llenan primero las juntas (altura del ORM); chicles en aceras.
+// Materiales de los mapas de costa (mp_*, tools/world/matlib_mp_*.py): 14 texturas por sombreador sin contar las sondas de reflexión
+// (color, normal, ORM, detalle, desgaste, lightmap, cuatro sombras, contacto, SSR, cielo y DFG). Campos propios de sus fichas:
+//   celdas [columnas, hiladas] (aparejo 0.5) → cada losa lee una pieza cualquiera de la textura; capa { color, rough } → pintura que se
+//   gasta (COLOR_0.a = la que queda, ORM.b = orden); umbral → marcas viales (alfa = orden de desgaste); arena: false → sin arena;
+//   ormB 'luz' + translucido (+ doble) → tela; alfa 'emision' → rótulos. En los demás suelos COLOR_0.a = 1 limpio … 0 tapado de arena.
 // Calidad: low = nada; medium = detalle + desgaste; high = + POM 16 pasos + autosombra; ultra = 24 pasos.
 // Medidas A/B: ?wmat=-detail,-pom,-pomshadow,-wear,-window (lo de detrás de los cristales)
 import * as THREE from 'three/webgpu';
@@ -23,7 +28,7 @@ import {
   max, min, fract, sin, dot, step, Fn, normalWorld, abs, pow, cameraPosition, length, time,
   dFdx, dFdy, cross, normalize, log2, exp2, transformNormalToView, select, frontFacing,
   property, If, Loop, Break, TBNViewMatrix, positionView, positionViewDirection, normalViewGeometry, inverseSqrt,
-  normalWorldGeometry, floor, fwidth, positionLocal, positionPrevious, deltaTime,
+  normalWorldGeometry, floor, fwidth, positionLocal, positionPrevious, deltaTime, mod, normalView, diffuseContribution, BRDF_Lambert,
 } from 'three/tsl';
 import { poolMaterial, jetMaterial } from './water.js';
 
@@ -125,6 +130,10 @@ const P_SANO = property('float', 'wSano');       // 1 = desconchón que en esta 
 const P_AO = property('vec4', 'wAntiOff');     // sin repetición: desplazamientos de las dos zonas vecinas (en repeticiones)
 const P_AW = property('float', 'wAntiMix');    // y mezcla entre ellas
 const P_AD = property('vec2', 'wAntiDom');     // el de la zona que manda en este píxel: con él se recorre el relieve
+// Materiales de los mapas de costa (mp_*, tools/world/matlib_mp_*.py)
+const P_CEL = property('vec4', 'wCelda');      // por pieza del pavimento: tono, brillo, inclinación (0-1) y peso (0 de lejos)
+const P_MIC = property('vec4', 'wMicro');      // detalle de muy cerca y su peso
+const P_ARE = property('float', 'wArena');     // arena acumulada (0-1), tras la mezcla por altura
 // Marco tangente GEOMÉTRICO (vista) para el POM: TBNViewMatrix usa la normal final (normal map), que a su
 // vez depende de la UV desplazada → dependencia circular y orden de emisión roto.
 const P_T = property('vec3', 'wTan');
@@ -165,6 +174,20 @@ class LevelLightingModel extends THREE.PhysicalLightingModel {
   }
 }
 
+/** Tela a contraluz: el sol que da por detrás la atraviesa (difusa) y la tiñe. */
+class LonaLightingModel extends THREE.PhysicalLightingModel {
+  constructor(pasa) {
+    super();
+    this.pasa = pasa;
+  }
+
+  direct(data, builder) {
+    super.direct(data, builder);
+    const detras = normalView.dot(data.lightDirection).negate().clamp();
+    data.reflectedLight.directDiffuse.addAssign(data.lightColor.mul(detras).mul(this.pasa).mul(BRDF_Lambert({ diffuseColor: diffuseContribution })));
+  }
+}
+
 export class LevelMaterial extends THREE.MeshStandardNodeMaterial {
   static get type() {
     return 'LevelMaterial';
@@ -176,6 +199,7 @@ export class LevelMaterial extends THREE.MeshStandardNodeMaterial {
     this.envSpecularNode = null;
     this.preSetup = null;     // (builder) => asigna las PropertyNode compartidas
     this.sunShadow = null;    // (lightDirView) => factor de autosombra
+    this.lona = null;         // parte de la luz que atraviesa la tela (mp_lona)
   }
 
   setupDiffuseColor(builder) {
@@ -184,6 +208,7 @@ export class LevelMaterial extends THREE.MeshStandardNodeMaterial {
   }
 
   setupLightingModel(builder) {
+    if (this.lona) return new LonaLightingModel(this.lona);
     return this.sunShadow ? new LevelLightingModel(this.sunShadow) : super.setupLightingModel(builder);
   }
 
@@ -249,8 +274,9 @@ function windowNode(id, glassTint) {
 /**
  * Parallax occlusion mapping en UV0 (metros). La altura está en ORM.b (1 = superficie, 0 = fondo de la
  * junta). Escribe P_UV / P_DEPTH; P_GX / P_GY deben estar asignadas antes (derivadas en flujo uniforme).
+ * kd (0-1, opcional): parte del relieve que queda a la vista (la arena lo tapa).
  */
-function pomNode(ormTex, tile, depthM, F, off = null) {
+function pomNode(ormTex, tile, depthM, F, off = null, kd = null) {
   return Fn(() => {
     const uv0 = uv();
     const vts = toTangent(positionViewDirection).toVar('pomV');            // vista en espacio tangente
@@ -263,7 +289,7 @@ function pomNode(ormTex, tile, depthM, F, off = null) {
       const steps = mix(float(F.pomSteps), float(F.pomMinSteps), vts.z).mul(fade.mul(0.5).add(0.5)).max(F.pomMinSteps).floor();
       const layer = float(1).div(steps).toVar('pomLayer');
       // recorrido lateral por capa (metros); |vts.z| acotado para que a ras no se dispare
-      const dUV = vts.xy.div(vts.z.max(0.22)).mul(fade.mul(depthM)).mul(layer).toVar('pomStep');
+      const dUV = vts.xy.div(vts.z.max(0.22)).mul(kd ? fade.mul(depthM).mul(kd) : fade.mul(depthM)).mul(layer).toVar('pomStep');
       const cur = uv0.toVar('pomCur');
       const curD = float(0).toVar('pomCurD');
       const texD = float(1).sub(h(cur)).toVar('pomTexD');
@@ -289,13 +315,13 @@ function pomNode(ormTex, tile, depthM, F, off = null) {
 }
 
 /** Autosombra del relieve hacia la luz (espacio tangente), suave: 1 = iluminado. */
-function pomShadowNode(ormTex, tile, depthM, F, off = null) {
+function pomShadowNode(ormTex, tile, depthM, F, off = null, kd = null) {
   return (lightDirView) => Fn(() => {
     const lts = toTangent(lightDirView);
     const sh = float(1).toVar('pomSh');
     If(P_DEPTH.greaterThan(0.01).and(lts.z.greaterThan(0.03)), () => {
       const n = F.shadowSteps;
-      const dUV = lts.xy.div(lts.z.max(0.12)).mul(P_DEPTH.mul(depthM / n)).toVar('pomShStep');
+      const dUV = lts.xy.div(lts.z.max(0.12)).mul(kd ? P_DEPTH.mul(depthM / n).mul(kd) : P_DEPTH.mul(depthM / n)).toVar('pomShStep');
       const p = P_UV.toVar('pomShP');
       const rayD = P_DEPTH.toVar('pomShD');
       const occ = float(0).toVar('pomShOcc');
@@ -329,6 +355,22 @@ function assignAntiTile(st, cells) {
   P_AD.assign(mix(P_AO.xy, P_AO.zw, step(0.5, P_AW)));
 }
 
+/**
+ * Muestreo por piezas (`celdas` en la ficha: [columnas, hiladas] que trae la textura; `aparejo`: 0.5 si las hiladas impares van
+ * corridas media pieza). Cada losa o ladrillo del mundo lee una pieza cualquiera de la textura, así que no hay dibujo que se repita
+ * ni zonas fundidas: el corte cae en la junta. Una sola muestra por mapa. st: UV en repeticiones; pide P_GX y P_GY asignadas.
+ */
+function assignCeldas(st, [nu, nf], aparejo) {
+  const y = st.y.mul(nf);
+  const fila = floor(y);
+  const x = aparejo ? st.x.mul(nu).sub(mod(fila, 2.0).mul(aparejo)) : st.x.mul(nu);
+  const id = vec2(floor(x), fila).toVar('celId');
+  const pares = aparejo ? 2 : 1; // con aparejo se salta de dos en dos hiladas, para no perder el paso
+  P_AD.assign(vec2(floor(hash21(id.add(3.1)).mul(nu)).div(nu), floor(hash21(id.add(vec2(8.7, 2.3))).mul(nf / pares)).mul(pares / nf)));
+  const px = abs(P_GX).add(abs(P_GY)).mul(vec2(nu, nf));          // piezas por píxel
+  P_CEL.assign(vec4(hash21(id.add(5.3)), hash21(id.add(vec2(1.9, 6.1))), hash21(id.add(vec2(7.7, 4.4))), smoothstep(0.12, 0.5, max(px.x, px.y)).oneMinus()));
+}
+
 /** Ruido de valor 2D barato (sin textura) para variación a gran escala. */
 // Sin seno: con fract(sin(x)·43758) cada celda calculaba un valor distinto para la misma esquina en WebGPU (el seno es menos
 // preciso y se amplifica) y el ruido salía cortado en cuadros; en WebGL2 no se veía.
@@ -353,11 +395,26 @@ const CONTRAST = { plaster_old: 0.42, plaster: 0.8, stone: 0.85 };
 const WALLS = new Set(['plaster', 'plaster_old', 'stone', 'stone_smooth', 'brick', 'concrete']);
 const GROUND = new Set(['cobble', 'paving', 'sidewalk', 'asphalt', 'curb', 'gravel', 'dirt', 'concrete_floor', 'tile_floor', 'tile_checker', 'terrace']);
 
+/** Ruido para romper los bordes del desgaste y de la arena (P_GRG) por cálculo, sin gastar la textura grunge. q: metros; muro: con vetas
+ *  verticales para los chorretones; fino: grano que ya se ha leído (detalle), o null. Cada octava va girada para que no asome la rejilla. */
+function assignRuido(q, muro, fino) {
+  const gira = (c, s) => vec2(q.x.mul(c).sub(q.y.mul(s)), q.x.mul(s).add(q.y.mul(c)));
+  const n5 = vnoise(gira(4.23, 3.19)).toVar();
+  const n17 = vnoise(gira(6.1, 16.8).add(n5.mul(1.3))).toVar();
+  const n45 = vnoise(gira(-38.0, 27.0).add(n17.mul(1.1)));
+  const f = fino ? fino.mul(0.5).add(vnoise(gira(104.0, 71.0)).mul(0.5)) : vnoise(gira(104.0, 71.0));
+  const r = smoothstep(0.24, 0.76, n5.mul(0.36).add(n17.mul(0.28)).add(n45.mul(0.2)).add(f.mul(0.16)));
+  const b = smoothstep(0.2, 0.8, vnoise(gira(1.9, -1.1).add(9.1)).mul(0.65).add(n45.mul(0.35)));
+  const v = muro ? smoothstep(0.2, 0.8, vnoise(q.mul(vec2(15.0, 0.6))).mul(0.6).add(vnoise(q.mul(vec2(67.0, 2.3))).mul(0.4))) : n17;
+  P_GRG.assign(vec3(r, v, b));
+}
+
 export class MaterialLibrary {
   constructor(engine, defs, { bake = null, quality = null, features = null } = {}) {
     this.engine = engine;
     this.defs = defs; // materials.json
     this.bake = bake; // { lightmaps: [...], scale, vcScale } o null
+    this.conAgua = false;   // look.mojado > 0: los suelos mp_* calculan sus charcos
     this.flatGround = true; // calle a cota 0: sin mapa de desgaste, la base de los muros (y < 1,25 m) se ensucia sola
     this.cache = new Map();
     this.textures = [];
@@ -393,6 +450,9 @@ export class MaterialLibrary {
       grime: uniform(1.0),
       glassTint: uniform(new THREE.Color(0.018, 0.022, 0.026)),
       interiorGain: uniform(1.0),
+      noche: uniform(1.0),   // 1 = encendidas las luces que solo lucen de noche (look.noche en maps.js)
+      mojado: uniform(0.0),  // agua en los suelos mp_* (look.mojado): 0 seco, 0,5 recién regado, 1 tras la lluvia
+      sol: uniform(new THREE.Vector3(0, 1, 0)), // hacia el sol (World.js): lo usa la tela a contraluz
       // relieve en sombra: la luz horneada es irradiancia para la normal GEOMÉTRICA; se reparte según la
       // normal final respecto a una dirección dominante (cielo arriba y fuera del muro)
       lmNormalK: uniform(0.9),
@@ -462,6 +522,7 @@ export class MaterialLibrary {
     // un material nuevo (`like` en matlib.py) hereda el comportamiento de otro: desgaste, contraste, variación y casos
     // especiales; sus texturas y su definición son las suyas
     const kin = def.like || mat;
+    const costa = mat.startsWith('mp_') && !!def.files; // materiales de los mapas de costa: todo lo que sigue con `costa` es solo suyo
     if (def.kind === 'terrain') return terrainMaterial(this, mat, def);
     const m = new LevelMaterial();
     m.name = name;
@@ -479,13 +540,71 @@ export class MaterialLibrary {
     const hasWear = !!(F.wear && WK && mode === 'lm' && lightMap && this.bake?.wear && maps.includes('albedo'));
     const [wearTex, grgTex] = hasWear ? await this.wearTextures() : [null, null];
     const isWall = WALLS.has(kin);
+    const suelo = costa && GROUND.has(kin);
+    // arena: COLOR_0.a = 1 limpio … 0 tapado (la capa de pintura del bordillo usa ese canal para otra cosa)
+    const arena = suelo && !def.capa && def.arena !== false && kin !== 'dirt' && !!ormTex;
+    const kd = arena ? smoothstep(0.1, 0.75, tint.a) : null;
+    const celdas = costa && F.antitile && def.celdas;
     // UV de muestreo: con parallax, la UV desplazada (P_UV) y gradientes explícitos de la UV sin desplazar
     // (si no, en los bordes del relieve el salto de UV elige un mip equivocado: líneas finas)
     let st = uv().div(tile);
     let sample = (t) => texture(t, st);
-    const anti = F.antitile && def.antitile && maps.includes('albedo') ? def.antitile : null;
+    const anti = !celdas && F.antitile && def.antitile && maps.includes('albedo') ? def.antitile : null;
     const pre = [];
-    if (pomDepth || hasDetail || hasWear || anti) {
+    if (costa) {
+      const st0 = st;
+      pre.push(() => { P_GX.assign(dFdx(st0)); P_GY.assign(dFdy(st0)); });
+      if (celdas) pre.push(() => assignCeldas(st0, celdas, def.aparejo || 0));
+      else if (anti) pre.push(() => assignAntiTile(st0, anti));
+      const off = celdas || anti ? P_AD : null;
+      if (pomDepth) {
+        pre.push(() => { assignGeoFrame(); P_UV.assign(pomNode(ormTex, tile, pomDepth, F, off, kd)); });
+        m.sunShadow = F.pomShadow ? pomShadowNode(ormTex, tile, pomDepth, F, off, kd) : null;
+      } else pre.push(() => P_UV.assign(uv()));
+      st = P_UV.div(tile);
+      const st1 = st;
+      sample = (t) => texture(t, celdas ? st1.add(P_AD) : st1).grad(P_GX, P_GY);
+      if (anti) {
+        const two = (t) => [P_AO.xy, P_AO.zw].map((o) => texture(t, st1.add(o)).grad(P_GX, P_GY));
+        sample = (t) => mix(...two(t), P_AW);
+        if (ormTex) {
+          pre.push(() => {
+            const [a, b] = two(ormTex);
+            if (def.ormB === 'height') P_AW.assign(smoothstep(0.3, 0.7, P_AW.add(b.b.sub(a.b).mul(P_AW.mul(P_AW.oneMinus()).mul(4.0)))));
+            P_ORM.assign(mix(a.rgb, b.rgb, P_AW));
+          });
+        }
+      } else if (ormTex) pre.push(() => P_ORM.assign(sample(ormTex).rgb));
+      if (hasDetail) {
+        const dTile = def.detailTile || 0.4, mTile = dTile * 0.31;
+        pre.push(() => {
+          const g = (k) => [P_GX.mul(tile / k), P_GY.mul(tile / k)];
+          const dist = length(positionView);
+          P_DET.assign(texture(detTex, P_UV.div(dTile)).grad(...g(dTile)).rgb);
+          P_DFADE.assign(float(1).sub(smoothstep(3.0, 12.0, dist)).mul(def.detailStrength ?? 1));
+          // a menos de 2 m, otra octava de lo mismo: con la cara pegada al muro sigue habiendo grano
+          P_MIC.assign(Fn(() => {
+            const v = vec4(0.5, 0.5, 0.5, 0.0).toVar();
+            If(dist.lessThan(2.0), () => {
+              v.assign(vec4(texture(detTex, P_UV.div(mTile).add(0.37)).grad(...g(mTile)).rgb, float(1).sub(smoothstep(0.8, 2.0, dist)).mul(0.7 * (def.detailStrength ?? 1))));
+            });
+            return v;
+          })());
+        });
+      }
+      if (hasWear || arena) pre.push(() => assignRuido(P_UV, isWall, hasDetail ? smoothstep(0.41, 0.59, P_DET.b) : null));
+      if (hasWear) pre.push(() => { P_WEAR.assign(texture(wearTex, uv(1)).rgb); this._wearFactors(mat, WK, isWall, def.ormB === 'height', true); });
+      if (arena) {
+        // mezcla por altura: la arena llena primero juntas y huecos, y al final lo tapa todo
+        pre.push(() => {
+          const alto = def.ormB === 'height' ? P_ORM.b : float(0.6);
+          P_ARE.assign(smoothstep(0.0, 0.16, tint.a.oneMinus().mul(1.32).sub(alto.mul(0.62)).sub(P_GRG.r.mul(0.38))));
+          if (hasWear) P_WF.assign(vec4(P_WF.x.mul(P_ARE.mul(0.75).oneMinus()), P_WF.yzw)); // la suciedad queda debajo
+          if (hasDetail) P_DFADE.assign(P_DFADE.mul(P_ARE.mul(0.6).oneMinus()));
+        });
+      }
+      m.preSetup = () => { for (const f of pre) f(); };
+    } else if (pomDepth || hasDetail || hasWear || anti) {
       const dTile = def.detailTile || 0.4;
       const dK = def.detailStrength ?? 1;
       if (hasWear && !pomDepth) {
@@ -542,7 +661,10 @@ export class MaterialLibrary {
         for (const f of pre) f();
       };
     }
-    const cav = hasDetail ? P_DET.b.sub(0.5).mul(2.0).mul(P_DFADE) : null;   // + cresta, − cavidad
+    let cav = hasDetail ? P_DET.b.sub(0.5).mul(2.0).mul(P_DFADE) : null;   // + cresta, − cavidad
+    if (cav && costa) cav = cav.add(P_MIC.b.sub(0.5).mul(2.0).mul(P_MIC.w));
+
+    const capaK = () => smoothstep(0.0, 0.1, P_ORM.b.sub(float(1).sub(tint.a.mul(1.1))));
 
     // ---------- albedo / normal / ORM
     if (maps.includes('albedo')) {
@@ -564,6 +686,17 @@ export class MaterialLibrary {
       const k = def.contrast ?? CONTRAST[kin];
       if (k !== undefined && def.avg) col = mix(vec3(def.avg[0], def.avg[1], def.avg[2]), col, k);
       if (def.tint !== false) col = col.mul(tint.rgb);
+      if (celdas) col = col.mul(P_CEL.x.sub(0.5).mul(0.11).mul(P_CEL.w).add(1.0));
+      if (costa && def.capa) {
+        // pintura sobre el material (bordillo amarillo): COLOR_0.a = cuánta queda; ORM.b = lo que tarda en perderla cada punto
+        const media = def.avg[0] * 0.2126 + def.avg[1] * 0.7152 + def.avg[2] * 0.0722;
+        const luz = dot(albedo.rgb, LUMA).div(media).mul(0.5).add(0.5);
+        col = mix(col, vec3(...def.capa.color).mul(luz), capaK());
+      }
+      if (arena) {
+        const t = this.defs.mp_tierra?.avg || [0.43, 0.35, 0.24];
+        col = mix(col, vec3(t[0], t[1], t[2]).mul(P_GRG.b.mul(0.16).add(0.92)), P_ARE);
+      }
       col = this._variation(kin, col, hasWear);
       if (cav) col = col.mul(cav.mul(0.22).add(1.0));
       if (hasWear) {
@@ -604,12 +737,18 @@ export class MaterialLibrary {
       let nxy = nT.xy.mul(vec2(s, -s));
       if (def.sano && pre.length) nxy = nxy.mul(P_SANO.oneMinus());
       if (hasDetail) nxy = nxy.add(P_DET.xy.mul(2.0).sub(1.0).mul(vec2(1.0, -1.0)).mul(P_DFADE));
+      if (arena) nxy = nxy.mul(P_ARE.mul(0.72).oneMinus());
+      if (costa && hasDetail) nxy = nxy.add(P_MIC.xy.mul(2.0).sub(1.0).mul(vec2(1.0, -1.0)).mul(P_MIC.w));
+      if (celdas) nxy = nxy.add(P_CEL.yz.sub(0.5).mul(0.02).mul(P_CEL.w)); // ninguna pieza está del todo a nivel
       if (hasWear && !isWall) nxy = nxy.mul(P_WF.w.oneMinus());                     // el agua del charco es plana
       m.normalNode = TBNViewMatrix.mul(vec3(nxy, nT.z)).normalize();
     }
     if (maps.includes('orm')) {
-      const orm = pomDepth || hasDetail || hasWear || anti ? P_ORM : sample(ormTex);
+      const orm = costa || pomDepth || hasDetail || hasWear || anti ? P_ORM : sample(ormTex);
       let r = orm.g.mul(def.rough ?? 1);
+      if (celdas) r = r.add(P_CEL.y.sub(0.5).mul(0.07).mul(P_CEL.w));
+      if (costa && def.capa) r = mix(r, float(def.capa.rough ?? 0.6), capaK());
+      if (arena) r = mix(r, float(0.95), P_ARE);
       if (GROUND.has(kin)) r = r.mul(mix(float(0.86), float(1.08), macroNoise(positionWorld.xz.mul(0.09).add(53.0))));
       if (cav) r = r.sub(cav.mul(0.18));
       if (hasWear) {
@@ -622,8 +761,8 @@ export class MaterialLibrary {
         }
       }
       m.roughnessNode = clamp(r, 0.04, 1);
-      m.metalnessNode = def.ormB === 'height' ? float(0) : orm.b;
-      m.aoNode = mix(float(1), orm.r, 0.8);
+      m.metalnessNode = def.ormB === 'height' || def.ormB === 'luz' ? float(0) : orm.b;
+      m.aoNode = mix(float(1), orm.r, arena ? P_ARE.oneMinus().mul(0.8) : 0.8);
     } else {
       this._flatPBR(m, mat, def, tint);
     }
@@ -1021,11 +1160,40 @@ export class MaterialLibrary {
         return positionLocal.add(disp(time));
       })();
     }
-    if (kin === 'signs' || kin === 'fabric' || kin === 'louver' || kin === 'scrim') m.side = THREE.DoubleSide;
+    if (def.alfa === 'emision') {
+      // rótulos de los mapas de costa: el alfa del albedo es la máscara de lo que se enciende y COLOR_0.a su intensidad
+      m.emissiveNode = m.colorNode.rgb.mul(sample(await this.tex(mat, 'albedo', true)).a).mul(tint.a.mul(12.0)).mul(u.interiorGain);
+    }
+    const lona = mat === 'mp_lona' || kin === 'mp_lona';
+    if (lona) {
+      // lona, toldos y sombrillas: la luz de atrás la atraviesa. ORM.b (ormB: 'luz') = cuánta deja pasar cada punto; COLOR_0.a = la que le
+      // llega por detrás de las lámparas de dentro (0 en lo que no tiene luz detrás)
+      const pasa = def.ormB === 'luz' ? P_ORM.b : float(1);
+      m.lona = pasa.mul(def.translucido ?? 0.35);
+      m.emissiveNode = m.colorNode.rgb.mul(pasa).mul(tint.a).mul(vec3(1.0, 0.84, 0.6)).mul(2.5).mul(u.interiorGain);
+      // la tela se hace sombra a sí misma: por la cara en sombra se mira si llega el sol al otro lado
+      if (def.doble ?? kin === 'fabric') m.side = THREE.DoubleSide;
+      const cara = m.side === THREE.DoubleSide ? normalWorldGeometry.mul(select(frontFacing, float(1), float(-1))) : normalWorldGeometry;
+      m.receivedShadowPositionNode = positionWorld.add(u.sol.mul(step(dot(cara, u.sol), 0.0).mul(0.09)));
+    } else if (mat === 'mp_vidrio') {
+      // vidrio de color que se transparenta: COLOR_0.rgb = color, COLOR_0.a = opacidad de frente; de canto manda el reflejo
+      const nv = clamp(dot(normalWorld, normalize(cameraPosition.sub(positionWorld))).abs(), 0.0, 1.0);
+      m.colorNode = vec4(tint.rgb, 1);
+      m.opacityNode = mix(tint.a, float(0.95), pow(nv.oneMinus(), 5.0));
+      m.transparent = true;
+      m.depthWrite = false;
+      m.side = THREE.DoubleSide;
+      m.forceSinglePass = true;
+      m.roughnessNode = float(0.05);
+      m.metalnessNode = float(0);
+      m.envDiffuseNode = float(0.15);
+    }
+    if (kin === 'signs' || (kin === 'fabric' && !lona) || kin === 'louver' || kin === 'scrim') m.side = THREE.DoubleSide;
     if (kin === 'decals') {
       // calcas: mezcla alfa sobre el suelo/muro, sin escribir profundidad y con desplazamiento de polígono
-      const a = texture(await this.tex(mat, 'albedo', true), st).a;
-      m.colorNode = vec4(m.colorNode.rgb, a.mul(tint.a));
+      const a = (costa ? sample(await this.tex(mat, 'albedo', true)) : texture(await this.tex(mat, 'albedo', true), st)).a;
+      // `umbral` (marcas viales): el alfa de la textura es el orden en que se gasta la pintura y COLOR_0.a la parte que queda
+      m.colorNode = vec4(m.colorNode.rgb, def.umbral ? smoothstep(0.0, 0.12, a.sub(float(1).sub(tint.a.mul(1.12)))) : a.mul(tint.a));
       m.transparent = true;
       m.depthWrite = false;
       m.polygonOffset = true;
@@ -1042,8 +1210,13 @@ export class MaterialLibrary {
   }
 
   /** Rasgos de desgaste tras la rotura → P_WF (suciedad, chorretón, humedad | mojado, charco), P_WX (sal, chicle). */
-  _wearFactors(mat, WK, isWall, heightInB) {
-    const w = P_WEAR;
+  _wearFactors(mat, WK, isWall, heightInB, costa = false) {
+    let w = P_WEAR;
+    if (costa && !isWall && this.conAgua) {
+      // agua del mapa (look.mojado): película repartida y charcos donde la calle hace vaguada
+      const vaguada = smoothstep(0.4, 0.72, macroNoise(positionWorld.xz.mul(0.31).add(19.0)));
+      w = vec3(w.r, w.g, max(w.b, this.u.mojado.mul(vaguada.mul(0.62).add(0.38))));
+    }
     const g = P_GRG;
     const dirt = cover(w.r, g.r, 0.18).mul(w.r.mul(0.45).add(0.55)).mul(g.b.mul(0.4).add(0.8)).mul(WK.dirt ?? 0);
     if (isWall) {

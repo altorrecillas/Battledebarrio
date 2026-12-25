@@ -61,10 +61,10 @@ const TOCADOS = ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head'
 export class Impactos {
   constructor(avatar) {
     this.avatar = avatar;
-    this.tronco = new Muelle(2.3, 0.42, 0.3); // giro del tronco (vector de giro en el mundo)
-    this.cabeza = new Muelle(3.2, 0.4, 0.45);
+    this.tronco = new Muelle(2.3, 0.5, 0.36); // giro del tronco (vector de giro en el mundo)
+    this.cabeza = new Muelle(3, 0.45, 0.45);
     this.brazo = { l: new Muelle(2.1, 0.5, 0.75), r: new Muelle(2.4, 0.55, 0.5) };
-    this.pierna = { l: new Muelle(2.0, 0.6, 0.09), r: new Muelle(2.0, 0.6, 0.09) }; // m que cede cada rodilla (en y)
+    this.pierna = { l: new Muelle(2.0, 0.6, 0.09), r: new Muelle(2.0, 0.6, 0.09) }; this._cede = [0, 0]; // m que cede cada rodilla (en y)
     this.cojera = 0; // 0..1
     this.lado = null;
     this._dura = 3;
@@ -82,7 +82,7 @@ export class Impactos {
   limpia() {
     this.deshacer();
     for (const m of [this.tronco, this.cabeza, this.brazo.l, this.brazo.r, this.pierna.l, this.pierna.r]) m.cero();
-    this.cojera = 0; this.lado = null; this._pisa = 0;
+    this.cojera = 0; this.lado = null; this._pisa = 0; this._cede[0] = this._cede[1] = 0;
   }
 
   /** Lado del cuerpo más cercano al punto del impacto. */
@@ -106,10 +106,10 @@ export class Impactos {
     const ex = dz, ez = -dx;
     const azar = 0.85 + Math.random() * 0.3;
     const g = k * azar;
-    let paso = 0.42 * k;
+    let paso = (0.42 + (danyo > 40 ? 0.25 : 0)) * k;
     if (zona === 'head') {
-      this.cabeza.golpe(ex * 6.5 * g, (Math.random() - 0.5) * 5 * g, ez * 6.5 * g);
-      this.tronco.golpe(ex * 1.3 * g, 0, ez * 1.3 * g);
+      this.cabeza.golpe(ex * 8 * g, (Math.random() - 0.5) * 6 * g, ez * 8 * g);
+      this.tronco.golpe(ex * 3.2 * g, 0, ez * 3.2 * g);
       paso *= 0.7;
     } else if (zona === 'arm' || zona === 'leg') {
       const brazo = zona === 'arm';
@@ -118,12 +118,12 @@ export class Impactos {
       const yaw = av?.root.rotation.y ?? 0;
       const atras = -(dx * -Math.sin(yaw) + dz * -Math.cos(yaw)); // 1 = el golpe viene de frente
       if (brazo) {
-        this.brazo[l].golpe(ex * 5.5 * g, s * atras * 3 * g, ez * 5.5 * g);
-        this.tronco.golpe(ex * 0.8 * g, s * atras * 2.4 * g, ez * 0.8 * g);
+        this.brazo[l].golpe(ex * 7 * g, s * atras * 4 * g, ez * 7 * g);
+        this.tronco.golpe(ex * 2.2 * g, s * atras * 5.5 * g, ez * 2.2 * g);
         paso *= 0.6;
       } else {
-        this.pierna[l].golpe(0, -(0.55 + 0.45 * g), 0);
-        this.tronco.golpe(ex * -0.7 * g, 0, ez * -0.7 * g); // las piernas se van y el tronco se queda
+        this.pierna[l].golpe(0, -(0.75 + 0.45 * g), 0);
+        this.tronco.golpe(ex * -2.2 * g, 0, ez * -2.2 * g); // las piernas se van y el tronco se queda
         R.lado = this.lado = l;
         R.cojera = lim(0.45 + danyo / 60, 0.5, 1);
         this.cojera = Math.max(this.cojera, R.cojera);
@@ -134,9 +134,9 @@ export class Impactos {
       // tronco: se dobla con el golpe y gira según lo descentrado que haya dado
       let giro = (Math.random() - 0.5) * 0.12;
       if (punto && av?.b && !explosion) { _a.setFromMatrixPosition(av.b.spine_03.matrixWorld); giro = lim((punto.z - _a.z) * dx - (punto.x - _a.x) * dz, -0.2, 0.2); }
-      this.tronco.golpe(ex * 2.3 * g, giro * 16 * g, ez * 2.3 * g);
-      this.cabeza.golpe(ex * -2.2 * g, 0, ez * -2.2 * g); // la cabeza llega tarde
-      const c = 0.12 + 0.16 * g;
+      this.tronco.golpe(ex * 6 * g, giro * 40 * g, ez * 6 * g);
+      this.cabeza.golpe(ex * -4.2 * g, 0, ez * -4.2 * g); // la cabeza llega tarde
+      const c = 0.2 + 0.26 * g;
       this.pierna.l.golpe(0, -c, 0); this.pierna.r.golpe(0, -c, 0);
     }
     paso = lim(paso, 0, 1.25);
@@ -170,7 +170,10 @@ export class Impactos {
     } // el arma, vista desde la mano
 
     // ---- piernas: la cadera baja y los pies se quedan donde estaban
-    let bajaL = -Math.min(0, pierna.l.x.y), bajaR = -Math.min(0, pierna.r.x.y);
+    // (con un pelo de retraso: la rodilla casi recta se dobla muy deprisa con poco que baje la cadera)
+    const kc = 1 - Math.exp(-dt * 26), C = this._cede;
+    C[0] += (-Math.min(0, pierna.l.x.y) - C[0]) * kc; C[1] += (-Math.min(0, pierna.r.x.y) - C[1]) * kc;
+    let bajaL = C[0], bajaR = C[1];
     if (this.cojera > 0.02 && !av.cojeraPropia && !av.motor) { // cojera: al cargar el peso en la pierna mala, la rodilla cede y el tronco se vence
       const malo = this.lado === 'l' ? b.foot_l : b.foot_r, bueno = this.lado === 'l' ? b.foot_r : b.foot_l;
       malo.getWorldPosition(_a); bueno.getWorldPosition(_b);
@@ -193,7 +196,7 @@ export class Impactos {
       for (const [mu, ge, pi, d, o] of [[b.thigh_l, b.calf_l, b.foot_l, _pieL, _q], [b.thigh_r, b.calf_r, b.foot_r, _pieR, _q2]]) {
         mu.getWorldPosition(_a); ge.getWorldPosition(_b);
         _c.addVectors(_a, d).multiplyScalar(0.5); _c.subVectors(_b, _c);
-        if (_c.lengthSq() < 4e-4) _c.copy(_eje);
+        _c.addScaledVector(_eje, 0.03); // con la pierna recta manda el frente; sin salto al empezar a doblarla
         _c.normalize().multiplyScalar(0.5).add(_b);
         solveTwoBone(mu, ge, pi, d, _c, 1);
         pi.parent.getWorldQuaternion(QP); pi.quaternion.copy(QP.invert().multiply(o));

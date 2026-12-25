@@ -307,7 +307,7 @@ export class Minimap {
     ctx.fill();
 
     // marca del norte en el borde (el mapa gira)
-    const nAng = ang - Math.PI / 2; // dirección de −Z en pantalla
+    const nAng = ang - Math.PI / 2 + ((this.world?.look?.norte || 0) * Math.PI) / 180; // dirección del norte en pantalla (−Z si el mapa no dice otra)
     const R = this.el.clientWidth / 2 - 2;
     const nx = Math.cos(nAng), ny = Math.sin(nAng);
     const k = 1 / Math.max(Math.abs(nx), Math.abs(ny));

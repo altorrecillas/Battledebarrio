@@ -30,15 +30,17 @@ export class Reposo {
     this.muslo = d(H.thigh_l, H.calf_l); this.gemelo = d(H.calf_l, H.foot_l);
     this.brazo = d(H.upperarm_l, H.lowerarm_l); this.antebrazo = d(H.lowerarm_l, H.hand_l);
     this.dedos = [H.ball_l, H.ball_r].map((t) => { const v = Float64Array.of(0, 0, 1); qRotInv(v, 0, this.G, t * 4, v, 0); return v; });
+    // hacia dónde mira cada pie en reposo (la misma cuenta que hace Pies.js)
+    this.yawPie = [0, 1].map((s) => { const f = PIERNA[s][2] * 3, b = PIERNA[s][3] * 3, P = this.P; return Math.atan2(P[b] - P[f], P[b + 2] - P[f + 2] + 0.1); });
     // hacia dónde dobla la rodilla, en ejes del muslo
     this.frente = [H.thigh_l, H.thigh_r].map((t) => { const v = Float64Array.of(0, 0, 1); qRotInv(v, 0, this.G, t * 4, v, 0); return v; });
     // puntos de apoyo en ejes del pie: talón y bola a ras de suelo con el pie plano
     this.apoyo = [];
     for (let s = 0; s < 2; s++) {
       const f = PIERNA[s][2], b = PIERNA[s][3], P = this.P;
-      const t = Float64Array.of(0, -P[f * 3 + 1], -0.07), o = Float64Array.of(P[b * 3] - P[f * 3], -P[f * 3 + 1], P[b * 3 + 2] - P[f * 3 + 2]);
+      const t = Float64Array.of(0, -P[f * 3 + 1] + 0.002, -0.07), o = Float64Array.of(P[b * 3] - P[f * 3], -P[f * 3 + 1] + 0.002, P[b * 3 + 2] - P[f * 3 + 2]);
       qRotInv(t, 0, this.G, f * 4, t, 0); qRotInv(o, 0, this.G, f * 4, o, 0);
-      const u = Float64Array.of(0, -P[b * 3 + 1], 0.075); // punta: en ejes del hueso de los dedos
+      const u = Float64Array.of(0, -P[b * 3 + 1] + 0.009, 0.075); // punta (la suela sube un poco): en ejes del hueso de los dedos
       qRotInv(u, 0, this.G, b * 4, u, 0);
       this.apoyo.push({ talon: t, bola: o, punta: u });
     }
@@ -212,10 +214,14 @@ export class Cuerpo {
         qMul(_q2, 0, G, l * 4, this.r.L, h * 4);            // mano neutra respecto al antebrazo
         qMulInv(_q2, 0, G, h * 4, _q2, 0);                   // lo que gira la mano respecto a la neutra
         const lf = 1 / (Math.hypot(fx, fy, fz) || 1);
-        const t = clamp(qGiroEje(_q2, 0, fx * lf, fy * lf, fz * lf), -2.2, 2.2);
-        this.torsion = this.torsion || new Float64Array(2);
-        this.torsion[s] = t;
-        this.gira(l, fx * lf, fy * lf, fz * lf, t * giro);
+        // la torsión no tiene un corte en ±180°: se sigue la vuelta más cercana a la del fotograma anterior y el antebrazo no gira de golpe
+        const T = (this.torsion ||= new Float64Array([0, 0, 9, 9])); // [vuelta izq., der., aplicada izq., der.]
+        let t = qGiroEje(_q2, 0, fx * lf, fy * lf, fz * lf);
+        if (T[2 + s] < 9) { t += Math.round((T[s] - t) / (2 * Math.PI)) * 2 * Math.PI; if (Math.abs(t) > Math.PI + 0.9) t -= Math.sign(t) * 2 * Math.PI; }
+        T[s] = t;
+        const m = clamp(t, -2.2, 2.2) * giro, tope = 7 * (this.dt || 1);
+        T[2 + s] = T[2 + s] < 9 ? T[2 + s] + clamp(m - T[2 + s], -tope, tope) : m;
+        this.gira(l, fx * lf, fy * lf, fz * lf, T[2 + s]);
       }
     }
     return L0 - L;

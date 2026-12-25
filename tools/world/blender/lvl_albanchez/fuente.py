@@ -384,7 +384,7 @@ def _cornisa(o):
 
 def _de_gunita(c):
     """pardo de la gunita → tinte sobre alb_gunita, que ya trae su color."""
-    return np.clip(np.asarray(c, float)[..., :3] / (.46, .35, .235) * 1.06, 0, 1) ** (1.0, 1.0, 1.05)
+    return np.clip(np.asarray(c, float)[..., :3] / (.46, .35, .235) * .80, 0, 1) ** (1.0, 1.05, 1.18)
 
 
 def gran_muro(o):
@@ -2674,7 +2674,7 @@ def glorieta(o):
         q = X(r, h)
         pts += [_v(p) for p in q]
         uv += [(p[0] * 4, p[2] * 4) for p in q]
-    b.malla(B, 'gravel', pts, _arriba(pts, T), uv, (.17, .34, .085, 1), 'vc', True)      # sin lightmap no lleva el mojado del suelo, que lo dejaba como un cristal
+    b.malla(B, 'alb_zocalo', pts, _arriba(pts, T), uv, (.22, .40, .085, 1), 'vc', True)      # grano menudo y mate: con la grava, el brillo del suelo gastado lo dejaba como un cristal
     k = 13
     q = [_v(p) for p in X(5.17, .035)[::5]] + [_v(p) for p in X(4.86, .11)[::5]] + [_v(p) for p in X(2.93, .18)[::5]] + [_v(p) for p in X(.1, .34)[::5]]
     m = len(q) // 4

@@ -9,6 +9,7 @@ import { mapInfo } from './maps.js';
 import { buildGameplay } from './gameplay.js';
 import { loadKitProps } from './props.js';
 import { splitMesh } from './cells.js';
+import { restaura } from './malla.js';
 import { splitWater } from './water.js';
 import { LightGrid } from '../render/LightGrid.js';
 
@@ -21,7 +22,7 @@ const GROUND_MATS = new Set(['cobble', 'paving', 'sidewalk', 'asphalt', 'curb', 
 // De los suelos, los que tienen canto (bordillos, peldaños, bordes) sí proyectan sombra; los planos no la necesitan.
 const GROUND_CASTS = new Set(['curb', 'tile_floor', 'concrete_floor']);
 // Detalles finos que no bloquean balas ni visión (barandillas, cables, tela, plantas...)
-const NO_SHOOT = new Set(['flat', 'foliage', 'fabric', 'signs', 'interior', 'decals', 'scrim', 'netting']);
+const NO_SHOOT = new Set(['flat', 'foliage', 'fabric', 'signs', 'interior', 'decals', 'scrim', 'netting', 'mp_lona']);
 // Dirección artística de la luz indirecta horneada (lightmaps + luz por vértice):
 //  giGain  — multiplicador de la irradiancia indirecta (como IndirectLightingIntensity de Lightmass):
 //            la sombra de una calle estrecha a la hora dorada recibe mucho rebote de las fachadas al sol;
@@ -37,10 +38,14 @@ const LIGHT = { giGain: 1.75, giRef: 1.4, giGamma: 0.56, giFloor: [0.035, 0.04, 
 const SCENE_EV = 0.68;
 const S = 2 ** SCENE_EV;
 export { LIGHT, S as SCENE_SCALE }; // los usa también el banco de materiales (MaterialLab.js)
-const NO_SHADOW_CAST = new Set(['glass', 'interior', 'cobble', 'paving', 'sidewalk', 'asphalt', 'gravel', 'dirt', 'tile_checker', 'terrace', 'signs', 'decals', 'water', 'shopglass']);
+const NO_SHADOW_CAST = new Set(['glass', 'interior', 'cobble', 'paving', 'sidewalk', 'asphalt', 'gravel', 'dirt', 'tile_checker', 'terrace', 'signs', 'decals', 'water', 'shopglass', 'mp_vidrio']);
+
+// Halos y curva de noche (look.luz); con glob, un mapa sin ellos no necesita el archivo
+const LUCES = import.meta.glob('./luces.js');
 
 /** Qué es una malla del nivel según su material: superficie, comportamiento y si se pisa. También la usa tools/world/hornea_nav.mjs. */
 export function clasifica(mesh, defs) {
+  restaura(mesh); // las de tools/world/recodifica.mjs llegan comprimidas
   const ud = (mesh.userData ??= {});
   // el modelo se queda en la caché con los materiales ya puestos: al volver a este mapa hace falta el nombre que traía, y el de la sierra
   // no lo conserva (farTerrain.js usa uno para sus dos mitades y salía blanca)
@@ -70,6 +75,7 @@ export async function createWorld(engine, { mapId = 'calle_del_sol', quality } =
     data = await assets.json(MAPS + id + '.json');
   }
   const look = mapInfo(id).look || {}; // aspecto propio del mapa (src/world/maps.js)
+  const LUZ = { ...LIGHT, ...look.luz };
   const root = new THREE.Group();
   root.name = 'world:' + id;
   scene.add(root);
@@ -88,6 +94,9 @@ export async function createWorld(engine, { mapId = 'calle_del_sol', quality } =
   const bakeInfo = data.bake || null;
   const lib = new MaterialLibrary(engine, defs, { bake: bakeInfo });
   lib.flatGround = look.flatGround ?? true;
+  lib.u.noche.value = look.noche ?? 1;
+  lib.u.mojado.value = look.mojado ?? 0;
+  lib.conAgua = lib.u.mojado.value > 0;
 
   // lightmaps
   const lightmaps = [];
@@ -102,14 +111,14 @@ export async function createWorld(engine, { mapId = 'calle_del_sol', quality } =
     lib.u.lmLogMin.value = bakeInfo.lmLogMin ?? -12;
     lib.u.lmLogStops.value = bakeInfo.lmLogStops ?? 15;
     lib.u.vcScale.value = bakeInfo.vcScale ?? 1;
-    lib.u.giGain.value = num('gi', LIGHT.giGain) * S;
-    lib.u.giRef.value = num('giref', LIGHT.giRef);
-    lib.u.giGamma.value = num('gigamma', LIGHT.giGamma);
+    lib.u.giGain.value = num('gi', LUZ.giGain) * S;
+    lib.u.giRef.value = num('giref', LUZ.giRef);
+    lib.u.giGamma.value = num('gigamma', LUZ.giGamma);
     const fl = num('gifloor', 0) / 0.04;
-    lib.u.giFloor.value.setRGB(...LIGHT.giFloor.map((c) => (qs.has('gifloor') ? c * fl : c) * S));
-    lib.u.soRef.value = num('soref', LIGHT.soRef);
-    lib.u.envDiffuseProps.value = num('propenv', LIGHT.propsEnv);
-    lib.u.interiorGain.value = S;
+    lib.u.giFloor.value.setRGB(...LUZ.giFloor.map((c) => (qs.has('gifloor') ? c * fl : c) * S));
+    lib.u.soRef.value = num('soref', LUZ.soRef);
+    lib.u.envDiffuseProps.value = num('propenv', LUZ.propsEnv);
+    lib.u.interiorGain.value = S * (LUZ.emision ?? 1);
   }
   const indice = await indiceP;
   for (const n of indice?.nodes || []) {
@@ -118,6 +127,7 @@ export async function createWorld(engine, { mapId = 'calle_del_sol', quality } =
     if (nombre) lib.get(nombre, nombre.endsWith('.lm') && ud.lightmap !== undefined ? lightmaps[ud.lightmap] : null).catch(() => {});
   }
   const [gltf, sky] = await Promise.all([gltfP, cieloP]);
+  lib.u.sol.value.copy(sky.sunDir);
   // La luz del cielo, comprimida (la octava parte), y fuera lo que se usó para prefiltrarla
   const cieloEnv = await assets.compressor.comprimeCubo(sky.envRT).catch(() => sky.envRT);
   if (cieloEnv !== sky.envRT) {
@@ -201,9 +211,10 @@ export async function createWorld(engine, { mapId = 'calle_del_sol', quality } =
   if (!lights.children.length) lights.add(new THREE.PointLight(0x000000, 0, 1, 2));
   root.add(lights);
 
-  const kit = await loadKitProps(engine, root, data.props || [], { envDiffuse: lib.u.envDiffuseProps, arboles: data.arboles, sol: sky.sunDir, zona: data.play, escalaLuz: S });
+  const luces = look.luz && LUCES['./luces.js'] ? (await LUCES['./luces.js']()).creaLuces(engine, root, data, { sky, S, luz: look.luz }) : null;
+  const kit = await loadKitProps(engine, root, data.props || [], { envDiffuse: lib.u.envDiffuseProps, arboles: data.arboles, sol: sky.sunDir, zona: data.play, escalaLuz: S, noche: look.noche ?? 0 });
   const gp = buildGameplay(engine, root, data);
-  if (kit.navMesh) gp.navMeshSources.push(kit.navMesh);
+  gp.ponNav(kit.navMesh);
 
   // mallas grandes, en trozos: la física, la navmesh y la sonda de luz siguen con la malla entera, esto es solo lo que se dibuja
   const troceadas = [];
@@ -262,6 +273,8 @@ export async function createWorld(engine, { mapId = 'calle_del_sol', quality } =
     navMeshSources: gp.navMeshSources,
     coverPoints: gp.coverPoints,
     bounds: gp.bounds,
+    poly: gp.poly, // contorno de la zona de juego [[x, z], …] o null
+    dentro: gp.dentro,
     nav: data.nav ? { url: MAPS + data.nav.file, firma: data.nav.firma } : null, // malla de navegación ya hecha (src/ai/nav/NavSystem.js)
     minimap: gp.minimap,
     menuCameras,
@@ -301,12 +314,14 @@ export async function createWorld(engine, { mapId = 'calle_del_sol', quality } =
     update(dt) {
       kit.update(dt, engine.camera);
       gp.update?.(dt);
+      luces?.update?.(dt);
     },
     dispose() {
       sky.dispose();
       root.removeFromParent();
       lib.dispose();
       kit.dispose();
+      luces?.dispose?.();
       level.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
       // el GLB se queda en caché para la próxima visita: con sus mallas enteras
       for (const { mesh, trozos, parent } of troceadas) {

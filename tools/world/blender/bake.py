@@ -13,6 +13,9 @@ JSON bake.lmEncoding = 'log2').
 Denoise: per-island noise filter (lmfilter.py) on the indirect and sky passes, then OpenImageDenoise through the
 compositor (Denoise node) with a world-normal guide.
 
+Luces con la marca `horno` (fotometria.py; mapas de noche): su luz DIRECTA también se hornea, en una pasada aparte sin cielo ni sol, y no
+van en tiempo real. Ningún mapa sin esa marca cambia en nada.
+
 Called from build_map.py:  bake.run(objs, args, ROOT, MAP_ID) -> dict stored in the map JSON as `bake`.
 """
 import bpy
@@ -110,6 +113,12 @@ def add_practical_lights(sc, lights):
     aplica en tiempo real a las dos por igual). Se ocultan en las pasadas de luz directa (cielo)."""
     out = []
     for i, L in enumerate(lights or []):
+        if L.get('horno'):                         # luz directa horneada: forma y reparto de verdad (fotometria.py)
+            import fotometria
+            for ob in fotometria.crea(sc, i, L):
+                ob['horno'] = 1
+                out.append(ob)
+            continue
         ld = bpy.data.lights.new(f'bake_practical_{i}', 'POINT')
         ld.energy = 4.0 * math.pi * float(L.get('intensity', 1.0))
         ld.color = tuple(L.get('color', (1.0, 1.0, 1.0)))
@@ -127,7 +136,73 @@ def add_practical_lights(sc, lights):
     return out
 
 
+def horneadas(practical):
+    """Las lámparas cuya luz directa va horneada (marca `horno`)."""
+    return [o for o in practical if o.get('horno')]
+
+
+class SoloLamparas:
+    """Mientras dura, en la escena solo alumbran las lámparas horneadas: ni cielo, ni sol, ni las luces en tiempo real."""
+
+    def __init__(self, sc, sun, practical):
+        self.bg = sc.world.node_tree.nodes['Background'].inputs['Strength']
+        self.fuera = [sun] + [o for o in practical if not o.get('horno')]
+        self.dentro = horneadas(practical)
+
+    def __enter__(self):
+        self.antes = (self.bg.default_value, [(o, o.hide_render) for o in self.fuera + self.dentro])
+        self.bg.default_value = 0.0
+        for o in self.fuera:
+            o.hide_render = True
+        for o in self.dentro:
+            o.hide_render = False
+
+    def __exit__(self, *exc):
+        self.bg.default_value = self.antes[0]
+        for o, h in self.antes[1]:
+            o.hide_render = h
+        return False
+
+
 # --------------------------------------------------------------------------------------------- materials
+def deja_pasar_luz(objs):
+    """Solo con lámparas horneadas: la tela de toldos y lonas deja pasar el 30 % de la luz con su color, el vidrio de color casi toda,
+    y las calcas que flotan sobre el suelo no le hacen sombra."""
+    for ob in objs:
+        mat = ob.get('mat') or ''
+        if mat in ('mp_calcas', 'mp_pintura', 'mp_vidrio', 'mp_luz'):
+            for k in ('visible_diffuse', 'visible_glossy', 'visible_transmission', 'visible_shadow', 'visible_volume_scatter'):
+                setattr(ob, k, False)
+        if mat not in ('mp_lona', 'mp_esfera_lona'):
+            continue
+        for m in ob.data.materials:
+            if m is None or not m.node_tree or m.node_tree.nodes.get('bake_tela'):
+                continue
+            nt = m.node_tree
+            out = next((n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL'), None)
+            bsdf = nt.nodes.get('Principled BSDF')
+            if out is None or bsdf is None:
+                continue
+            tr, mx = nt.nodes.new('ShaderNodeBsdfTranslucent'), nt.nodes.new('ShaderNodeMixShader')
+            mx.name = 'bake_tela'
+            mx.inputs[0].default_value = 0.30
+            c = bsdf.inputs['Base Color']
+            if c.is_linked:
+                nt.links.new(c.links[0].from_socket, tr.inputs['Color'])
+            else:
+                tr.inputs['Color'].default_value = c.default_value
+            nt.links.new(bsdf.outputs[0], mx.inputs[1])
+            nt.links.new(tr.outputs[0], mx.inputs[2])
+            nt.links.new(mx.outputs[0], out.inputs['Surface'])
+
+
+def luminarias_sin_sombra(sc):
+    """Solo con lámparas horneadas: la farola o la guirnalda que lleva la lámpara dentro no puede taparla."""
+    for ob in sc.objects:
+        if ob.name.startswith('kit_') and any(k in ob.name for k in ('farola', 'guirnalda', 'bombilla', 'aplique', 'lampara')):
+            ob.visible_shadow = False
+
+
 def hide_from_rays(objs):
     """Decals float 1 cm over the ground: they must not occlude the surfaces under them. The fountain water is
     see-through at runtime (Fresnel opacity): as an opaque lid it left the basin floor and walls unlit (black)."""
@@ -652,6 +727,9 @@ def suaviza(me, e):
     return lmfilter.suaviza_vertices(e, co.reshape(-1, 3)[vi], nor.reshape(-1, 3), ini, tot)
 
 
+suaviza_base = suaviza          # la de este módulo: un mapa puede cambiar `suaviza` por otra que apaga los colores vivos
+
+
 def denoise(arr, normal=None):
     """OIDN via the compositor (Blender 5: scene.compositing_node_group)."""
     sc = bpy.context.scene
@@ -763,6 +841,8 @@ def setup_light(sc, objs, root, map_id, lights, level):
     practical = add_practical_lights(sc, lights)
     prepare_materials(objs, root)
     hide_from_rays(objs)
+    if horneadas(practical):
+        deja_pasar_luz(objs)
     import importlib
     import sys
     sys.path.insert(0, os.path.join(root, 'tools', 'world', 'blender'))
@@ -786,6 +866,9 @@ def run(objs, a, root, map_id, props=None, lights=None):
         add_kit_occluders(sc, props, root)
     lm = [o for o in objs if o.get('mode') == 'lm']
     vc = [o for o in objs if o.get('mode') == 'vc']
+    lamparas = horneadas(practical)
+    if lamparas:
+        luminarias_sin_sombra(sc)
     dens = unwrap(lm, cfg, LY.PLAY)
     N = cfg['size']
     out_dir = a['out']
@@ -807,6 +890,12 @@ def run(objs, a, root, map_id, props=None, lights=None):
         ob.hide_render = False
     dsky = image_array(img)[..., :3].copy()
     log(f'lightmap {N}^2 indirect {dt1:.0f}s, sky direct {dt2:.0f}s')
+    dlamp = None
+    if lamparas:                                   # directa de las lámparas horneadas, sola: es casi limpia y conserva el filo de sus sombras
+        with SoloLamparas(sc, sun, practical):
+            dt3 = bake_pass([lmj], True, False, 'IMAGE_TEXTURES', cfg['samples'])
+        dlamp = np.maximum(image_array(img)[..., :3], 0).copy()
+        log(f'lightmap {N}^2 directa de {len(lamparas)} lámparas {dt3:.0f}s')
     E = math.pi * (ind + dsky)
     # normal guide for the denoiser
     nimg = bpy.data.images.new('lm_nrm', N, N, float_buffer=True, alpha=True)
@@ -821,6 +910,9 @@ def run(objs, a, root, map_id, props=None, lights=None):
         np.save(os.path.join(cache, 'lm0_ind.npy'), ind.astype(np.float16))
         np.save(os.path.join(cache, 'lm0_dsky.npy'), dsky.astype(np.float16))
         np.save(os.path.join(cache, 'lm0_valid.npy'), valid)
+        if dlamp is not None:
+            np.save(os.path.join(cache, 'lm0_dlamp.npy'), np.minimum(dlamp, 6e4).astype(np.float16))
+            np.save(os.path.join(cache, 'lm0_nguia.npy'), nrm[..., :3].astype(np.float16))
         np.save(os.path.join(cache, 'lm0_cells.npy'), np.array(CELLS, np.int32))
     except Exception as e:   # noqa: BLE001
         log(f'cache save failed: {e}')
@@ -838,6 +930,12 @@ def run(objs, a, root, map_id, props=None, lights=None):
     niv = lmfilter.niveles(E, valid, CELLS)[..., None]     # cada isla a su nivel: sin fugas de una fachada a una sala
     den = denoise(np.concatenate([E / niv, np.ones(E.shape[:2] + (1,), np.float32)], -1), nrm)[..., :3] * niv
     den = np.where(valid[..., None], np.maximum(den, 0.0), 0.0)
+    if dlamp is not None:
+        # los téxeles pegados a una lámpara llegan a miles: se recortan antes, que el limpiador los extendería a los vecinos
+        dl = np.minimum(math.pi * dlamp, 16.0)
+        niv = lmfilter.niveles(dl, valid, CELLS)[..., None]
+        dl = denoise(np.concatenate([dl / niv, np.ones(dl.shape[:2] + (1,), np.float32)], -1), nrm)[..., :3] * niv
+        den = np.where(valid[..., None], den + np.maximum(dl, 0.0), 0.0)
     log(f'denoise {time.time() - t:.0f}s; E p50 {np.percentile(den[valid], 50):.3f} p99 {np.percentile(den[valid], 99):.3f}')
     for ob in lm:
         ob.data.uv_layers.active = ob.data.uv_layers['UVMap']
@@ -872,6 +970,13 @@ def run(objs, a, root, map_id, props=None, lights=None):
     for ob in practical:
         ob.hide_render = True
     bake_pass_each(vc, True, False, 'VERTEX_COLORS', max(32, cfg['vsamples'] // 2))
+    if lamparas:
+        for ob in vc:
+            v = np.empty(len(ob.data.loops) * 4, np.float32)
+            ob.data.color_attributes['_bake'].data.foreach_get('color', v)
+            acc[ob.name] += v.reshape(-1, 4)[:, :3]
+        with SoloLamparas(sc, sun, practical):
+            bake_pass_each(vc, True, False, 'VERTEX_COLORS', max(32, cfg['vsamples'] // 2))
     sun.hide_render = False
     for ob in vc:
         me = ob.data
@@ -879,7 +984,7 @@ def run(objs, a, root, map_id, props=None, lights=None):
         me.color_attributes['_bake'].data.foreach_get('color', v)
         e = math.pi * (acc[ob.name] + v.reshape(-1, 4)[:, :3])
         me.color_attributes.remove(me.color_attributes['_bake'])
-        e = suaviza(me, e)
+        e = suaviza_base(me, np.minimum(e, 16.0)) if lamparas else suaviza(me, e)
         fa = me.attributes.new('_LIGHT', 'FLOAT_VECTOR', 'CORNER')
         fa.data.foreach_set('vector', e.astype(np.float32).ravel())
         col = me.color_attributes.get('Col')

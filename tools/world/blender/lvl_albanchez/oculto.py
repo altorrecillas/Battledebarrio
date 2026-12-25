@@ -5,7 +5,7 @@ ven otras traseras… Se tiran rayos desde los ojos de quien anda por todo lo al
 a un estorbo, contra la propia malla del pueblo. Se decide por grupos de 60 cm con la misma orientación, nunca pieza a pieza: así un
 barrote no pierde la mitad. De cada cara se prueban el centro y las esquinas. Lo que no se ve pero da la espalda al sol se queda si es grande, porque la sombra la proyectan esas caras.
 
-`poda(B, ctx)` lo llama level.build() antes de agrupar las mallas; ALB_SIN_PODA=1 la salta. Tarda minuto y medio."""
+`poda(B, ctx)` lo llama level.build() antes de agrupar las mallas; ALB_SIN_PODA=1 la salta. Tarda cinco minutos."""
 import math
 import os
 import time
@@ -165,7 +165,7 @@ def poda(B, ctx):
         for a, z in zip(cor, cor[1:]):
             q = orden[a:z]
             s = q if len(q) < 3 else q[[0, len(q) // 2, -1]]
-            if not any(se_ve(p, m.N[t], 1e9 if lejos else max(60.0, 900 * math.sqrt(m.A[t])), lejos) for t in s for p in puntos(m, t)):
+            if not any(se_ve(p, m.N[t], max(60.0, 900 * math.sqrt(m.A[t]))) or lejos and se_ve(p, m.N[t], 1e9, True) for t in s for p in puntos(m, t)):
                 ok[q] = False
         if not lejos:                                                    # sombra: caras grandes de espaldas al sol
             ok |= (m.A > .015) & (m.N @ np.array(SOL) < .02)

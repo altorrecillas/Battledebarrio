@@ -200,6 +200,10 @@ def bake_grid(root, map_id, out_dir, play, sun, practical=(), ground=None, sampl
         o.hide_render = True
     bake.bake_pass([ob], True, False, 'IMAGE_TEXTURES', max(64, samples // 2))
     sky = bake.image_array(img).reshape(-1, 4)[:n * 6, :3].copy()
+    if bake.horneadas(practical):                 # mapas de noche: la directa de farolas, rótulos y bombillas también va aquí
+        with bake.SoloLamparas(bpy.context.scene, sun, practical):
+            bake.bake_pass([ob], True, False, 'IMAGE_TEXTURES', samples)
+        sky += np.minimum(bake.image_array(img).reshape(-1, 4)[:n * 6, :3], 16.0 / math.pi)
     sun.hide_render = False
     for o in practical:
         o.hide_render = False

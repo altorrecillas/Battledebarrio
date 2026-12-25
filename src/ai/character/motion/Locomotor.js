@@ -39,7 +39,14 @@ export class Locomotor {
     this.ritmo = 1; this.zancada = 1; this.giroCad = 0; this.desvio = 0;
     this.rap = 0; this.modo = 0; this.agacha = 0; this.aire = 0; this.reposoT = 0; this.gira = false;
     this.incl = new Muelle(2, 9, 1); this.estira = new Float64Array(3);
-    this.pend = 0; this.yAnt = 0; this.ySant = 0; this.vyS = 0; this.saltos = 0; this.busquedas = 0; this.tParado = 0;
+    this.pend = 0; this.yAnt = 0; this.ySant = 0; this.vyS = 0; this.saltos = 0; this.busquedas = 0; this.tParado = 0; this.nReposo = 0;
+    // cómo planta los pies este soldado cuando se queda quieto: abiertos, uno adelantado, algo agazapado
+    {
+      const a = (k) => this._azar(k) * 2 - 1;
+      this.planta0 = { ab: 0.012 + this._azar(11) * 0.03, ad: a(12) * 0.045, pelea: 0.085 + this._azar(16) * 0.04 };
+      this.carga = this._azar(14) > 0.5 ? 1 : -1; this.cargaT = 1 + this._azar(15) * 5; this.peso = 0; this.pesoV = 0; this.nCarga = 0;
+      this.pelea = null; this.baja1 = 0; this.baja0 = this._azar(13) * 0.035; this._planta(false);
+    }
     this._ant = { vx: 0, vz: 0, modo: -1, t: 0 };
     this._pies = { x: 0, y: 0, z: 0, yaw: 0, dt: 0, bits: 0, quieto: false, rapidez: 0, vx: 0, vz: 0, hs: 0, n: null, suelo: null, agacha: 0, enSuelo: 1, pend: 0, pisa: [0, 1].map(() => ({ hay: false, t: 0, x: 0, z: 0, yaw: 0 })) };
     this._op = { pide: 0, pideE: 0, veta: 0, tope: 1e9, evitaF: -1, evitaE: false, zona: 8, soloLado: 0 };
@@ -48,7 +55,7 @@ export class Locomotor {
   coloca(x, y, z, yaw) {
     this.x = x; this.y = y; this.z = z; this.yaw = yaw; this.vx = this.vz = this.wy = 0;
     this.pend = 0; this.yAnt = this.ySant = y; this.vyS = 0;
-    this.primera = true; this.in.borra(); this.pies.reinicia(); this.ritmo = this.zancada = 1; this.giroCad = this.desvio = 0; this.estira.fill(0);
+    this.primera = true; this.c.torsion = null; this.in.borra(); this.pies.reinicia(); this.ritmo = this.zancada = 1; this.giroCad = this.desvio = 0; this.estira.fill(0);
   }
 
   /**
@@ -56,6 +63,7 @@ export class Locomotor {
    */
   paso(dt, s) {
     const c = this.c, B = this.base;
+    c.dt = dt;
     if (this.primera) this.coloca(s.x, s.y, s.z, s.yaw);
     // ---- raíz visible: sigue a la simulación con ~0,1 s de inercia (tope 22 cm)
     if (Math.hypot(s.x - this.x, s.z - this.z) > 2.5 || Math.abs(s.y - this.y) > 3) { const p = this.primera; this.coloca(s.x, s.y, s.z, s.yaw); this.primera = p; this.primera = true; }
@@ -95,11 +103,11 @@ export class Locomotor {
       if (!this.gira) dY = 0;
     } else this.gira = true;
     if (dt > 0) {
-      const w = quieto ? 5.5 : 11; // muelle crítico
+      const w = quieto ? 5.5 : 11, vm = quieto ? 3.7 : 9; // muelle crítico; parado, a lo que dan los pasos
       const h = Math.min(dt, 0.05), n = Math.max(1, Math.ceil(dt / h));
       let r = -dY, v = this.wy;
-      for (let i = 0; i < n; i++) { const g = dt / n; v += (-w * w * r - 2 * w * v) * g; v = clamp(v, -9, 9); r += v * g; }
-      this.wy = v; this.yaw = envuelve(this.yaw + (r + dY));
+      for (let i = 0; i < n; i++) { const g = dt / n; v += (-w * w * r - 2 * w * v) * g; v = clamp(v, -vm, vm); r += v * g; }
+      this.wy = v; this.yaw = envuelve(this.yaw + (r + dY)); this.faltaY = -r;
     }
     // ---- consulta y búsqueda
     const modo = this._modo(s, vS, quieto);
@@ -188,14 +196,36 @@ export class Locomotor {
     const P = this._pies;
     P.x = this.x; P.y = this.y; P.z = this.z; P.yaw = this.yaw; P.dt = dt;
     P.bits = B.contactos(f, this.esp);
-    P.quieto = quieto && this.reposoT > 0.3 && !!(B.marcas[Math.floor(f)] & EST.reposo);
-    P.rapidez = rap; P.pend = this.pend; P.n = s.n; P.vx = this.vx; P.vz = this.vz;
+    P.quieto = quieto && this.reposoT > 0.3 && (this.gira || !!(B.marcas[Math.floor(f)] & EST.reposo)); // girando parado los pasos los da Pies
+    P.rapidez = rap; P.pend = this.pend; P.n = s.n; P.vx = this.vx; P.vz = this.vz; P.wy = this.wy; P.falta = this.gira ? this.faltaY || 0 : 0;
     // suelo bajo la raíz visible: el de la simulación más lo que sube la cuesta entre las dos
-    P.hs = s.y - this.y - (s.n && s.n.y > 0.2 ? (s.n.x * (this.x - s.x) + s.n.z * (this.z - s.z)) / s.n.y : 0); P.suelo = s.lejos ? null : s.suelo; P.agacha = this.agacha; P.enSuelo = 1 - this.aire;
+    P.hs = s.y - this.y - (s.n && s.n.y > 0.2 ? (s.n.x * (this.x - s.x) + s.n.z * (this.z - s.z)) / s.n.y : 0); P.suelo = s.lejos ? null : s.suelo; P.agacha = this.agacha + this.baja0 * (P.quieto && modo !== 3 ? 1 : 0);
+    // apuntando se planta de otra manera: pie izquierdo delante, piernas abiertas y rodillas flexionadas
+    {
+      const ap = s.apunta > (this.pelea ? 0.35 : 0.6) && modo !== 3;
+      if (ap !== this.pelea && (quieto ? this.reposoT > 0.12 : true)) this._planta(ap);
+      const m = quieto && this.pelea && modo !== 3 ? 0.04 * this.e : 0;
+      this.baja1 += (m - this.baja1) * (1 - Math.exp(-dt * 7)); P.agacha += this.baja1;
+    }
+    // reparte el peso: la cadera se va sobre una pierna y, al cabo de unos segundos, sobre la otra
+    {
+      const q = quieto && this.reposoT > 0.8 && modo !== 3 && !this.gira, ap = s.apunta > 0.55;
+      if ((this.cargaT -= dt) < 0) { this.carga = -this.carga; this.cargaT = 4 + this._azar(20 + this.nCarga++) * 4; }
+      const m = q ? this.carga * (ap ? 0.013 : 0.03) * this.e : 0, y = 3.2, h = Math.min(dt, 0.05);
+      this.pesoV += ((m - this.peso) * y * y - 2 * y * this.pesoV) * h; this.peso += this.pesoV * h; P.lado = this.peso;
+    }
+    P.enSuelo = 1 - this.aire;
     this.reposoT = quieto ? this.reposoT + dt : 0;
     if (P.suelo && rap > 0.4) this._pisara(f, P); else P.pisa[0].hay = P.pisa[1].hay = false;
     this.pies.resuelve(P);
     this.primera = false;
+  }
+
+  /** Dónde deja los pies parado (respecto a la captura): de descanso o plantado para disparar. */
+  _planta(pelea) {
+    const A = this.pies.pie, o = this.planta0, ab = o.ab + (pelea ? 0.03 : 0), ad = pelea ? o.pelea + o.ad * 0.4 : o.ad;
+    this.pelea = pelea;
+    for (let s = 0; s < 2; s++) { const p = A[s], k = s ? -1 : 1; p.bx = p.mx = ab * k; p.bz = p.mz = ad * k; p.pide = true; p.rev = false; p.veces = 0; }
   }
 
   /** Dónde y cuándo pisará cada pie que va por el aire: la captura ya lo sabe (sirve para colocarlo en los escalones). */
@@ -246,7 +276,7 @@ export class Locomotor {
   _modo(s, v, quieto) {
     if (s.cojera > 0.35 && v < 2.6 && !quieto) return s.lado === 'l' ? 5 : 6;
     if (s.agachado) return quieto ? 3 : 2;
-    const pie = quieto && this.reposoT > 0.35 && !this.gira; // ya parado: solo posturas de reposo
+    const pie = quieto && this.reposoT > 0.35; // ya parado: solo posturas de reposo
     if (s.apunta > 0.55 && v < 1.9) return pie ? 7 : 1; // arma al hombro, despacio
     return pie ? 4 : 0;
   }
@@ -279,6 +309,16 @@ export class Locomotor {
     const parado = modo === 4 || modo === 7 || modo === 3;
     if (!forzada && parado && !this.primera && (B.marcas[f0] & (this.esp ? o.pideE : o.pide)) === (this.esp ? o.pideE : o.pide) && (this.tParado += 0.8) < 9) return;
     this.tParado = 0;
+    // --- de pie: directamente a una de las tomas largas de reposo (cada soldado la suya, por un sitio distinto); los pies se recolocan solos
+    if (modo === 4 || modo === 7) {
+      const T = reposos(B)[modo === 7 ? 1 : 0], esp = modo === 4 && this._azar(3) > 0.5;
+      if (T.length) {
+        for (const t of T) if (!this.primera && f0 >= t[0] && f0 < t[0] + t[1] - 20) { this.tParado = -4; return; }
+        const t = T[Math.min(T.length - 1, Math.floor(this._azar(1 + this.nReposo) * T.length))];
+        this._salta(t[0] + Math.floor(this._azar(2 + this.nReposo++) * Math.max(1, t[1] - 100)), esp, 0.3);
+        return;
+      }
+    }
     // --- seguir donde está
     let sigue = 1e9;
     const m = B.marcas[f0];
@@ -301,9 +341,13 @@ export class Locomotor {
     this._salta(res.f, res.espejo, dt);
   }
 
-  _salta(f, esp) {
+  /** 0..1 fijo por soldado. */
+  _azar(k) { const x = Math.sin((this.semilla * 13.7 + k) * 78.233 + 3.1) * 43758.5453; return x - Math.floor(x); }
+
+  _salta(f, esp, vida = 0.14) {
     const B = this.base;
     const pri = this.primera;
+    this.in.vida = vida;
     // destino y su velocidad
     B.muestra(f, esp, this.Qd, this.pd, this.adap);
     B.muestra(f + 1 < B.n ? f + 1 : f, esp, this.Qn, this.pn, this.adap);
@@ -352,6 +396,21 @@ export class Locomotor {
       k[h * 2] = px; k[h * 2 + 1] = pz; k[8 + h * 2] = Math.sin(yd); k[9 + h * 2] = Math.cos(yd);
     }
   }
+}
+
+/** Tramos de reposo de más de 4 s de la base: [de pie, de pie con el arma al hombro], cada uno [fotograma, largo]. */
+function reposos(B) {
+  if (B.reposos) return B.reposos;
+  const haz = (pide, veta) => {
+    const R = [];
+    for (let i = 0, i0 = -1; i <= B.n; i++) {
+      const ok = i < B.n && (B.marcas[i] & pide) === pide && !(B.marcas[i] & veta) && (i0 < 0 || B.clipDe[i] === B.clipDe[i - 1]);
+      if (ok) { if (i0 < 0) i0 = i; } else if (i0 >= 0) { if (i - i0 > B.hz * 4) R.push([i0, i - i0]); i0 = -1; }
+    }
+    return R;
+  };
+  const no = EST.cuclillas | EST.rodilla_l | EST.rodilla_r;
+  return (B.reposos = [haz(EST.reposo, EST.bajo | no), haz(EST.reposo | EST.arma, no)]);
 }
 
 const TOPE_V = 5.0;

@@ -2,7 +2,7 @@
 // postura que toca (baja, preparada, al hombro, cruzada al esprintar), lleva las manos a su sitio con los codos abajo,
 // absorbe el retroceso con hombros y tronco, y cuenta recarga, granada, cerrojo, señas y respiración por fases.
 // Trabaja en el espacio «cuerpo» (Cuerpo.js): +Z adelante, +X a su izquierda, metros.
-import { clamp, envuelve, lerp, suave, ruido, qMul, qMulInv, qRot, qRotInv, qEje, qBase, qMezcla, qLog, qExp, qNorm, Muelle } from './mate.js';
+import { clamp, envuelve, lerp, suave, ruido, qMul, qMulInv, qInvMul, qRot, qRotInv, qEje, qBase, qMezcla, qLog, qExp, qNorm, Muelle } from './mate.js';
 import { H } from './Cuerpo.js';
 import { DEDOS } from './armas3p.js';
 
@@ -33,11 +33,14 @@ const POSTURA = {
   hombro: [0, 0, 0, 0, 0, 0, 1],
   preparada: [0.015, -0.035, 0.0, 9, -27, -4, 0.55],
   baja: [0.03, -0.1, 0.01, 24, -47, -10, 0.2],
-  cruzada: [-0.035, -0.28, 0.085, 62, 5, 23, 0],
+  cruzada: [-0.03, -0.27, 0.125, 62, 5, 23, 0],
   recogida: [0.02, -0.1, -0.13, 24, -40, -8, 0], // la pistola al correr: recogida ante el pecho, cañón al suelo
   recarga: [0.02, -0.06, 0.03, 13, 8, -20, 0.15],
   granada: [0.03, -0.12, 0.0, 30, -44, -12, 0],
 };
+
+// encare de un arma larga: hueco del hombro respecto a la articulación (dentro, arriba, delante) y lo que ponen el cuerpo y la cabeza para llegar a la mira
+export const AJ = { hueco: [0.05, 0.006, 0.072], alza: 0.02, perfil: 0.1, pecho: 0.15, sube: 13, junta: 0.3, ladea: 0.35, tope: 0.55, holgura: 0.034 };
 
 export class CapaArma {
   constructor(cuerpo, manos, ojo, semilla = 0) {
@@ -52,9 +55,9 @@ export class CapaArma {
     this.yo = { perfil: (-21 + z(1) * 6) * G2R, alabeo: z(2) * 2.5, prep: z(3) * 6, baja: z(4) * 9, lado: z(5) * 7, cabeza: z(6) * 3 * G2R, resp: 1 + z(7) * 0.15, tronco: z(8) * 2.5 * G2R, codo: z(9) * 0.12 };
     this.m = new Muelle(7, 11, 0.82);  // postura
     this.m.fija(POSTURA.preparada);
-    this.pesoArma = new Muelle(5, 9.5, 0.55); // el arma llega tarde: x, y, z, giro, cabeceo
+    this.vaiven = [0, 0, 0]; this.pesoArma = new Muelle(6, 11, 0.55); // el arma llega tarde: x, y, z, giro, cabeceo
     this.golpe = new Muelle(4, 21, 0.75); // retroceso: atrás, sube, tronco, lado
-    this.dano = new Muelle(3, 9, 0.6);  // impactos: adelante, lado, cabeza
+    this.dano = new Muelle(4, 11, 0.6);  // impactos: adelante, lado, cabeza
     this.mirada = new Muelle(2, 9, 0.95); // cabeza: giro y cabeceo de más (mirar alrededor)
     this.tronco = new Muelle(3, 8.5, 0.95); // pecho: giro, inclinación, ladeo
     this.lento = [0, 0, 0]; this.fijo = false;
@@ -74,6 +77,8 @@ export class CapaArma {
     // corte de un gesto o de una acción: la mano no salta, lleva la diferencia y la va perdiendo
     this.flanco = { ant: 0, v: 0, v0: 0, t: 0, hay: false };
     this.lanza = [0, 0]; this.corte = false; this.resto = [0, 1].map(() => ({ t: 9, v: new Float64Array(6), p: new Float64Array(3), q: new Float64Array([0, 0, 0, 1]), hay: false }));
+    this.qMano = [0, 1].map(() => ({ q: new Float64Array(4), hay: false }));
+    this.recto = 0; this.cae = 0; this.caeT = 0;
     this.vAnt = [0, 0, 0]; this.yAnt = 0; this.mira = [0, 0];
     this.fallo = [0, 0];
     this.codo = [0, 0]; this.perf = 0; this.apu = 0; this.libre = [0, 0]; this.alza = [0, 0]; // giro de cada codo alrededor de hombro-muñeca; perfilado del tronco ya aplicado
@@ -95,7 +100,10 @@ export class CapaArma {
     if (!this.acc && this.ag?.palanca) this.acc = { tipo: 'palanca', t: -0.22, dur: 1.05 };
   }
 
-  golpea(adelante, lado, cabeza) { this.dano.v[0] += adelante; this.dano.v[1] += lado; this.dano.v[2] += cabeza; }
+  golpea(adelante, lado, cabeza, cae = 0) {
+    this.dano.v[0] += adelante; this.dano.v[1] += lado; this.dano.v[2] += cabeza;
+    if (cae > 0) { this.cae = Math.max(this.cae, cae); this.caeT = 0.28; } // el cañón se le va al suelo un momento
+  }
 
   recarga(dur, def) {
     const r = def?.reload || {}, a = { tipo: 'recarga', t: 0, dur, estilo: r.style || 'mag' };
@@ -119,7 +127,7 @@ export class CapaArma {
     for (const m of this.resto) { m.t = 9; m.hay = false; }
     this.flanco.hay = false; this.flanco.v = this.flanco.v0 = 0; this.lanza[0] = this.lanza[1] = 0;
     for (const m of [this.pesoArma, this.golpe, this.dano, this.mirada]) m.fija(null);
-    this.apunta = this.corre = 0;
+    this.apunta = this.corre = 0; for (const q of this.qMano) q.hay = false;
   }
 
   // ------------------------------------------------------------------ fotograma
@@ -139,7 +147,7 @@ export class CapaArma {
     // ---- intención suavizada
     const kA = 1 - Math.exp(-dt * 9);
     this.apunta += ((gra || rec ? Math.min(s.apunta, 0.3) : s.apunta) - this.apunta) * kA;
-    this.corre += ((s.esprinta && s.rapidez > 3.4 && !acc ? 1 : 0) - this.corre) * (1 - Math.exp(-dt * 6));
+    this.corre += ((s.esprinta && s.rapidez > (this.corre > 0.4 ? 2.6 : 3.2) && !acc ? 1 : 0) - this.corre) * (1 - Math.exp(-dt * 11));
     this.asomo += (clamp(s.asomo || 0, -1, 1) - this.asomo) * (1 - Math.exp(-dt * 8));
     const ap = suave(0.45, 0.85, this.apunta), co = this.corre;
     // esfuerzo: sube corriendo, baja despacio
@@ -164,11 +172,11 @@ export class CapaArma {
     const mirA = clamp(mir, -1.6, 1.6) + F.v * 3.2, mirC = clamp(mir, -2.6, 2.6) + F.v * 5.2;
     const wA = lerp(lerp(0.62, 0.9, suave(0.2, 0.45, this.apunta)), 1, ap) * (1 - co * 0.75);
     const corto = this.ag?.tipo === 'corto';
-    const perfil = yo.perfil * (corto ? 0.3 * ap : lerp(this.largo * 0.75, 1, ap) * (s.agachado ? 1 + 0.5 * ap : 1)) * (1 - co);
+    const perfil = (yo.perfil * (corto ? 0.3 * ap : lerp(this.largo * 0.75, 1, ap) * (s.agachado ? 1 + 0.5 * ap : 1)) - (corto ? 0 : AJ.perfil * ap)) * (1 - co);
     const T = this.tronco;
     T.obj[0] = clamp(lerp(this.lento[0] * 0.8, mir + perfil, wA), -1.35, 1.35);
     this.perf += (perfil * wA - this.perf) * (this.fijo ? 1 - Math.exp(-dt * 6) : 1);
-    const vm = suave(1.4, 4.6, s.rapidez), pMin = lerp(-0.02, 0.07, ap) + vm * 0.1, pMax = lerp(0.3, 0.22, ap) + vm * 0.06 + co * 0.1; // corriendo, pecho adelante
+    const vm = suave(1.4, 4.6, s.rapidez), pMin = lerp(-0.02, corto ? 0.07 : AJ.pecho, ap) + vm * 0.1, pMax = lerp(0.3, 0.22, ap) + vm * 0.06 + co * 0.1; // corriendo, pecho adelante
     T.obj[1] = clamp(this.lento[1], pMin, pMax) + yo.tronco - s.aimPitch * 0.42 * lerp(0.45, 1, ap) + (rec ? 0.06 : 0);
     T.obj[2] = this.lento[2] * 0.5 + (s.cojera ? 0 : 0) - this.asomo * 0.36;
     let gy = 0, gp = 0;
@@ -179,11 +187,11 @@ export class CapaArma {
     this.lanza[0] = gy; this.lanza[1] = gp;
     if (!this.fijo) { T.fija([T.obj[0], T.obj[1], T.obj[2]]); this.fijo = true; }
     T.paso(dt, gra ? 16 : 9 + ap * 4, 0.95);
-    const g = this.golpe; g.paso(dt); const D = this.dano; D.paso(dt);
-    const ks = lerp(lerp(0.8, 0.5, ap), 0.7, co);
-    const py = T.x[0] + vy * ks + gy + D.x[1] * 0.05;
-    const pp = T.x[1] + vp * ks * 0.8 + gp - resp * 0.014 - g.x[2] - D.x[0] * 0.1;
-    const pr = T.x[2] + vr * ks * 0.8 + D.x[1] * 0.09;
+    const g = this.golpe; g.paso(dt); const D = this.dano; if ((this.caeT -= dt) <= 0) this.cae = 0; D.obj[3] = this.cae; D.paso(dt);
+    const ks = lerp(lerp(1.15, 0.5, ap), 1, co); // sin apuntar, los hombros contragiran con cada paso
+    const py = T.x[0] + vy * ks + gy + D.x[1] * 0.1;
+    const pp = T.x[1] + vp * ks * 0.8 + gp - resp * 0.02 - g.x[2] - D.x[0] * 0.2;
+    const pr = T.x[2] + vr * ks * 0.8 + D.x[1] * 0.16;
     // corrección repartida en la columna
     compone(_q, py, pp, pr); qMulInv(_q, 0, _q, 0, _d, 0); qNorm(_q, 0); qLog(_r, 0, _q, 0);
     for (let i = 0; i < 3; i++) {
@@ -192,15 +200,23 @@ export class CapaArma {
       qMul(G, (1 + i) * 4, _q2, 0, G, (1 + i) * 4);
     }
     for (const i of [H.neck_01, H.clavicle_l, H.clavicle_r]) qMul(G, i * 4, _q, 0, G, i * 4);
+    // con el arma al hombro el tronco va echado hacia delante, ande hacia donde ande (la captura de andar atrás lo lleva vencido):
+    // lo pone la parte baja de la columna; el pecho se queda como está
+    for (let i = 1; i < 5; i++) c.pos(i);
+    {
+      const n = H.neck_01 * 3, l = Math.atan2(P[n + 2] - P[2], P[n + 1] - P[1]), m = clamp(l, 0.06, 0.3) - l;
+      this.recto += (clamp(m * 1.7, -0.5, 0.5) * ap * (gra ? 0 : 1) - this.recto) * (1 - Math.exp(-dt * 8));
+      if (Math.abs(this.recto) > 1e-3) { c.gira(1, 1, 0, 0, this.recto); c.gira(2, 1, 0, 0, this.recto * 0.8); c.gira(3, 1, 0, 0, this.recto * 0.12); }
+    }
     // asomarse también lleva la cadera
     if (Math.abs(this.asomo) > 0.01) for (let i = 1; i < 8; i++) P[i * 3] -= 0;
     for (let i = 1; i < 5; i++) c.pos(i);
     c.pos(H.clavicle_l); c.pos(H.clavicle_r);
     c.delta(H.spine_03, _dc);
     // hombros: respiran, suben al encarar y encajan el retroceso
-    const hd = ap * 7 * G2R + resp * 0.012, hi = ap * 4 * G2R + resp * 0.012;
+    const hd = ap * (corto ? 7 : AJ.sube) * G2R + resp * 0.03, hi = ap * 4 * G2R + resp * 0.03;
     if (hd > 1e-3) { c.gira(H.clavicle_r, 0, 0, 1, -hd - g.x[2] * 1.2); c.gira(H.clavicle_l, 0, 0, 1, hi); }
-    c.gira(H.clavicle_r, 0, 1, 0, ap * 0.1 - g.x[2] * 2.4);
+    c.gira(H.clavicle_r, 0, 1, 0, ap * (corto ? 0.1 : AJ.junta) - g.x[2] * 2.4);
     c.pos(H.upperarm_l); c.pos(H.upperarm_r);
     // ---- cabeza: mira antes de que gire el cuerpo
     this._gestos(dt, s, acc);
@@ -217,13 +233,13 @@ export class CapaArma {
     const enc = ap * (1 - (rec || gra ? 1 : 0));
     this.enc = (this.enc || 0) + (enc - (this.enc || 0)) * (1 - Math.exp(-dt * 10));
     const pist = this.ag?.tipo === 'corto';
-    const hr = -this.enc * (pist ? 0.05 : 0.23) + yo.cabeza - this.asomo * 0.12 + D.x[1] * 0.12;
+    const hr = -this.enc * (pist ? 0.05 : AJ.ladea) + yo.cabeza - this.asomo * 0.12 + D.x[1] * 0.12;
     compone(_dh, hy, hp, hr);
     // cuello: a medio camino, adelantado y ladeado hacia la culata
     // lo que falta para que el ojo caiga en la mira lo busca el cuello, poco a poco
     const cu = this.cuello, kc = 1 - Math.exp(-dt * 5);
-    cu[0] += (clamp(cu[0] + this.error[0] * 5, 0, 0.3) * this.enc - cu[0]) * kc;
-    cu[1] += (clamp(cu[1] + this.error[1] * 5, 0, 0.3) * this.enc - cu[1]) * kc;
+    cu[0] += (clamp(cu[0] + this.error[0] * 5, 0, pist ? 0.3 : AJ.tope) * this.enc - cu[0]) * kc;
+    cu[1] += (clamp(cu[1] + this.error[1] * -5, 0, pist ? 0.3 : AJ.tope) * this.enc - cu[1]) * kc;
     compone(_q3, lerp(py, hy, 0.45), lerp(pp, hp, 0.4) + this.enc * (pist ? 0.12 : 0.3) + 0.03 + cu[1], lerp(pr, hr, 0.6) - this.enc * (pist ? 0 : 0.2) - cu[0]);
     qMul(G, H.neck_01 * 4, _q3, 0, R.G, H.neck_01 * 4);
     qMul(G, H.Head * 4, _dh, 0, R.G, H.Head * 4);
@@ -259,23 +275,30 @@ export class CapaArma {
     const dM = dt > 0 ? clamp(envuelve(s.aimYaw - this.yAnt) / dt, -8, 8) : 0; this.yAnt = s.aimYaw;
     pa.obj[0] = -sg * 0.006 * rl; pa.obj[1] = clamp(-(s.ay || 0) * 0.0011, -0.03, 0.03) * rl; pa.obj[2] = 0;
     pa.obj[3] = -dM * 0.03 * lerp(1, 0.3, ap); pa.obj[4] = clamp(-(s.ay || 0) * 0.003, -0.09, 0.09) * rl;
+    // andando o trotando sin apuntar, el arma cuelga de los brazos: va por detrás del vaivén de la cadera y del bote de cada paso
+    {
+      const V = this.vaiven, kv = 1 - Math.exp(-dt * 2.2), an = (1 - ap) * suave(0.5, 1.4, s.rapidez) * (corto ? 0.5 : 1);
+      V[0] += (c.p[0] - V[0]) * kv; V[1] += (c.p[1] - V[1]) * kv;
+      const l = clamp(c.p[0] - V[0], -0.06, 0.06), a = clamp(c.p[1] - V[1], -0.07, 0.07);
+      pa.obj[0] -= l * 1.1 * an; pa.obj[1] -= a * lerp(0.75, 0.45, co) * an; pa.obj[3] += l * 1.3 * an; pa.obj[4] -= a * 0.9 * an; pa.obj[5] = l * 2.4 * an;
+    }
     pa.paso(dt);
-    const g = this.golpe;
+    const g = this.golpe, D = this.dano;
     // ---- hueco del hombro, solidario con el pecho
     const hr = H.upperarm_r * 3;
-    _v[0] = (corto ? 0.17 : 0.083) * E; _v[1] = (corto ? 0.06 : 0.052) * E; _v[2] = (corto ? 0.16 : 0.078) * E;
+    _v[0] = (corto ? 0.17 : AJ.hueco[0]) * E; _v[1] = (corto ? 0.06 : AJ.hueco[1]) * E; _v[2] = (corto ? 0.16 : AJ.hueco[2]) * E;
     qRot(_v, 0, _dc, 0, _v, 0);
     let bx = P[hr] + _v[0], by = P[hr + 1] + _v[1], bz = P[hr + 2] + _v[2];
     // ---- orientación
     const yF = lerp(py - this.perf, mir, lerp(0.35, 1, ap));
-    const giro = yF + X[3] * G2R + pa.x[3] + vy * 0.45 * (1 - ap) + g.x[3];
-    const cab = clamp(s.aimPitch, -1.2, 1.2) * X[6] + X[4] * G2R + pa.x[4] - vp * 0.5 * (1 - ap) + g.x[1] + resp * 0.008 * (1 - ap * 0.6)
+    const giro = yF + X[3] * G2R + pa.x[3] + vy * lerp(0.45, 0.85, co) * (1 - ap) + g.x[3];
+    const cab = clamp(s.aimPitch, -1.2, 1.2) * X[6] + X[4] * G2R + pa.x[4] - vp * 0.5 * (1 - ap) + g.x[1] - D.x[3] + resp * 0.008 * (1 - ap * 0.6)
       + ruido(this.t * 1.3, this.s) * 0.004 * ap;
-    compone(_q, giro + ruido(this.t * 1.1, this.s + 5) * 0.004 * ap, -cab, -X[5] * G2R);
+    compone(_q, giro + ruido(this.t * 1.1, this.s + 5) * 0.004 * ap, -cab, -X[5] * G2R - pa.x[5]);
     qMul(W.q, 0, _q, 0, ARMA0, 0);
     // desplazamiento de la postura en el marco del pecho (solo giro)
     const sy = Math.sin(py), cy = Math.cos(py);
-    const ox = X[0] + pa.x[0], oy = X[1] + pa.x[1] + resp * 0.004, oz = X[2] - g.x[0] + (corto ? 0.045 * ap : 0);
+    const ox = X[0] + pa.x[0], oy = X[1] + pa.x[1] + resp * 0.006 - D.x[3] * 0.1, oz = X[2] - g.x[0] + (corto ? 0.045 * ap : 0);
     bx += (cy * ox + sy * oz) * E; by += oy * E; bz += (-sy * ox + cy * oz) * E;
     // posición: la culata en su sitio
     _r[0] = ag.culata[0]; _r[1] = ag.culata[1]; _r[2] = ag.culata[2];
@@ -292,37 +315,37 @@ export class CapaArma {
       const mx = W.p[0] + _r[0], my = W.p[1] + _r[1], mz = W.p[2] + _r[2];
       const t = (ex - mx) * _w[0] + (ey - my) * _w[1] + (ez - mz) * _w[2];
       const dy = ey - (my + _w[1] * t), dx = ex - (mx + _w[0] * t), dz = ez - (mz + _w[2] * t);
-      const k = this.enc, l = corto ? 0.3 : 0.095, sx = clamp(dx, corto ? -0.3 : -0.02, corto ? 0.3 : 0.04), sy2 = clamp(dy, -0.03, l);
+      const k = this.enc, l = corto ? 0.3 : AJ.alza, sx = clamp(dx, corto ? -0.3 : -0.01, corto ? 0.3 : 0.012), sy2 = clamp(dy, -0.03, l);
       W.p[1] += sy2 * k; W.p[0] += sx * k;
-      this.error[0] = dx - sx; this.error[1] = dy - sy2; this.error[2] = dz;
+      this.error[0] = suelo0(dx - sx - (corto ? 0 : AJ.holgura), 0.004); this.error[1] = dy - sy2; this.error[2] = dz;
     }
     // ---- manos
-    const D = this.mD, I = this.mI;
+    const Dm = this.mD, I = this.mI;
     this.libre[0] = this.libre[1] = this.alza[0] = this.alza[1] = 0;
     this._mano(0, ag.izda, I);
-    this._mano(1, ag.dcha, D);
+    this._mano(1, ag.dcha, Dm);
     // si la mano de apoyo no llega ni adelantando el hombro, el arma se arrima: una mano nunca se queda en el aire.
     // Con la pistola van los dos brazos casi estirados y se mira también el derecho, que es el que la lleva
-    if (corto) for (let n = 0; n < 2; n++) { this._arrima(0, I, 0.012, 1); this._arrima(1, D, 0.012, 1); }
+    if (corto) for (let n = 0; n < 2; n++) { this._arrima(0, I, 0.012, 1); this._arrima(1, Dm, 0.012, 1); }
     else this._arrima(0, I, 0.045, 1 - this.enc * 0.2);
     let dI = ag.izda.dedos || 'guarda', dD = this.tiro > 0 ? 'gatillo' : 'empuna';
     if (this.tiro > 0) this.tiro -= dt;
     if (acc) {
       if (rec) {
         if (acc.estilo === 'shells') dI = this._cartuchos(acc, u, I, dI);
-        else dI = this._cargador(acc, u, I, D, dI);
-        if (acc.palanca && ag.palanca) { const r = this._palanca(acc, u, D); if (r) dD = r; }
-      } else if (gra) dD = this._lanza(acc, u, D, dD);
+        else dI = this._cargador(acc, u, I, Dm, dI);
+        if (acc.palanca && ag.palanca) { const r = this._palanca(acc, u, Dm); if (r) dD = r; }
+      } else if (gra) dD = this._lanza(acc, u, Dm, dD);
       else if (acc.tipo === 'corredera') {
         const k = Math.sin(Math.PI * clamp(u / 0.8, 0, 1)); _v[0] = 0; _v[1] = 0; _v[2] = ag.corredera * k; qRot(_v, 0, W.q, 0, _v, 0);
         I.p[0] += _v[0]; I.p[1] += _v[1]; I.p[2] += _v[2];
-      } else if (acc.tipo === 'palanca') { const r = this._ciclo(u, D); if (r) dD = r; }
+      } else if (acc.tipo === 'palanca') { const r = this._ciclo(u, Dm); if (r) dD = r; }
     } else if (gs?.mano) dI = this._sena(gs, I, dI);
     this._dedos(0, dI, 1 - Math.exp(-dt * 16)); this._dedos(1, dD, 1 - Math.exp(-dt * 20));
-    this._empalma(0, I, dt); this._empalma(1, D, dt); this.corte = false;
+    this._empalma(0, I, dt); this._empalma(1, Dm, dt); this.corte = false;
     // ---- hombros que acompañan a la mano y brazos con los codos abajo
     this.apu = ap;
-    this._brazo(1, D, dt); this._brazo(0, I, dt);
+    this._brazo(1, Dm, dt); this._brazo(0, I, dt);
     if (this._agarraMag) { // cargador solidario con la mano izquierda
       const h = H.hand_l; qMul(this.mag.q, 0, c.G, h * 4, this._agarraMag.q, 0);
       qRot(_v, 0, c.G, h * 4, this._agarraMag.p, 0);
@@ -398,6 +421,15 @@ export class CapaArma {
     const [px, py, pz] = this.polo(lado);
     _v[0] = px; _v[1] = py; _v[2] = pz; qRot(_v, 0, _dc, 0, _v, 0);
     this._alivia(lado, m, dt);
+    { // la mano suelta gira a paso humano (hasta 13 rad/s), aunque el sitio al que va esté del revés
+      const Q = this.qMano[lado], b = H.spine_03 * 4;
+      qInvMul(_q2, 0, c.G, b, m.q, 0);
+      if (Q.hay && this.libre[lado] > 0.01 && dt > 0) {
+        const d = Math.abs(Q.q[0] * _q2[0] + Q.q[1] * _q2[1] + Q.q[2] * _q2[2] + Q.q[3] * _q2[3]), a = 2 * Math.acos(Math.min(1, d)), t = 13 * dt;
+        if (a > t) { qMezcla(_q2, 0, Q.q, 0, _q2, 0, t / a); qMul(m.q, 0, c.G, b, _q2, 0); }
+      }
+      Q.q.set(_q2); Q.hay = true;
+    }
     this.fallo[lado] = c.brazoIK(lado, m.p[0], m.p[1], m.p[2], _v[0], _v[1], _v[2], m.q, 0.45);
   }
 
@@ -440,7 +472,7 @@ export class CapaArma {
     if (q > 0.01) {
       const s = l1 * si, fx = (dx * (L - l1 * co) - _v[0] * s) / l2, fy = (dy * (L - l1 * co) - _v[1] * s) / l2, fz = (dz * (L - l1 * co) - _v[2] * s) / l2;
       const flex = Math.atan2(-(fx * nx + fy * ny + fz * nz), fx * yx + fy * yy + fz * yz), desv = Math.asin(clamp(fx * ix + fy * iy + fz * iz, -1, 1));
-      const ef = pasa(flex, 0.52) * q, ed = pasa(desv, 0.24) * q;
+      const ef = pasa(flex, 0.52) * q * (1 - suave(2.1, 2.9, Math.abs(flex))), ed = pasa(desv, 0.24) * q;
       // flexionar es girar alrededor del costado del índice (la izquierda, al revés); desviar, alrededor de la palma
       _r[0] = -g * (ix * ef + nx * ed); _r[1] = -g * (iy * ef + ny * ed); _r[2] = -g * (iz * ef + nz * ed);
       // gira alrededor de la palma, que se queda en su sitio
@@ -649,7 +681,7 @@ export class CapaArma {
 
 // cuánto puede ceder la orientación de la mano a la muñeca en cada sitio (0 = agarra algo fijo) y cuánto se levanta el codo
 const LIBRE = { arma: 0, cargador: 0, cerrojo: 0.7, atras: 0.7, palanca: 0, palancaArriba: 0, palancaAtras: 0, cartucho: 0.4, fuera: 0.85 };
-const ALZA = { cerrojo: 1, atras: 1, casco: 0.8, puno: 0.5, senaA: 0.6, senaB: 0.6 };
+const ALZA = { cerrojo: 1, atras: 1, casco: 0.35, puno: 0.3, senaA: 0.2, senaB: 0.15 };
 const TA = { p: new Float64Array(3), q: new Float64Array(4) }, TB = { p: new Float64Array(3), q: new Float64Array(4) };
 const SITIO = { y: [0, 0, 0], n: [0, 0, 0], p: [0, 0, 0] };
 // sitios sobre el cuerpo: x izquierda, y arriba, z adelante desde spine_03; eje de la mano; palma
@@ -661,10 +693,10 @@ const CUERPO = {
   atrasAlto2: [-0.34, 0.42, -0.18, [-0.05, 0.8, -0.6], [0.2, 0.6, 0.78]],
   suelta: [-0.2, 0.52, 0.42, [0.05, 0.72, 0.68], [0.1, -0.68, 0.72]],
   sigue: [0.02, 0.06, 0.52, [0.3, -0.5, 0.8], [0.25, -0.8, -0.55]],
-  puno: [0.3, 0.42, 0.2, [0.05, 0.99, 0.1], [-0.15, -0.1, 0.98]],
+  puno: [0.27, 0.42, 0.22, [0.05, 0.99, 0.06], [-0.62, -0.05, 0.78]],
   casco: [0.13, 0.52, 0.12, [-0.5, 0.75, -0.3], [-0.85, -0.45, -0.2]],
-  senaA: [0.34, 0.34, 0.02, [0.15, 0.95, -0.2], [-0.3, 0.25, 0.92]],
-  senaB: [0.22, 0.28, 0.46, [0, 0.35, 0.94], [-0.25, -0.9, 0.34]],
+  senaA: [0.27, 0.3, 0.2, [0.05, 0.96, -0.12], [-0.95, 0.05, -0.2]], // de canto junto a la cara, palma hacia dentro
+  senaB: [0.17, 0.2, 0.5, [-0.04, 0.3, 0.95], [-0.97, 0, -0.05]],       // y cae hacia delante, como un hacha
 };
 
 /** Base anatómica: X = y × n (el índice de la derecha mira a +X; el de la izquierda, a -X), Y = eje de la mano, Z = palma. */

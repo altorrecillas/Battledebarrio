@@ -7,6 +7,9 @@
 // - Nubes: una foto de cielo a 8K (clave "fondo" de <id>_sky.json, tools/world/process_fondo.py), con su sol llevado al del
 //   mapa y su brillo igualado al del HDRI: se ve y se refleja en las sondas, pero no cambia la luz horneada. Sin ella (o con
 //   ?clouds=proc), altocúmulos y cirros procedurales iluminados con la irradiancia medida del HDRI.
+// - Cielos calculados (tools/world/miami_platja/cielos/hace_cielo.py): el JSON trae además `halo` (cuánto del resplandor de aquí se suma: el
+//   suyo ya lleva la aureola del sol) y `fondo.corte` (el fondo a 8K también manda bajo el horizonte: trae el mar y las sierras).
+// - De noche (irradiancia del sol a cero): el sol no se enciende, no hay mapas de sombra ni en la escena ni en el arma.
 import * as THREE from 'three/webgpu';
 import {
   texture, equirectUV, positionWorldDirection, vec3, vec4, float, uniform, smoothstep, pow, max, mix, Fn,
@@ -50,12 +53,14 @@ export async function createSky(engine, root, cfg = {}) {
   const eSun = info.sunIrradiance;
   const sunLum = 0.2126 * eSun[0] + 0.7152 * eSun[1] + 0.0722 * eSun[2];
 
+  const noche = !(sunLum > 0);
+
   // escala absoluta de la escena (calibración de exposición): sol, cielo, IBL y niebla se multiplican por igual
   const S = cfg.scale ?? 1.0;
   const u = {
     sceneGain: uniform(S),
     sunDir: uniform(sunDir.clone()),
-    sunColor: uniform(sunColor.clone()),
+    sunColor: uniform(noche ? new THREE.Color(0, 0, 0) : sunColor.clone()),
     skyGain: uniform(cfg.skyGain ?? 1.0),
     discGain: uniform(cfg.discGain ?? 1.0),
     fogDensity: uniform(cfg.fogDensity ?? 0.0021),
@@ -154,14 +159,15 @@ export async function createSky(engine, root, cfg = {}) {
   const skyNode = Fn(() => {
     const dir = positionWorldDirection;
     const sky = skyTex.rgb.toVar();
-    if (fondoTex) sky.assign(mix(sky, fotoCielo(dir), smoothstep(-0.02, 0.0, dir.y)));
+    if (fondoTex) sky.assign(mix(sky, fotoCielo(dir), smoothstep(...(fondo.corte ?? [-0.02, 0.0]), dir.y)));
     const cl = noClouds ? vec4(0) : cloudsFn(dir);
     sky.assign(sky.mul(cl.a.oneMinus()).add(cl.rgb).mul(u.skyGain));
     const c = max(dir.dot(u.sunDir), 0.0);
     // disco (0.53° de diámetro) con oscurecimiento al borde + halo de Mie
     const disc = smoothstep(0.999953, 0.999968, c);
     const limb = smoothstep(0.99994, 0.99999, c).mul(0.4).add(0.6);
-    const halo = pow(c, 1800.0).mul(6.0).add(pow(c, 140.0).mul(0.9)).add(pow(c, 9.0).mul(0.18));
+    let halo = pow(c, 1800.0).mul(6.0).add(pow(c, 140.0).mul(0.9)).add(pow(c, 9.0).mul(0.18));
+    if (info.halo !== undefined) halo = halo.mul(info.halo);
     const sun = u.sunColor.mul(disc.mul(limb).mul(2600.0).mul(u.discGain).add(halo));
     return vec4(sky.add(sun).mul(u.sceneGain), 1.0);
   })();
@@ -201,7 +207,8 @@ export async function createSky(engine, root, cfg = {}) {
   sun.name = 'sun';
   sun.position.copy(sunDir).multiplyScalar(150);
   sun.target.position.set(0, 0, 0);
-  sun.castShadow = true;
+  sun.castShadow = !noche;
+  sun.visible = !noche;
   sun.shadow.camera.near = 1;
   sun.shadow.camera.far = 500;
   const qsS = new URLSearchParams(globalThis.location?.search || '');
@@ -212,6 +219,7 @@ export async function createSky(engine, root, cfg = {}) {
   Object.assign(sun.shadow.camera, { left: -s0, right: s0, top: s0, bottom: -s0 });
   let csm = null;
   const montaSombras = (p) => {
+    if (noche) return;
     sun.shadow.mapSize.set(p.shadowMapSize, p.shadowMapSize);
     csm = null;
     if ((p.cascades ?? 1) > 1 && qnS('sol', 1)) {
@@ -232,6 +240,9 @@ export async function createSky(engine, root, cfg = {}) {
   montaSombras(preset);
   root.add(sun);
   root.add(sun.target);
+  // el arma tiene su propio sol, con un mapa de sombra de 2048²: de noche tampoco se dibuja
+  const vmSun = engine.vmSun;
+  if (vmSun) { vmSun.visible = !noche; vmSun.userData.apagado = noche ? root : null; }
 
   // ---------------- niebla / neblina atmosférica
   const fogNode = Fn(() => {
@@ -256,7 +267,9 @@ export async function createSky(engine, root, cfg = {}) {
       csm?.setCasters?.(casters);
     },
     sun, u, info, sunDir, pmrem, envRT, hdr, dome, skyNode,
+    noche,
     dispose() {
+      if (vmSun?.userData.apagado === root) vmSun.visible = true;
       dome.removeFromParent();
       dome.geometry.dispose();
       domeMat.dispose();

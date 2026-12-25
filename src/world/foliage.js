@@ -233,8 +233,9 @@ export function createFoliage(engine) {
   function foliageMaterial(src, species, envDiffuse, solid = null, rango = null) {
     const key = species + '|' + src.uuid + '|' + (solid ? solid.uuid : '-');
     if (matCache.has(key)) return matCache.get(key);
-    const sp = SPECIES[species] || SPECIES.default;
-    const tx = sharedTextures(species, src);
+    // los modelos de costa traen los ajustes de su hoja en el propio material (extras.follaje) y comparten un atlas (`atlas`)
+    const sp = src.userData?.follaje ? { ...SPECIES.default, ...src.userData.follaje } : SPECIES[species] || SPECIES.default;
+    const tx = sharedTextures(sp.atlas || species, src);
     const sx = {
       map: solid?.map || tx.map,
       normalMap: solid?.normalMap || tx.normalMap,

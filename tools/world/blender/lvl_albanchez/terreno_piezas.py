@@ -166,7 +166,7 @@ def muros(S, caja, lejos):
             run = []
 
 
-# testas de rampa que cierran otro muro: mismo acabado que él y todo el grueso hacia dentro (si no, asomaba un cajón colgado de la pared)
+# testas de rampa que cierran otro muro: mismo acabado que él y el grueso hacia su lado bajo (si no, asomaba un cajón colgado de la pared)
 COMO = {'contencion_juan_franco_juan_franco_rampa_68': 'contencion_cuesta_juan_franco_rampa_70'}
 
 
@@ -188,7 +188,7 @@ def _tramo(S, m, P, ids, caja):
     else:
         d0, d1 = 0.0, -g
     if como:
-        d0, d1 = 0.0, -g
+        d0, d1 = g * .5, 0.0
     S.cara_muro.append((eje, d0, d1))
     zc = m.tipo == 'carretera'
     if zc:                                           # muro ataluzado: las dos líneas no coinciden en planta

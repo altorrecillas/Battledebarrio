@@ -1439,12 +1439,12 @@ def garaje(B, fr, o, clase, color, celda, rnd, fondo=0.24):
 def hilera(B, P0, U, D, N, n, largo, rnd, celda, blanco=True, seg=3, paso=T_TEJA, canto=(0.72, 0.70, 0.64, 1), tinte=(1, 1, 1, 1), canales=True, relleno=False, hondo=0.0, lejos=False):
     """Fila de tejas con volumen a lo largo de un alero: cobijas (boca abajo) y la boca de los canales (boca arriba), con su canto grueso.
     P0: borde izquierdo de la primera calle, en la línea de las bocas; U a lo largo, D hacia abajo por la pendiente, N hacia arriba.
-    seg: caras de media teja. De cerca, 6; `lejos` (se mira desde más de una planta), 4 y sin canto; `lejos` > 1, 3. relleno: boca macizada con mortero metido un par de
+    seg: caras de media teja. De cerca, 6 (5 con la boca macizada); `lejos` (se mira desde más de una planta), 4 y sin canto; `lejos` > 1, 3. relleno: boca macizada con mortero metido un par de
     centímetros; `blanco`: ese mortero y el canto van encalados, la teja nunca."""
     if n < 1:
         return
     P0, U, D, N = (np.asarray(k, float) for k in (P0, U, D, N))
-    seg_c = (3 if lejos > 1 else max(seg, 4)) if lejos else max(seg, 6)
+    seg_c = (3 if lejos > 1 else max(seg, 4)) if lejos else max(seg, 5 if relleno else 6)
     r = np.array([rnd.random() for _ in range(n * 6)]).reshape(n, 6)
     for boca in (1, 0) if canales else (1,):                                    # 1 cobija, 0 canal
         seg = seg_c if boca else 3

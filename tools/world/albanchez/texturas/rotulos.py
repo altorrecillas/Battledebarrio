@@ -288,6 +288,16 @@ def azulejo(c, n):
     c.polvo(s + 8, 0.55)
 
 
+def baraja(n, tope=60):
+    """Número que se pinta en la celda n. Los números de portal del juego no son los de las casas de verdad: cada uno se cambia por
+    otro de sus mismas cifras y de su misma acera (par o impar), siempre el mismo."""
+    def grupo(k):
+        return [x for x in (range(1, 10) if k < 10 else range(10, tope + 1)) if x % 2 == k % 2]
+    g = grupo(n)
+    o = sorted(g, key=lambda x: (x * 7919 + 4177) % 104729 % 97)         # orden revuelto y repetible
+    return o[(o.index(n) + 1 + len(o) // 3) % len(o)]
+
+
 def chapa(c, n):
     """Chapa esmaltada azul, abombada, con filete y cifra blancos y el esmalte saltado en los cantos."""
     s = 3000 + n * 13
@@ -1060,6 +1070,8 @@ def dibuja(nombre):
     c = Celda((x1 - x0) * K, (y1 - y0) * K, SA.TAM[nombre][0])
     t, _, q = nombre.partition('_')
     random.seed(nombre)
+    if t in ('num', 'chapa'):
+        q = baraja(int(q))
     if t == 'num':
         azulejo(c, int(q))
     elif t == 'chapa':

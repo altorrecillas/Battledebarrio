@@ -1268,7 +1268,13 @@
   "pom": 0.015,
   "detail": "stone",
   "detailTile": 0.38,
-  "detailStrength": 0.7
+  "detailStrength": 0.7,
+  "wear": {
+   "dirt": 0.42,
+   "streak": 0.32,
+   "damp": 0.6,
+   "salt": 0.1
+  }
  },
  "alb_esquisto": {
   "tile": 3.3,
@@ -1752,6 +1758,11 @@
  },
  "alb_rotulos": {
   "tile": 1.0,
+  "surface": "metal",
+  "tint": true,
+  "rough": 1.0,
+  "normal": 1.0,
+  "like": "signs",
   "avg": [
    0.4732,
    0.4093,
@@ -1771,12 +1782,7 @@
   },
   "ormB": "metal",
   "src": "alb_src_rotulos",
-  "res": 2048,
-  "surface": "metal",
-  "tint": true,
-  "rough": 1.0,
-  "normal": 1.0,
-  "like": "signs"
+  "res": 2048
  },
  "alb_calcas": {
   "tile": 1.0,

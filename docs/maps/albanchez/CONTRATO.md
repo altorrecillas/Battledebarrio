@@ -11,6 +11,8 @@ esqueleto, así que se puede trabajar a la vez y ver cada parte suelta o todas j
 | `terreno.py`, `juego.py` | Suelo de calles, patios y bancales; salidas, coberturas, sondas, cámaras, minimapa |
 | `casas.py`, `entorno.py` | Casas del pueblo; lo que se ve y no se pisa, hasta la sierra |
 | `iglesia.py`, `plaza.py`, `fuente.py` | Hitos |
+| `suciedad.py` | Siempre el último: calcas de mugre, grietas y remiendos sobre lo ya dibujado |
+| `oculto.py` | Poda final: quita lo que no se ve desde ningún sitio pisable (véase «Poda de lo que no se ve») |
 | `prueba.py` | Banco de las piezas comunes sobre una cuesta real (`--only prueba`): el mejor ejemplo de uso |
 
 ## Un módulo
@@ -74,6 +76,16 @@ garage_unit, drainpipe, facade_cables, flower_pots`. Suponen el umbral en v = 0.
   triángulos, sin pasar de 12.000. Manda la CPU: cada malla cuesta unos 15 µs por pase y hay cinco pases (cámara y cuatro capas de sombra).
   Un material nuevo que solo se usa en un sitio añade al menos una malla en todos los pases: mejor teñir uno que ya exista.
 - Lo que vaya en `nb` con `alb_sierra_cerca` o `alb_sierra_lejos` es horizonte: solo se ve.
+
+## Poda de lo que no se ve
+
+Al acabar todos los módulos, `oculto.poda` lanza rayos entre lo que se pisa (más las cámaras del menú) y cada cara, a su centro y a sus
+esquinas. En `vc` y `nb`, el grupo de caras (60 cm, misma orientación) al que no llega ninguno se borra. En `lm` no se borra nada: lo que no se
+ve pasa a baja densidad de lightmap. Quita unos 88.000 triángulos y tarda cinco minutos.
+
+- La colisión no se toca, ni los suelos `vc`, ni la sierra, ni las calcas. Las caras grandes de espaldas al sol se quedan: dan la sombra.
+- Si aparece un agujero, se compila otra vez con `ALB_SIN_PODA=1`: si desaparece, la culpa es de la poda (muestreo corto) y no del módulo.
+- `prueba.sh` se puede pasar también con `ALB_SIN_PODA=1`: ahorra esos cinco minutos y da los mismos colisores.
 
 ## Compilar y ver
 

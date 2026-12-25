@@ -174,8 +174,8 @@ export class Motor {
       // a ejes del cuerpo
       const al = -cy * ax + sy * az, af = -sy * ax - cy * az, w = 2 * Math.PI * j.hz, n = Math.max(1, Math.ceil(h * 120)), g = h / n;
       for (let q = 0; q < n; q++) {
-        j.vx += (-w * w * (j.x + af * 0.035) - 2 * j.amort * w * j.vx) * g; j.x += j.vx * g;
-        j.vz += (-w * w * (j.z - al * 0.035) - 2 * j.amort * w * j.vz) * g; j.z += j.vz * g;
+        j.vx += (-w * w * (j.x + af * 0.055) - 2 * j.amort * w * j.vx) * g; j.x += j.vx * g;
+        j.vz += (-w * w * (j.z - al * 0.055) - 2 * j.amort * w * j.vz) * g; j.z += j.vz * g;
       }
       j.x = clamp(j.x, -j.tope, j.tope); j.z = clamp(j.z, -j.tope, j.tope);
       // giro en ejes del cuerpo llevado al padre del hueso (el padre directo es uno de los principales)

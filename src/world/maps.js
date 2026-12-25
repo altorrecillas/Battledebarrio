@@ -4,6 +4,10 @@
 // look.sky    → opciones de createSky() (src/world/sky.js); el HDRI es siempre public/assets/env/hdri/<id>_sky*
 // look.postFX → se mezcla sobre los valores de serie de World.js
 // look.far    → plano lejano de la cámara (m): los mapas con horizonte modelado necesitan más
+// look.norte  → hacia dónde cae el norte en los ejes del mapa, en grados (0 = −z, 90 = +x); de serie, −z. Lo usa el minimapa
+// look.luz    → se mezcla sobre LIGHT de World.js (curva de la luz horneada); `emision`: por cuánto se multiplica lo que brilla
+// look.noche  → 1 con las luces de noche encendidas, 0 apagadas: lo leen los materiales mp_rotulos, mp_luz y mp_lona
+// look.mojado → 0–1: agua sobre los suelos con `charco` en su ficha (materials.json)
 // DEFAULT_MAP: el principal, con el que arranca el juego. El menú los enseña en el orden de MAPS.
 export const DEFAULT_MAP = 'albanchez';
 
@@ -40,11 +44,29 @@ export const MAPS = {
   },
 };
 
-/** Id válido y conocido, o el mapa por defecto. */
-export const mapId = (id) => (id && Object.hasOwn(MAPS, id) ? id : DEFAULT_MAP);
+// Ejes girados de los mapas de la costa (docs/maps/miami_platja/PLAN.md §2.1): el norte cae a 90° menos el rumbo de +x
+const PLAZA = { far: 4000, flatGround: false, norte: 90 - 33.7 };
 
-/** Ficha del mapa (los desconocidos, p. ej. uno de pruebas, se llaman como su id). */
-export const mapInfo = (id) => (Object.hasOwn(MAPS, id ?? '') ? MAPS[id] : { id, name: id || '—', place: '', article: id || '', desc: '', traits: [], look: {} });
+/** Mapas de prueba: se abren con ?map=<id> y no salen en el menú. */
+export const PRUEBAS = {
+  // trozo de 40 × 40 m de la plaza con las dos luces: la misma geometría, con otro cielo y otro horneado
+  mp_corte_noche: {
+    id: 'mp_corte_noche', name: 'La plaza, de noche', place: 'Costa de Tarragona', article: 'la plaza', desc: '', traits: [],
+    look: { ...PLAZA, noche: 1 },
+  },
+  mp_corte_dia: {
+    id: 'mp_corte_dia', name: 'La plaza, de mañana', place: 'Costa de Tarragona', article: 'la plaza', desc: '', traits: [],
+    look: { ...PLAZA, noche: 0 },
+  },
+};
+
+const ficha = (id) => (Object.hasOwn(MAPS, id ?? '') ? MAPS[id] : Object.hasOwn(PRUEBAS, id ?? '') ? PRUEBAS[id] : null);
+
+/** Id válido y conocido (también los de prueba), o el mapa por defecto. */
+export const mapId = (id) => (ficha(id) ? id : DEFAULT_MAP);
+
+/** Ficha del mapa (los desconocidos se llaman como su id). */
+export const mapInfo = (id) => ficha(id) ?? { id, name: id || '—', place: '', article: id || '', desc: '', traits: [], look: {} };
 
 const BASE = import.meta.env.BASE_URL || '/';
 const avail = new Map();

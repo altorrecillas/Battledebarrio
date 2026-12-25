@@ -106,8 +106,12 @@ Cada fotograma, `SoldierAvatar.update(dt, s)` → `Motor.update`:
    pie (dos si va por el aire); más lejos, del plano de la cuesta. Junto a un escalón (hasta seis rayos) se calcula dónde va a caer el pie,
    se corre hasta 13 cm para que la bota no quede a caballo del canto, y al pisar descansa en lo más alto que tenga debajo.
    Si el rayo da a más de 24 cm del plano y a medio camino no hay media altura, no es una escalera sino un objeto o un hueco: no se pisa.
+   **Parado**, la planta entera se prueba con seis rayos (`_planta`): da su altura y su inclinación propias, y si el pie queda a caballo de un canto se busca otro
+   sitio cerca (`_canto`) y se da un paso. Al girar en el sitio los pasos se dan en el mundo, un pie cada vez.
+   **Postura** (`Locomotor._planta`): de descanso, cada soldado con la suya (semilla) y el peso de una pierna a otra; apuntando quieto, pie izquierdo delante,
+   piernas abiertas y la cadera 4 cm más baja.
 6. **Capa de arma**: el tronco y la cabeza de la captura se llevan a la puntería, se coloca el arma (con peso, inercia y respiración), el
-   ojo va a la mira con el cuello en lazo cerrado, y los brazos van al arma por IK con los codos hacia abajo. Si un gesto o una acción se
+   ojo va a la mira con el cuello en lazo cerrado (la culata se queda en el hueco del hombro: constantes en `AJ`, `CapaArma.js`), y los brazos van al arma por IK con los codos hacia abajo. Si un gesto o una acción se
    corta a medias, la mano sale de donde estaba y llega a su sitio en ~0,25 s; si la puntería pasa por la espalda (±180°), arma y cabeza
    cambian de lado en ~0,6 s en vez de saltar.
 
@@ -171,7 +175,16 @@ Los rayos al suelo cuestan 0,02–0,06 ms.
 Escaleras (banco de pruebas, peldaños de 17 × 30 cm; hoy ningún mapa tiene una que se pueda subir), fotogramas con la suela más de 3 cm dentro del peldaño: bajando, 0 %; subiendo, 1–7 % según la velocidad (antes de mirar
 dónde cae el pie, 5–9 % y 6–19 %).
 
-Límites conocidos: subiendo, la puntera puede entrar en la contrahuella hasta 16 cm durante unos fotogramas; no hay capturas de escaleras, de saltos ni de cuerpo a
+**Impactos y muertes (25-12-2026)**
+- `Bot._acusa()` llama a `Impactos.golpe()` (tronco, cabeza, rodilla) y a `avatar.hitReact()` (cara de dolor; con más de 22 de daño el cañón se cae un momento). Un tiro de
+  fusil al pecho gira el tronco 15-17° en 0,08-0,1 s y echa los hombros 12-16 cm atrás; por encima de 40 de daño el cañón baja unos 24°.
+- `Ragdoll.js`: una rodilla cede antes que la otra; el tronco recibe un empujón hacia donde iba el tiro y `_vence()` lo sigue venciendo mientras quede sobre las piernas o
+  sentado; al tocar el suelo cabeza o pecho, el tono se apaga en 0,1 s, el roce crece y ni el pecho ni la pelvis vuelven a subir. El arma recuerda por qué lado del
+  cuerpo estaba (`_arma`), sale por ahí y, si se apoya de punta, se vuelca. `velocidad.y = null` en `start()` cuando el bot pisa suelo: su `velocity.y` es un −2 que solo
+  lo mantiene pegado, y con él todos los cuerpos arrancaban hacia abajo. Una explosión lanza el cuerpo a unos 2 m/s
+  hacia arriba, lo voltea (barre las piernas más que el pecho), dobla cada pierna a su manera y le quita el arma de las manos.
+
+Límites conocidos: al salir de un bordillo corriendo, la suela puede cortar el canto 5 cm durante uno o dos fotogramas. Subiendo, la puntera puede entrar en la contrahuella hasta 16 cm durante unos fotogramas; no hay capturas de escaleras, de saltos ni de cuerpo a
 tierra (esas posturas salen de andar, de la caída y de rodillas).
 
 ## 6. Créditos (obligatorios en la pantalla de créditos)

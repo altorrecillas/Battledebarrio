@@ -18,6 +18,9 @@ Atlas (página) = <pagina>_color.webp (RGBA), _normal.webp y _aux.webp (R oclusi
 bloques de compresión. El color se extiende fuera del alfa (sin halos). impostores.json lleva la posición de cada bloque y la
 geometría; `cob` es lo que hay que multiplicar el alfa en cada mipmap para que, con umbral 0,5, la planta conserve su cobertura.
 Lo lee src/world/impostors.js. Formato en docs/assets/PROPS.md §4d.
+
+Otros grupos de plantas, con su página y su ficha aparte (no tocan lo de arriba): `--grupo costa` en los dos pasos. Sus carpetas
+de entrada y salida salen de MP_SALIDA (props) y MP_IMPOSTORES; la ficha es impostores.mas.plantas.json, que se suma a la general.
 """
 import json
 import math
@@ -57,8 +60,28 @@ ALBEDO = {'citrus': 0.92, 'olive': 1.0, 'almond': 1.0, 'fig': 0.95, 'mulberry': 
 BRILLO = {'almond_tree_01': 0.98, 'almond_tree_02': 1.13, 'fig_tree_01': 0.9, 'mulberry_tree_01': 0.89, 'olive_tree_01': 0.92, 'olive_tree_02': 0.97,
           'pine_tree_01': 0.81, 'pine_tree_02': 0.84, 'plaza_tree_01': 0.96, 'plaza_tree_02': 1.02, 'prickly_pear_01': 0.84, 'agave_01': 0.93,
           'agave_02': 1.02, 'dry_shrub_01': 0.84, 'esparto_01': 0.69, 'dry_shrub_02': 0.93,
-          'orange_tree_01': 0.88, 'orange_tree_02': 0.88, 'orange_tree_03': 0.88}
+          'orange_tree_01': 0.88, 'orange_tree_02': 0.88, 'orange_tree_03': 0.88,
+          'mp_chopo_01': 1.02, 'mp_palmera_canaria': 1.07, 'mp_platano_joven': 1.02, 'mp_adelfa': 0.9}
+# grupos aparte: {grupo: (plantas, ficha)}. Lo propio de cada hoja (albedo, relieve…) lo trae el material en extras.follaje
+GRUPOS = {
+    'costa': ({'mp_pino_01': ('costa', 20), 'mp_pino_02': ('costa', 20), 'mp_chopo_01': ('costa', 18), 'mp_palmera_canaria': ('costa', 20), 'mp_platano_joven': ('costa', 25),
+               'mp_adelfa': ('costa', 30)}, 'impostores.mas.plantas.json'),
+}
+FICHA = 'impostores.json'
 FRUTA = 1.35                   # la naranja mide 2 px en el atlas y se apaga al mezclarse con las hojas de alrededor
+
+
+def elige_grupo(argv):
+    """quita `--grupo X` de argv y pone sus plantas y carpetas en lugar de las del kit."""
+    global PLANTAS, PROPS, SALIDA, FICHA
+    if '--grupo' not in argv:
+        return argv
+    i = argv.index('--grupo')
+    PLANTAS, FICHA = GRUPOS[argv[i + 1]]
+    corte = os.environ.get('MP_CORTE', os.path.expanduser('~/.local/share/battledebarrio-taller/miami/corte'))
+    PROPS = os.environ.get('MP_SALIDA', os.path.join(corte, 'borrador', 'assets', 'env', 'props'))
+    SALIDA = os.environ.get('MP_IMPOSTORES', os.path.join(os.path.dirname(PROPS), 'impostors'))
+    return argv[:i] + argv[i + 2:]
 
 
 def base_vista(az, el):
@@ -84,6 +107,7 @@ class Glb:
         b = open(ruta, 'rb').read()
         n = struct.unpack('<I', b[12:16])[0]
         self.j, self.b = json.loads(b[20:20 + n]), b[28 + n:]
+        self.dir = os.path.dirname(ruta)
 
     def acc(self, i):
         a = self.j['accessors'][i]
@@ -97,6 +121,8 @@ class Glb:
     def imagen(self, tex):
         t = self.j['textures'][tex]
         i = self.j['images'][t.get('extensions', {}).get('EXT_texture_webp', t).get('source', t.get('source'))]
+        if 'uri' in i:                                          # atlas compartido, fuera del GLB
+            return open(os.path.join(self.dir, i['uri']), 'rb').read(), i['mimeType'].split('/')[1]
         v = self.j['bufferViews'][i['bufferView']]
         o = v.get('byteOffset', 0)
         return self.b[o:o + v['byteLength']], i['mimeType'].split('/')[1]
@@ -262,7 +288,8 @@ def material(bpy, glb, q, especie, dr, tmp):
     rgb = reduce(a_lineal(col[..., :3]), red)
     ao = reduce(orm[..., :1], max(1, orm.shape[0] // TEX)) if orm is not None else np.ones((4, 4, 1), np.float32)
     rel = lee(M.get('normalTexture'))
-    fuerza = NORMAL.get(especie, 0.5) if q['hoja'] else 1.0
+    fo = M.get('extras', {}).get('follaje') or {}
+    fuerza = fo.get('normalScale', NORMAL.get(especie, 0.5)) if q['hoja'] else 1.0
     if rel is not None:
         rel = reduce(rel[..., :2], max(1, rel.shape[0] // TEX))
     rug = float(orm[..., 1][col[..., 3] > 0.5].mean()) if orm is not None and orm.shape[:2] == col.shape[:2] else 0.75
@@ -338,7 +365,7 @@ def material(bpy, glb, q, especie, dr, tmp):
     tc = tex(imagen('color', np.concatenate([rgb, alfa], 2)))
     c = tc.outputs[0]
     if q['hoja']:
-        alb = ALBEDO.get(especie, 1.0)
+        alb = fo.get('albedo', ALBEDO.get(especie, 1.0))
         v0, v1 = np.array((0.66, 0.71, 0.59)) * alb, np.array((0.86, 0.85, 0.79)) * alb
         f = vec('ADD', tuple(v0), vec('SCALE', tuple(v1 - v0), k=veg.outputs[0]))
         c = vec('MULTIPLY', c, f)
@@ -475,6 +502,9 @@ def empaqueta():
             bloques = [{'x': pos[(i, e)][0], 'y': pos[(i, e)][1], 'col': pos[(i, e)][2], 'h': q['th'][e], 'cv': round(sum(q['alto'][e]) / 2, 4)} for e in range(len(EL))]
             plantas[i] = {'pagina': pag, 'pie': pie(i), 'especie': q['especie'], 'w': q['tw'], 'ppm': q['ppm'], 'centro': [round(v, 4) for v in q['C']], 'fondo': round(q['dr'], 4),
                           'tam': [round(v, 3) for v in q['tam']], 'lod': lod_dist(i), 'rug': round(q['rug'], 3), 'vistas': bloques, 'cob': q['cob']}
+            sp = follaje(i)
+            if sp:
+                plantas[i]['sp'] = sp
         os.makedirs(SALIDA, exist_ok=True)
         fich = {}
         for nom, a, op in (('color', color, dict(quality=82, alpha_quality=75)), ('normal', normal, dict(quality=92, use_sharp_yuv=True)), ('aux', aux, dict(quality=88, use_sharp_yuv=True))):
@@ -493,7 +523,7 @@ def empaqueta():
         print(f'[impostores] {pag}: {W}×{H}, {len(ids)} plantas, lleno al {ocupa:.0%}, {vram:.1f} MB en la gráfica')
     t = os.path.join(SALIDA, '.tmp_impostores.json')
     json.dump({'version': 2, 'acimuts': AZ, 'alturas': list(EL), 'paginas': paginas, 'plantas': plantas}, open(t, 'w'), separators=(',', ':'))
-    os.replace(t, os.path.join(SALIDA, 'impostores.json'))
+    os.replace(t, os.path.join(SALIDA, FICHA))
     print(f'[impostores] descarga {peso / 1e6:.2f} MB')
 
 
@@ -501,6 +531,11 @@ def lod_dist(pid):
     """distancia (m) a la que el juego pasaría al modelo simplificado: ahí acaba el cambio al impostor."""
     n = next(n for n in Glb(os.path.join(PROPS, pid + '.glb')).j['nodes'] if n.get('name') == pid)
     return n.get('extras', {}).get('lod_dist', 28)
+
+
+def follaje(pid):
+    """parámetros de la hoja que trae el propio GLB (extras.follaje del material), si los trae: sustituyen a los de SPECIES."""
+    return next((m['extras']['follaje'] for m in Glb(os.path.join(PROPS, pid + '.glb')).j['materials'] if m.get('extras', {}).get('follaje')), None)
 
 
 def pie(pid):
@@ -533,6 +568,8 @@ if __name__ == '__main__':
     except ImportError:
         dentro = False
     if dentro:
-        vistas((sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []) or list(PLANTAS))
+        ids = elige_grupo(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else [])
+        vistas(ids or list(PLANTAS))
     else:
+        elige_grupo(sys.argv[1:])
         empaqueta()
