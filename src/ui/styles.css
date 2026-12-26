@@ -194,9 +194,13 @@
 .h-cross .ch-l, .h-cross .ch-r { width: 9px; height: 2px; top: -1px; }
 .h-cross .ch-d { width: 2px; height: 2px; left: -1px; top: -1px; border-radius: 1px; }
 .h-cross.enemy i { background: #ff4a3a; }
+.h-cross.mate i { background: #5b95ff; }
 .h-cross.sg .ch-t, .h-cross.sg .ch-b, .h-cross.sg .ch-l, .h-cross.sg .ch-r { opacity: 0; }
 .h-cross .ch-ring { position: absolute; left: 0; top: 0; border: 1.5px solid rgba(250,248,242,.85); border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,.25), inset 0 0 0 1px rgba(0,0,0,.25); background: none; display: none; }
 .h-cross.sg .ch-ring { display: block; }
+.h-cross.enemy .ch-ring, .h-cross.mate .ch-ring { background: none; }
+.h-cross.enemy .ch-ring { border-color: #ff4a3a; }
+.h-cross.mate .ch-ring { border-color: #5b95ff; }
 .h-reload { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; opacity: 0; transition: opacity .15s; }
 .h-reload circle { fill: none; stroke-width: 2.5; }
 .h-reload .bg { stroke: rgba(255,255,255,.15); }
@@ -204,6 +208,9 @@
 .h-hint { position: absolute; left: 50%; top: calc(50% + 62px); transform: translateX(-50%); font: 600 16px/1 var(--bdb-font); letter-spacing: .26em; text-transform: uppercase; white-space: nowrap; opacity: 0; transition: opacity .15s; display: flex; gap: 8px; align-items: center; }
 .h-hint.warn { color: var(--bdb-accent-2); }
 .h-hint.bad { color: #ff6b5c; }
+
+/* Compañeros: punta y nombre sobre la cabeza (hud/TeamMarks.js los dibuja; el sitio y el alto los pone él) */
+.h-mates { position: absolute; left: 0; contain: strict; }
 
 /* Marcas de impacto */
 .h-hitm { position: absolute; left: 50%; top: 50%; width: 0; height: 0; opacity: 0; }

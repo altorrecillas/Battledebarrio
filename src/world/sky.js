@@ -17,6 +17,7 @@ import {
   vec2, time, If, asin, atan, exp2, mx_fractal_noise_float, mx_worley_noise_float_2d,
   positionLocal, modelViewMatrix, cameraProjectionMatrix,
 } from 'three/tsl';
+import { comun } from '../render/comun.js';
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
 import { SunShadows } from '../render/SunShadows.js';
 
@@ -58,16 +59,16 @@ export async function createSky(engine, root, cfg = {}) {
   // escala absoluta de la escena (calibración de exposición): sol, cielo, IBL y niebla se multiplican por igual
   const S = cfg.scale ?? 1.0;
   const u = {
-    sceneGain: uniform(S),
-    sunDir: uniform(sunDir.clone()),
-    sunColor: uniform(noche ? new THREE.Color(0, 0, 0) : sunColor.clone()),
-    skyGain: uniform(cfg.skyGain ?? 1.0),
-    discGain: uniform(cfg.discGain ?? 1.0),
-    fogDensity: uniform(cfg.fogDensity ?? 0.0021),
-    fogHeight: uniform(cfg.fogHeight ?? 26.0),
-    fogColor: uniform(new THREE.Color(...(cfg.fogColor ?? [0.62, 0.55, 0.47]))),
-    fogSunColor: uniform(new THREE.Color(...(cfg.fogSunColor ?? [1.35, 0.95, 0.58]))),
-    fogMax: uniform(cfg.fogMax ?? 0.45),
+    sceneGain: comun(S),
+    sunDir: comun(sunDir.clone()),
+    sunColor: comun(noche ? new THREE.Color(0, 0, 0) : sunColor.clone()),
+    skyGain: comun(cfg.skyGain ?? 1.0),
+    discGain: comun(cfg.discGain ?? 1.0),
+    fogDensity: comun(cfg.fogDensity ?? 0.0021),
+    fogHeight: comun(cfg.fogHeight ?? 26.0),
+    fogColor: comun(new THREE.Color(...(cfg.fogColor ?? [0.62, 0.55, 0.47]))),
+    fogSunColor: comun(new THREE.Color(...(cfg.fogSunColor ?? [1.35, 0.95, 0.58]))),
+    fogMax: comun(cfg.fogMax ?? 0.45),
   };
 
   // ---------------- nubes
@@ -261,10 +262,11 @@ export async function createSky(engine, root, cfg = {}) {
     get csm() { return csm; },
     /** Sombras del preset nuevo: número de capas, tamaño y penumbra. */
     setQuality(p) {
-      const casters = csm?.casters;
+      const { casters, siluetas } = csm || {};
       sueltaSombras();
       montaSombras(p);
       csm?.setCasters?.(casters);
+      csm?.setSiluetas?.(siluetas);
     },
     sun, u, info, sunDir, pmrem, envRT, hdr, dome, skyNode,
     noche,

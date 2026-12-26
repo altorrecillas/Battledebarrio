@@ -1,6 +1,8 @@
 """Cielos propios de los mapas de la costa, calculados de cero (sin fotos): atmósfera, nubes, estrellas, sierras, mar y pueblo lejano.
 
-    python3 -P tools/world/miami_platja/cielos/hace_cielo.py noche|dia [--prueba] [--sin-nubes] [--mapa <id>] [--gpu <gpu.sh>]
+    python3 -P tools/world/miami_platja/cielos/hace_cielo.py noche|dia [--prueba] [--sin-nubes] [--mapa <id>] [--gpu <gpu.sh>] [--solo-nubes]
+
+  --solo-nubes  calcula las nubes en la gráfica, las guarda y acaba; la pasada siguiente las aprovecha (así no se retiene el turno de procesador esperando gráfica)
 
   noche  hora azul del 23 de junio a las 21:45 (sol a −2,8°)          dia  mañana del 15 de septiembre a las 10:15 (sol a 28,4°)
 
@@ -38,9 +40,12 @@ opt = lambda k, d=None: sys.argv[sys.argv.index(k) + 1] if k in sys.argv[:-1] el
 CUAL = 'noche' if 'noche' in sys.argv else 'dia'
 PRUEBA = '--prueba' in sys.argv                        # a un cuarto de resolución
 MAPA = opt('--mapa', f'mp_corte_{CUAL}')
-TRAB = os.path.join(TALLER, 'luz', 'cielo_' + CUAL)
+TRAB = os.path.join(TALLER, 'luz', 'cielo_' + CUAL + ('' if MAPA.startswith('mp_corte') else '_' + MAPA))
 GPU = opt('--gpu', os.environ.get('BDB_GPU') or os.path.join(TALLER, '..', '..', 'gpu.sh'))
-OJO = (0.0, 25.0, -103.0)                              # desde dónde se ve el horizonte (ejes de juego)
+OJOS = dict(mp_plaza=(18.7, 25.8, 140.0))                # desde dónde se ve el horizonte (ejes de juego): en la plaza, el tablero de la pasarela
+OJO = OJOS.get(MAPA, (0.0, 25.0, -103.0))
+# hacia dónde se ve el mar limpio: rumbo del centro del claro (grados desde +x hacia +z), medio ancho y transición. En los mapas de prueba no hay ninguno
+CLAROS = dict(mp_plaza=(88.5, 32.0, 14.0))
 BAJO, ALTO_H = 2.0, 8.0
 CIELO_NOCHE = 0.27                                     # irradiancia horizontal del cielo de noche, en unidades del juego
 CIELO_DIA = 1.22                                       # el cielo de día, algo por encima del calculado: a la par del de los otros mapas
@@ -197,7 +202,7 @@ def main():
     # ---------------------------------------------------------------- horizonte
     luz = dict(sol=sol_enu, sol_juego=sol, E_sol=lambda h: atm.sol(e, h) / CIELO_DIA * k if not noche else 0, E_cielo=E_cielo, noche=noche, lamparas=1 / F.LUX,
                cielo=lambda q, p: R(q, p - phis) * k, aire=l_aire, trans=t_aire)
-    pan, cub, _ = H.panorama(W, ALTO_H, BAJO, OJO, luz, 3 if not PRUEBA else 2)
+    pan, cub, _ = H.panorama(W, ALTO_H, BAJO, OJO, luz, 3 if not PRUEBA else 2, claro=CLAROS.get(MAPA))
     f0 = int(round((90 - ALTO_H) / (90 + BAJO) * alto))
     # el panorama tiene su propio paso vertical: se lleva al del fondo
     y = (ALTO_H - np.degrees(el[f0:])) / (ALTO_H + BAJO) * pan.shape[0] - .5
@@ -233,9 +238,13 @@ def nubes(atm, R, e, sol, Eh, Esol, aire, trans, forma, alto):
                              uAire=dict(archivo='aire.f32', tam=[nA, nE, nD]), uTrans=dict(archivo='trans.f32', tam=[nE, nD])),
                  uniformes=dict(uSunDir=sol.tolist(), uSuelo=suelo.tolist(), **CONF['nubes']))
     json.dump(orden, open(os.path.join(TRAB, 'orden.json'), 'w'))
-    r = subprocess.run(['bash', GPU, 'light', 'node', os.path.join(AQUI, 'nubes.mjs'), TRAB], cwd=ROOT)
-    if r.returncode:
-        raise SystemExit('no han salido las nubes')
+    guardadas = os.path.join(TRAB, 'nubes.f32')
+    if not os.path.exists(guardadas) or os.path.getsize(guardadas) != alto * W * 16:
+        r = subprocess.run(['bash', GPU, 'light', 'node', os.path.join(AQUI, 'nubes.mjs'), TRAB], cwd=ROOT)
+        if r.returncode:
+            raise SystemExit('no han salido las nubes')
+    if '--solo-nubes' in sys.argv:
+        raise SystemExit(0)
     q = np.fromfile(os.path.join(TRAB, 'nubes.f32'), np.float32).reshape(alto, W, 4)
     os.remove(os.path.join(TRAB, 'nubes.f32'))
     cronica(f'nubes: cubren {(1 - q[..., 3]).mean() * 100:.0f} %, valores raros {(~np.isfinite(q)).sum()}')

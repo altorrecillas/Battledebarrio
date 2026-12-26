@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """Battle de Barrio - equipo táctico: texturas finales a partir del horno (sin Blender).
 
-  python3 -I tools/characters/blender/hs_equipo_texturas.py --trabajo DIR [--res 4096] [--solo A|B]
+  python3 -I tools/characters/blender/hs_equipo_texturas.py --trabajo DIR [--res 4096] [--solo A|B] [--color]
 
 Lee DIR/horno/*.npy y escribe DIR/tex/gear_A_color.webp, gear_B_color.webp (sRGB), gear_normal.webp (+Y = +v de Blender) y
-gear_orm.webp (R = oclusión, G = rugosidad, B = metal; a mitad de resolución).
+gear_orm.webp (R = oclusión, G = rugosidad, B = metal; a mitad de resolución). Con --color, solo los dos primeros.
 Cada material tiene su tejido (relieve en coordenadas de tela, en metros), su albedo y rugosidad medidos en la gama real
 (nailon 4-9 %, polímero negro 3-4 %, acero 45 %) y su forma de gastarse: el canto vivo descubre lo de debajo, los pliegues
 salientes aclaran por roce, los huecos guardan polvo y suciedad."""
 import sys, os, json, time
 sys.path.append(os.path.expanduser('~/.local/lib/python%d.%d/site-packages' % sys.version_info[:2]))
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 MATS = ['cordura', 'cincha', 'hilo', 'polimero', 'goma', 'metal', 'acero', 'velcro', 'gancho', 'malla3d', 'funda',
         'acento', 'punto', 'braga', 'lente', 'pintura', 'espuma', 'elastico', 'cuero', 'kydex', 'cargador', 'cordon',
@@ -28,19 +28,24 @@ FISICO = {
     'laminado': (.74, 0, .5, .6), 'tirador': (.66, 0, .4, .4), 'luz': (.30, 0, 0, .1), 'forro': (.92, 0, .2, .3), 'pistola': (.40, .35, .42, .2)}
 
 COLOR = {
-    'A': {  # Lobos: equipo gris lobo, medio y neutro, sobre uniforme verde pizarra; el arma (negra) y el fondo a la sombra se separan del pecho
-        'cordura': '#5e6162', 'cincha': '#525556', 'hilo': '#74787a', 'polimero': '#393b3d', 'goma': '#2e2e2f', 'metal': '#4a4b4d', 'acero': '#b4b4b2',
-        'velcro': '#565a5c', 'gancho': '#444648', 'malla3d': '#434648', 'funda': '#74787a', 'acento': '#3466dc', 'punto': '#3f4244', 'braga': '#5e6163',
-        'lente': '#1a1d20', 'pintura': '#6c7072', 'espuma': '#39393a', 'elastico': '#4b4e50', 'cuero': '#3b3734', 'kydex': '#414345', 'cargador': '#343638',
-        'cordon': '#494c4e', 'gorra': '#606466', 'parche': '#6d7173', 'hilo_claro': '#a9bbe4', 'laminado': '#606365', 'tirador': '#8f4a33', 'luz': '#55595b',
-        'forro': '#4a4c4e', 'pistola': '#303134', 'polvo': '#a29d92', 'mugre': '#33322f', 'debajo': '#2a2b2d', 'aclara': '#999c9d'},
-    'B': {  # Cuervos: verde oliva pardo sobre uniforme árido; naranja solo en el brazalete
-        'cordura': '#5a5341', 'cincha': '#4d4737', 'hilo': '#665d48', 'polimero': '#33312e', 'goma': '#2e2c2a', 'metal': '#45423c', 'acero': '#b4b2ac',
-        'velcro': '#554e3d', 'gancho': '#3d392f', 'malla3d': '#46402f', 'funda': '#85775d', 'acento': '#de5a1e', 'punto': '#3a352e', 'braga': '#7c7058',
-        'lente': '#1c1a17', 'pintura': '#7a6d54', 'espuma': '#33302b', 'elastico': '#4a4434', 'cuero': '#3f352a', 'kydex': '#474235', 'cargador': '#383530',
-        'cordon': '#4a4435', 'gorra': '#7d7058', 'parche': '#6a604a', 'hilo_claro': '#f0b48c', 'laminado': '#5a5341', 'tirador': '#8f4a33', 'luz': '#4e4f4b',
-        'forro': '#4a4436', 'pistola': '#2f2e2d', 'polvo': '#b9a888', 'mugre': '#3a3022', 'debajo': '#2b2823', 'aclara': '#a59a7e'}}
-CAMO = {'A': ['#707476', '#56595b', '#8b8f91', '#414446'], 'B': ['#8b7c63', '#6d5f4b', '#a5977c', '#4c4237']}
+    'A': {  # Lobos: equipo grafito, frío, sobre ropa azul acero; casco y gorra, del azul de la camisa. Ni negro (a la sombra se hundiría) ni gris claro (parecería piedra)
+        'cordura': '#4d5257', 'cincha': '#44484d', 'hilo': '#7e858f', 'polimero': '#34363a', 'goma': '#2a2b2d', 'metal': '#4a4b4d', 'acero': '#b4b4b2',
+        'velcro': '#484d56', 'gancho': '#3b4048', 'malla3d': '#3d424a', 'funda': '#47566b', 'acento': '#3466dc', 'punto': '#3e4b5e', 'braga': '#3d4c61',
+        'lente': '#1a1d20', 'pintura': '#4a586c', 'espuma': '#34363a', 'elastico': '#43484f', 'cuero': '#34363a', 'kydex': '#3b3f45', 'cargador': '#303235',
+        'cordon': '#43484f', 'gorra': '#45566c', 'parche': '#5b626c', 'hilo_claro': '#a9b4c8', 'laminado': '#53585f', 'tirador': '#8f4a33', 'luz': '#55595b',
+        'forro': '#3f444b', 'pistola': '#303133', 'polvo': '#a29d92', 'mugre': '#2c2e32', 'debajo': '#26292e', 'aclara': '#8d949e'},
+    'B': {  # Cuervos: equipo tabaco sobre camisa teja y pantalón arena; casco y chambergo, teja tostada
+        'cordura': '#725a43', 'cincha': '#644e3b', 'hilo': '#a08a70', 'polimero': '#3f3731', 'goma': '#352e29', 'metal': '#4c443b', 'acero': '#b4b2ac',
+        'velcro': '#6d5644', 'gancho': '#524236', 'malla3d': '#5d4a3b', 'funda': '#926241', 'acento': '#de5a1e', 'punto': '#75462c', 'braga': '#8c5638',
+        'lente': '#1c1a17', 'pintura': '#895f40', 'espuma': '#3e352d', 'elastico': '#604c3c', 'cuero': '#4f3b2d', 'kydex': '#5d4a3b', 'cargador': '#423931',
+        'cordon': '#604c3c', 'gorra': '#966442', 'parche': '#856c52', 'hilo_claro': '#e2c4a4', 'laminado': '#7a614d', 'tirador': '#8f4a33', 'luz': '#4e4f4b',
+        'forro': '#5d4a3b', 'pistola': '#2f2e2d', 'polvo': '#b9a888', 'mugre': '#3b2e22', 'debajo': '#36291f', 'aclara': '#b39878'}}
+# piezas que llevan otro color que el resto del equipo de su bando: {pieza: {material: color}}
+PIEZA = {
+    'A': {'mochila': {'cordura': '#475365', 'laminado': '#475365'}},
+    'B': {'mochila': {'cordura': '#895739', 'laminado': '#895739'}}}
+# tela de casco, gorra y chambergo: lisa, con el tinte comido por el sol a rodales
+SOL = {'A': '#77889c', 'B': '#bc936f'}
 # tinte propio de cada bolsa: tandas de tinte distintas, unas más lavadas que otras (valor, saturación hacia pardo)
 TINTE = {'mag_abierto': .94, 'mag_tapa': 1.06, 'utilidad': .92, 'botiquin': 1.10, 'admin': 1.05, 'radio': .95, 'porta_pistola': .98, 'descarga': .90,
          'mochila': 1.12, 'cinturon': .90, 'faja': 1.0, 'hombrera': 1.02, 'placa_trasera': .98, 'torniquete': .8}
@@ -198,12 +203,13 @@ def rellena(im, ok, n=10):
 
 def afina(p, l90, l99, T=64):
     """Rebaja el grano más fino (lo que no cabe en la mitad de tamaño) hasta que el 10 % y el 1 % peor de las teselas queden bajo esos errores (0..255).
-    El compresor del juego (TextureCompressor.js, LIMITES) sube entonces la mitad de tamaño: unos 17 MB menos de gráfica en el color y 4 en el ORM."""
+    El compresor del juego (TextureCompressor.js, LIMITES) sube entonces la mitad de tamaño: unos 17 MB menos de gráfica en el color y 4 en el ORM.
+    La usan también tex_uniforme.py y tools/blender/weapons/arms_hi.py."""
     a = np.asarray(p, np.float32)
-    n = a.shape[0]
-    up = np.stack([np.asarray(Image.fromarray(a[..., c]).resize((n // 2, n // 2), Image.BOX).resize((n, n), Image.BILINEAR)) for c in range(3)], -1)
+    h, w = a.shape[:2]
+    up = np.stack([np.asarray(Image.fromarray(a[..., c]).resize((w // 2, h // 2), Image.BOX).resize((w, h), Image.BILINEAR)) for c in range(3)], -1)
     d = a - up
-    e = np.sort(np.sqrt((np.abs(d).max(-1) ** 2).reshape(T, n // T, T, n // T).mean((1, 3))).ravel())
+    e = np.sort(np.sqrt((np.abs(d).max(-1) ** 2).reshape(T, h // T, T, w // T).mean((1, 3))).ravel())
     k = min(1.0, l90 / e[int(.90 * e.size)], l99 / e[int(.99 * e.size)])
     print('   grano fino x', round(float(k), 3), 'error p90, p99:', e[int(.90 * e.size)].round(2), e[int(.99 * e.size)].round(2))
     return p if k >= 1 else Image.fromarray((np.clip(up + d * k, 0, 255) + .5).astype(np.uint8))
@@ -303,6 +309,16 @@ def main():
     if 'rodillera' in H['comps']:
         cin = (co == H['comps'].index('rodillera')) & np.isin(mid, [MATS.index(x) for x in ('cincha', 'elastico', 'velcro') if x in MATS])
         ao, ag = np.where(cin, .62 + .38 * ao, ao), np.where(cin, .70 + .30 * ag, ag)
+    # mochila: el nivel de lejos no lleva el bolsillo y enseñaba el paño que queda debajo, negro por la oclusión del propio bolsillo.
+    # Se aclara lo tapado, no el borde: de cerca sigue la sombra de contacto y de lejos queda el dibujo del bolsillo
+    if 'mochila' in H['comps']:
+        s_ = (co == H['comps'].index('mochila')) & np.isin(mid, [MATS.index(x) for x in ('cordura', 'laminado')])
+        b_ = np.ones((res, res), F)
+        b_[I[0][s_], I[1][s_]] = np.minimum(ao, ag)[s_]
+        b_ = Image.fromarray((np.clip(b_, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.BoxBlur(res // 128)).filter(ImageFilter.BoxBlur(res // 128))
+        b_ = np.asarray(b_)[ok].astype(F) / 255
+        piso = np.where(s_, .84 * sst(.60, .34, b_), 0)
+        ao, ag = np.maximum(ao, piso), np.maximum(ag, piso)
     nz = 1 / np.sqrt(1 + nx * nx + ny * ny)
     print('relieve', round(time.time() - t0, 1), flush=True)
     # ---- ruidos en el espacio (sin saltos entre cartas)
@@ -361,17 +377,12 @@ def main():
         K = COLOR[eq]
         base = np.stack([lin(K[m]) for m in MATS])
         c = base[mid].copy()
-        # camuflaje en funda del casco, gorra y chambergo del bando árido; en el gris, tela lisa salvo la funda
-        cm = (mt('funda', 'gorra') if eq == 'B' else mt('funda')) & ~es('gorra')
-        if cm.any():
-            q = pos[cm] * np.array([1.0, 1.0, 1.35], F)
-            a, b = fbm(q, 13, 71, 4), fbm(q, 17, 83, 4)
-            pal = [lin(x) for x in CAMO[eq]]
-            cc = np.tile(pal[0], (cm.sum(), 1))
-            cc = cc + (pal[1] - cc) * A2(sst(.10, .16, a))
-            cc = cc + (pal[2] - cc) * A2(sst(.24, .30, b))
-            cc = cc + (pal[3] - cc) * A2(sst(.30, .36, -a - b * .3))
-            c[cm] = cc
+        for x, q in PIEZA[eq].items():
+            for m, h in q.items():
+                c[es(x) & mt(m)] = lin(h)
+        # tela de cabeza y pintura del casco: el sol se come el tinte a rodales
+        cm = mt('funda', 'gorra', 'pintura') | (es('mochila') & mt('cordura', 'laminado'))
+        c[cm] += (lin(SOL[eq]) - c[cm]) * A2(.30 * sst(.0, .75, fbm(pos[cm], 9, 71, 3)))
         tin = np.array([TINTE.get(x, 1.0) for x in noms], F)[co]
         c *= A2(np.where(mt('cordura', 'cincha', 'elastico', 'velcro'), tin, 1))
         # deslavado por zonas, tono del hilo y variación a mediana escala
@@ -397,7 +408,9 @@ def main():
         c += (np.minimum(c * 1.5 + .02, 1) - c) * A2(halo * .45)
         c += (lin(K['mugre']) - c) * A2(mugre * br * np.where(mt('lente', 'luz'), .1, .38))
         c += (lin(K['polvo']) - c) * A2(polvo * br * .42)
-        guarda(f'gear_{eq}_color', srgb(np.clip(c, .012, .9)), q=86, detalle=(4.1, 8.2) if eq == 'A' else None)
+        guarda(f'gear_{eq}_color', srgb(np.clip(c, .012, .9)), q=86, detalle=(4.1, 8.2))
+    if '--color' in ar:
+        return
     k_ = np.clip(np.where(mt('metal', 'pistola'), vivo * 1.1 + ara * .35, 0), 0, 1)
     metal = np.clip(met + (1 - met) * k_ * (mt('metal', 'pistola')), 0, 1) * (1 - polvo * .5)
     rug = rug + .05 * n2 + .05 * tono - np.where(tela, .05, .10) * np.where(tela, sal, roce) + (.93 - rug) * polvo * .55 - .05 * ara

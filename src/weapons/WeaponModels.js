@@ -8,6 +8,7 @@ import * as THREE from 'three/webgpu';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { applyArmsMaterial, applyWeaponMaterials } from './weaponMaterials.js';
+import { descarga } from '../core/descarga.js';
 
 const BASE = (import.meta.env && import.meta.env.BASE_URL) || '/';
 const MANIFEST_URL = `${BASE}assets/weapons/weapons_manifest.json`;
@@ -19,13 +20,12 @@ let _manifestPromise = null;
 export async function loadManifest(force = false) {
   if (_manifest && !force) return _manifest;
   if (_manifestPromise && !force) return _manifestPromise;
-  _manifestPromise = fetch(`${MANIFEST_URL}?t=${Date.now()}`)
-    .then((r) => {
-      const type = r.headers.get('content-type') || '';
-      if (!r.ok || type.includes('text/html')) return {};
-      return r.json();
+  _manifestPromise = descarga(`${MANIFEST_URL}?t=${Date.now()}`, 'json')
+    .catch((e) => {
+      if (!e.corte) return {};
+      _manifestPromise = null; // se ha cortado la red: la próxima vez se vuelve a pedir
+      throw e;
     })
-    .catch(() => ({}))
     .then((m) => {
       _manifest = m || {};
       return _manifest;
@@ -789,6 +789,7 @@ function sharedArmsMaterial(engine) {
     return m;
   }).catch((e) => {
     console.warn(`[weapons] no se pudo cargar ${file}: brazos sin textura`, e);
+    if (e.corte) delete _armsMat[team];
     return null;
   });
   return _armsMat[team];
@@ -903,6 +904,7 @@ export async function loadWeaponModel(engine, def) {
       await Promise.all([applySharedArms(engine, root), applyWeaponMaterials(engine, root, id)]);
       source = 'glb';
     } catch (e) {
+      if (e.corte) throw e; // no es que falte el modelo: es la red (main.js ofrece reintentar)
       console.warn(`[weapons] no se pudo cargar el GLB de ${id}, uso el provisional`, e);
       root = null;
     }

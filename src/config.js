@@ -1,5 +1,7 @@
 // Ajustes globales, presets de calidad y mapeo de controles de Battle de Barrio.
 
+import { migra } from './core/Equipo.js';
+
 export const URLP = new URLSearchParams(location.search);
 
 export const QUALITY_PRESETS = {
@@ -7,10 +9,9 @@ export const QUALITY_PRESETS = {
     label: 'Baja',
     renderScale: 0.75,
     maxPixelRatio: 1,
+    maxPixels: 1.2e6, // píxeles que se pintan como mucho, sea como sea la pantalla (Engine._applySize)
     shadowMapSize: 1024,
     cascades: 2,
-    shadowFar: 70,
-    softShadows: false,
     ao: false,
     ssgi: false,
     traa: false,
@@ -25,16 +26,14 @@ export const QUALITY_PRESETS = {
     texMax: 1024, // lado máximo de las texturas en la gráfica
     decals: 48,
     particles: 0.5,
-    lod: 0,
   },
   medium: {
     label: 'Media',
     renderScale: 1,
     maxPixelRatio: 1,
+    maxPixels: 2.1e6, // 1920×1080
     shadowMapSize: 2048,
     cascades: 3,
-    shadowFar: 100,
-    softShadows: true,
     ao: true,
     aoScale: 0.5,
     ssgi: false,
@@ -46,18 +45,17 @@ export const QUALITY_PRESETS = {
     lensDirt: false, // suciedad de lente sobre el bloom
     motionBlur: false,
     anisotropy: 4,
+    texMax: 2048,
     decals: 96,
     particles: 0.75,
-    lod: 1,
   },
   high: {
     label: 'Alta',
     renderScale: 1,
     maxPixelRatio: 1,
+    maxPixels: 3.7e6, // 2560×1440
     shadowMapSize: 2048,
     cascades: 4,
-    shadowFar: 140,
-    softShadows: true,
     ao: true,
     aoScale: 1,
     ssgi: false,
@@ -75,17 +73,15 @@ export const QUALITY_PRESETS = {
     anisotropy: 8,
     decals: 160,
     particles: 1,
-    lod: 2,
   },
   ultra: {
     label: 'Ultra',
     renderScale: 1,
     maxPixelRatio: 1.5,
+    maxPixels: 4.7e6, // 2880×1620
     superSample: 1.5, // en 1080p renderiza a 2880×1620 y lo reduce al mostrar (ver Engine._superSampleFactor)
     shadowMapSize: 4096,
     cascades: 4,
-    shadowFar: 180,
-    softShadows: true,
     ao: true,
     aoScale: 1,
     ssgi: true,
@@ -105,7 +101,6 @@ export const QUALITY_PRESETS = {
     anisotropy: 16,
     decals: 256,
     particles: 1,
-    lod: 2,
   },
 };
 
@@ -133,7 +128,10 @@ export const KEYMAP = {
 };
 
 export const DEFAULT_SETTINGS = {
-  quality: 'high',
+  quality: 'high', // la que se usa; en automática la pone Equipo.js al arrancar
+  autoQuality: true, // la elige el juego según el equipo; false = la eligió el jugador y no se toca
+  carga: 'auto', // carga del procesador: 'auto' | 'completa' | 'aliviada' | 'minima' (Carga.js)
+  limite: 'auto', // imágenes por segundo como mucho; 0 = sin límite; 'auto' = lo que reparta bien la pantalla y el equipo sostenga (Cadencia.js)
   backend: 'auto', // 'auto' | 'webgpu' | 'webgl'
   fov: 80,
   vmFov: 56,
@@ -145,35 +143,60 @@ export const DEFAULT_SETTINGS = {
   difficulty: 'regular', // 'recluta' | 'regular' | 'veterano'
   volumes: { master: 0.9, sfx: 1.0, music: 0.45, ui: 0.8, ambience: 0.7 },
   playerName: 'Tú',
+  teamNames: true, // marca y nombre sobre los compañeros a la vista
   map: null, // último mapa elegido en el menú; null = el principal (DEFAULT_MAP en src/world/maps.js)
   mapV: 2, // sube al cambiar de mapa principal: olvida el guardado, que antes se escribía aunque nadie lo eligiera
 };
 
 const STORAGE_KEY = 'bdb.settings.v1';
+let visto = {}; // los ajustes tal como se cargaron o se guardaron por última vez: solo se escribe lo que haya cambiado desde entonces
+let tapado = {}; // lo que había antes de que mandara la dirección (?quality=, ?webgl, ?fov=, ?limite=): eso vale para esta visita y no se guarda
+let elegida = false;
+
+/** Lo guardado, puesto al día. Lanza si no se puede leer. */
+function guardados() {
+  const s = migra(JSON.parse(localStorage.getItem(STORAGE_KEY)) || {});
+  if (s.mapV !== DEFAULT_SETTINGS.mapV) { delete s.map; delete s.mapV; }
+  return s;
+}
 
 export function loadSettings() {
   let s = structuredClone(DEFAULT_SETTINGS);
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const saved = JSON.parse(raw);
-      if (saved.mapV !== s.mapV) { delete saved.map; delete saved.mapV; }
-      s = { ...s, ...saved, volumes: { ...s.volumes, ...(saved.volumes || {}) } };
-    }
+    const saved = guardados();
+    s = { ...s, ...saved, volumes: { ...s.volumes, ...(saved.volumes || {}) } };
   } catch (e) {
     console.warn('[config] ajustes corruptos, se usan los de por defecto', e);
   }
   // Overrides por URL (desarrollo / capturas)
-  if (URLP.has('quality') && QUALITY_PRESETS[URLP.get('quality')]) s.quality = URLP.get('quality');
+  tapado = { quality: s.quality, autoQuality: s.autoQuality, backend: s.backend, fov: s.fov, limite: s.limite };
+  if (URLP.has('quality') && QUALITY_PRESETS[URLP.get('quality')]) {
+    s.quality = URLP.get('quality');
+    s.autoQuality = false;
+  }
   if (URLP.has('webgl')) s.backend = 'webgl';
   if (URLP.has('webgpu')) s.backend = 'webgpu';
   if (URLP.has('fov')) s.fov = Number(URLP.get('fov')) || s.fov;
+  if (URLP.has('limite')) s.limite = URLP.get('limite') === 'auto' ? 'auto' : Math.max(0, Number(URLP.get('limite')) || 0);
+  visto = structuredClone(s);
   return s;
 }
 
+/** El jugador ha pulsado una calidad en Ajustes: se guarda aunque sea la misma que ya mandaba la dirección. */
+export function calidadElegida() { elegida = true; }
+
+/** Guarda lo que haya cambiado en esta página, encima de lo que haya: otra pestaña ha podido guardar lo suyo mientras tanto. */
 export function saveSettings(settings) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+    let hay = {};
+    try { hay = guardados(); } catch { /* corruptos: se escriben enteros */ }
+    const va = { ...settings, ...tapado, ...hay }, suya = ['quality', 'autoQuality'];
+    for (const k in settings) if (!suya.includes(k) && JSON.stringify(settings[k]) !== JSON.stringify(visto[k])) va[k] = settings[k];
+    // la calidad va con su marca. En automática la cambia el juego al arrancar, y eso no es una elección
+    if (elegida || settings.autoQuality !== visto.autoQuality || (settings.autoQuality === false && settings.quality !== visto.quality)) for (const k of suya) va[k] = settings[k];
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(va));
+    visto = structuredClone(settings);
+    elegida = false;
   } catch (e) {
     /* almacenamiento no disponible */
   }

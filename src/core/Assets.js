@@ -8,7 +8,7 @@ import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { TextureCompressor } from './TextureCompressor.js';
-import { descarga } from './descarga.js';
+import { descarga, publicado } from './descarga.js';
 
 const BASE = import.meta.env.BASE_URL || '/';
 // Descodificar la imagen fuera del hilo principal (createImageBitmap). Con <img> se descodificaba al subirla, parando el juego.
@@ -22,6 +22,12 @@ function huella(buf) {
   for (let i = 0; i < n; i++) { a = Math.imul(a ^ w[i], 0x01000193); b = Math.imul((b << 5 | b >>> 27) ^ w[i], 0x85ebca6b); }
   for (const x of t) a = Math.imul(a ^ x, 0x01000193);
   return `${buf.byteLength}:${(a >>> 0).toString(36)}:${(b >>> 0).toString(36)}`;
+}
+
+/** Para los cargadores de three que solo admiten una dirección: les da la de lo ya descargado. */
+async function conCargador(cargador, url) {
+  const u = URL.createObjectURL(await descarga(url, 'blob'));
+  try { return await cargador.loadAsync(u); } finally { URL.revokeObjectURL(u); }
 }
 
 /** Cola: como mucho n trabajos a la vez, por orden de llegada. */
@@ -44,6 +50,8 @@ export class Assets {
     this.loaded = 0;
     this.total = 0;
     this._iguales = new Map(); // imagen de un modelo → textura ya comprimida que la lleva
+    this._mapa = 0; // cuántos mapas se han cargado (cambiaMapa)
+    this._uso = new Map(); // recurso → último mapa que lo pidió
 
     // Se descarga todo a la vez, pero se descodifica y se comprime por turnos: una imagen de 4096 sin comprimir son 64 MB
     this._turnoModelo = cola(5);
@@ -69,6 +77,7 @@ export class Assets {
     const qs = new URLSearchParams(globalThis.location?.search || '');
     if (qs.get('bc') === '0') this.compressor.enabled = false;
     if (qs.get('texauto') === '0') this.compressor.ajusta = false;
+    if (qs.get('bccpu') === '1') this.compressor.directo = false;
   }
 
   /** fn(hechos, pedidos): recursos listos para usar (descargados, descodificados y comprimidos) y pedidos hasta ahora. */
@@ -81,6 +90,7 @@ export class Assets {
   }
 
   _cached(key, factory) {
+    this._uso.set(key, this._mapa);
     if (this._cache.has(key)) return this._cache.get(key);
     this.total++;
     const p = factory().catch((e) => {
@@ -94,6 +104,36 @@ export class Assets {
     return p;
   }
 
+  /** Lo que se pida desde ahora es de otro mapa. Al acabar de cargarlo, `sueltaAnterior`. */
+  cambiaMapa() { this._mapa++; }
+
+  /**
+   * Suelta lo que pidieron los mapas anteriores (assets/env/…) y el de ahora no: texturas, modelos y datos. Sin esto, cada mapa que
+   * se visitaba dejaba ocupados medio giga de la gráfica y otro medio de RAM hasta recargar la página.
+   */
+  async sueltaAnterior() {
+    const texturas = (v) => {
+      const s = new Set();
+      if (v?.isTexture) s.add(v);
+      v?.scene?.traverse((o) => { for (const m of [].concat(o.material || [])) for (const k in m) if (m[k]?.isTexture) s.add(m[k]); });
+      return s;
+    };
+    const sobran = [], quedan = new Set();
+    for (const [k, p] of [...this._cache]) {
+      const v = await p.catch(() => null);
+      if (/assets\/env\//.test(k) && this._uso.get(k) < this._mapa) sobran.push([k, v]);
+      else for (const t of texturas(v)) quedan.add(t);
+    }
+    let n = 0;
+    for (const [k, v] of sobran) {
+      this._cache.delete(k);
+      this._uso.delete(k);
+      for (const t of texturas(v)) if (!quedan.has(t)) { t.dispose(); t.image?.close?.(); n++; }
+      v?.scene?.traverse((o) => { o.geometry?.dispose(); });
+    }
+    console.info(`[assets] del mapa anterior se sueltan ${sobran.length} recursos (${n} texturas)`);
+  }
+
   /** Carga un glTF/GLB (cacheado). Devuelve el objeto gltf original: clónalo si lo vas a instanciar varias veces. */
   /** Modelo cacheado. indice: función que recibe el JSON del .glb nada más bajarlo, antes de leerlo; ese modelo no hace cola. */
   gltf(url, { indice = null } = {}) {
@@ -103,7 +143,7 @@ export class Assets {
       return (indice ? (f) => f() : this._turnoModelo)(async () => {
         const gltf = await this.gltfLoader.parseAsync(datos, THREE.LoaderUtils.extractUrlBase(url));
         this._anisoGltf(gltf);
-        await this._compressGltf(gltf);
+        await this._compressGltf(gltf, url);
         // el archivo entero y sus trozos sin descomprimir se quedaban en memoria mientras viviera el modelo
         const p = gltf.parser;
         p.cache.removeAll();
@@ -141,7 +181,7 @@ export class Assets {
    * BC7 para todo y BC5 para lo que solo se usa como mapa de normales (el material estándar lo reconoce por su formato).
    * La misma imagen metida en varios modelos (las hojas de dos pinos, los geranios de tres macetas) se sube una sola vez.
    */
-  async _compressGltf(gltf) {
+  async _compressGltf(gltf, url) {
     const use = new Map(); // textura → { normal, datos, sitios: [material, clave] }
     const DATOS = new Set(['aoMap', 'roughnessMap', 'metalnessMap']);
     const vistos = new Set();
@@ -167,13 +207,19 @@ export class Assets {
       let p = clave && this._iguales.get(clave);
       if (!p) {
         p = this.compressor.compress(t, { normal, datos });
-        if (clave) this._iguales.set(clave, p);
+        if (clave) { this._iguales.set(clave, p); this._ata(t, this._iguales, clave); }
       }
       const buena = await p;
+      this._ata(buena, this._cache, 'gltf:' + url);
       if (buena !== t) for (const [m, k] of sitios) m[k] = buena;
       quedan.add(buena.image);
     }));
     for (const im of images) if (im?.close && !quedan.has(im)) im.close(); // el mapa de bits decodificado ya no hace falta
+  }
+
+  /** Una textura comprimida solo vive en la gráfica: si alguien la suelta, quien la contiene sale de la caché y se cargará otra vez. */
+  _ata(tex, mapa, clave) {
+    tex.addEventListener('dispose', () => mapa.delete(clave));
   }
 
   /** Lo que hace iguales a dos texturas de modelos distintos: los bytes de la imagen y cómo se leen. null si no se sabe. */
@@ -208,13 +254,16 @@ export class Assets {
         tex.anisotropy = anisotropy ?? this.maxAnisotropy;
         if (repeat) tex.repeat.set(repeat[0], repeat[1]);
         tex.needsUpdate = true;
-        if (!raw) await this.compressor.compress(tex, { normal, datos: ES_ORM.test(url) });
+        if (!raw) {
+          await this.compressor.compress(tex, { normal, datos: ES_ORM.test(url) });
+          this._ata(tex, this._cache, key);
+        }
         if (im?.close && tex.image !== im) im.close();
         return tex;
       };
       if (url.endsWith('.ktx2')) { const datos = await descarga(url); return lista(await new Promise((ok, mal) => this.ktx2.parse(datos, ok, mal))); }
       if (!BITMAP) {
-        const tex = await this.textureLoader.loadAsync(url);
+        const tex = await conCargador(this.textureLoader, url);
         tex.flipY = flipY;
         return lista(tex);
       }
@@ -232,8 +281,9 @@ export class Assets {
   hdr(url) {
     return this._cached('hdr:' + url, async () => {
       const loader = url.endsWith('.exr') ? this.exrLoader : this.hdrLoader;
-      const tex = await loader.loadAsync(url);
+      const tex = await conCargador(loader, url);
       tex.mapping = THREE.EquirectangularReflectionMapping;
+      this._ata(tex, this._cache, 'hdr:' + url);
       return this.compressor.compress(tex, { luz: true });
     });
   }
@@ -243,6 +293,7 @@ export class Assets {
   }
 
   async exists(url) {
+    if (publicado(url)) return true;
     try {
       const res = await fetch(url, { method: 'HEAD' });
       // Vite devuelve index.html (200, text/html) para rutas inexistentes: comprobar el tipo

@@ -3,13 +3,14 @@
 // Retícula dinámica (dispersión real), marcas de impacto (normal/cabeza/baja), munición, salud, indicadores de
 // daño direccionales, granadas cercanas, feed de bajas, +puntos, marcador con colores de equipo y reloj,
 // minimapa (aliados, disparos enemigos, radar CHIVATO), tabla (Tab), muerte con cuenta atrás, final de partida,
-// rachas de bajas (tarjetas + inventario junto a la munición).
+// rachas de bajas (tarjetas + inventario junto a la munición), marca y nombre de los compañeros a la vista.
 import * as THREE from 'three/webgpu';
 import { el, uiRoot, fmtTime, esc, TEAM_UI } from './dom.js';
 import { icon, weaponIcon } from './icons.js';
 import { Minimap } from './hud/Minimap.js';
 import { KillFeed } from './hud/KillFeed.js';
 import { Scoreboard } from './hud/Scoreboard.js';
+import { TeamMarks } from './hud/TeamMarks.js';
 import { weaponDisplayName, WEAPONS } from '../weapons/WeaponDefs.js';
 import { KILLSTREAKS } from '../game/Killstreaks.js';
 
@@ -47,6 +48,10 @@ export class HUD {
 
     this.vign = el('div.h-vign');
     root.append(this.vign);
+
+    // marcas de los compañeros: debajo de todo lo demás
+    this.mates = new TeamMarks({ engine: this.engine, player: this.player, match: this.match, weapons: this.weapons, world: this.world });
+    root.append(this.mates.el);
 
     // retícula
     this.cross = el('div.h-cross', null, [el('i.ch-t'), el('i.ch-b'), el('i.ch-l'), el('i.ch-r'), el('i.ch-d'), el('i.ch-ring')]);
@@ -343,6 +348,9 @@ export class HUD {
     }
     this._setVis('health', this.health, alive && !ended);
 
+    // ---- marcas de los compañeros
+    this.mates.update(dt, alive && !ended && !tab && !!this.match?.mode?.teams && this.engine.settings.teamNames !== false);
+
     // ---- marca de impacto
     if (this.hitT > 0) {
       this.hitT -= dt;
@@ -404,6 +412,7 @@ export class HUD {
     const gapT = Math.max(4, spreadPx);
     this._gap = this._gap == null ? gapT : this._gap + (gapT - this._gap) * Math.min(1, dt * 18);
     const g = this._gap;
+    this.mates.hueco = g + 9;
     const def = WEAPONS[ws.weaponId];
     const sg = !!def && def.pellets > 1;
     let op = ws.crosshair ?? 1;
@@ -428,17 +437,25 @@ export class HUD {
     const o = op.toFixed(2);
     if (this._last.cop !== o) { this._last.cop = o; this.cross.style.opacity = o; }
 
-    // ¿apuntando a un enemigo? (un rayo cada 4 fotogramas)
+    // ¿a quién se apunta? (un rayo cada 4 fotogramas): roja sobre un enemigo, azul sobre un compañero
     if ((this._frame & 3) === 0) {
       let enemy = false;
+      let mate = null;
       const combat = this.weapons?.combat;
-      if (combat?.hitscan && op > 0.05) {
+      if (combat?.hitscan) {
         cam.getWorldPosition(_o);
-        cam.getWorldDirection(_f);
-        const h = combat.hitscan(_o, _f, 140, { shooter: this.player });
-        enemy = !!(h && h.kind === 'entity');
+        // adonde irá la bala: con la mira telescópica, el centro de la retícula se mueve
+        _f.set(Math.tan(this.weapons.swayX || 0), Math.tan(this.weapons.swayY || 0), -1).applyQuaternion(cam.quaternion).normalize();
+        const c = this.mates.bajoLaMira(_o, _f);
+        if (c || op > 0.05) {
+          const h = combat.hitscan(_o, _f, 140, { shooter: this.player });
+          enemy = !!(h && h.kind === 'entity');
+          if (c && !enemy && !(h && h.distance < c.t)) mate = c.m;
+        }
       }
+      this.mates.mira(mate);
       if (this._last.enemy !== enemy) { this._last.enemy = enemy; this.cross.classList.toggle('enemy', enemy); }
+      if (this._last.mate !== !!mate) { this._last.mate = !!mate; this.cross.classList.toggle('mate', !!mate); }
     }
 
     // anillo de recarga + avisos
@@ -685,6 +702,7 @@ export class HUD {
   dispose() {
     for (const off of this._offs) off();
     this._offs = [];
+    this.mates.dispose();
     const u = this.engine.pipeline?.u;
     if (u?.damage) u.damage.value = 0;
     this.root.remove();

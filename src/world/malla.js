@@ -2,8 +2,8 @@
 //
 // El .glb viaja con lo justo y aquí se deshace en la CPU, una sola vez por malla, así que el resto del juego (física, navegación,
 // sonda de luz, troceado y sombreadores) ve los mismos atributos que en un mapa sin recodificar:
-//   · POSITION, 16 bits por eje con el paso y el origen en el nodo. En mallas de más de 64 m, `_FINO` lleva los bits que faltan
-//     (`fino` de cada eje) para que todas compartan la misma rejilla de 1 mm y no se abran juntas entre ellas. → float
+//   · POSITION, 16 bits por eje con el paso y el origen en el nodo. En mallas de más de 16 m, `_FINO` lleva los bits que faltan
+//     (`fino` de cada eje) para que todas compartan la misma rejilla de 0,24 mm y no se abran juntas entre ellas. → float
 //   · NORMAL, octaédrica (la deshace el filtro de meshopt). Se queda en 4 bytes (o en 8, las de superficies que reflejan)
 //   · TEXCOORD_1 (lightmap), 16 bits de 0 a 1: se queda así
 //   · `_UV0`, enteros de 32 bits partidos en dos, por `uv0.paso` más `uv0.origen` (extras de la malla). → float

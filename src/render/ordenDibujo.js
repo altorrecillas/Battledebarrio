@@ -36,11 +36,11 @@ const lejos = (q) => {
 const porCercania = (a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || lejos(a) - lejos(b) || a.id - b.id;
 
 /** Lo pone en lo que se dibuja desde la cámara del jugador; las sombras y el arma siguen con el orden de three. */
-export function ordena(scene, vmScene, camera) {
-  scene.onBeforeRender = (renderer, _, cam) => {
+export function ordena({ antesDeDibujar, vmScene, camera }) {
+  antesDeDibujar.set('orden', (renderer, cam) => {
     const mundo = cam === camera;
     renderer.setOpaqueSort(mundo ? porCercania : null);
     if (mundo) { turno++; ojo.setFromMatrixPosition(cam.matrixWorld); }
-  };
+  });
   vmScene.onBeforeRender = (renderer) => renderer.setOpaqueSort(null);
 }

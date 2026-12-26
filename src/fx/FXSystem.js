@@ -165,6 +165,9 @@ export class FXSystem {
     return f + (Math.random() < k - f ? 1 : 0);
   }
 
+  /** Humo y polvo: lo que tapa la vista es igual en todas las calidades, para que nadie vea más por tener menos gráfica. */
+  _humo(n) { return Math.floor(n) + (Math.random() < n % 1 ? 1 : 0); }
+
   /** Base ortonormal alrededor de una dirección: devuelve _u y _w perpendiculares a d. */
   _basis(d) {
     if (Math.abs(d.y) < 0.95) _u.set(0, 1, 0).cross(d).normalize();
@@ -323,7 +326,7 @@ export class FXSystem {
 
   /** Humo tenue de boca de cañón. */
   smokePuff(pos, dir, mul = 1, alpha = 0.2) {
-    const n = Math.max(1, this._count(2));
+    const n = this._humo(2);
     for (let i = 0; i < n; i++) {
       const T = this._t();
       const sp = rnd(0.4, 1.4) * mul;
@@ -376,7 +379,7 @@ export class FXSystem {
     // velo muy tenue que tarda algo más en irse. En sombra, el polvo se tiñe con la luz ambiente.
     const shade = s.kind === 'metal' ? 1 : 0.45 + 0.55 * this._sunVis(point, _n);
     const dr = dust[0] * shade, dg = dust[1] * shade, db = dust[2] * shade;
-    const nSpurt = this._count(s.kind === 'metal' ? 1 : 4 * Math.min(1.6, pw));
+    const nSpurt = this._humo(s.kind === 'metal' ? 1 : 4 * Math.min(1.6, pw));
     for (let i = 0; i < nSpurt; i++) {
       this._cone(_n, 0.34, _r);
       const sp = rnd(1.6, 5.5) * (s.kind === 'dirt' ? 1.3 : 1);
@@ -389,7 +392,7 @@ export class FXSystem {
       T.ero0 = 0.18; T.ero1 = 0.9; T.eroPow = 0.7; T.rotVel = rnd(-2.5, 2.5); T.rot = rnd(0, 6.28); T.frame = (Math.random() * 4) | 0;
       this.alpha.emit(T);
     }
-    if (s.kind !== 'metal' && Math.random() < 0.7 * this.quality) {
+    if (s.kind !== 'metal' && Math.random() < 0.7) {
       const T = this._t();
       T.x = point.x + nx * 0.12; T.y = point.y + ny * 0.12; T.z = point.z + nz * 0.12;
       T.vx = nx * 0.3 + rnd(-0.08, 0.08); T.vy = ny * 0.3 + rnd(0.04, 0.16); T.vz = nz * 0.3 + rnd(-0.08, 0.08);
@@ -609,7 +612,7 @@ export class FXSystem {
     this.add.emit(T);
 
     // bola de fuego
-    const nf = Math.max(6, this._count(12));
+    const nf = this._humo(12);
     for (let i = 0; i < nf; i++) {
       _r.set(rnd(-1, 1), rnd(-0.2, 1), rnd(-1, 1)).normalize();
       const sp = rnd(3, 9);
@@ -624,7 +627,7 @@ export class FXSystem {
     }
 
     // humo oscuro que sube (programado)
-    const ns = Math.max(6, this._count(16));
+    const ns = this._humo(16);
     for (let i = 0; i < ns; i++) {
       _r.set(rnd(-1, 1), rnd(0, 1), rnd(-1, 1)).normalize();
       T = this._t();
@@ -641,7 +644,7 @@ export class FXSystem {
 
     // anillo de polvo a ras de suelo
     if (onGround) {
-      const nd = Math.max(5, this._count(12));
+      const nd = this._humo(12);
       for (let i = 0; i < nd; i++) {
         const a = (i / nd) * Math.PI * 2 + rnd(-0.2, 0.2);
         T = this._t();

@@ -13,6 +13,8 @@ import { createFoliage } from './foliage.js';
 import { ALCANCE_MODELO, asienta, creaImpostores, fichaImpostores, leeArboles, paginaDe, rangoImpostor } from './impostors.js';
 import { createPlates, materialVehiculo } from './vehicles.js';
 import { shadowPrefix } from '../render/SunShadows.js';
+import { esSilueta } from '../render/ShadowProxies.js';
+import { CARGA } from '../core/Carga.js';
 
 const BASE = import.meta.env.BASE_URL || '/';
 const PROPS = BASE + 'assets/env/props/';
@@ -250,9 +252,11 @@ function bulto(node) {
  * @param {object} [o.arboles] campo `arboles` del mapa (leeArboles en impostors.js)
  * @param {THREE.Vector3} [o.sol] dirección hacia el sol
  * @param {{x0,x1,z0,z1}} [o.zona] zona de juego
+ * @param {ShadowProxies} [o.siluetas] donde se funden para la sombra las piezas quietas
  */
-export async function loadKitProps(engine, root, list, { envDiffuse, arboles = null, sol = null, zona = null, escalaLuz = 1, farol = 0 }) {
+export async function loadKitProps(engine, root, list, { envDiffuse, arboles = null, sol = null, zona = null, escalaLuz = 1, farol = 0, siluetas = null }) {
   const { assets, collision } = engine;
+  const enMapa = new Map(list.map((p, i) => [p, i])); // sitio de cada pieza en data.props (lo que se añada aquí no está)
   const foliage = createFoliage(engine);
   globalThis.__BDB_FOLIAGE = foliage;
   // ?vegtest=1 solo hace falta mientras el mapa no traiga ya la vegetación del kit (data.props)
@@ -291,6 +295,7 @@ export async function loadKitProps(engine, root, list, { envDiffuse, arboles = n
   const matCache = new Map();
   const own = new Set(); // mallas de planta fundidas aquí: son de este mapa, no del GLB (que se queda en caché para el siguiente)
   const lods = [];
+  const tandas = []; // lo que se dibuja junto de cada pieza, para no dibujarlo si no se ve (Descarte.js)
   const autos = []; // vehículos enteros, para las matrículas
   if (VEGTEST || VEGROW) globalThis.__BDB_PROPLODS = lods; // depuración (medidas A/B)
   const navParts = [];
@@ -343,6 +348,7 @@ export async function loadKitProps(engine, root, list, { envDiffuse, arboles = n
     const vegSize = isVeg ? new THREE.Box3().setFromObject(lod0).getSize(new THREE.Vector3()) : null;
     const smallVeg = isVeg && vegSize.y < 1.6;
     const tinyVeg = isVeg && vegSize.x < 1 && vegSize.y < 1.1 && vegSize.z < 1; // macetas, matas sueltas
+    const piezas = []; // por nivel de detalle, las mallas quietas y opacas: van fundidas a las sombras
     const makeSet = (node, level) => {
       const set = [];
       const meshes = [];
@@ -425,16 +431,26 @@ export async function loadKitProps(engine, root, list, { envDiffuse, arboles = n
         inst.computeBoundingSphere();
         group.add(inst);
         set.push(inst);
+        if (siluetas && inst.castShadow && !isVeg && esSilueta(inst.material, { quieto })) {
+          inst.userData.silueta = true;
+          (piezas[level] ??= []).push({ geometry: mesh.geometry, material: inst.material, local });
+        }
       }
       return set;
     };
     const set0 = makeSet(lod0, 0);
+    const esfera = new THREE.Box3().setFromObject(lod0).getBoundingSphere(new THREE.Sphere());
+    const tanda = { sets: [set0], estado: null, esferas: new Float32Array(items.length * 4), prop: Int32Array.from(items, (p) => enMapa.get(p) ?? -1) };
+    matrices.forEach((m, i) => {
+      tmpP.copy(esfera.center).applyMatrix4(m).toArray(tanda.esferas, i * 4);
+      tanda.esferas[i * 4 + 3] = esfera.radius * m.getMaxScaleOnAxis() + 0.5; // y lo que mueva el viento
+    });
+    tandas.push(tanda);
     if (lod1) {
       const sets = [set0, makeSet(lod1, 1)];
       const dist = [lodDist];
       if (lod2 && ex.lod2_dist > lodDist) { sets.push(makeSet(lod2, 2)); dist.push(ex.lod2_dist); }
       dist.push(tinyVeg ? TINY_CULL : PARED_CULL.find(([r]) => r.test(id))?.[1] ?? Infinity);
-      const esfera = new THREE.Box3().setFromObject(lod0).getBoundingSphere(new THREE.Sphere());
       // con impostor: la planta de verdad deja de dibujarse en cuanto está entera al otro lado del cambio, y hasta entonces no baja de
       // detalle: el impostor está hecho del modelo fino y pasar por el simplificado eran dos cambios de copa seguidos. (A través de la
       // mira el cambio cae más lejos, y en ese trecho sí se ve el simplificado.)
@@ -445,7 +461,10 @@ export async function loadKitProps(engine, root, list, { envDiffuse, arboles = n
         esferas: matrices.map((m) => ({ p: esfera.center.clone().applyMatrix4(m).toArray(), r: esfera.radius * m.getMaxScaleOnAxis() + 0.35 })) };
       for (const s of sets) nearShadows(s, (s.cerca = { v: 0, list: [], n: [] }));
       lods.push(L);
+      tanda.sets = sets;
+      tanda.estado = L.state;
     }
+    if (piezas[0]) siluetas.anadePieza(piezas[0], piezas[1] || piezas[0], matrices);
     // colisión (p.nocol: sin colisión, p. ej. sillas de terraza; p.noshoot: frena el paso pero no las balas, p. ej. malla)
     // las piezas de costa (mp_*) sin nodo COL no chocan: matas, pinocha, hojarasca (su LOD0 entero serían 850.000 triángulos)
     const colSrc = col || (id.startsWith('mp_') ? null : lod0);
@@ -479,6 +498,8 @@ export async function loadKitProps(engine, root, list, { envDiffuse, arboles = n
     }
     count += items.length;
   }));
+
+  group.userData.plantas = lods; // dónde está cada planta y cada pieza y su modelo: con ellos se sabe qué tapa la vista (ui/hud/Follaje.js, World.js)
 
   let navMesh = null;
   if (navParts.length) {
@@ -514,6 +535,7 @@ export async function loadKitProps(engine, root, list, { envDiffuse, arboles = n
   const col = new THREE.Color();
   const impostores = pagina ? await creaImpostores(engine, group, { lista: plantas, ficha, pagina, foliage, envDiffuse, sol, zona, escalaLuz }) : null;
   if (impostores) globalThis.__BDB_IMPOSTORES = Object.assign(impostores, { rangos, lods }); // depuración
+  if (siluetas) siluetas.aparta(group, group.children.filter((o) => !o.isMesh || (o.castShadow && !o.userData.silueta)));
   const { uCam, uZoom } = foliage.uniforms;
   const antes = { p: new THREE.Vector3(Infinity, 0, 0), zoom: 0 }; // cámara con la que se repartieron las plantas la última vez
   const TAN40 = Math.tan((40 * Math.PI) / 180);
@@ -563,6 +585,7 @@ export async function loadKitProps(engine, root, list, { envDiffuse, arboles = n
     acc = 0;
     antes.p.copy(camPos);
     antes.zoom = uZoom.value;
+    const encoge = CARGA.piezas ** -2; // con menos carga, las piezas pequeñas cambian y se dejan de dibujar antes
     for (const L of lods) {
       const acaba = L.fin ? L.fin.rango.value.y / uZoom.value : 0;
       let dirty = false;
@@ -573,7 +596,7 @@ export async function loadKitProps(engine, root, list, { envDiffuse, arboles = n
         if (L.fin) { // distancia a su lado más próximo
           const d = Math.max(0, Math.sqrt(d2) - L.fin.r[i]);
           d2 = d >= acaba ? Infinity : d * d;
-        }
+        } else d2 *= encoge;
         while (want < L.sets.length && d2 >= L.dist2[want]) want++;
         if (L.state[i] !== want) { L.state[i] = want; dirty = true; }
       }
@@ -595,5 +618,5 @@ export async function loadKitProps(engine, root, list, { envDiffuse, arboles = n
     navMesh?.geometry.dispose();
     navMesh?.material.dispose();
   }
-  return { group, count, update, navMesh, foliage, dispose };
+  return { group, count, update, navMesh, foliage, tandas, dispose };
 }

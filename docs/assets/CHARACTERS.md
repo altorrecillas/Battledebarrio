@@ -19,12 +19,12 @@ Responsable: agente de personajes + IA.
   soldado y movimiento por capturas. Todo se construye con guiones propios (Blender 5.3 y numpy); no hay add-ons ni código descargado.
   - **Ropa**: camisa de combate y pantalón cortados como patrón y **simulados como tela** (`hs_tela*.py`, `hs_prenda.py`); los pliegues están
     en la malla, no solo en el mapa normal, y cambian con la postura (`_delta` y `_flex`, `telaMaterial.js`), con dos juegos más de arrugas en el
-    mapa normal (muy doblado y hacia atrás). Botas aparte. Camuflaje «Barrio» propio.
+    mapa normal (muy doblado y hacia atrás). Botas aparte. Cada bando lleva su tela, con dibujo propio (abajo).
   - **Seis caras** (`hs_cabeza.py`, `tex_caras.py`): datos CC0 de MakeHuman esculpidos y con piel propia; pelo, cejas y barba con mechones, ojos y boca
     con interior, y **expresiones** (`caraExpresion.js`): apuntar, apretar los dientes, dolor, grito, respiración al correr y cara sin vida.
   - **Manos** con guante por cara y **agarre propio para cada arma** (`hs_agarre.py` → `manosAgarre.js`).
   - **Equipo táctico** (`hs_equipo*.py`): chaleco con placas, portacargadores, cinturón, funda, rodilleras cosidas a la pernera, mochila, casco alto o con
-    funda, gorra, chambergo, cascos, gafas, braga, pasamontañas. Lo que cuelga se balancea (huesos `jig_*`).
+    funda y cubrenuca, gorra, chambergo, cascos, gafas, braga, pasamontañas. Lo que cuelga se balancea (huesos `jig_*`).
   - **Movimiento** ([MOVIMIENTO.md](MOVIMIENTO.md)): *motion matching* sobre capturas de personas reales, pies clavados, arma e IK encima. Las caídas, con
     muñeco articulado (`Ragdoll.js`) y reacción a los impactos (`Impactos.js`).
 - **Dos bandos con tres variantes cada uno** (cara + equipo; la lista de piezas manda desde `soldado.json`):
@@ -33,14 +33,21 @@ Responsable: agente de personajes + IA.
   |---|---|---|
   | `lobos_asalto` | f1 (barba oscura) | casco alto + cascos, gafas, radio con antena, funda y rodilleras |
   | `lobos_operador` | f4 (barba canosa, 50 años) | gorra + cascos con diadema, bolsillo administrativo, funda |
-  | `lobos_fusilero` | f2 | casco alto + cascos, visor nocturno levantado, braga bajada, mochila, rodilleras |
-  | `cuervos_asalto` | f5 | casco con funda + gafas + braga subida, mochila, rodilleras |
-  | `cuervos_operador` | f3 | chambergo, pintura de cara, braga bajada, radio con antena, funda |
-  | `cuervos_fusilero` | f6 | casco con funda + gafas de ventisca, pasamontañas, funda y rodilleras |
+  | `lobos_fusilero` | f2 | casco alto + cascos, visor nocturno levantado, bolsa de descarga, rodilleras |
+  | `cuervos_asalto` | f5 | casco con funda y cubrenuca + gafas + braga subida, mochila, rodilleras |
+  | `cuervos_operador` | f3 | chambergo, braga subida, mochila, radio con antena, funda |
+  | `cuervos_fusilero` | f6 | casco con funda y cubrenuca + gafas de ventisca, pasamontañas, mochila, funda y rodilleras |
 
-  - **LOS LOBOS**: pizarra verdoso con equipo gris lobo, brazalete cobalto. **LOS CUERVOS**: arena con chaleco coyote, brazalete naranja.
-  - Los colores se aclaran un poco por bando en el material (`LUZ` en `SoldierAssets.js`): tal como están horneados, a la sombra costaba ver a los
-    soldados y distinguir los bandos (el torso devolvía de 1,7 a 3 veces menos luz que en la ronda 3).
+  - **Cada bando, su ropa y su silueta**: se distinguen por el color y también por la claridad, en las piezas grandes (torso, mangas, pantalón, casco, mochila),
+    para que valga de lejos, a la sombra y para quien no distingue bien los colores. Tintes de ropa de trabajo gastada, nada fosforito.
+    **LOS LOBOS**: mezclilla azul acero de una sola tinta, con remiendos marino, equipo grafito y casco o gorra azul; brazalete cobalto. Cara y cuello al
+    aire, cascos de radio y espalda plana, sin mochila. **LOS CUERVOS**: camisa de lona teja y pantalón arena a brochazos, equipo tabaco y casco,
+    chambergo y mochila teja; brazalete naranja. Cara siempre tapada (braga o pasamontañas), cubrenuca (`G_NeckFlap`) o chambergo, y mochila los tres.
+    La manga y los guantes de primera persona son los mismos (`arms_paint.py`, WEAPONS.md).
+  - Las texturas llevan ya la claridad definitiva: `LUZ` (`SoldierAssets.js`), que antes las aclaraba en el material, vale 1.
+  - Para cambiar solo colores: `BANDOS` en `tex_uniforme.py`, `COLOR` y `PIEZA` en `hs_equipo_texturas.py`, `GUANTES` en `hs_manos.py` y `PALETAS` en
+    `arms_paint.py`. Los dos primeros tienen `--color`, que repinta sin rehacer relieves (el del uniforme pide antes una pasada con `--guarda`);
+    `tex_caras.py --guantes` repinta los guantes dentro de `cabezas.webp`. El grano más fino se rebaja (`afina`) para que la gráfica suba la mitad de tamaño.
 - **Clips de respaldo**: 30 de Mesh2Motion (CC0). Solo se usan si falta `movimiento.bdm`, con `?mov=0` o en muertes sin muñeco articulado.
 - **Bots completos** en `BotManager` (sin cambios de IA en esta entrega): navmesh, percepción, IA por utilidad,
   tres dificultades, armas reales e hitboxes por hueso (se recalculan desde los huesos del esqueleto nuevo).
@@ -75,7 +82,7 @@ Mesh2Motion (CC0) se citan también, aunque no obligan.
 
 | Fichero | Contenido |
 |---|---|
-| `soldado.glb` (8,9 MB) | Esqueleto de 92 huesos (los 53 de siempre, con los mismos nombres, más cara, auxiliares `corr_*` y `*_twist_*`, y `jig_*`) y las mallas `Outfit`, `Boots`, `Head_f1..f6`, `Hands_f1..f6`, `Hair_f1..f6` y `G_*`, con `_LOD1` y `_LOD2` (el pelo, solo LOD0). Comprimido con `KHR_mesh_quantization` |
+| `soldado.glb` (5,8 MB) | Esqueleto de 92 huesos (los 53 de siempre, con los mismos nombres, más cara, auxiliares `corr_*` y `*_twist_*`, y `jig_*`) y las mallas `Outfit`, `Boots`, `Head_f1..f6`, `Hands_f1..f6`, `Hair_f1..f6` y `G_*`, con `_LOD1` y `_LOD2` (el pelo, solo LOD0). Cuantizado (`KHR_mesh_quantization`) y comprimido sin pérdida con meshopt (`tools/characters/comprime_glb.mjs`) |
 | `soldado.json` | Ficha: piezas de cada variante, triángulos, puntos de referencia, huesos que cuelgan (`jig`) y medidas de la tela (`tela`) |
 | `movimiento.bdm` (3,6 MB) | Base de capturas del motor de movimiento |
 | `soldier_hr_anims.glb` + `.json` | Clips de respaldo y muertes |
@@ -92,12 +99,12 @@ carpeta: `soldier_hr.glb`, `soldier_hr_manifest.json` y `tex/{body,gear,head,uni
 
 | Variante | LOD0 | LOD1 (> 13 m) | LOD2 (> 42 m) |
 |---|---|---|---|
-| lobos_asalto | 62,9k | 13,3k | 3,4k |
-| lobos_operador | 60,3k | 12,8k | 3,2k |
-| lobos_fusilero | 61,0k | 13,6k | 3,4k |
-| cuervos_asalto | 65,0k | 13,8k | 3,4k |
-| cuervos_operador | 58,7k | 13,0k | 3,2k |
-| cuervos_fusilero | 63,0k | 13,8k | 3,4k |
+| lobos_asalto | 63,0k | 13,4k | 3,4k |
+| lobos_operador | 60,4k | 12,8k | 3,2k |
+| lobos_fusilero | 58,1k | 13,1k | 3,3k |
+| cuervos_asalto | 65,6k | 14,0k | 3,5k |
+| cuervos_operador | 61,2k | 13,6k | 3,3k |
+| cuervos_fusilero | 65,0k | 14,4k | 3,5k |
 
 - **2 llamadas de dibujo por soldado** (más el arma): **cuerpo** (`Outfit` + `Boots` + cabeza + manos + pelo) y **equipo** (`G_*`), con un solo esqueleto.
 - **Texturas en la gráfica**: 122 MB los dos bandos en calidad alta, ya comprimidas (BC7/BC5); la ronda 3 ocupaba 37 MB.
@@ -461,8 +468,7 @@ Medido en WebGL2, 1600×900, calidad alta.
 - **Muertes, repaso de la ronda 5**: una espinilla que se quedaba de pie con la bota arriba acaba ahora de caer (`Ragdoll._vence`). En 320 caídas sin gráfica, pantorrillas
   levantadas más de 35° o pie a más de 30 cm, 25 → 14, ninguna ya en vertical; las que quedan descansan cruzadas sobre la otra pierna.
 - **De cerca**: con la rodilla en tierra, la cinta de la rodillera se mete en el pliegue de la corva y se ve un corte dentado a menos de 0,6 m; la punta trasera de la hombrera
-  queda algo separada de la espalda al apuntar; el borde del camuflaje no baja de unos 2 mm (el uniforme sube a la gráfica a 1024 × 768). Con sol directo, el casco gris de
-  los Lobos se ve casi blanco.
+  queda algo separada de la espalda al apuntar; el borde del dibujo no baja de unos 2 mm.
 - **WebGPU**: los cambios de la ronda 5 solo se han probado en WebGL2.
 
 **Lo que no parecía real en la ronda 2** (barba, cejas, ojos, expresión, pliegues y manos se han rehecho en la ronda 4; se deja como historial)

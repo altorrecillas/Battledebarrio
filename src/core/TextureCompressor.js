@@ -5,7 +5,10 @@
 // - BC7 (modo 6: una recta RGBA por bloque, 16 pasos) para color, ORM y recortes con transparencia.
 // - BC5 (dos canales independientes de 8 pasos) para normales; la Z se reconstruye al leer (`normalTexel`).
 // - BC6H (luz en coma flotante) para las sondas de reflexión (`comprimeCubo`).
-// Cada textura se sube una vez, se codifican todos sus mipmaps en un solo dibujo, se leen y se libera la original.
+// Cada textura se sube una vez, se codifican todos sus mipmaps en un solo dibujo y se libera la original. En WebGPU lo codificado pasa
+// de una textura a otra dentro de la gráfica (`_pasa`): ni se espera a leerlo, ni se vuelve a subir, ni se queda una copia en la RAM
+// (eran 0,9 GB). En WebGL2 se lee, se sube y se olvida. Ojo: como ya no hay copia, una textura comprimida que se suelta (`dispose`)
+// no vuelve sola; Assets la saca de su caché para que se cargue otra vez si hace falta.
 // Sin soporte de BC7 y BC5 (móviles), las texturas se quedan como estaban. `?bc=0` lo apaga para comparar.
 //
 // Tamaño: muchas texturas vienen más grandes que el detalle que llevan (un mapa de normales de un coche a 4096 que se dibuja
@@ -315,6 +318,7 @@ export class TextureCompressor {
       ? !!(b?.gl?.getExtension('EXT_texture_compression_bptc') && b.gl.getExtension('EXT_texture_compression_rgtc'))
       : !!b?.device?.features?.has('texture-compression-bc');
     this.enabled = this.supported;
+    this.directo = this.supported && !this.webgl; // sin pasar por la CPU; `?bccpu=1`, por la CPU (para comparar)
     this.maxSize = Infinity; // lado máximo en la gráfica (preset): lo que sobre se queda en los mipmaps grandes que no se suben
     this.ajusta = true; // quitar los niveles grandes que no aportan detalle
     this.stats = { textures: 0, before: 0, after: 0, ms: 0, skipped: 0, failed: 0, reducidas: 0, ahorro: 0 };
@@ -344,6 +348,34 @@ export class TextureCompressor {
     }
     clearTimeout(this._t);
     this._t = setTimeout(() => this.idle(), 2000);
+  }
+
+  /**
+   * WebGPU: crea la textura `tex` (ya descrita como comprimida, con sus niveles sin datos) y copia en ella los bloques que hay en `rt`.
+   * @param capas [{ capa, nivel, x, y, bw, bh }] con el sitio de cada trozo en bloques
+   */
+  _pasa(tex, rt, W, H, capas) {
+    const r = this.renderer, b = r.backend, { device } = b;
+    tex.source.dataReady = false; // three reserva la textura y no intenta subir datos que no hay
+    tex.needsUpdate = true;
+    r.initTexture(tex);
+    const texture = b.get(tex).texture, bytesPerRow = Math.ceil((W * 16) / 256) * 256;
+    const buffer = device.createBuffer({ size: bytesPerRow * H, usage: GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST });
+    const enc = device.createCommandEncoder();
+    enc.copyTextureToBuffer({ texture: b.get(rt.texture).texture }, { buffer, bytesPerRow }, [W * 4, H]);
+    for (const { capa = 0, nivel, x, y, bw, bh } of capas) {
+      enc.copyBufferToTexture({ buffer, offset: y * bytesPerRow + x * 16, bytesPerRow, rowsPerImage: bh }, { texture, mipLevel: nivel, origin: [0, 0, capa] }, [bw * 4, bh * 4]);
+    }
+    device.queue.submit([enc.finish()]);
+    buffer.destroy(); // se suelta cuando la gráfica haya acabado con él
+  }
+
+  /** WebGL2: sube la textura ya codificada y olvida la copia de la RAM (three la guardaría mientras viviera la textura). */
+  _sube(tex) {
+    tex.needsUpdate = true;
+    this.renderer.initTexture(tex);
+    tex.source.dataReady = false;
+    for (const m of (tex.isCubeTexture ? tex.image : [tex]).flatMap((x) => x.mipmaps)) m.data = null;
   }
 
   /** Cuántos niveles grandes sobran (0, 1 o 2) a partir de `first`: ver LIMITES. */
@@ -437,8 +469,9 @@ export class TextureCompressor {
       _quad.name = 'TextureCompressor';
       _quad.render(r);
       THREE.RendererUtils.restoreRendererState(r, _state);
-      const data = await r.readRenderTargetPixelsAsync(rt, 0, 0, W * 4, H);
+      const data = this.directo ? null : await r.readRenderTargetPixelsAsync(rt, 0, 0, W * 4, H);
       const mipmaps = levels.map(({ lw, lh, bw, bh, x: bx, y: by }) => {
+        if (!data) return { data: null, width: lw, height: lh };
         const out = new Uint8Array(bw * bh * 16);
         for (let j = 0; j < bh; j++) { const o = ((by + j) * W + bx) * 16; out.set(data.subarray(o, o + bw * 16), j * bw * 16); }
         return { data: out, width: lw, height: lh };
@@ -453,16 +486,19 @@ export class TextureCompressor {
       tex.generateMipmaps = false;
       tex.flipY = false; // el volteo, si lo había, ya está en los datos
       if (tex.minFilter === THREE.LinearFilter || tex.minFilter === THREE.NearestFilter) mipmaps.length = 1;
-      tex.needsUpdate = true;
+      if (data) this._sube(tex);
+      else this._pasa(tex, rt, W, H, levels.slice(0, mipmaps.length).map((l, nivel) => ({ nivel, ...l })));
       const s = this.stats;
-      s.textures++; s.before += w * h * 16 / 3; s.after += mipmaps.reduce((a, m) => a + m.data.length, 0); s.ms += performance.now() - t0;
+      s.textures++; s.before += w * h * 16 / 3; s.after += levels.slice(0, mipmaps.length).reduce((a, l) => a + l.bw * l.bh * 16, 0); s.ms += performance.now() - t0;
     } catch (e) {
       this.stats.failed++;
       console.warn('[texturas] sin comprimir:', tex.name || im?.src || '', e);
     } finally {
       src?.dispose();
       if (rt) this._rts.push(rt);
-      this._free(w * h);
+      // sin lectura nadie espera a la gráfica: el sitio se devuelve cuando haya acabado, para no llenarla de imágenes sin comprimir
+      if (this.directo) this.renderer.backend.device.queue.onSubmittedWorkDone().finally(() => this._free(w * h));
+      else this._free(w * h);
     }
     return tex;
   }
@@ -499,10 +535,11 @@ export class TextureCompressor {
     THREE.RendererUtils.restoreRendererState(r, _state);
     enc.cubo.value = enc.nada;
     try {
-      const data = await r.readRenderTargetPixelsAsync(dst, 0, 0, W * 4, H);
+      const data = this.directo ? null : await r.readRenderTargetPixelsAsync(dst, 0, 0, W * 4, H);
       const caras = [];
       for (let f = 0; f < 6; f++) {
         caras.push({ width: lado, height: lado, mipmaps: niveles.map(({ s, b, y }) => {
+          if (!data) return { data: null, width: s, height: s };
           const out = new Uint8Array(b * b * 16);
           for (let j = 0; j < b; j++) { const o = ((y + j) * W + f * b) * 16; out.set(data.subarray(o, o + b * 16), j * b * 16); }
           return { data: out, width: s, height: s };
@@ -510,8 +547,7 @@ export class TextureCompressor {
       }
       const c = new THREE.CompressedCubeTexture(caras, THREE.RGB_BPTC_UNSIGNED_Format, THREE.UnsignedByteType);
       Object.assign(c, { name: t.name || 'PMREM', mapping: t.mapping, minFilter: t.minFilter, magFilter: t.magFilter, colorSpace: t.colorSpace, generateMipmaps: false, isPMREMTexture: t.isPMREMTexture });
-      c.needsUpdate = true;
-      r.initTexture(c);
+      if (data) this._sube(c); else this._pasa(c, dst, W, H, [0, 1, 2, 3, 4, 5].flatMap((capa) => niveles.map(({ b, y }, nivel) => ({ capa, nivel, x: capa * b, y, bw: b, bh: b }))));
       // ya está en la gráfica: ahora se hace pasar por el destino de render al que sustituye (mismo sentido de las caras y mismos niveles)
       c.isRenderTargetTexture = true;
       c.mipmaps = caras[0].mipmaps;

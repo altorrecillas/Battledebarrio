@@ -74,7 +74,7 @@ export async function createTestArena(engine) {
   sun.shadow.camera.far = 400;
   sun.shadow.bias = -0.0003;
   sun.shadow.normalBias = 0.02;
-  const csm = new CSMShadowNode(sun, { cascades: preset.cascades, maxFar: preset.shadowFar, mode: 'practical', lightMargin: 60 });
+  const csm = new CSMShadowNode(sun, { cascades: preset.cascades, maxFar: 140, mode: 'practical', lightMargin: 60 });
   csm.fade = true;
   sun.shadow.shadowNode = csm;
   root.add(sun);

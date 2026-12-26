@@ -28,17 +28,17 @@ Cómo leer cada dato:
 
 | Decisión | En qué se apoya | Estado |
 |---|---|---|
-| Preparar cada dibujo una sola vez mientras no cambie | Medido por nosotros: −6,2 ms de 18,2 en Albanchez, en los dos sentidos de la prueba | hecho, por integrar |
-| Fundir las siluetas que solo dan sombra y no dibujar lo que tapan las casas | Medido por nosotros: de 694 a 234 dibujos en la Calle del Sol | hecho, por integrar |
-| Mandos separados: «Calidad» (gráfica) y «Carga del procesador» | HITMAN 2, Unity | por hacer |
-| Elegir sola, con una prueba de un segundo y medio | Intel, Unreal, World of Tanks | por hacer |
-| Corregir solo lo que frena y cerrar lo que no sirvió | caso medido de otro juego web y el nuestro | por hacer |
-| Tope de píxeles en Alta (el de 1440p) | un monitor 4K multiplica por cuatro el trabajo de 1080p | por hacer |
-| Texturas de 2048 como máximo en Media | Cuenta: de 854 a 637 MB en Albanchez | por hacer |
+| Preparar cada dibujo una sola vez mientras no cambie | Medido por nosotros: −6,2 ms de 18,2 en Albanchez, en los dos sentidos de la prueba | hecho (0.45) |
+| Fundir las siluetas que solo dan sombra y no dibujar lo que tapan las casas | Medido por nosotros: de 694 a 234 dibujos en la Calle del Sol | hecho (0.45) |
+| Mandos separados: «Calidad» (gráfica) y «Carga del procesador» | HITMAN 2, Unity | hecho (0.45): `Carga.js` |
+| Elegir sola, con una prueba de un segundo y medio | Intel, Unreal, World of Tanks | hecho (0.45): `Equipo.js` |
+| Corregir solo lo que frena y cerrar lo que no sirvió | caso medido de otro juego web y el nuestro | hecho (0.45): `Gobernador.js` |
+| Tope de píxeles en Alta (el de 1440p) | un monitor 4K multiplica por cuatro el trabajo de 1080p | hecho (0.45) |
+| Texturas de 2048 como máximo en Media | Cuenta: de 854 a 637 MB en Albanchez | hecho (0.45) |
 | El mismo humo en todas las calidades | VALORANT: nada que cambie lo que se ve del rival | por hacer |
 | Mejor estirado de imagen en Baja (FSR 1) | AMD: 0,3 ms o menos a 1440p en una 3060 Ti | por probar |
-| Reintentar una vez si se pierde la gráfica al cargar | guía de WebGPU de Toji | por hacer |
-| Límite de imágenes elegible y pausa a 30 | Google, Digital Foundry | por hacer |
+| Reintentar una vez si se pierde la gráfica al cargar | guía de WebGPU de Toji | hecho (0.44); en la 0.45 pregunta además cada 10 s durante 2 minutos si la gráfica ha vuelto |
+| Límite de imágenes elegible y pausa a 30 | Google, Digital Foundry | hecho (0.45): elegible y automático, `Cadencia.js` |
 
 ## 1. Qué equipos tiene la gente
 
@@ -113,7 +113,7 @@ En una pantalla de 144 Hz imitada, solo con la primera fila, Albanchez pasa de c
   [Cambio 196](https://github.com/brycejmurrin/f1-game/pull/196) (22-9-2026; todos los derechos reservados: se cita la idea, no el código).
 - **Medido por nosotros**: con una pantalla de 144 Hz imitada, la resolución bajaba a 0,85 y volvía a 1 cada 28 segundos sin ganar nada, con un fotograma de 28 a 35 ms en cada cambio. La versión nueva
   no cambia nada si frena el procesador; si frena la gráfica, baja y se queda. Cuánto gana en ese caso está sin medir en pareja.
-- **Ritmo**: 30 imágenes mal repartidas se ven peor que 30 parejas ([Google Swappy](https://developer.android.com/games/sdk/frame-pacing)). Con 144 Hz solo salen parejas 144, 72, 48 y 36. Límite elegible, nunca impuesto.
+- **Ritmo**: 30 imágenes mal repartidas se ven peor que 30 parejas ([Google Swappy](https://developer.android.com/games/sdk/frame-pacing)). Con 144 Hz solo salen parejas 144, 72, 48 y 36. El límite viene en «Automático» y se puede quitar o fijar en Ajustes › Gráficos.
 
 ## 5. Los tirones
 
@@ -146,7 +146,8 @@ nuestras no se quitan nunca: se acortan.
 
 ## 7. Carga, descarga y memoria
 
-- **Medido por nosotros**: cada mapa son unos 200 MB de descarga y hoy es la misma en todas las calidades. Texturas en la gráfica en Albanchez: 854 MB sin tope, 637 con 2048 y 342 con 1024. **Media gasta hoy lo mismo que Alta.**
+- **Medido por nosotros**: cada mapa son unos 200 MB de descarga y hoy es la misma en todas las calidades. Texturas en la gráfica en Albanchez: 854 MB sin tope, 637 con 2048 y 342 con 1024. Desde la 0.45, Media usa el tope de 2048 y Baja el de 1024.
+- **Segunda visita (0.45), medido por nosotros** en un banco que imita el servidor de la web: 0 MB; con dos archivos cambiados entre versiones, 4,2 MB. Antes, 152,6 MB cada vez que se publicaba.
 - Los archivos nuevos de mallas bajan de 52,6 a 16,1 MB (Albanchez) y de 26,3 a 9,6 (Calle del Sol). La carga pasa de 24,6 a 20 segundos con los cambios de memoria (una sola pareja, con el equipo ocupado).
 - Valve exige que la configuración **de serie** dé 30 imágenes a 800p en Steam Deck ([requisitos](https://partner.steamgames.com/doc/steamhardware/compat)). Allí iremos por WebGL2: en Linux solo tiene WebGPU cerca del
   20 % de los navegadores ([web3dsurvey](https://web3dsurvey.com/webgpu), consultado el 26-12-2026).
@@ -156,6 +157,9 @@ nuestras no se quitan nunca: se acortan.
 
 **Medido por nosotros.** A veces, al cargar con WebGPU, nuestro equipo pierde la gráfica. Compilando los sombreadores a la vez, 2 de 8 cargas; de uno en uno, 0 de 8 en una tanda y 2 de 8 en otra. Con tan pocas cargas no se
 puede decir que ir de uno en uno lo mejore. **No conocemos la causa.**
+
+Contado después con más cargas: la 0.44 cayó en 2 de 37; la primera 0.45, en 4 de 38; creando los sombreadores de verdad de uno en uno y soltando la memoria que se escapaba,
+en 0 de 61. La diferencia es clara pero no es una prueba de la causa.
 
 Dos hipótesis, ninguna demostrada en nuestro caso:
 

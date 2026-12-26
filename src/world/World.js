@@ -9,9 +9,12 @@ import { mapInfo } from './maps.js';
 import { buildGameplay } from './gameplay.js';
 import { loadKitProps } from './props.js';
 import { splitMesh } from './cells.js';
+import { CAPA_TAPADO, Descarte } from './Descarte.js';
 import { restaura } from './malla.js';
 import { splitWater } from './water.js';
+import { CollisionWorld } from '../physics/CollisionWorld.js';
 import { LightGrid } from '../render/LightGrid.js';
+import { ShadowProxies, esSilueta } from '../render/ShadowProxies.js';
 
 const BASE = import.meta.env.BASE_URL || '/';
 const MAPS = BASE + 'assets/env/maps/';
@@ -23,6 +26,21 @@ const GROUND_MATS = new Set(['cobble', 'paving', 'sidewalk', 'asphalt', 'curb', 
 const GROUND_CASTS = new Set(['curb', 'tile_floor', 'concrete_floor']);
 // Detalles finos que no bloquean balas ni visión (barandillas, cables, tela, plantas...)
 const NO_SHOOT = new Set(['flat', 'foliage', 'fabric', 'signs', 'interior', 'decals', 'scrim', 'netting', 'mp_lona']);
+const TELAS = new Set(['fabric', 'signs', 'interior', 'scrim', 'mp_lona']); // de esos, los que no dejan ver a quien está detrás
+const PIEZAS_TELA = /parasol|sombrilla|fence_panel|market_stall/; // piezas que chocan solo por el mástil o que las balas atraviesan enteras
+
+/** Los triángulos grandes de una malla: de «flat» tapan las hojas de puerta, los cajones y los tableros; lo menudo, no. */
+function tableros(mesh, area = 0.12) {
+  const p = mesh.geometry.attributes.position, ix = mesh.geometry.index?.array, n = ix ? ix.length : p.count, out = [], min = 4 * area * area;
+  const v = p.array instanceof Float32Array && !p.isInterleavedBufferAttribute ? p.array : Float32Array.from({ length: p.count * 3 }, (_, i) => p.getComponent(Math.floor(i / 3), i % 3));
+  for (let i = 0; i + 2 < n; i += 3) {
+    const a = 3 * (ix ? ix[i] : i), b = 3 * (ix ? ix[i + 1] : i + 1), c = 3 * (ix ? ix[i + 2] : i + 2);
+    const x = v[b] - v[a], y = v[b + 1] - v[a + 1], z = v[b + 2] - v[a + 2], X = v[c] - v[a], Y = v[c + 1] - v[a + 1], Z = v[c + 2] - v[a + 2];
+    if ((y * Z - z * Y) ** 2 + (z * X - x * Z) ** 2 + (x * Y - y * X) ** 2 < min) continue;
+    out.push(v[a], v[a + 1], v[a + 2], v[b], v[b + 1], v[b + 2], v[c], v[c + 1], v[c + 2]);
+  }
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(out, 3)).applyMatrix4(mesh.matrixWorld);
+}
 // Dirección artística de la luz indirecta horneada (lightmaps + luz por vértice):
 //  giGain  — multiplicador de la irradiancia indirecta (como IndirectLightingIntensity de Lightmass):
 //            la sombra de una calle estrecha a la hora dorada recibe mucho rebote de las fachadas al sol;
@@ -176,10 +194,13 @@ export async function createWorld(engine, { mapId = 'calle_del_sol', quality } =
   level.updateMatrixWorld(true);
 
   // ---------------- colisión
+  const telas = new CollisionWorld(); // aparte, lo que las balas atraviesan y la vista no (ui/hud/TeamMarks.js)
   for (const mesh of meshes) {
     if (mesh.userData.backdrop) continue;
     if (mesh.userData.ground) collision.addMesh(mesh, { surface: mesh.userData.surface, solid: true, shootable: true });
     else if (!NO_SHOOT.has(mesh.userData.kin)) collision.addMesh(mesh, { surface: mesh.userData.surface, solid: false, shootable: true });
+    else if (TELAS.has(mesh.userData.kin)) telas.addMesh(mesh, { solid: false });
+    else if (mesh.userData.kin === 'flat') telas.addGeometry(tableros(mesh), { solid: false });
   }
   // sonda de luz ambiente para soldados y arma (lee el suelo horneado bajo cada uno; ver AmbientProbe.js)
   let ambientProbe = null;
@@ -213,9 +234,22 @@ export async function createWorld(engine, { mapId = 'calle_del_sol', quality } =
   root.add(lights);
 
   const luces = look.luz && LUCES['./luces.js'] ? (await LUCES['./luces.js']()).creaLuces(engine, root, data, { sky, S, luz: look.luz }) : null;
-  const kit = await loadKitProps(engine, root, data.props || [], { envDiffuse: lib.u.envDiffuseProps, arboles: data.arboles, sol: sky.sunDir, zona: data.play, escalaLuz: S, farol: S * (LUZ.emision ?? 1) * (look.noche ?? 0) });
+  const siluetas = sky.csm?.setSiluetas ? new ShadowProxies() : null; // de noche no hay sol
+  const kit = await loadKitProps(engine, root, data.props || [], { envDiffuse: lib.u.envDiffuseProps, arboles: data.arboles, sol: sky.sunDir, zona: data.play, escalaLuz: S, farol: S * (LUZ.emision ?? 1) * (look.noche ?? 0), siluetas });
   const gp = buildGameplay(engine, root, data);
   gp.ponNav(kit.navMesh);
+
+  // lo quieto y opaco, fundido para los mapas de sombra (con la malla entera: después se trocea)
+  const vivos = [];
+  if (siluetas) {
+    for (const mesh of meshes) {
+      if (!mesh.castShadow) continue;
+      if (mesh.userData.backdrop || !esSilueta(mesh.material)) vivos.push(mesh);
+      else siluetas.nivel.anade(mesh.geometry, mesh.material, null);
+    }
+    siluetas.construye();
+    root.add(siluetas.group);
+  }
 
   // mallas grandes, en trozos: la física, la navmesh y la sonda de luz siguen con la malla entera, esto es solo lo que se dibuja
   const troceadas = [];
@@ -228,6 +262,17 @@ export async function createWorld(engine, { mapId = 'calle_del_sol', quality } =
     mesh.removeFromParent();
     for (const t of trozos) t.updateMatrixWorld(true);
   }
+  if (siluetas) { // las que quedan sueltas, con sus trozos
+    const de = new Map(troceadas.map((t) => [t.mesh, t.trozos]));
+    siluetas.aparta(level, vivos.flatMap((m) => de.get(m) || [m]));
+    sky.csm.setSiluetas(siluetas);
+  }
+  // lo que no se ve desde donde está la cámara no se manda dibujar
+  const descarte = new Descarte(engine), enTrozos = new Map(troceadas.map((t) => [t.mesh, t.trozos]));
+  descarte.ponNivel(meshes.flatMap((m) => enTrozos.get(m) || [m]));
+  descarte.ponPiezas(kit.tandas);
+  if (data.vistas) await descarte.cargaCeldas(MAPS + data.vistas.file, data.props || []).catch((e) => console.warn('[world] sin celdas de visibilidad:', e.message));
+  engine.antesDeDibujar.set('descarte', (_r, camara) => descarte.antesDe(camara));
   if (sky.csm?.setCasters) {
     const caja = new THREE.Box3();
     root.traverse((o) => { if (o.isMesh && o.castShadow) caja.expandByObject(o); });
@@ -237,6 +282,10 @@ export async function createWorld(engine, { mapId = 'calle_del_sol', quality } =
     if (zp) caja.intersect(new THREE.Box3(new THREE.Vector3(zp.x0 - M, -Infinity, zp.z0 - M), new THREE.Vector3(zp.x1 + M, Infinity, zp.z1 + M)));
     sky.csm.setCasters(caja);
   }
+
+  // Nada de esto se mueve: con matrixAutoUpdate three volvía a componer la matriz de cada pieza en cada fotograma.
+  root.updateMatrixWorld(true);
+  root.traverse((o) => { if (!o.isLight && !o.isCamera && !o.isBone) o.matrixAutoUpdate = false; });
 
   // ---------------- cámaras de menú
   const v = (a) => new THREE.Vector3(a[0], a[1], a[2]);
@@ -263,6 +312,17 @@ export async function createWorld(engine, { mapId = 'calle_del_sol', quality } =
   // ajuste en caliente de la exposición (desarrollo): ?expo=1&aeref=0.2&aestr=0.4&aemin=0.7&aemax=1.6
   const qsx = new URLSearchParams(globalThis.location?.search || '');
   const qn = (k, d) => (qsx.has(k) && Number.isFinite(Number(qsx.get(k))) ? Number(qsx.get(k)) : d);
+  for (const L of kit.group.userData.plantas) {
+    if (!PIEZAS_TELA.test(L.items[0].id)) continue;
+    for (const o of L.sets[1]) {
+      const m = new THREE.InstancedMesh(o.geometry, undefined, L.matrices.length);
+      L.matrices.forEach((q, i) => m.setMatrixAt(i, new THREE.Matrix4().multiplyMatrices(q, o.userData.local)));
+      telas.addMesh(m, { solid: false });
+      m.dispose();
+    }
+  }
+  telas.finalize();
+
   const world = {
     id,
     name: mapInfo(id).name || data.name,
@@ -284,6 +344,7 @@ export async function createWorld(engine, { mapId = 'calle_del_sol', quality } =
     rooms,
     ambientProbe,
     lightGrid,
+    descarte,
     materials: lib,
     sky,
     // escala absoluta de la luz de la escena (sol, cielo, IBL, luz horneada, luces del mapa): efectos emisivos
@@ -309,6 +370,7 @@ export async function createWorld(engine, { mapId = 'calle_del_sol', quality } =
       bloom: { strength: qn('bloom', 0.05), radius: 0.45, threshold: qn('bloomth', 3.4) * S },
       ...look.postFX,
     },
+    telas,
     surfaceAt(point) {
       return gp.surfaceAt(point);
     },
@@ -318,10 +380,14 @@ export async function createWorld(engine, { mapId = 'calle_del_sol', quality } =
       luces?.update?.(dt);
     },
     dispose() {
+      engine.antesDeDibujar.delete('descarte');
+      engine.camera.layers.enable(CAPA_TAPADO); // el mapa siguiente empieza viéndolo todo
       sky.dispose();
       root.removeFromParent();
       lib.dispose();
+      siluetas?.dispose();
       kit.dispose();
+      telas.clear();
       luces?.dispose?.();
       level.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
       // el GLB se queda en caché para la próxima visita: con sus mallas enteras
@@ -336,6 +402,10 @@ export async function createWorld(engine, { mapId = 'calle_del_sol', quality } =
       sky.envRT.dispose();
       scene.backgroundNode = null;
       scene.fogNode = null;
+      // three guarda, con lo compilado de los soldados y las armas, algún objeto de este mapa: suelto, no arrastra a todos los demás
+      const todos = [];
+      root.traverse((o) => { if (o.children.length) todos.push(o); });
+      for (const o of todos) o.clear();
     },
   };
   window.__BDB_WORLD = world;

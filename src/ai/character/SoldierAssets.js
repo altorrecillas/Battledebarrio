@@ -25,9 +25,9 @@ const TEX = {
   uniforme: 'tex/uniforme_{team}.webp', cabezas: 'tex/cabezas.webp', cuerpoN: 'tex/cuerpo_normal.webp', cuerpoORM: 'tex/cuerpo_orm.webp',
   equipo: 'tex/equipo_{team}.webp', equipoN: 'tex/equipo_normal.webp', equipoORM: 'tex/equipo_orm.webp',
 };
-// Aclarado por bando: con los colores horneados tal cual, a la sombra costaba ver a los soldados y distinguir los bandos.
-// Los Lobos llevan el equipo pintado en un gris más claro que antes y les basta con menos.
-const LUZ = { A: { uniforme: 1.55, equipo: 1.55 }, B: { uniforme: 1.4, equipo: 1.8 } };
+// Aclarado por bando (1 = tal como está pintado). Los dos trajes se pintan ya con la claridad que tienen que dar en el juego (BANDOS en
+// tools/characters/tex_uniforme.py, COLOR en hs_equipo_texturas.py): es media diferencia entre los bandos y no se toca por separado.
+const LUZ = { A: { uniforme: 1, equipo: 1 }, B: { uniforme: 1, equipo: 1 } };
 const ATRIBUTOS = ['position', 'normal', 'uv', 'skinIndex', 'skinWeight', '_delta', '_flex', 'tangent'];
 const LOWER_RE = /^(root|pelvis|thigh_|calf_|foot_|ball_)/;
 export const LOD_LEVELS = 3;
@@ -51,7 +51,7 @@ export class SoldierAssets {
   }
 
   load() {
-    if (!this._loading) this._loading = this._load();
+    this._loading ??= this._load().catch((e) => { this._loading = null; throw e; }); // si ha fallado (la red), la próxima vez se vuelve a pedir
     return this._loading;
   }
 
@@ -89,8 +89,11 @@ export class SoldierAssets {
     tpl.traverse((o) => {
       if (o.isSkinnedMesh) {
         o.name = o.name === bodySrc.name ? 'SoldierBody' : 'SoldierGear';
-        o.frustumCulled = false;
-        o.castShadow = true;
+        // three calcularía la esfera con los huesos en cada pose; con esta, fija, cabe cualquiera y no se dibuja a quien está fuera del
+        // encuadre (ni en las capas de sombra en las que no cae)
+        o.frustumCulled = true;
+        o.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 2);
+        o.castShadow = o.userData.sombraCerca = true; // setLod la quita de lejos
         o.receiveShadow = true;
       }
     });
@@ -163,6 +166,11 @@ export class SoldierAssets {
     return g;
   }
 
+  /** Sube a la gráfica los tres niveles de todas las variantes en uso: si no, cada uno se subía al cruzar su distancia, en plena partida. */
+  subeTodo() {
+    for (const g of this._geo.values()) { this.engine.subeGeometria(g.body); this.engine.subeGeometria(g.gear); }
+  }
+
   _texture(file, srgb, normal = false) {
     const url = CHAR_DIR + file;
     let p = this._tex.get(url);
@@ -170,6 +178,7 @@ export class SoldierAssets {
       // la anisotropía del preset la pone Assets.texture (maxAnisotropy)
       p = this.engine.assets.texture(url, { srgb, flipY: false, normal });
       this._tex.set(url, p);
+      p.catch(() => this._tex.delete(url));
     }
     return p;
   }
@@ -199,6 +208,7 @@ export class SoldierAssets {
       return { body, gear };
     })();
     this._mats.set(t, p);
+    p.catch(() => this._mats.delete(t));
     return p;
   }
 
@@ -227,6 +237,13 @@ export class SoldierAssets {
     model.traverse((o) => {
       if (o.isBone) bones[o.name] = o;
     });
+    // De los huesos no cuelga nada que dibujar, pero three los recorría uno a uno (92 por soldado) en cada pase del fotograma:
+    // con la raíz invisible se los salta. La piel no lo nota: sus matrices las calcula updateMatrixWorld, que no mira `visible`.
+    for (const o of Object.values(bones)) if (!o.parent?.isBone) {
+      let solos = true;
+      o.traverse((h) => { solos &&= h.isBone === true; });
+      if (solos) o.visible = false;
+    }
     return { model, body, gear, bones, skeleton: body.skeleton, geos, mats: [mats.body, mats.gear] };
   }
 }

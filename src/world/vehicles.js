@@ -171,7 +171,7 @@ function plateAtlas() {
   const cv = document.createElement('canvas');
   cv.width = COLS * CW;
   cv.height = ROWS * 128;
-  const g = cv.getContext('2d');
+  const g = cv.getContext('2d', { willReadFrequently: true }); // lo pinta el procesador: el de la gráfica puede salir negro si falta memoria de vídeo
   const rnd = rng(20817);
   const pick = (s) => s[Math.floor(rnd() * s.length)];
   const num = () => String(Math.floor(rnd() * 100)).padStart(2, '0');

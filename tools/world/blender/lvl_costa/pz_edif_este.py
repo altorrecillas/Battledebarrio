@@ -7,7 +7,7 @@ from lvl.geo import Frame
 
 from . import base as b
 from . import carpinteria as K
-from .pz_edif_comun import BLANCA, RASILLA, balcones, baranda, caja, escalera, losa, luminarias, marco_xz, quad, tabique, umbral
+from .pz_edif_comun import BLANCA, RASILLA, balcones, baranda, caja, celosia, escalera, losa, luminarias, marco_xz, pantalla, quad, tabique, umbral
 
 # ================================================================== farmacia
 FARMACIA = '6921104CF2462S'
@@ -84,6 +84,9 @@ CUB_7, CUB_3 = 27.30, 24.90                                   # cubiertas pisabl
 HIERRO_3 = dict(ancho=1.68, huella=.26, meseta=1.75, z=36.3)               # escalera de hierro del callejón: z del pie, pegada al muro oeste de la parte 3
 
 
+PUERTAS_H, TECHO_H = [((85.3, 36.57), 1.50, 2.25), ((83.85, 26.2), 1.50, 2.25)], 3.05      # a la calle de Tortosa y al callejón
+
+
 def turquesa(O):
     com = dict(n=5, pb=T_PB, piso=T_PISO, peto=.55, color=HUESO, zoc=OCRE, zoc_h=T_PB - .45, carp='#d8dcdc', an=1.4, hv=(1.0, 1.25), luces=.26, tinte_cub=(.62, .26, .22, 1), caras='nseo', balcon='o', puerta_col='#3b4a50')
     P = lambda k, alto=None, **q: O.parte(f'{TURQUESA}_part{k}', alto or O.cat[f'{TURQUESA}_part{k}']['alto'][1], **{**com, **q})  # noqa: E731
@@ -96,8 +99,11 @@ def turquesa(O):
     P(6, caras='s', balcon='s')
     bajo = dict(color='#e9e4d6', zoc=OCRE, zoc_h=.6, carp='#d8dcdc')
     y3, y7 = (O.cat[f'{TURQUESA}_part{k}']['suelo'] for k in (3, 7))
-    O.parte(TURQUESA + '_part3', CUB_3 - y3, peto=.34, azotea=True, caras='', **bajo,
-            extra=[((86.6, 36.57), 'e', 3.0, None, 2.4, dict(luz=True, rotulo='f_forn', puerta=0)), ((91.6, 36.57), 'e', 3.4, None, 2.4, dict(luz=False)), ((83.7, 30.2), 'p', 1.0, None, None)])
+    # el horno de pan se cruza de la calle al callejón: es la segunda vía del pasillo del extremo este
+    f = O.parte(TURQUESA + '_part3', CUB_3 - y3, peto=.34, azotea=True, caras='', **bajo,
+                extra=[(p, 'x', w, 0.0, h, dict(color='#d9dcdb')) for p, w, h in PUERTAS_H] + [((88.4, 36.57), 'y', 2.0, .75, 1.75, dict(color='#d9dcdb', lum=90.0)), ((92.6, 36.57), 'e', 3.0, None, 2.4, dict(luz=False))],
+                interior=dict(muro=.26, techo=TECHO_H, pared=(1.0, .97, .90, 1), tinte_suelo=(1.05, 1.0, .94, 1)))
+    O.luego(_horno, f)
     O.parte(TURQUESA + '_part7', CUB_7 - y7, peto=0.0, azotea=True, n=2, pb=3.0, caras='o', paso=3.2, **bajo)
     corta = [(.45, 6.0), (6.5, -.45)]
     for q, i, us in ((a, (93.2, -24), corta), (c, (90.5, -8), corta), (d, (86.0, 9.5), [(.5, -.4)]), (d, (87.9, 1.8), [(.4, -.4)]), (e, (88.4, 27.0), [(.4, -.4)])):
@@ -106,6 +112,35 @@ def turquesa(O):
         O.luego(_banda, q)
     O.luego(_escalera_turquesa)
     O.luego(_subida_callejon)
+
+
+def _horno(O, c):
+    """Horno de pan: mostrador a la calle, obrador detrás con el horno, la mesa y los carros de bandejas, y paso libre pegado a la pared del callejón."""
+    B, ctx, y = O.B, O.ctx, c.y
+    for p, w, _ in PUERTAS_H:
+        i, u = O.cerca(c, p)
+        fr, L = b.marco(c.ring[i], c.ring[(i + 1) % len(c.ring)])
+        umbral(B, ctx, fr, u - w / 2, u + w / 2, y)
+    i, u = O.cerca(c, (87.4, 36.57))
+    fr, L = b.marco(c.ring[i], c.ring[(i + 1) % len(c.ring)])
+    B.box_frame('mp_metal_pintado', fr, u - 3.0, u + 3.0, y + 2.62, y + 3.24, 0, .12, K.pint('#8a5a2f'), 'lm', 'ftblr')
+    K.letras(B, 'FORN DE PA', fr.sub(u - 1.75, y + 2.76, .12), .34, .03, '#f6ecd6', 'gotica', .01, ancho=3.5)
+    g = lambda x, z: marco_xz((x, z), (1, 0), y)  # noqa: E731
+    mad, inox = (1.7, 1.40, 1.05, 1), K.pint('#c3c8c8')
+    caja(B, 'mp_madera', g(88.0, 34.0), -1.3, 1.7, 0, 1.05, -.34, .34, mad, 'frltk', ctx=ctx, cubre='fk', sup='wood')
+    B.box_frame('flat', g(88.0, 34.0), -1.36, 1.76, 1.05, 1.09, -.40, .40, K.liso('#e8e2d4', .3), 'vc', 'frltkb')
+    caja(B, 'mp_madera', g(88.6, 32.2), -1.6, .9, 0, 2.05, -.18, .18, mad, 'frltk', ctx=ctx, sup='wood')            # estantería de los panes, detrás del mostrador
+    r = b.azar('pan', 1)
+    for v in (.95, 1.30, 1.65):
+        for k in range(7):
+            q = g(88.6, 32.2).p(-1.4 + .33 * k, v + .07, .20)
+            B.obox('flat', q, (r.uniform(.20, .29), r.uniform(.09, .13), .14), r.uniform(-.2, .2), K.liso(r.choice(('#b9793a', '#a5652c', '#c98f4e')), .8), 'vc', 'frltk')
+    caja(B, 'mp_metal_pintado', g(87.0, 28.7), -.55, .55, 0, 1.95, -.95, .95, inox, 'frltk', ctx=ctx, cubre='l', sup='metal')     # horno de pisos
+    for v in (.55, 1.0, 1.45):
+        B.box_frame('emit' if ctx.noche else 'flat', g(87.0, 28.7), -.565, -.55, v, v + .22, -.70, .70, (1.0, .52, .18, .30) if ctx.noche else K.liso('#3a2a1e', .4), 'nb' if ctx.noche else 'vc', 'l')
+    caja(B, 'mp_metal_pintado', g(86.3, 31.2), -.45, .45, 0, .92, -.75, .75, inox, 'frltk', ctx=ctx, cubre='lrf', sup='metal')     # mesa de amasar
+    luminarias(B, ctx, [(85.4, 34.6), (89.4, 35.2), (85.3, 30.2), (85.6, 26.2)], y + TECHO_H, 3600, 2500, 'local', 1.3, (1.0, 0.0), .28)
+    B.probes.append((85.2, y + 1.5, 32.5))
 
 
 def _banda(O, c):
@@ -148,6 +183,7 @@ def _escalera_turquesa(O):
         d = (e[0] - a[0], e[1] - a[1])
         p = lambda s, w=.10: (a[0] + d[0] * s + w, yb, a[1] + d[1] * s)  # noqa: E731, B023
         baranda(B, [p(0), p(1)], 1.05, BANDA, macizo=('mp_enfoscado', tur))
+        celosia(B, p(0)[::2], p(1)[::2], yb, 2.6, desde=1.05, huecos=[(math.hypot(*d) * .40, math.hypot(*d) * .60, 1.05)])
         for s in (.15, .38, .62, .85):
             q = p(s, .62)
             ctx.cover.append(dict(p=[round(q[0], 2), round(yb, 2), round(q[2], 2)], n=[1.0, 0.0, 0.0], h=1.05))
@@ -184,6 +220,7 @@ def _subida_callejon(O):
     losa(B, [[(xw(z0) - .04 - an, z0), (xw(z0) + .02, z0), (xw(z1) + .02, z1), (xw(z1) - .04 - an, z1)]], top, .10, 'mp_metal_pintado', col, sup='metal')
     q = lambda z, y: (xw(z) - .06 - an, y, z)  # noqa: E731
     baranda(B, [q(zp, g), q(z0, top), q(z1, top), (xw(z1) - .02, top, z1)], 1.0, BANDA)
+    pantalla(B, [q(z0 + L * .4, g + (top - g) * .6), q(z0, top), q(z1, top), (xw(z1) - .05, top, z1)])
     for z in (z0 - .08, z1 + .08):
         x = xw(z) - an
         s = O.suelo(x, z)
@@ -200,11 +237,15 @@ def _subida_callejon(O):
         baranda(B, [(pie[0] + o[0], CUB_3, pie[1] + o[1]), (p[0] + o[0], CUB_7, p[1] + o[1])], .95, BANDA)
     # barandillas de la cubierta de detrás (menos la llegada) y coberturas
     y = CUB_7
-    baranda(B, [(84.22, y, 19.95), (84.08, y, 23.70), (85.58, y, 24.26)], 1.05, BANDA, macizo=('mp_enfoscado', K.enf(BANDA)))
+    baranda(B, [(84.22, y, 19.95), (84.08, y, 23.70), (85.58, y, 24.26)], 2.30, BANDA, macizo=('mp_enfoscado', K.enf(BANDA)))
     baranda(B, [(87.22, y, 24.86), (87.72, y, 25.0), (88.35, y, 22.85), (89.40, y, 23.2)], 1.05, BANDA, tope=1.4)      # detrás hay un patio de luces sin salida: no se salta
     # reja sobre el patio de luces, a ras del peto de la cubierta baja: abajo no hay salida
     losa(B, [[(88.41, 22.94), (89.47, 23.30), (88.46, 27.00), (87.36, 26.67)]], CUB_3 + .34, .08, 'mp_metal_pintado', col, sup='metal')
-    caja(B, 'mp_enfoscado', marco_xz((86.4, 21.9), (.954, .301), y), -.9, .9, 0, 1.0, -.5, .5, K.enf(HUESO), 'frltk', ctx=ctx, cubre='frlk', sup='plaster')
+    caja(B, 'mp_enfoscado', marco_xz((86.4, 21.9), (.954, .301), y), -.9, .9, 0, 1.75, -.5, .5, K.enf(HUESO), 'frltk', ctx=ctx, cubre='frlk', sup='plaster')
+    # pantallas en la cubierta baja: al oeste, menos la llegada de la escalera de hierro, que tiene un biombo delante; y al sur
+    r = lambda z, w: (xw(z) + w, z)  # noqa: E731
+    for p_, q_ in ((r(36.5, .02), r(z0 + .10, .02)), (r(z1 - .10, .02), r(24.6, .02)), (r(z0 + 1.3, 2.1), r(z1 - 1.3, 2.1)), (r(36.53, .02), (95.2, 36.53))):
+        celosia(B, p_, q_, CUB_3)
     for x, z, a in ((88.0, 29.4, .3), (92.4, 34.6, 0.0), (86.0, 33.6, .1)):
         caja(B, 'mp_metal_pintado', marco_xz((x, z), (math.cos(a), math.sin(a)), CUB_3), -.9, .9, .1, 1.05, -.45, .45, K.pint('#aeb4b5'), 'frltk', ctx=ctx, cubre='fk', sup='metal')
 

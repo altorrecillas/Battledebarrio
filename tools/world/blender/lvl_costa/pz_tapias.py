@@ -13,7 +13,7 @@ import math
 from . import base as b
 from . import carpinteria as K
 from . import datos as D
-from .pz_edif_comun import col_quad, reves
+from .pz_edif_comun import col_quad, reves, viva
 
 ENTRE, GROSOR = 2.25, .18                                     # tapia entre vecinos y grueso de todas
 MURETE, TAPIA = 1.02, 2.25
@@ -46,11 +46,11 @@ PASOS = [
     # sur de la plaza: apartamentos, bar, servicios
     (-17.5, -28.6, 2.4, 'apartamentos - Espenyals'), (-6.2, -26.6, 2.6, 'apartamentos - plaza'), (-8.4, -11.9, 2.4, 'apartamentos - patio del bar'), (2.0, -22.4, 3.0, 'terraza del bar - plaza'), (9.7, -11.5, 3.2, 'terraza del bar - avenida del Mar'),
     (9.4, 4.4, 2.4, 'jardín - avenida del Mar'), (-7.0, 2.0, 2.2, 'patio del bar - jardín'), (-23.0, 9.0, 2.4, 'jardín - servicios'), (-34.0, -.8, 2.4, 'apartamentos - servicios'), (-52.5, 2.0, 4.0, 'servicios - Espenyals'), (-64.5, 12.4, 3.0, 'servicios - Espenyals, sur'),
-    (-49.0, 33.9, 3.0, 'servicios - Tortosa'), (-9.0, 19.3, 2.2, 'jardín - casa de la esquina'), (-1.0, 34.0, 2.4, 'casa de la esquina - Tortosa'), (9.6, 24.6, 2.2, 'casa de la esquina - avenida del Mar'), (-13.0, 21.4, 2.2, 'casa de la esquina - casitas'), (-29.0, 33.7, 2.2, 'casitas - Tortosa'),
+    (-49.0, 33.9, 3.0, 'servicios - Tortosa'), (-9.0, 19.3, 2.2, 'jardín - casa de la esquina'), (-1.0, 34.0, 2.4, 'casa de la esquina - Tortosa'), (9.6, 24.6, 2.2, 'casa de la esquina - avenida del Mar'), (-13.0, 21.4, 2.2, 'casa de la esquina - casitas'), (-29.0, 33.7, 2.2, 'casitas - Tortosa'), (-28.2, 17.4, 1.9, 'trasera de las casitas - servicios'), (-12.0, 19.4, 1.9, 'pasillo de la casa de la esquina - jardín'),
     # este de la plaza: farmacia, jardines y bloque turquesa
     (31.5, -19.1, 3.0, 'jardín grande - plaza'), (45.5, -24.2, 3.0, 'jardín grande - plaza'), (56.8, -34.2, 2.6, 'chalets - plaza'), (62.0, -41.0, 2.4, 'farmacia - plaza'), (29.0, -10.5, 2.8, 'jardín grande - avenida del Mar'), (78.0, -38.0, 4.0, 'farmacia - avenida noreste'),
     (88.9, -30.0, 2.6, 'callejón de la farmacia'), (84.0, -8.0, 2.6, 'jardín grande - turquesa'), (97.0, -33.2, 3.0, 'turquesa - avenida noreste'), (36.0, 1.9, 2.4, 'jardín grande - chalet de la esquina'), (61.5, 2.3, 2.2, 'jardín grande - chalets en hilera'), (72.0, 2.6, 2.2, 'jardín grande - chalet'),
-    (29.3, 20.5, 2.2, 'chalet de la esquina - avenida del Mar'), (46.6, 30.5, 2.2, 'chalet de la esquina - hilera'), (41.0, 36.0, 2.4, 'chalet de la esquina - Tortosa'), (64.6, 14.0, 2.2, 'hilera - chalet'), (80.3, 14.5, 3.2, 'chalet - pie de la escalera turquesa'), (80.1, 29.5, 2.4, 'chalet - callejón turquesa'), (81.8, 36.7, 2.6, 'callejón turquesa - Tortosa'), (71.0, 36.2, 2.2, 'chalet - Tortosa'),
+    (29.3, 20.5, 2.2, 'chalet de la esquina - avenida del Mar'), (46.6, 30.5, 2.2, 'chalet de la esquina - hilera'), (41.0, 36.0, 2.4, 'chalet de la esquina - Tortosa'), (64.6, 14.0, 2.2, 'hilera - chalet'), (80.3, 14.5, 3.2, 'chalet - pie de la escalera turquesa'), (80.1, 29.5, 2.4, 'chalet - callejón turquesa'), (80.0, 22.2, 2.2, 'chalet - callejón turquesa, a media altura'), (86.7, -22.6, 2.6, 'jardín grande - turquesa, junto a la farmacia'), (64.5, 27.6, 2.2, 'fondo de la hilera - chalet'), (81.8, 36.7, 2.6, 'callejón turquesa - Tortosa'), (71.0, 36.2, 2.2, 'chalet - Tortosa'),
     # al sur de Tortosa, lado oeste: bloques y el enlace entre tapias hasta el barranco
     (-37.5, 46.4, 3.4, 'patio del bloque - Tortosa'), (-22.6, 60.5, 2.4, 'bloque del barranco - bloque de Tortosa'), (9.7, 61.0, 2.6, 'bloque de Tortosa - avenida del Mar'), (-22.8, 74.0, 2.4, 'bloque del barranco - bloque del mar'), (9.6, 78.0, 2.6, 'bloque del mar - avenida'), (-8.0, 64.7, 2.4, 'entre bloques'),
     (-47.5, 79.6, 2.4, 'bloque del barranco - enlace'), (-58.6, 97.4, 2.8, 'ENLACE: barranco'), (-38.9, 105.0, 2.4, 'ENLACE'), (-19.4, 97.0, 2.4, 'ENLACE'), (-5.7, 101.6, 2.4, 'ENLACE'), (8.3, 101.0, 2.8, 'ENLACE: avenida del Mar'), (-13.0, 87.4, 2.2, 'bloque del mar - enlace'),
@@ -61,8 +61,9 @@ PASOS = [
     (53.0, 121.6, 2.4, 'casa - passeig'), (70.5, 122.8, 2.4, 'jardín - passeig'), (82.0, 123.6, 3.0, 'pinar - passeig'), (96.0, 124.4, 2.4, 'jardín del este - passeig'),
 ]
 
-# vértices de linde que el Catastro deja en la calzada de la avenida del Mar: van al borde interior de la acera
-MUEVE = {(24.24, 32.85): (29.5, 33.2), (28.86, 36.01): (31.4, 36.1), (24.91, 1.87): (29.0, 1.87), (25.35, -18.63): (29.0, -18.70), (28.40, -18.84): (29.3, -18.76)}
+# vértices de linde que se corren: los que el Catastro deja en la calzada de la avenida del Mar van al borde interior de la acera, y la tapia del extremo este
+# se separa un metro de la última casa para que por el callejón quepan dos
+MUEVE = {(89.85, 47.35): (91.0, 47.35), (89.24, 84.02): (90.2, 84.02), (24.24, 32.85): (29.5, 33.2), (28.86, 36.01): (31.4, 36.1), (24.91, 1.87): (29.0, 1.87), (25.35, -18.63): (29.0, -18.70), (28.40, -18.84): (29.3, -18.76)}
 QUITA = [((30, -117), (52, -105)), ((52, -105), (60, -110))]      # terraza de la hilera y lateral de la pizzería
 SUELTOS = [                                                   # (puntos, alto, color): medias tapias y jardineras de obra en mitad de los patios
     ([(-62.0, -140.0), (-58.0, -141.0)], 1.05, '#d9d0bd'), ([(-45.0, -133.0), (-41.6, -130.6)], 1.05, '#d9d0bd'), ([(-82.0, -52.0), (-82.0, -48.0)], 1.0, '#cfcabd'), ([(-78.0, -30.0), (-74.0, -30.0)], 1.0, '#cfcabd'), ([(-81.0, -10.0), (-81.0, -6.0)], 1.0, '#cfcabd'),
@@ -78,7 +79,7 @@ SUBE = [                                                      # tramos de linde 
     (-24.0, -46.0, -20.2, -39.0), (-20.2, -38.9, -30.3, -29.9), (-32.6, -28.0, -54.0, -10.6), (-56.3, -8.7, -72.8, 5.2), (-92.2, -71.0, -92.2, 1.3), (-56.4, 114.3, -49.5, 114.7),
     (-46.5, 114.9, -30.0, 115.6), (-13.4, -31.4, -7.6, -27.6), (-4.8, -26.0, 0.4, -23.2), (3.6, -22.0, 9.7, -20.0), (9.7, -20.0, 9.7, -13.2), (9.6, -9.8, 9.6, 3.0),
     (33.1, -19.5, 44.0, -23.6), (47.0, -25.0, 55.8, -33.2), (57.8, -35.4, 60.8, -39.8), (63.2, -41.4, 76.0, -38.5), (29.1, -19.0, 29.1, -12.0), (29.1, -9.0, 29.1, 6.0),
-    (89.7, 47.5, 90.0, 124.2),
+    (91.0, 47.4, 90.2, 84.0), (90.2, 84.0, 90.0, 124.2),
 ]
 SUELTOS += [([(x0, z0), (x1, z1)], ALTA, '#d9d0bd') for x0, z0, x1, z1 in [(5.0, -14.5, 5.0, -9.0), (33.4, -13.0, 33.4, -8.0), (30.0, -15.2, 34.5, -15.4), (42.5, -20.4, 47.0, -21.0), (53.0, -30.4, 57.0, -31.0)]]
 # --- fin de los cortes
@@ -90,7 +91,7 @@ def _linde(B, ctx, a, e, alto, color, estilo, calle, r):
     if L < .35:
         return
     n = ((e[1] - a[1]) / L, -(e[0] - a[0]) / L)
-    tin = K.enf(color)
+    tin = K.enf(viva(color, 1.7))
     zoc = MURETE if estilo == 'celosia' and calle else alto
     b.murete(B, [a, e], ctx.suelo, zoc, GROSOR, 'mp_enfoscado', vuelo=0.0, canto=.05, tinte=tin, tinte_tapa=(1.35, 1.3, 1.2, 1), paso=9.0)
     if estilo == 'celosia' and calle:                         # calado de hormigón por encima: chapa perforada de momento
@@ -103,6 +104,14 @@ def _linde(B, ctx, a, e, alto, color, estilo, calle, r):
                 P = [(u0, g0), (u1, g1), (u1, g1 + .55), (u0, g0 + .55)] if s > 0 else [(W - u1, g1), (W - u0, g0), (W - u0, g0 + .55), (W - u1, g1 + .55)]
                 B.quad_uv('louver', [f.p(u, v, .03) for u, v in P], P, (1.5, 1.45, 1.35, 1), 'lm')
             col_quad(B, [fr.p(u0, g0, 0), fr.p(u1, g1, 0), fr.p(u1, g1 + .55, 0), fr.p(u0, g0 + .55, 0)], 'concrete')
+    alto_ = zoc + (.60 if estilo == 'celosia' and calle else 0.0)
+    if alto_ >= 1.6:                                          # por encima no se anda: un cierre invisible, solo para el jugador, que las balas no notan
+        for k in range(max(1, int(L / 5 + .5))):
+            t0, t1 = (q / max(1, int(L / 5 + .5)) for q in (k, k + 1))
+            p, q = ((a[0] + (e[0] - a[0]) * t, a[1] + (e[1] - a[1]) * t) for t in (t0, t1))
+            yp, yq = float(ctx.suelo(*p)) + alto_ - .1, float(ctx.suelo(*q)) + alto_ - .1
+            P = [(p[0], yp, p[1]), (q[0], yq, q[1]), (q[0], yq + 1.9, q[1]), (p[0], yp + 1.9, p[1])]
+            b.col_tris(B, P, [(0, 1, 2), (0, 2, 3), (2, 1, 0), (3, 2, 0)], 'concrete')
     if zoc < 1.3 and L > 2.0:                                 # sitios donde cubrirse, a los dos lados
         for k in range(max(1, int(L / 6.5))):
             t = (k + .5) / max(1, int(L / 6.5))
@@ -115,7 +124,7 @@ def _linde(B, ctx, a, e, alto, color, estilo, calle, r):
 
 def _pilar(B, ctx, p, alto, color, a=0.0):
     y = float(ctx.suelo(*p))
-    B.obox('mp_enfoscado', (p[0], y - .3, p[1]), (.30, alto + .3, .30), a, K.enf(color), 'lm', 'frlk')
+    B.obox('mp_enfoscado', (p[0], y - .3, p[1]), (.30, alto + .3, .30), a, K.enf(viva(color, 1.7)), 'lm', 'frlk')
     B.obox('mp_hormigon', (p[0], y + alto, p[1]), (.38, .07, .38), a, (1.45, 1.4, 1.3, 1), 'vc', 'frlkt')
     B.collider_obox([p[0], y - .3, p[1]], [.30, alto + .3, .30], a, 'plaster')
 

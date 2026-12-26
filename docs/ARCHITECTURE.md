@@ -67,9 +67,11 @@ engine.vmCamera        // THREE.PerspectiveCamera del viewmodel (FOV ~56, near 0
 engine.vmSun           // DirectionalLight del vmScene (copia dirección y color del sol; su intensidad se escala con engine.sunVisibility 0..1)
 engine.setViewmodelFov(deg)
 engine.sunVisibility   // 0..1, ¿le da el sol al ojo del jugador? (lo calcula Player)
-engine.dynScale        // 0.7..1, resolución dinámica (Engine._updateDynamicRes): multiplica preset.renderScale; baja un
-                       // 15 % si la media de frame pasa de 20,5 ms 2 s seguidos, deshace la bajada si no mejora (CPU),
-                       // vuelve a subir con holgura o probando cada 45 s+. `?dynres=0` la desactiva; stats().dynScale
+engine.dynScale        // 1, 0.85 o 0.7: multiplica preset.renderScale. Solo la mueve el gobernador (src/core/Gobernador.js), y solo si
+                       // frena la gráfica. `?dynres=0` lo apaga; stats().dynScale
+engine.gobernador      // mide cada vuelta del bucle (procesador y gráfica) y corrige: resolución o carga del procesador. También pone el
+                       // límite de imágenes y la pausa a 30. .ahora = { fps, frena }; .partida = medidas de la última partida
+engine.equipo          // src/core/Equipo.js: qué equipo es, calidad de partida, prueba corta y recuerdo ('bdb.equipo.v1')
 engine.vmFill          // HemisphereLight del viewmodel: vmFillK (6) × luz ambiente × (1 − 0,6·sol); evita guantes negros. En un
                        // mapa con rejilla de luz baja al 12 % y a color neutro: el rebote del sitio ya lo da la rejilla
 engine.vmSun           // sol del viewmodel; da la sombra propia del arma y los brazos (mapa de 1024² en una caja de 1,2 m
@@ -108,7 +110,7 @@ world.ambientProbe     // src/world/AmbientProbe.js: BVH de los suelos horneados
                        // factor(p) → 0.3..1 (raíz del cociente frente a la mediana de calle abierta, 5 rayos hacia el
                        // suelo). Soldados: materiales propios con envMap = scene.environment y envMapIntensity × factor
                        // (src/ai/character/ambient.js; BotManager muestrea ~3 veces/s por bot). `?probe=0` la desactiva.
-engine.preset          // preset de calidad activo (config.js: shadowMapSize, cascades, shadowFar, ssgi, decals, particles...)
+engine.preset          // preset de calidad activo (config.js: shadowMapSize, cascades, maxPixels, texMax, ssgi, decals, particles...)
 engine.world           // el World cargado (sun, environment, spawnPoints...)
 engine.pipeline.u      // uniformes de post: exposure, contrast, saturation, vignette, grain, damage, lowHealth, flash, aoStrength...
 engine.pipeline.setBloom({ strength, radius, threshold })
@@ -143,6 +145,37 @@ engine.removeSystem(sys)
 engine.setWorldFov(deg) / engine.baseFov
 engine.pipeline        // Pipeline (render/Pipeline.js)
 ```
+
+### Calidad automática
+El juego elige la calidad según el equipo, la corrige en marcha según quién frene y el jugador lo ve y lo cambia en Ajustes › Gráficos. Son dos
+mandos: la **calidad** alivia a la gráfica y necesita pantalla de carga; la **carga** alivia al procesador y se mueve en plena partida.
+
+1. Al arrancar (`Equipo.antesDeCargar`) se empieza por el nombre de la gráfica (`graficas.js`) o por lo que se recuerda de este equipo.
+2. La primera vez (`Equipo.antesDeJugar`), con la pantalla de carga delante, una prueba corta mide procesador y gráfica en dos vistas del
+   menú y decide. Con la pestaña oculta no se mide: se hace al mirarla. Se repite si cambia la gráfica, el motor (WebGPU o WebGL2) o `REVISION`.
+3. Jugando, `Gobernador.js` mira ventanas de 120 fotogramas y su percentil 90. Dos ventanas malas seguidas y, como mucho, un cambio cada 20 s: si
+   frena la gráfica baja la escala; si frena el procesador, la carga. Lo que no gana un 5 % se deshace. La calidad nunca cambia en plena partida: se
+   propone al salir.
+4. `Cadencia.js` pone el límite de imágenes automático: la velocidad más alta que el equipo aguanta de las que reparten bien la pantalla (en 144 Hz,
+   144, 72, 48, 36 o 29). El refresco se mide en cada arranque y no se guarda.
+
+- `settings.quality` es siempre la calidad que se usa; `settings.autoQuality` dice si la elige el juego. La elegida a mano no se mueve nunca.
+- `bdb.equipo.v1` (localStorage) guarda el modelo de la gráfica, el motor, lo decidido y lo medido. No sale del navegador: «Copiar informe» lo deja en el
+  portapapeles y es el jugador quien lo pega donde quiera.
+- `src/core/Carga.js` es el mando del procesador: `import { CARGA }` y leer el número en cada fotograma, sin guardarlo. Solo números que ya se
+  lean en marcha: nada que cree sombreadores o búferes.
+- Si un cambio de dibujo altera mucho lo que cuesta un fotograma, subir `REVISION` en Equipo.js: cada equipo se vuelve a medir una vez.
+- Con `?quality=`, `?dev=1`, `?bench`, `?cam`, `?freecam` y `?matlab` no se elige ni se corrige nada.
+- `src/core/Turno.js`: con el juego abierto en dos pestañas solo juega una.
+
+### Descargas
+- Todo archivo de `public/assets` se pide con `descarga()` (`src/core/descarga.js`) o con `engine.assets`, no con `fetch` ni con un cargador de three a
+  pelo: lo que no pase por ahí no se guarda en el equipo, no se reintenta y no se nota si es de otra versión.
+- `vite.config.js` mete en el programa la lista de archivos con su huella. Se calcula al compilar: hay que compilar **después** de tocar `public/assets`.
+
+### Visibilidad horneada
+- `<mapa>_vistas.bin` dice, por celdas de suelo, qué piezas del mapa se pueden ver (`src/world/Descarte.js`). Va siempre a juego con el `.glb`, el `.json` y el
+  `_nav.bin` del mismo mapa: si cambia uno, se rehacen los demás con `tools/world/recodifica.mjs`, `hornea_nav.mjs` y `hornea_vistas.mjs`.
 
 ### EventBus
 `bus.on(type, fn) → off()`, `bus.once(type, fn)`, `bus.emit(type, payload)`.

@@ -8,13 +8,14 @@
 // Por canal, E(n) = H·(1 − ny²) + V·ny² + A·n: H es la media de las cuatro direcciones horizontales, V la de arriba y abajo. La textura se lee en el sombreador de VÉRTICES (la luz indirecta
 // cambia despacio y así no gasta ninguna de las 16 texturas por píxel) y la normal se aplica por píxel.
 import * as THREE from 'three/webgpu';
-import { vec2, vec3, float, uniform, texture, texture3D, vertexStage, dot, log, pow, max, clamp, smoothstep, mix, length } from 'three/tsl';
+import { vec2, vec3, float, texture, texture3D, vertexStage, dot, log, pow, max, clamp, smoothstep, mix, length } from 'three/tsl';
+import { comun } from './comun.js';
 import { descarga } from '../core/descarga.js';
 
 const LUMA = vec3(0.2126, 0.7152, 0.0722);
 
 /** Mapas de noche (src/world/luces.js): contraluz y mínimo de luz de las mallas con esqueleto. Apagado, los sombreadores no cambian. */
-export const figura = { activa: false, contraluz: uniform(0), minimo: uniform(0) };
+export const figura = { activa: false, contraluz: comun(0), minimo: comun(0) };
 
 export class LightGrid {
   /** @param entry `bake.grid` del JSON del mapa · @param curve uniformes de la luz horneada (MaterialLibrary.u) */
@@ -58,7 +59,7 @@ export class LightGrid {
       b.name = 'light-grid-base';
       this.baseTex = b;
     }
-    this.gain = uniform(1); // depuración: ganancia de la rejilla
+    this.gain = comun(1); // depuración: ganancia de la rejilla
   }
 
   /** Irradiancia (con la curva de la luz horneada) en P para la normal N. `sky`: la del cielo, para lo que queda fuera del mapa.

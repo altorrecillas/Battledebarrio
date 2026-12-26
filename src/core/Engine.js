@@ -1,7 +1,8 @@
 // Motor: renderer WebGPU (con fallback WebGL2), escenas, cámaras, bucle y sistemas.
 import * as THREE from 'three/webgpu';
-import { GpuGuard } from './GpuGuard.js';
-import { ponCola } from './colaPipelines.js';
+import { ponRutaRapida } from '../render/rutaRapida.js';
+import { GpuGuard, webgpuEntero } from './GpuGuard.js';
+import { ponCola, carreraEnControlador } from './colaPipelines.js';
 import '../render/materialPatches.js';
 import { EventBus } from './EventBus.js';
 import { Input } from './Input.js';
@@ -11,9 +12,7 @@ import { ReflectionProbes } from '../render/ReflectionProbes.js';
 import { CollisionWorld } from '../physics/CollisionWorld.js';
 import { getPreset, URLP } from '../config.js';
 import { DynamicLighting } from 'three/addons/lighting/DynamicLighting.js';
-
-// Resolución dinámica: a partir de cuántos ms por fotograma va lento (54 fps), a cuántos se quiere volver y lo menos que baja
-const DYN_LENTO = 18.5, DYN_META = 15.5, DYN_MIN = 0.7;
+import { Gobernador } from './Gobernador.js';
 
 export class Engine {
   constructor({ container, settings }) {
@@ -31,18 +30,15 @@ export class Engine {
     this.world = null;
     this._fps = 60;
     this._frameMs = 16.7;
-    // resolución dinámica (ver _updateDynamicRes): multiplica la escala de render del preset
-    this.dynScale = 1;
-    this.dynamicRes = !['0', 'off'].includes(URLP.get('dynres')) && !URLP.has('cam') && !URLP.has('bench') && !URLP.has('freecam');
-    this._dyn = { t: 0, ms: 16.7, js: 0, grafica: 0, n: 0, espera: 0, mide: false, ultima: 0, subio: false, paciencia: 8, lento: 0, antes: 0 };
-    this._jsMs = 0;
+    this.dynScale = 1; // multiplica la escala de render del preset; la mueve el gobernador, que mide quién frena
+    this.gobernador = new Gobernador(this);
     this._last = performance.now();
     this._tmpV = new THREE.Vector3();
     this._tmpV2 = new THREE.Vector3();
   }
 
   async init() {
-    const wantWebGL = this.settings.backend === 'webgl' || this.guard.escalon.webgl;
+    const wantWebGL = this.settings.backend === 'webgl' || this.guard.escalon.webgl || !(await this._hayWebGPU());
     try {
       this.renderer = await this._createRenderer(wantWebGL);
     } catch (e) {
@@ -53,6 +49,7 @@ export class Engine {
     this.isWebGPU = !!(r.backend && r.backend.isWebGPUBackend);
     this.backendName = this.isWebGPU ? 'WebGPU' : 'WebGL2';
     console.info(`[engine] backend: ${this.backendName}`);
+    this.gobernador.conecta(r); // desde aquí pasa por él cada vuelta del bucle: límite de imágenes, medidas y correcciones
 
     const tm = { agx: THREE.AgXToneMapping, aces: THREE.ACESFilmicToneMapping, neutral: THREE.NeutralToneMapping }[URLP.get('tm') || 'aces'];
     r.toneMapping = tm ?? THREE.ACESFilmicToneMapping;
@@ -108,6 +105,14 @@ export class Engine {
     this.vmFillK = 6;
     this.vmScene.add(this.vmFill);
 
+    // Las escenas no se mueven. Con matrixAutoUpdate daban por movida la suya en cada fotograma, y con ella las matrices de TODO lo que cuelga.
+    this.scene.matrixAutoUpdate = this.vmScene.matrixAutoUpdate = false;
+
+    // Lo que hay que hacer justo antes de que three haga la lista de lo que dibuja en la escena: nombre → función(renderer, cámara).
+    // scene.onBeforeRender solo tiene sitio para una; quien la necesite, se apunta aquí.
+    this.antesDeDibujar = new Map();
+    this.scene.onBeforeRender = (renderer, _s, camara) => { for (const f of this.antesDeDibujar.values()) f(renderer, camara); };
+
     this.input = new Input(r.domElement, this.bus);
     this.assets = new Assets(r);
     this.assets.maxAnisotropy = this.preset.anisotropy;
@@ -125,6 +130,15 @@ export class Engine {
     window.__BDB_ENGINE = this;
     window.__BDB_STATS = () => this.stats();
     return this;
+  }
+
+  /** ¿Hay un WebGPU que valga? Se pide igual que lo pide three, que se conforma con el modo compatible. */
+  async _hayWebGPU() {
+    try {
+      const a = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance', featureLevel: 'compatibility' });
+      if (a && !webgpuEntero(a)) console.info('[engine] WebGPU solo en modo compatible: se usa WebGL2');
+      return webgpuEntero(a);
+    } catch { return false; }
   }
 
   /**
@@ -155,8 +169,9 @@ export class Engine {
     });
     await renderer.init();
     this.guard.vigila(renderer);
+    if (URLP.get('ruta') !== '0') ponRutaRapida(renderer);
     const b = renderer.backend;
-    if (b?.isWebGPUBackend) ponCola(b.device, Number(URLP.get('cola') ?? 1));
+    if (b?.isWebGPUBackend) ponCola(b.device, Number(URLP.get('cola') ?? 1), URLP.has('acto') ? URLP.get('acto') !== '0' : carreraEnControlador(b.device));
     /** texturas que admite un sombreador de fragmentos en esta gráfica */
     this.maxTextures = b?.isWebGPUBackend ? Math.min(b.device.limits.maxSampledTexturesPerShaderStage, b.device.limits.maxSamplersPerShaderStage)
       : b?.gl?.getParameter(b.gl.MAX_TEXTURE_IMAGE_UNITS) ?? 16;
@@ -172,7 +187,8 @@ export class Engine {
     this._sized = true;
     const base = Math.min(window.devicePixelRatio || 1, this.preset.maxPixelRatio) * this.preset.renderScale;
     this.superSample = this._superSampleFactor(w, h, base);
-    const pr = base * this.superSample * this.dynScale;
+    const px = w * h * (base * this.superSample) ** 2, tope = Number(URLP.get('ss')) > 1 ? Infinity : this.preset.maxPixels ?? Infinity;
+    const pr = base * this.superSample * Math.min(1, Math.sqrt(tope / px)) * this.dynScale;
     // con supermuestreo el afilado trabaja sobre píxeles más pequeños que los de pantalla: se refuerza
     const sharp = this.pipeline?.u?.sharpness;
     if (sharp) sharp.value = 0.55 - 0.45 * Math.min(1, Math.max(0, (this.superSample * this.dynScale - 1) / 0.5));
@@ -190,7 +206,8 @@ export class Engine {
    * Supermuestreo (preset.superSample, Ultra): en pantallas de hasta ~1080p-1200p el mundo se renderiza por encima
    * de la resolución nativa (hasta 1,5×, ~4,7 Mpx internos) y el navegador lo reduce al componer: aristas,
    * barandillas, cables, follaje y texturas lejanas mucho más definidos que con solo TAA. En 1440p sube poco y en
-   * 4K nada. La resolución dinámica sigue actuando por debajo si el frame no llega. ?ss=0 lo quita; ?ss=2 lo fuerza.
+   * 4K nada. El tope es `maxPixels` del preset, que vale en todas las calidades: con más pantalla se pinta por debajo de la
+   * nativa y se amplía. Si aun así la gráfica no llega, baja `dynScale` (Gobernador.js). ?ss=0 lo quita; ?ss=2 lo fuerza.
    */
   _superSampleFactor(w, h, base) {
     const q = URLP.get('ss');
@@ -201,7 +218,7 @@ export class Engine {
     const cap = this.preset.superSample || 1;
     if (cap <= 1) return 1;
     const px = Math.max(1, w * h * base * base);
-    return Math.round(Math.max(1, Math.min(cap, Math.sqrt(4.7e6 / px))) * 100) / 100;
+    return Math.round(Math.max(1, Math.min(cap, Math.sqrt(this.preset.maxPixels / px))) * 100) / 100;
   }
 
   /** Lado máximo de las texturas: el del preset, o menos si la gráfica ya se ha quedado sin memoria (GpuGuard). */
@@ -213,8 +230,8 @@ export class Engine {
     this.renderer.shadowMap.type = THREE.PCFShadowMap; // en WebGPURenderer PCF ya es suave (PCFSoft fue eliminado)
     this.assets.maxAnisotropy = this.preset.anisotropy;
     this.assets.compressor.maxSize = this._texMax(); // vale para lo que se cargue desde ahora
-    this.dynScale = 1; // preset nuevo: la resolución dinámica vuelve a empezar desde la escala completa
-    Object.assign(this._dyn, { espera: 3, ultima: 0, subio: false, paciencia: 8, lento: 0, antes: 0 });
+    this.dynScale = 1; // preset nuevo: se vuelve a empezar desde la escala completa
+    this.gobernador.calidadNueva();
     this._applySize();
     this.vmSun.castShadow = this._vmShadow();
     this.world?.sky?.setQuality?.(this.preset);
@@ -241,11 +258,39 @@ export class Engine {
     return v === true ? 128 : Number(v) || 0;
   }
 
-  /** Captura las sondas de reflexión del mundo (con la pantalla de carga delante: mueve la cámara). */
-  async captureProbes(onProgress) {
+  /** Lo que three tiene compilado de cada objeto del mundo (para `sueltaDibujos`). */
+  dibujosDelMundo() { return [...(this.renderer._objects?._renderObjects || [])].filter((o) => o.scene === this.scene); }
+
+  /**
+   * three guarda lo compilado de cada objeto mientras viva su material, y soldados, armas y granadas usan los mismos en todos los mapas: lo de
+   * los mapas anteriores seguía apuntando a su sol, y por él al mapa entero (unos 160 MB por visita). Se suelta con el mapa nuevo ya preparado,
+   * para que los sombreadores que valen para los dos no haya que compilarlos otra vez; ya compilados se quedan, por si se vuelve.
+   * muestra: grupo que se reutiliza de un mapa a otro.
+   */
+  sueltaDibujos(viejos, muestra) {
+    const vivos = this.renderer._objects?._renderObjects, P = this.renderer._pipelines, sol = this.world?.sky?.csm;
+    if (!vivos) return;
+    const guardados = (this._sombreadores ??= new Set());
+    let n = 0;
+    for (const ro of viejos) {
+      if (!vivos.has(ro)) continue;
+      let raiz = ro.object;
+      while (raiz.parent) raiz = raiz.parent;
+      const deOtroSol = ro._nodeBuilderState?.updateBeforeNodes.some((q) => q.siluetas !== undefined && q !== sol);
+      if (!deOtroSol && (raiz === this.scene || raiz === muestra)) continue;
+      const q = P?.get(ro).pipeline;
+      if (q?.vertexProgram && !guardados.has(q)) { guardados.add(q); q.usedTimes++; q.vertexProgram.usedTimes++; q.fragmentProgram.usedTimes++; }
+      ro.dispose();
+      n++;
+    }
+    console.info(`[engine] de los mapas anteriores se sueltan ${n} dibujos preparados`);
+  }
+
+  /** Captura las sondas de reflexión del mundo. */
+  async captureProbes(onProgress, turno) {
     if (!this.probes.local) return;
     try {
-      await this.probes.capture(onProgress);
+      await this.probes.capture(onProgress, turno);
       if (URLP.get('probedebug') === '1') this.probes.showDebug(true);
     } catch (e) {
       console.warn('[engine] captura de sondas de reflexión: ' + (e?.stack || e));
@@ -321,18 +366,18 @@ export class Engine {
 
   start() {
     this._last = performance.now();
-    this.renderer.setAnimationLoop(() => this._loop());
+    this.renderer.setAnimationLoop((t) => this._loop(t));
   }
 
   stop() {
     this.renderer.setAnimationLoop(null);
   }
 
-  _loop() {
-    const now = performance.now();
-    let dt = (now - this._last) / 1000;
+  /** t: hora del refresco de pantalla que da el navegador. performance.now() añade lo que haya tardado en llegar el turno (hasta 2 ms) y el paso tiembla. */
+  _loop(t) {
+    const now = t ?? performance.now();
+    let dt = Math.max(0, now - this._last) / 1000;
     this._last = now;
-    if (this.dynamicRes) this._updateDynamicRes(dt);
     this._frameMs = this._frameMs * 0.9 + dt * 1000 * 0.1;
     if (dt > 0) this._fps = this._fps * 0.95 + (1 / dt) * 0.05;
     dt = Math.min(dt, 1 / 20);
@@ -355,96 +400,9 @@ export class Engine {
     this.pipeline.update(this.paused ? 0 : dt);
     if (!this._holdRender) {
       this.renderer.info.reset();
-      const mide = this.dynamicRes && this._dyn.mide && this.time.frame % 11 === 0;
-      if (mide) this._cronometra(() => this.pipeline.render()); else this.pipeline.render();
+      this.pipeline.render();
     }
     this.input.endFrame();
-    if (this.dynamicRes) this._jsMs = performance.now() - now;
-  }
-
-  /**
-   * Resolución dinámica: baja la escala de render (mínimo 0,7 de la del preset) solo cuando quien no llega es la gráfica. Si manda el
-   * procesador, bajarla no gana nada y cada cambio cuesta un tirón (se vuelven a reservar todas las imágenes), así que no se toca.
-   * Se sabe comparando `js`, lo que tarda el procesador en preparar el fotograma, con `grafica`, lo que suman los pases de la
-   * gráfica: solo se baja si va lento y ella trabaja claramente más que él.
-   */
-  _updateDynamicRes(dt) {
-    const d = this._dyn;
-    if (!this.world || this.paused || this._prewarming || this._holdRender || dt <= 0 || dt > 0.25 || document.hidden) {
-      d.t = 0;
-      return;
-    }
-    d.ultima += dt;
-    if (d.espera > 0) { d.espera -= dt; d.t = 0; return; }
-    const ms = dt * 1000, k = Math.min(1, dt / 0.5);
-    if (d.t === 0) { d.ms = ms; d.js = this._jsMs; d.grafica = d.n = 0; } else {
-      d.ms += (Math.min(ms, d.ms * 3) - d.ms) * k;
-      d.js += (Math.min(this._jsMs, d.js * 3) - d.js) * k;
-    }
-    d.t += dt;
-    const crono = this.renderer.backend.hasTimestamp, lento = d.ms > (crono ? DYN_LENTO : 20.5);
-    d.lento = lento ? d.lento + dt : 0;
-    const mide = lento || this.dynScale < 1;
-    if (mide && !d.mide) d.grafica = d.n = 0; // lo medido en otro momento no vale
-    d.mide = mide;
-    if (d.t < 2 || d.n < 6) return;
-    let v = this.dynScale;
-    // Cuánto más que el procesador ha de trabajar la gráfica para que bajar sirva. Si él solo ya no cabe en 60 por segundo, bajar apenas
-    // gana; y en WebGL2 el cronómetro cuenta también los ratos en que la gráfica espera
-    const manda = d.js * (this.isWebGPU && d.js < 16.5 ? 1.15 : 1.5);
-    if (d.lento > 2 && !crono && d.antes && d.ms > d.antes * 0.92) {
-      v = 1; d.antes = 0; d.espera = 60; // sin cronómetro: bajar no ha servido, no era la gráfica
-    } else if (d.lento > 2 && d.grafica > Math.max(manda, DYN_META * 0.95)) {
-      // manda la gráfica: lo justo para que quepa, entre 0,1 y 0,2 de una vez
-      v *= Math.min(0.9, Math.max(0.8, Math.sqrt(Math.max(DYN_META, d.js) / d.grafica)));
-      d.antes = d.ms;
-      // si se acababa de subir, esa subida sobraba: la próxima se piensa cuatro veces más, y así no va y viene
-      if (d.subio && d.ultima < 20) d.paciencia = Math.min(480, d.paciencia * 4);
-    } else if (v < 1 && d.ultima > d.paciencia) {
-      // sube si va a seguir cabiendo, o si aun así seguiría mandando el procesador: verlo menos nítido sin ganar nada no tiene sentido
-      const sube = Math.min(1, v + 0.1), g = d.grafica * (sube / v) ** 2;
-      if ((!crono && !lento) || g < DYN_META * 0.95 || (this.isWebGPU ? g : d.grafica) < manda * 0.85) v = sube; // las esperas no crecen con la escala
-      if (d.subio && d.ultima > 60) d.paciencia = 8;
-    }
-    v = Math.min(1, Math.max(DYN_MIN, Math.round(v * 20) / 20));
-    if (v === this.dynScale) return;
-    d.subio = v > this.dynScale;
-    d.ultima = 0;
-    console.info(`[engine] resolución dinámica: ${d.ms.toFixed(1)} ms por fotograma (procesador ${d.js.toFixed(1)}, gráfica ${d.grafica.toFixed(1)}): escala ${this.dynScale} → ${v}`);
-    this.dynScale = v;
-    this._applySize();
-    d.espera = Math.max(d.espera, 0.6); // los fotogramas del cambio no cuentan
-    d.t = d.lento = 0;
-    if (d.subio) d.antes = 0;
-  }
-
-  /**
-   * Pinta un fotograma cronometrando la gráfica (uno de cada diez, y solo si va lento o reducido). En WebGPU, pase a pase y sumando:
-   * de principio a fin contaría también los huecos en que la gráfica espera al procesador.
-   */
-  _cronometra(pinta) {
-    const d = this._dyn, be = this.renderer.backend;
-    // sin cronómetro en este navegador solo se da por seguro que manda la gráfica si al procesador le sobra más de medio fotograma
-    if (!be.hasTimestamp) { pinta(); d.grafica = d.js < d.ms * 0.8 ? d.ms : d.js; d.n++; return; }
-    let suma = 0, faltan = 1, vale = true;
-    const cuenta = (x) => {
-      if (x && x.delta >= 0 && x.delta < 250) suma += x.delta; else vale = false; // un reloj reiniciado da cifras absurdas
-      if (--faltan === 0 && vale && d.mide) d.grafica += (suma - d.grafica) / Math.min(++d.n, 10);
-    };
-    const roto = () => cuenta(null);
-    if (!be.isWebGPUBackend) {
-      const t = be.beginTimer();
-      try { pinta(); } finally { be.endTimer(t).then(cuenta, roto); }
-      return;
-    }
-    const abre = be.beginRender;
-    be.beginRender = function (pase) {
-      const t = this.beginTimer();
-      faltan++;
-      try { return abre.call(this, pase); } finally { this.endTimer(t).then(cuenta, roto); }
-    };
-    try { pinta(); } finally { be.beginRender = abre; }
-    cuenta({ delta: 0 });
   }
 
   /** La cámara del viewmodel copia la del mundo; el sol del viewmodel copia al del mundo. */
@@ -486,6 +444,15 @@ export class Engine {
     this.vmFill.intensity = (rejilla ? this.vmFillK * 0.12 : this.vmFillK) * amb * (1 - 0.6 * this.sunVisibility);
   }
 
+  /** Sube a la gráfica los datos de una geometría que aún no se ha dibujado (otros niveles de detalle), para no hacerlo a media partida. */
+  subeGeometria(geo) {
+    const { _geometries: G, _attributes: A, backend } = this.renderer;
+    if (!A || !G) return;
+    if (!G.has(geo)) G.initGeometry(geo);
+    for (const a of Object.values(geo.attributes)) A.update(backend.getBufferAttribute(a), 1);
+    if (geo.index) A.update(geo.index, 2);
+  }
+
   /** Fuerza la compilación de todos los materiales visibles (evita tirones al empezar). */
   /**
    * Compila de antemano todos los materiales/pipelines para evitar tirones a mitad de partida.
@@ -498,11 +465,13 @@ export class Engine {
     const culled = [];
     const hidden = [];
     const counts = [];
+    const sombras = []; // los que solo dan sombra de cerca (soldados y sus armas): sin esto su sombreador se montaba en plena partida
     const visit = (root) => root.traverse((o) => {
       if (o.userData?.noPrewarm) return;
       if (forceVisible && o.visible === false) { hidden.push(o); o.visible = true; }
       if (o.isMesh || o.isPoints || o.isLine || o.isSprite) {
         if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; }
+        if (o.userData?.sombraCerca && !o.castShadow) { sombras.push(o); o.castShadow = true; }
         if (forceVisible && o.isInstancedMesh && o.count === 0 && o.instanceMatrix?.count > 0) { counts.push(o); o.count = 1; }
       }
     });
@@ -533,6 +502,7 @@ export class Engine {
       for (const o of culled) o.frustumCulled = true;
       for (const o of hidden) o.visible = false;
       for (const o of counts) o.count = 0;
+      for (const o of sombras) o.castShadow = false;
       this._prewarming = false;
     }
     console.info(`[engine] prewarm: ${Math.round(performance.now() - t0)} ms (${hidden.length} ocultos, ${counts.length} instanciados vacíos; fases: ${steps.join(', ')})`);
@@ -599,6 +569,7 @@ export class Engine {
 
   dispose() {
     this.stop();
+    this.gobernador.dispose();
     window.removeEventListener('resize', this._onResize);
     this.input.dispose();
     this.pipeline.dispose();

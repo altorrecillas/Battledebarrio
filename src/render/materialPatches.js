@@ -28,6 +28,18 @@ THREE.NodeMaterial.prototype.setupDiffuseColor = function (builder) {
   return setupDiffuseColor.call(this, builder);
 };
 
+// Sombra de los materiales con recorte: three fabrica unos nodos por material, y con ellos una clave distinta y un sombreador montado
+// otra vez (5-10 ms) para cada soldado, aunque todos sean copias del mismo material. Las copias (userData.origen: ver ambient.js)
+// usan los del original; el programa ya era el mismo.
+const IGUALES = ['map', 'colorNode', 'castShadowNode', 'maskShadowNode', 'maskNode', 'depthNode', 'castShadowPositionNode', 'positionNode', 'alphaTest', 'alphaHash', 'transparent'];
+const R = Object.getPrototypeOf(THREE.WebGPURenderer.prototype), nodosDeSombra = R._getShadowNodes;
+if (nodosDeSombra) {
+  R._getShadowNodes = function (m) {
+    const o = m.userData.origen;
+    return nodosDeSombra.call(this, o && IGUALES.every((k) => o[k] === m[k]) ? o : m);
+  };
+}
+
 // dos materiales iguales salvo en esto necesitan programas distintos
 for (const C of [THREE.Material, THREE.NodeMaterial]) {
   const key = C.prototype.customProgramCacheKey;

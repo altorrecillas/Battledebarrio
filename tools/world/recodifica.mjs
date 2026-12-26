@@ -3,7 +3,8 @@
 //   node tools/world/recodifica.mjs <entrada.glb> <salida.glb> [--defs materials.json]… [--normales 8] [--mide] [--prueba]
 //
 // Entra el .glb de tools/world/blender/build_map.py y sale otro que el juego lee igual (src/world/malla.js lo deshace al cargar):
-//   posiciones   rejilla común a todo el mapa de 2^-10 m (0,98 mm): 16 bits por eje y, en mallas de más de 64 m, unos bits más
+//   posiciones   rejilla común a todo el mapa de 2^-12 m (0,24 mm): 16 bits por eje y, en mallas de más de 16 m, unos bits más. Con 1 mm los
+//                letreros, que sobresalen medio milímetro de su pared, se hundían en ella
 //   normales     octaédricas de 8 bits (error máximo 0,9°); de 12 en lo que refleja nítido (cristal, acero, azulejo…)
 //   UV0          enteros de 2^-12 m (0,24 mm); de 2^-15 en atlas y hojas de ventana · UV1 (lightmap) 16 bits
 //   color        sRGB de 8 bits con alfa lineal; el de los materiales que brillan y el de `interior` se quedan en 16
@@ -23,9 +24,16 @@ import { MeshoptDecoder } from 'meshoptimizer/decoder';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const LUZ = { min: -14, pasos: 64, tono: 32 }; // los mismos que en src/world/malla.js
-const REJILLA = 2 ** -10;
+const REJILLA = 2 ** -12;
 // COLOR_0 en 16 bits: donde multiplica una emisión fuerte, y en `interior`, que saca de él la semilla del género de la tienda
 const EXACTOS = new Set(['emit', 'mp_luz', 'mp_rotulos', 'interior']);
+// El alfa de los cristales elige qué se ve detrás (`windowNode`, materials.js): al pasar a 8 bits no puede saltar de un tramo a otro
+const VISILLOS = [0.42, 0.53, 0.57, 0.68, 0.79], CRISTALES = new Set(['glass', 'shopglass']);
+const tramo = (x) => VISILLOS.filter((v) => x >= v).length;
+const alfaVentana = (x) => {
+  const q = Math.round(Math.min(1, x) * 255), t = tramo(x);
+  return [q, q + 1, q - 1].find((k) => tramo(k / 255) === t) ?? q;
+};
 const NITIDOS = new Set(['glass', 'shopglass', 'steel', 'glazed', 'varnish', 'water', 'water_jet', 'enamel', 'mp_azulejo', 'mp_terrazo']);
 
 const args = process.argv.slice(2);
@@ -191,7 +199,8 @@ for (const nodo of J.nodes) {
     if (EXACTOS.has(kin) || EXACTOS.has(mat)) {
       cols.push(['color16', 8, null, bytesDe(Uint16Array.from(C, (x) => Math.round(Math.min(1, x) * 65535))), { componentType: 5123, normalized: true, type: 'VEC4' }, 'COLOR_0']);
     } else {
-      cols.push(['color', 4, null, Uint8Array.from(C, (x, i) => (i % 4 === 3 ? Math.round(Math.min(1, x) * 255) : aSrgb(x))), { componentType: 5121, type: 'VEC4' }, '_COL']);
+      const alfa = CRISTALES.has(kin) || CRISTALES.has(mat) ? alfaVentana : (x) => Math.round(Math.min(1, x) * 255);
+      cols.push(['color', 4, null, Uint8Array.from(C, (x, i) => (i % 4 === 3 ? alfa(x) : aSrgb(x))), { componentType: 5121, type: 'VEC4' }, '_COL']);
     }
   }
   if (L) {

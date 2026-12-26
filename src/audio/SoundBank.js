@@ -3,6 +3,7 @@
 // AudioBuffer can be played by any context. Requests are prioritised (lower = sooner).
 import { SOUND_FILES, SOUND_ALIASES } from './soundManifest.js';
 import { soundDef } from './SoundDefs.js';
+import { descarga } from '../core/descarga.js';
 
 const DEFAULT_BASE = ((typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.BASE_URL) || '/') + 'assets/audio/';
 
@@ -154,9 +155,7 @@ export class SoundBank {
 
   async _fetchDecode(job) {
     try {
-      const res = await fetch(this.base + job.file);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.arrayBuffer();
+      const data = await descarga(this.base + job.file, 'arrayBuffer', { fondo: true });
       this.bytes += data.byteLength;
       const dec = this._decoder(job.rate);
       if (!dec) return null;

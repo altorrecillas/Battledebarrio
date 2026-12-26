@@ -3,6 +3,7 @@
 
   python3 -I tools/characters/tex_caras.py --work DIR [--caras f1,f4] [--escala 1.0]
   python3 -I tools/characters/tex_caras.py --work DIR --junta          (casillas → atlas de 4096²)
+  python3 -I tools/characters/tex_caras.py --work DIR --guantes cabezas.webp SALIDA.webp   (solo los guantes, sobre el atlas ya hecho)
 
 Lee DIR/cab_comun.npz y DIR/cab_fN.npz (blender/build_cabezas.py) y escribe DIR/tex/:
   casilla_fN_{color,normal,orm}.png   una casilla de 1365 x 2048 por cara
@@ -861,7 +862,7 @@ def casilla(work, out, fid, esc):
     g = os.path.join(work, f'guante_{fid}.npz')
     if os.path.exists(g):
         import tex_manos as TM
-        c, n, o, a, mg = TM.guante(sys.modules[__name__], work, fid, esc, lin('#8a5f48') if fid != 'f2' else lin('#3d2519'))
+        c, n, o, a, mg = TM.guante(sys.modules[__name__], work, fid, esc, piel_mano(fid))
         for dst, src in ((col, HT.lin_to_srgb(c)), (N, n), (O, o)):
             dst[mg] = src[mg]
         al[mg] = a[mg]
@@ -878,6 +879,37 @@ def casilla(work, out, fid, esc):
     HT.save_png(os.path.join(out, f'casilla_{fid}_normal.png'), N * 0.5 + 0.5)
     HT.save_png(os.path.join(out, f'casilla_{fid}_orm.png'), O)
     print('casilla', fid, (W, H), round(time.time() - t0, 1), 's', flush=True)
+
+
+def piel_mano(fid):
+    return lin('#8a5f48') if fid != 'f2' else lin('#3d2519')
+
+
+def solo_guantes(work, atlas, dest):
+    """Repinta solo el color de los guantes (GUANTES en hs_manos.py) sobre un atlas de cabezas ya hecho; de `work` solo lee guante_fX.npz."""
+    from PIL import Image
+    import tex_manos as TM
+    im = np.asarray(Image.open(atlas).convert('RGBA')).copy()
+    l = im.shape[0]
+    for i in range(6):
+        f, c, r = f'f{i + 1}', i % 3, i // 3
+        xa, xb, ya, yb = round(c * l / 3), round((c + 1) * l / 3), round(r * l / 2), round((r + 1) * l / 2)
+        col, _, _, _, m = TM.guante(sys.modules[__name__], work, f, 1.0, piel_mano(f))
+        ancho = m.copy()                                    # el guante y su margen; lo demás se queda como estaba
+        for _ in range(24):
+            ancho[1:] |= ancho[:-1]
+            ancho[:-1] |= ancho[1:]
+            ancho[:, 1:] |= ancho[:, :-1]
+            ancho[:, :-1] |= ancho[:, 1:]
+        col = HT.dilate(HT.lin_to_srgb(col), m, 24)
+        t, a = (Image.fromarray(q).resize((xb - xa, yb - ya), Image.LANCZOS) for q in (
+            (np.clip(col, 0, 1) * 255 + .5).astype(np.uint8), (ancho * 255).astype(np.uint8)))
+        t, a = np.asarray(t).astype(np.float32), np.asarray(a).astype(np.float32)[..., None] / 255
+        z = im[ya:yb, xa:xb]
+        z[..., :3] = np.clip(z[..., :3] * (1 - a) + t * a + .5, 0, 255).astype(np.uint8)
+        print('guantes', f, flush=True)
+    Image.fromarray(im).save(dest + '.tmp~', 'WEBP', quality=92, method=5, alpha_quality=95, exact=True)
+    os.replace(dest + '.tmp~', dest)
 
 
 def hojas(out, fid, esc):
@@ -953,6 +985,10 @@ if __name__ == '__main__':
     if '--empaqueta' in ARGS:                               # --empaqueta normal_uniforme orm_uniforme carpeta
         i = ARGS.index('--empaqueta')
         empaqueta(out, *ARGS[i + 1:i + 4])
+        sys.exit(0)
+    if '--guantes' in ARGS:                                 # --guantes atlas.webp salida.webp
+        i = ARGS.index('--guantes')
+        solo_guantes(work, *ARGS[i + 1:i + 3])
         sys.exit(0)
     if '--junta' in ARGS:
         junta(out, int(arg('--lado', '4096')))

@@ -9,6 +9,8 @@
 // look.noche  → 1 con las luces de noche encendidas, 0 apagadas: lo leen los materiales mp_rotulos, mp_luz y mp_lona
 // look.mojado → 0–1: agua sobre los suelos con `charco` en su ficha (materials.json)
 // DEFAULT_MAP: el principal, con el que arranca el juego. El menú los enseña en el orden de MAPS.
+import { publicado } from '../core/descarga.js';
+
 export const DEFAULT_MAP = 'albanchez';
 
 export const MAPS = {
@@ -105,7 +107,7 @@ const avail = new Map();
 /** ¿Están publicados los datos del mapa? (el servidor de desarrollo contesta HTML a lo que no existe) */
 export function mapAvailable(id) {
   if (!avail.has(id)) {
-    avail.set(id, fetch(`${BASE}assets/env/maps/${id}.json`, { method: 'HEAD' })
+    avail.set(id, publicado(`${BASE}assets/env/maps/${id}.json`) ? Promise.resolve(true) : fetch(`${BASE}assets/env/maps/${id}.json`, { method: 'HEAD' })
       .then((r) => r.ok && /json/.test(r.headers.get('content-type') || ''))
       .catch(() => false));
   }

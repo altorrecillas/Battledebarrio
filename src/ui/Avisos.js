@@ -1,0 +1,42 @@
+// Avisos de la calidad automática (src/core/Equipo.js) y de pestaña repetida (src/core/Turno.js): el de pantalla entera y la tarjeta del menú. Se cargan solo si hacen falta.
+import { el, uiRoot, uiSound } from './dom.js';
+import './ajustesGraficos.css';
+
+/**
+ * Pantalla entera, por encima de la de carga. Se resuelve con true cuando el jugador decide seguir; con sigue = false no hay cómo.
+ * antes: promesa que, si se cumple primero, quita el aviso sola (y se resuelve con lo que traiga)
+ */
+export function espera({ titulo, texto, sigue = true, boton = 'Seguir de todos modos', antes = null }) {
+  return new Promise((sigamos) => {
+    const cf = el('div.bdb-ui.av-entera', { role: 'alertdialog' }), caja = el('div');
+    caja.append(el('h4', { text: titulo }), el('p', { text: texto }));
+    if (sigue) {
+      const b = el('button.bdb-btn', { type: 'button', text: boton });
+      b.addEventListener('click', () => { cf.remove(); sigamos(true); });
+      caja.append(b);
+    }
+    antes?.then((v) => { cf.remove(); sigamos(v); });
+    cf.append(caja);
+    document.body.appendChild(cf); // fuera de #ui-root, que queda por debajo de la pantalla de carga
+  });
+}
+
+let puesta = null;
+/** Tarjeta abajo a la derecha del menú. botones: [texto, alPulsar]. Se va sola al empezar una partida; hay una como mucho. */
+export function tarjeta({ titulo = '', texto, botones = [], bus = null }) {
+  puesta?.();
+  const t = el('div.bdb-ui.av-tarjeta', { role: 'status' });
+  if (titulo) t.append(el('h4', { text: titulo }));
+  t.append(el('p', { text: texto }));
+  const fila = el('div.av-botones');
+  const quita = () => { t.remove(); off?.(); if (puesta === quita) puesta = null; };
+  const off = bus?.on('ui:menu', (e) => { if (!e?.open) quita(); });
+  for (const [nombre, alPulsar] of botones) {
+    const b = el('button.bdb-btn', { type: 'button', text: nombre });
+    b.addEventListener('click', () => { uiSound(bus, 'click'); quita(); alPulsar?.(); });
+    fila.append(b);
+  }
+  t.append(fila);
+  uiRoot().appendChild(t);
+  puesta = quita;
+}

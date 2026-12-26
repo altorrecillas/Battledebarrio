@@ -18,12 +18,13 @@
 //    píxeles con el mismo tramado con el que allí se ponen.
 import * as THREE from 'three/webgpu';
 import {
-  Fn, float, vec2, vec3, vec4, uniform, attribute, texture, uv, positionLocal, positionGeometry, normalLocal, positionPrevious,
+  Fn, float, vec2, vec3, vec4, attribute, texture, uv, positionLocal, positionGeometry, normalLocal, positionPrevious,
   normalViewGeometry, positionView, positionViewDirection, normalView, dFdx, dFdy, fwidth, max, mix, sin, dot,
   pow, log2, screenCoordinate, interleavedGradientNoise, diffuseContribution, specularColorBlended, specularF90,
   roughness, BRDF_GGX, BRDF_Lambert, diffuseColor, positionWorld, vertexStage, mx_noise_float, DFGLUT, specularColor,
   reflectVector, smoothstep, property, length, clamp,
 } from 'three/tsl';
+import { comun } from '../render/comun.js';
 import { LevelMaterial } from './materials.js';
 import { normalTexel } from '../core/TextureCompressor.js';
 
@@ -153,26 +154,26 @@ export class FoliageMaterial extends LevelMaterial {
  * comparten entre GLBs de la misma especie.
  */
 export function createFoliage(engine) {
-  const uTime = uniform(0);
-  const uTimePrev = uniform(0);
-  const uFrame = uniform(0);
-  const uDither = uniform(1);
-  const uTone = uniform(1); // amplitud global de las manchas de tono de la copa (0 = sin manchas; depuración A/B)
-  const uLeafNV = uniform(0.5); // N·V mínimo del Fresnel del ambiente en las hojas (0 = el de la tarjeta; A/B)
-  const uLeafSpec = uniform(1); // escala del especular del ambiente en las hojas (depuración A/B)
-  const uLeafHorizon = uniform(1); // oclusión del horizonte en el reflejo del cielo de las hojas (0 = sin; A/B)
-  const uLeafNat = uniform(1); // verde natural (ver colorNode; 0 = el de la textura; A/B)
-  const uFino = uniform(0); // sesgo de mipmap de las hojas con TRAA (lo limpia él): de media distancia se siguen viendo hojas
-  const uLeafSun = uniform(0.75); // cuánto se apaga el brillo del sol en las hojas mirando hacia él (0 = nada; A/B)
-  const uLeafBack = uniform(1); // luz de rebote transmitida por la hoja (0 = sin; A/B)
-  const uWindDir = uniform(new THREE.Vector2(0.8, 0.6).normalize());
-  const uStrength = uniform(1);
-  const uMainAmp = uniform(0.075); // m en la copa de un árbol (peso _wind.x = 1)
-  const uBranchAmp = uniform(0.035);
-  const uFlutterAmp = uniform(0.014);
+  const uTime = comun(0);
+  const uTimePrev = comun(0);
+  const uFrame = comun(0);
+  const uDither = comun(1);
+  const uTone = comun(1); // amplitud global de las manchas de tono de la copa (0 = sin manchas; depuración A/B)
+  const uLeafNV = comun(0.5); // N·V mínimo del Fresnel del ambiente en las hojas (0 = el de la tarjeta; A/B)
+  const uLeafSpec = comun(1); // escala del especular del ambiente en las hojas (depuración A/B)
+  const uLeafHorizon = comun(1); // oclusión del horizonte en el reflejo del cielo de las hojas (0 = sin; A/B)
+  const uLeafNat = comun(1); // verde natural (ver colorNode; 0 = el de la textura; A/B)
+  const uFino = comun(0); // sesgo de mipmap de las hojas con TRAA (lo limpia él): de media distancia se siguen viendo hojas
+  const uLeafSun = comun(0.75); // cuánto se apaga el brillo del sol en las hojas mirando hacia él (0 = nada; A/B)
+  const uLeafBack = comun(1); // luz de rebote transmitida por la hoja (0 = sin; A/B)
+  const uWindDir = comun(new THREE.Vector2(0.8, 0.6).normalize());
+  const uStrength = comun(1);
+  const uMainAmp = comun(0.075); // m en la copa de un árbol (peso _wind.x = 1)
+  const uBranchAmp = comun(0.035);
+  const uFlutterAmp = comun(0.014);
   // cambio al impostor: cámara del jugador (no la de cada pase) y zoom de la mira (1 = 80° de campo en vertical)
-  const uCam = uniform(new THREE.Vector3(0, 1e6, 0));
-  const uZoom = uniform(1);
+  const uCam = comun(new THREE.Vector3(0, 1e6, 0));
+  const uZoom = comun(1);
   const ruido = interleavedGradientNoise(screenCoordinate.xy.add(vec2(uFrame.mul(5.588238), uFrame.mul(5.588238))));
   /** Parte (0-1) que ya le toca al impostor en este píxel. `rango` = uniform vec2: distancias (m) de principio y fin. */
   const lejania = (rango) => smoothstep(rango.x, rango.y, length(positionWorld.xz.sub(uCam.xz)).mul(uZoom));

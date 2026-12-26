@@ -4,7 +4,7 @@ import math
 
 from . import base as b
 from . import carpinteria as K
-from .pz_edif_comun import baranda, caja, col_muro, col_quad, escalera, losa, luminarias, marco_xz, quad, reves, tabique, umbral
+from .pz_edif_comun import baranda, caja, col_muro, col_quad, escalera, losa, luminarias, marco_xz, pantalla, quad, reves, tabique, umbral
 
 REF = '6820101CF2462S'
 # ------------------------------------------------------------------ medidas (cotas sobre el mar; planta en ejes de juego)
@@ -225,6 +225,7 @@ def _escalera_hierro(O, c):
     f = .08 + an
     q = lambda u_, y: (en(u_, f)[0], y, en(u_, f)[2])  # noqa: E731
     baranda(B, [q(u, y0), q(m0, ym), q(m1, ym), q(a0, arriba), q(a1, arriba)], 1.0, '#6d7377')
+    pantalla(B, [q(m1, ym), q(a0, arriba), q(a1, arriba)])                          # por fuera: desde aquí se veía la plaza de punta a punta
     e = en(a1, .08 + an), en(a1, .02)
     baranda(B, [(e[0][0], arriba, e[0][2]), (e[1][0], arriba, e[1][2])], 1.0, '#6d7377')
     for k in (m0 - .1, m1 + .1, a0 - .1, a1 + .1):                                  # pies derechos
@@ -262,9 +263,9 @@ def _azotea(O):
 
 
 def _pantallas(O, c):
-    """Pantallas de lamas de 2,05 m por dentro del peto, como las que esconden la maquinaria: sin ellas, desde aquí se veía el mapa entero (líneas
-    de 200 m). Lo que choca sube a 3,6 m para que no se pueda andar por encima. Al desembarcar de la escalera de hierro hay un biombo."""
-    B, ctx, y, DE = O.B, O.ctx, CUBIERTA, .48
+    """Pantallas de lamas de 2,75 m sobre el peto, como las que esconden la maquinaria: sin ellas, desde aquí se veía el mapa entero (líneas
+    de 200 m). Lo que choca sube a 3,9 m para que no se pueda andar por encima. Al desembarcar de la escalera de hierro hay un biombo."""
+    B, ctx, y, DE, ALTO = O.B, O.ctx, CUBIERTA, .06, 2.75
     lama, poste = K.pint('#c3c8c9'), K.liso('#6d7377', .5)
     k, _ = O.cerca(c, (-44.0, -25.6))
     a0, a1 = sorted(O.super_salida)
@@ -273,10 +274,10 @@ def _pantallas(O, c):
         n = max(1, int((u1 - u0) / 2.6 + .5))
         for j in range(n):
             x0, x1 = u0 + (u1 - u0) * j / n, u0 + (u1 - u0) * (j + 1) / n
-            B.box_frame('louver', fr, x0 + .03, x1 - .03, .10, 2.05, w - .03, w + .03, lama, 'lm', 'fkt')
-            B.box_frame('flat', fr, x0 - .03, x0 + .03, 0, 2.08, w - .05, w + .05, poste, 'vc', 'frlkt')
-        B.box_frame('flat', fr, u1 - .03, u1 + .03, 0, 2.08, w - .05, w + .05, poste, 'vc', 'frlkt')
-        q = [fr.p(u0, 0, w), fr.p(u1, 0, w), fr.p(u1, 3.6, w), fr.p(u0, 3.6, w)]
+            B.box_frame('louver', fr, x0 + .03, x1 - .03, .10, ALTO, w - .03, w + .03, lama, 'lm', 'fkt')
+            B.box_frame('flat', fr, x0 - .03, x0 + .03, 0, ALTO + .03, w - .05, w + .05, poste, 'vc', 'frlkt')
+        B.box_frame('flat', fr, u1 - .03, u1 + .03, 0, ALTO + .03, w - .05, w + .05, poste, 'vc', 'frlkt')
+        q = [fr.p(u0, 0, w), fr.p(u1, 0, w), fr.p(u1, 3.9, w), fr.p(u0, 3.9, w)]
         col_quad(B, q, 'metal')
         col_quad(B, q[::-1], 'metal')
         m = max(1, int((u1 - u0) / 7))
@@ -292,7 +293,7 @@ def _pantallas(O, c):
             if u1 - u0 > .4:
                 pano(fr, u0, u1, -DE)
         if i == k:
-            pano(fr, a0 - 1.2, a1 + 1.2, -DE - 2.3)
+            pano(fr, a0 - 2.6, a1 + 2.6, -DE - 2.3)
 
 
 

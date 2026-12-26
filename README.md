@@ -5,7 +5,7 @@ Todo es original: el barrio, las armas, los personajes, el sonido y la interfaz.
 
 **Mapas:** «Albanchez», el principal: un pueblo real de Almería recreado a escala 1:1 a partir de datos públicos (en construcción), y «Calle del Sol», un barrio mediterráneo inventado.
 
-**Jugar:** https://battledebarrio.torrecillas.cat/ (Chrome o Edge en un ordenador con tarjeta gráfica; la primera carga baja unos 200 MB).
+**Jugar:** https://battledebarrio.torrecillas.cat/ (Chrome o Edge en un ordenador con tarjeta gráfica; la primera carga baja unos 150 MB por mapa y las siguientes salen del disco).
 Cada subida a `main` compila y publica la web sola (`.github/workflows/web.yml`).
 
 ## Cómo jugar (desarrollo)
@@ -31,12 +31,18 @@ Luego abre `http://127.0.0.1:5173/` en Chrome o Chromium. Para obtener WebGPU re
 | `&tm=aces\|agx\|neutral` | operador de tone mapping |
 | `&probe=0` | desactiva la sonda de luz ambiente (soldados y arma con la luz de la calle también en interiores) |
 | `&grid=0` | quita la rejilla de luz de rebote (coches, plantas, soldados y arma vuelven a recibir solo el cielo) |
-| `&dynres=0` | desactiva la resolución dinámica (baja la escala de render hasta un 30 % si la partida no sostiene ~49 fps; no actúa con `cam`, `bench` ni `freecam`) |
+| `&dynres=0` | apaga las correcciones en marcha (resolución y carga del procesador); `&dynres=1` las enciende aunque la calidad venga en la dirección |
+| `&auto=1` \| `&auto=0` | deja que el juego elija la calidad también con `dev=1`, o que no la elija nunca |
+| `&carga=completa\|aliviada\|minima` | fija la carga del procesador |
+| `&limite=auto\|0\|n` | límite de imágenes por segundo: automático (el de serie), sin límite o un número |
+| `&prueba=1` | repite al cargar la prueba corta del equipo y deja el resultado en `window.__BDB_EQUIPO` (con `dev=1` mide y no cambia nada) |
+| `&grafica=…` `&nucleos=N` | se hace pasar por otro equipo, para probar la elección: `&auto=1&grafica=Intel(R) Iris(R) Xe Graphics` |
+| `&almacen=0` | no guarda los archivos en el equipo entre visitas (`1`: los guarda sin hilo aparte) |
 | `&fx=-ssr` | quita los reflejos en pantalla (SSR: escaparates, ventanas, coches, charcos; en Alta a media resolución, en Ultra a resolución completa) |
 | `&probes=0\|64\|128\|256` | sondas de reflexión locales: `0` las quita (solo se refleja el cielo) y el resto fija el tamaño del cubo de calle; en Alta y Ultra, 256 |
 | `&probedebug=1` | dibuja una esfera espejo en cada sonda |
 | `&fx=-contact` | quita las sombras de contacto y la microsombra del sol (Alta y Ultra) |
-| `&ss=0` \| `&ss=2` | supermuestreo de Ultra: `0` lo quita y `2` lo fuerza a 2× (en 1080p Ultra renderiza a 1,5×, unos 2880×1620, y el navegador lo reduce al mostrar) |
+| `&ss=0` \| `&ss=2` | supermuestreo de Ultra: `0` lo quita y `2` lo fuerza a 2× y quita el tope de píxeles de la calidad (en 1080p Ultra renderiza a 1,5×, unos 2880×1620, y el navegador lo reduce al mostrar) |
 | `&clouds=0` | cielo sin las nubes procedurales |
 
 ## Controles
@@ -85,6 +91,16 @@ node tools/test/slopes.mjs
 node tools/test/texcomp.mjs --out /tmp/bc
 # Banco de materiales: cada superficie en muro, esquina y suelo, de cerca y a 15 m
 node tools/test/matshots.mjs --mats alb_cal,alb_teja --out /tmp/materiales
+# Calidad automática: elección, corrección en marcha y visitas, con equipos imitados (sin navegador)
+node tools/test/calidad.mjs --detalle
+# Ritmo automático de imágenes en pantallas de 60 a 240 Hz (sin navegador)
+node tools/test/ritmo.mjs
+# Dos pestañas a la vez: solo juega una (sin gráfica)
+node tools/test/turno.mjs
+# La lista de archivos del programa y los publicados son los mismos: conviene pasarla antes de subir
+node tools/test/huellas.mjs dist
+# Todas las salidas de los mapas caen en suelo al que se llega
+node tools/test/salidas.mjs
 # Montaje de capturas en cuadrícula
 python3 tools/test/montage.py salida.jpg 2 a.jpg b.jpg c.jpg d.jpg
 ```

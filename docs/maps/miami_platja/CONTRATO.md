@@ -6,7 +6,7 @@ Todo se genera en `tools/world/blender/lvl_costa/`. Un solo esqueleto sirve a va
 | Mapa | Qué es |
 |---|---|
 | `mp_corte_noche`, `mp_corte_dia` | prueba de corte: 44 × 44 m de la plaza, misma geometría con dos luces |
-| `mp_plaza` | la plaza entera (de momento usa los módulos del corte) |
+| `mp_plaza` | la plaza entera, 200 × 300 m: los módulos del corte sin tocar y los `pz_*` de más abajo |
 | `mp_calas`, `mp_jaen` | tienen relieve, Catastro y horizonte; falta su trazado: salen en rejilla |
 
 | Archivo | Qué es |
@@ -20,6 +20,29 @@ Todo se genera en `tools/world/blender/lvl_costa/`. Un solo esqueleto sirve a va
 | `edificio_oeste.py`, `bazar.py`, `carpinteria.py` | edificio comercial |
 | `esfera.py` y `esfera_*.py` | la Esfera, su plataforma y la verbena |
 | `suciedad.py` | siempre el último: calcas pegadas al suelo donde tocan (hojas y agujas bajo los árboles, grasa en los aparcamientos, papeles junto a las papeleras, confeti en la verbena). `pega()` adapta cualquier calca a la cota |
+
+### Módulos de la plaza entera (`pz_*`)
+
+Solo se cargan con `mp_plaza` (`_PLAZA`, en `__init__.py`). Lo que un archivo del corte necesite hacer distinto en la plaza depende de
+`ficha().id == 'mp_plaza'`: los mapas de prueba tienen que seguir saliendo **idénticos byte a byte**.
+
+| Archivo | Qué es | Lo que usan los demás |
+|---|---|---|
+| `pz_trazado.py` | calles, plaza, aceras, alcorques con su árbol y huellas de todo el recinto | `D.trazado()`, `D.eje(s, t)`: s a lo largo de la carretera vieja, t tierra adentro |
+| `pz_barranco.py`, `pz_via.py` | cauce con pinos y bolos; vía desmontada, traviesas y paseo | – |
+| `pz_edificios.py` | registro de los 34 edificios | `EDIFICIOS`, `RESERVA`, `ZONAS_SUELO`, `PASOS` |
+| `pz_edif_comun.py` | el motor de edificios: `Obra.parte`, `Obra.cuerpo`, `Obra.luego`, escaleras, losas, tabiques, barandas, celosías | `viva(color)` da cuerpo a los colores pálidos de fachada; `baranda(tope=)` cierra por encima solo al jugador |
+| `pz_edif_oeste`, `_hilera`, `_super`, `_este`, `_sur`, `_avenida` | un archivo por grupo de edificios | – |
+| `pz_pasarela.py` | tablero, escaleras y rampas sobre la vía | `X0, X1, Z0, Z1, COTA` |
+| `pz_tapias.py` | lindes del Catastro convertidas en tapias, con sus huecos | `PASOS` (x, z, ancho, para qué), `MUEVE`, `SUBE`. De 1,6 m para arriba llevan un cierre invisible de 1,9 m más: no se anda por encima |
+| `pz_rasgos.py` | lo que hace reconocible el sitio: tendido, guirnaldas, semáforos, farolas de doble brazo, corazón de corten, pinos de la vía, luces del barranco, agua y torres del horizonte; y los topes y parches del suelo | `POSTES`, `MASTILES`, `SEMAFOROS`, `BRAZOS`, `CORAZON`, `TOPES`, `PARCHES`, `TORRES` |
+| `pz_juego.py` | feria, camiones, vallas, coches, coberturas, salidas y salas. **Se genera desde el taller: no se toca a mano** | `PIEZAS`, `COCHES`, `CIERRES`, `SALIDAS`, `REPARTO` (separación de las coberturas por zona), `BALANZA` (orientación: decide quién gana entre bots), `MEDIO` |
+
+Una pieza de `pz_juego` es `(clase, x, z, rumbo°[, largo[, estilo]])`; rumbo 0 mira al mar. `estilo` elige color y si el puesto está abierto
+(k mod 7 el color, k mod 3 lo demás). Clase nueva: su medida en `CLASES` y su función en `HACE`. `REPARTO` son cajas
+`(x0, z0, x1, z1, separación)`: cuánto se aclaran las coberturas en cada zona, que es lo que decide adónde van los bots.
+
+El cielo de la plaza es suyo: `hace_cielo.py noche --mapa mp_plaza` toma el ojo de `OJOS` y el abanico de mar despejado de `CLAROS`.
 
 ## Compilar y ver
 

@@ -133,7 +133,7 @@ async function loadTPModel(engine, id) {
   let manifest = {};
   try {
     manifest = (await loadManifest()) || {};
-  } catch (e) { /* sin manifiesto */ }
+  } catch (e) { if (e.corte) throw e; /* sin manifiesto */ }
   // manifiesto: manifest[id].tp = { file: 'tp/<id>_tp.glb', ... } (o el mapa global manifest.tp[id])
   const entry = manifest[id]?.tp ?? manifest.tp?.[id];
   let file = typeof entry === 'string' ? entry : entry?.file;
@@ -162,6 +162,7 @@ async function loadTPModel(engine, id) {
       source: 'tp',
     };
   } catch (e) {
+    if (e.corte) throw e;
     console.warn(`[ai] no se pudo cargar el arma 3P ${url}`, e);
     return null;
   }
@@ -217,6 +218,7 @@ export function weaponTemplate(engine, id) {
     return tpl;
   })();
   _cache.set(id, p);
+  p.catch(() => _cache.delete(id)); // que se pueda reintentar
   return p;
 }
 
@@ -238,9 +240,9 @@ export class WeaponVisual {
       const g = new THREE.Group();
       for (const p of parts) {
         const m = new THREE.Mesh(p.geometry, matOf(p.material));
-        m.castShadow = true;
+        m.castShadow = m.userData.sombraCerca = true; // setShadow la quita de lejos
         m.receiveShadow = true;
-        m.frustumCulled = false;
+        m.frustumCulled = true;
         g.add(m);
       }
       g.visible = false;

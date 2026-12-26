@@ -7,6 +7,7 @@ import { SettingsPanel } from './SettingsPanel.js';
 import { buildFootprint } from './hud/Minimap.js';
 import { WEAPONS, PRIMARY_IDS, SECONDARY_IDS, DEFAULT_LOADOUT, FRAG, KNIFE, weaponStats } from '../weapons/WeaponDefs.js';
 import { MAPS, DEFAULT_MAP, mapInfo, mapAvailable } from '../world/maps.js';
+import { adelanta } from '../core/descarga.js';
 
 const BASE = import.meta.env.BASE_URL || '/';
 
@@ -195,6 +196,7 @@ export class MainMenu {
         this.map = m.id;
         for (const x of grid.children) x.classList.toggle('sel', x === c);
         uiSound(this.bus, 'click');
+        adelanta(m.id === this.engine?.world?.id ? null : m.id); // lo que falte de ese mapa se va bajando mientras elige lo demás
       });
       c.addEventListener('dblclick', () => this._go());
       mapAvailable(m.id).then((ok) => {
@@ -299,6 +301,7 @@ export class MainMenu {
     const sp = new SettingsPanel({
       settings: this.settings,
       bus: this.bus,
+      engine: this.engine,
       onChange: this._settingsCbs.length ? (partial) => { for (const cb of this._settingsCbs) cb(partial); } : null,
     });
     p.append(sp.el);

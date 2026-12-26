@@ -12,10 +12,12 @@
 //
 // Mantiene lo que usan los demás de CSMShadowNode: `camera`, `updateFrustums()`, `lights`, `_shadowNodes`, `dispose()`.
 import * as THREE from 'three/webgpu';
+import { CAPA_CERCA, CAPA_MEDIA, CAPA_LEJOS } from './ShadowProxies.js';
 import {
   Fn, If, Loop, float, vec2, vec4, ivec2, int, uniform, property, renderGroup, texture, positionView, positionWorld, dFdx, dFdy, cross,
-  dot, exp, floor, clamp, max, min, screenCoordinate, interleavedGradientNoise, vogelDiskSample, shadow as shadowNodeOf,
+  dot, exp, floor, clamp, max, min, screenCoordinate, interleavedGradientNoise, vogelDiskSample,
 } from 'three/tsl';
+import { comun } from './comun.js';
 
 const SPLITS = { 2: [14], 3: [9, 32], 4: [6, 18, 50] }; // m, hasta dónde llega cada capa móvil
 const EVERY = { 2: [1, 3], 3: [1, 2, 4], 4: [1, 1, 2, 4] }; // fotogramas entre dos dibujos de cada capa
@@ -41,8 +43,16 @@ class CascadeLight extends THREE.Object3D {
   constructor() { super(); this.target = new THREE.Object3D(); this.castShadow = true; }
 }
 
+class SunShadowNode extends THREE.ShadowNode {
+  /** Lo quieto se dibuja fundido (ShadowProxies.js), si el mapa trae siluetas. */
+  renderShadow(frame) {
+    const s = this.siluetas?.();
+    if (s) s.con(() => super.renderShadow(frame)); else super.renderShadow(frame);
+  }
+}
+
 /** Capa que se lee sin comparación de la gráfica: hace falta la profundidad tal cual para medir la distancia al objeto. */
-class RawShadowNode extends THREE.ShadowNode {
+class RawShadowNode extends SunShadowNode {
   setupRenderTarget(shadow, builder) {
     const r = super.setupRenderTarget(shadow, builder);
     r.depthTexture.compareFunction = null;
@@ -72,13 +82,14 @@ export class SunShadows extends THREE.ShadowBaseNode {
     this._shadowNodes = [];
     this.list = [];
     this.casters = null; // Box3 de lo que da sombra (setCasters)
+    this.siluetas = null; // ShadowProxies del mapa (setSiluetas)
     this.stagger = true;
     this._fid = -1;
     this._tick = 0;
     this._force = true;
     this._ld = new THREE.Vector3();
-    this.softness = uniform(0.0085); // tangente del radio del sol; el real es 0,0047 y se exagera algo por la bruma
-    this.leaf = uniform(0.3);
+    this.softness = comun(0.0085); // tangente del radio del sol; el real es 0,0047 y se exagera algo por la bruma
+    this.leaf = comun(0.3);
     this._splits = new THREE.Vector4(1e6, 1e6, 1e6, 1e6);
     this._axX = new THREE.Vector3();
     this._axY = new THREE.Vector3();
@@ -97,6 +108,9 @@ export class SunShadows extends THREE.ShadowBaseNode {
     this._force = true;
   }
 
+  /** Mallas fundidas de lo que está quieto. */
+  setSiluetas(s) { this.siluetas = s; this._force = true; }
+
   /** Compatibilidad con CSMShadowNode: la cámara ha cambiado, hay que volver a encuadrarlo todo. */
   updateFrustums() { this._force = true; }
 
@@ -114,6 +128,7 @@ export class SunShadows extends THREE.ShadowBaseNode {
       s.needsUpdate = true;
       s.camera.userData.cascade = i;
       s.camera.userData.fit = 0;
+      s.camera.layers.enable(i === n - 1 ? CAPA_LEJOS : i === n - 2 && n > 2 ? CAPA_MEDIA : CAPA_CERCA);
       light.shadow = s;
       const data = new THREE.Vector4(1, 1, 1, 0); // ancho y alto en metros, fondo en metros, sesgo en metros
       const c = { i, light, shadow: s, data, center: new THREE.Vector2(1e9, 1e9), w: 0, every: EVERY[n][i], fixed: i === n - 1 };
@@ -123,7 +138,9 @@ export class SunShadows extends THREE.ShadowBaseNode {
       }
       this.list.push(c);
       this.lights.push(light);
-      this._shadowNodes.push(this.o.soft ? new RawShadowNode(light, s) : shadowNodeOf(light, s));
+      const nodo = this.o.soft ? new RawShadowNode(light, s) : new SunShadowNode(light, s);
+      nodo.siluetas = () => this.siluetas;
+      this._shadowNodes.push(nodo);
     }
   }
 
@@ -302,6 +319,7 @@ export class SunShadows extends THREE.ShadowBaseNode {
   dispose() {
     for (const l of this.lights) { l.target.removeFromParent(); l.removeFromParent(); }
     super.dispose();
+    this.siluetas = this.casters = null; // el estado de los materiales ya compilados sigue apuntando aquí
   }
 }
 

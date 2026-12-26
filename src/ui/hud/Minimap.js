@@ -2,6 +2,8 @@
 // genera una planta del barrio a partir de la geometría del mundo (tejados = edificios), una sola vez.
 import * as THREE from 'three/webgpu';
 import { el } from '../dom.js';
+import { CARGA } from '../../core/Carga.js';
+import { descarga } from '../../core/descarga.js';
 
 const _cache = new Map(); // world.id → { canvas, bounds }
 const _v = new THREE.Vector3();
@@ -154,11 +156,12 @@ export class Minimap {
     if (mm?.image && typeof mm.image === 'string') {
       const img = new Image();
       img.onload = () => {
+        URL.revokeObjectURL(img.src);
         this.map = img;
         this.bounds = mm.bounds;
       };
       img.onerror = fallback;
-      img.src = mm.image;
+      descarga(mm.image, 'blob').then((b) => { img.src = URL.createObjectURL(b); }, fallback);
     } else if (mm?.image && (mm.image instanceof HTMLCanvasElement || mm.image instanceof HTMLImageElement)) {
       this.map = mm.image;
       this.bounds = mm.bounds;
@@ -202,7 +205,7 @@ export class Minimap {
       if (this.pings[i].t <= 0) this.pings.splice(i, 1);
     }
     this._acc += dt;
-    if (this._acc < 1 / 40) return;
+    if (this._acc < 1 / CARGA.minimapa) return;
     this._acc = 0;
     const W = this._size();
     const ctx = this.ctx;

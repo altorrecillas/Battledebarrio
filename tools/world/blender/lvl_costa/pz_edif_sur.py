@@ -4,7 +4,7 @@ import math
 
 from . import base as b
 from . import carpinteria as K
-from .pz_edif_comun import BLANCA, GRAVA, RASILLA, balcones, baranda, caja, escalera, losa, luminarias, marco_xz, tabique, umbral
+from .pz_edif_comun import BLANCA, GRAVA, RASILLA, balcones, baranda, caja, celosia, escalera, losa, luminarias, marco_xz, no_se_sube, pantalla, tabique, umbral
 
 # ================================================================== apartamentos blancos (PB+2 y ático)
 APARTAMENTOS = '6820707CF2462S'
@@ -134,9 +134,16 @@ def _galeria(O, c):
     n2 = int(math.ceil((y - pn) / .172))
     escalera(B, en(-ln / 2, -hu * (n2 - 1)), (fr.W[0], fr.W[2]), an, pn, y, hu, col=col, n=n2)
     baranda(B, [q(-ln, -hu * (n2 - 1), pn), q(-ln, 0, y), q(-ln, v - .04, y), q(u1, v - .04, y)], 1.05, verde)
+    # celosía de lado a lado con dos ventanas sobre los armarios: la galería dominaba media plaza
+    celosia(B, en(-ln, v - .10), en(u1, v - .10), y, huecos=[(ln + 11.4, ln + 12.6, 1.05), (ln + 23.4, ln + 24.6, 1.05)])
+    celosia(B, en(-ln + .06, .1), en(-ln + .06, v - .10), y)
+    pantalla(B, [q(-ln, -hu * (n2 - 1) * .7, pn + (y - pn) * .3), q(-ln, .05, y)])       # y por fuera del tramo recto, que mira a la plaza
+    celosia(B, en(u1, v + .11 + an), en(W, v + .11 + an), y)
+    celosia(B, en(W - .06, v + an), en(W - .06, .05), y)
     # coberturas arriba: armarios de instalaciones y jardineras de obra
     for u, h, L_ in ((5.2, 1.15, 1.2), (12.0, 1.15, 1.2), (18.6, 1.15, 1.2), (24.0, 1.15, 1.2)):
-        caja(B, 'mp_enfoscado', fr, u - L_ / 2, u + L_ / 2, y, y + h, v - .46, v - .08, K.enf('#c3c0b4'), 'frltk', 'lm', ctx=ctx, cubre='k', sup='plaster')
+        caja(B, 'mp_enfoscado', fr, u - L_ / 2, u + L_ / 2, y, y + h, v - .52, v - .15, K.enf('#c3c0b4'), 'frltk', 'lm', ctx=ctx, cubre='k', sup='plaster')
+        no_se_sube(B, fr, u - L_ / 2, u + L_ / 2, y + h, v - .52, v - .15)
     for u in (8.0, 22.0):
         p = fr.p(u, y + 2.7, .02)
         B.box_frame('emit' if ctx.noche else 'flat', fr, u - .15, u + .15, y + 2.6, y + 2.75, 0, .08, (1.0, .86, .62, .16) if ctx.noche else K.liso('#dedbd0', .4), 'nb' if ctx.noche else 'vc', 'frltb')

@@ -1,4 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { closeSync, existsSync, openSync, readFileSync, readSync, readdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { defineConfig } from 'vite';
 
 // Versión del juego: se cambia solo en package.json («0.39.0» se enseña como «0.39»). index.html la pone en la esquina.
@@ -11,7 +13,76 @@ const portArg = (() => {
   return i !== -1 ? process.argv[i + 1] : 'default';
 })();
 
+/**
+ * Lista de los archivos del juego (public/assets) con el tamaño y la huella de su contenido, metida en el propio programa: así es siempre la de
+ * la versión que se está jugando. Con ella src/core/descarga.js no vuelve a bajar lo que no ha cambiado y sabe cuántos megas faltan.
+ * Texto: «hora mapas…»; luego, por carpetas («ruta/»), «nombre tamaño huella mapas». Tamaño y mapas (un bit por mapa) en base 36.
+ */
+function huellas() {
+  let raiz;
+  const json = (ruta) => JSON.parse(readFileSync(join(raiz, ruta), 'utf8'));
+  const materiales = (glb) => { // solo la cabecera del .glb
+    const f = openSync(join(raiz, glb), 'r'), n = Buffer.alloc(20);
+    readSync(f, n, 0, 20, 0);
+    const b = Buffer.alloc(n.readUInt32LE(12));
+    readSync(f, b, 0, b.length, 20);
+    closeSync(f);
+    return (JSON.parse(b.toString()).materials || []).map((m) => m.name.split('.')[0]);
+  };
+  /** Lo que pide un mapa al cargar: lo que nombra su .json, los modelos del kit, las texturas de sus materiales y su cielo. Orientativo: es para la barra. */
+  const deMapa = (id) => {
+    const M = 'assets/env/maps/', T = 'assets/env/textures/', C = 'assets/env/hdri/', I = 'assets/env/impostors/';
+    const s = new Set([`${M}${id}.json`, `${M}${id}.glb`, `${T}materials.json`, `${T}detail/grunge.jpg`]);
+    const nombra = (v, dir) => { if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (k === 'file') s.add(dir + x); else nombra(x, dir); };
+    const mapa = json(`${M}${id}.json`), defs = json(`${T}materials.json`);
+    for (const k of ['bake', 'vistas']) nombra(mapa[k], M);
+    const plantas = existsSync(join(raiz, `${I}impostores.json`)) ? json(`${I}impostores.json`) : { plantas: {} };
+    for (const p of new Set([...(mapa.props || []).map((x) => x.id), ...Object.keys(mapa.arboles || {})])) {
+      s.add(`assets/env/props/${p}.glb`);
+      const atlas = plantas.paginas?.[plantas.plantas[p]?.pagina];
+      if (atlas) for (const f of ['impostores.json', atlas.color, atlas.normal, atlas.aux]) s.add(I + f);
+    }
+    for (const m of materiales(`${M}${id}.glb`)) {
+      for (const k of defs[m]?.maps || []) s.add(`${T}${m}/${defs[m].files?.[k] || `${k}.webp`}`);
+      if (defs[m]?.detail) s.add(`${T}detail/${defs[m].detail}.jpg`);
+    }
+    const cielo = existsSync(join(raiz, `${C}${id}_sky.json`)) ? id : 'calle_del_sol';
+    s.add(`${C}${cielo}_sky.json`).add(`${C}${cielo}_sky_2k.hdr`);
+    nombra(json(`${C}${cielo}_sky.json`), C);
+    return s;
+  };
+  return {
+    name: 'huellas',
+    config({ root = '.', publicDir = 'public' }, { command }) {
+      raiz = resolve(root, publicDir || '');
+      if (command !== 'build' || !publicDir || !existsSync(join(raiz, 'assets'))) return undefined;
+      const t = performance.now();
+      const mapas = readdirSync(join(raiz, 'assets/env/maps')).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).filter((id) => existsSync(join(raiz, `assets/env/maps/${id}.glb`))).sort();
+      const piden = mapas.map(deMapa), lineas = [[Date.now(), ...mapas].join(' ')];
+      let n = 0, bytes = 0;
+      const anda = (dir) => {
+        const todo = readdirSync(join(raiz, dir), { withFileTypes: true }).filter((e) => !/[\s]|^\./.test(e.name));
+        const archivos = todo.filter((e) => e.isFile() || e.isSymbolicLink());
+        if (archivos.length) lineas.push(dir);
+        for (const { name } of archivos) {
+          const b = readFileSync(join(raiz, dir, name)), ruta = dir + name;
+          const bits = piden.reduce((s, m, i) => s + (m.has(ruta) ? 2 ** i : 0), 0);
+          lineas.push(`${name} ${b.length.toString(36)} ${createHash('sha256').update(b).digest().subarray(0, 12).toString('base64url')} ${bits.toString(36)}`);
+          n++;
+          bytes += b.length;
+        }
+        for (const e of todo) if (e.isDirectory()) anda(`${dir}${e.name}/`);
+      };
+      anda('assets/');
+      const texto = lineas.join('\n');
+      console.info(`[huellas] ${n} archivos, ${(bytes / 1e6).toFixed(0)} MB; la lista ocupa ${(texto.length / 1024).toFixed(0)} KB (${Math.round(performance.now() - t)} ms)`);
+      return { define: { __BDB_HUELLAS__: JSON.stringify(texto) } };
+    },
+  };
+}
+
 export default defineConfig({
+  plugins: [huellas()],
   cacheDir: `node_modules/.vite-cache-${portArg}`,
   server: {
     host: '127.0.0.1',

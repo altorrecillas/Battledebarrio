@@ -21,7 +21,7 @@ U_OFI = (11.05, 27.45)                                        # tres módulos de
 PUERTA_PATIO, PUERTA_HIERRO = (16.70, 18.45), (24.55, 26.25)  # en el muro del fondo
 HIERRO = dict(meseta=(24.40, 26.40), ancho=1.68, huella=.28)  # escalera del patio: baja hacia el sur y sube hacia el norte
 U_AZOTEA = (10.0, 35.7)                                       # media azotea que se pisa
-W_PRETIL, ALTO_PRETIL = -1.30, 1.95                           # pretil retirado del borde, con una rendija de 40 cm: de pie no se ve la plaza; agachado, sí
+W_PRETIL, ALTO_PRETIL = -1.30, 2.35                           # pretil retirado del borde, ciego salvo tres aspilleras de 60 cm: con una rendija corrida se veía el mapa entero
 T_OFI = 30.55                                                 # techo de las oficinas
 COL_PARED, COL_SUELO = (.92, .89, .82, 1), (1.0, .97, .92, 1)
 _A, _B = (-6.9, -134.3), (-31.0, -118.3)                      # el muro del fondo
@@ -299,9 +299,9 @@ def _azotea(O):
         fr = marco_xz(p, (q[0] - p[0], q[1] - p[1]), y)
         caja(B, 'mp_enfoscado', fr, 0, L, -.02, .82, -.12, .12, col, 'fklrt', 'lm', ctx=ctx, cubre='k', sup='plaster')
         caja(B, 'mp_enfoscado', fr, 0, L, 1.22, ALTO_PRETIL, -.12, .12, col, 'fklrb', 'lm', sup='plaster')
-        for i in range(int(L / 1.6) + 1):
-            u = min(L - .15, 1.6 * i)
-            caja(B, 'mp_enfoscado', fr, u, u + .15, .82, 1.22, -.12, .12, col, 'fklr', 'lm', sup='plaster')
+        asp = [L * k - .30 for k in (.24, .78)]                                  # aspilleras
+        for u, v in zip([0] + [s + .60 for s in asp], asp + [L]):
+            caja(B, 'mp_enfoscado', fr, u, v, .82, 1.22, -.12, .12, col, 'fklr', 'lm', sup='plaster')
         B.box_frame('mp_hormigon', fr, -.03, L + .03, ALTO_PRETIL, ALTO_PRETIL + .07, -.16, .16, (1.6, 1.55, 1.46, 1), 'vc', 'fktlr')
         for g in ((0, 0), (0, .02)):                                               # y por encima no se anda: lo que choca sigue hasta los 3,4 m
             q = [fr.p(0, ALTO_PRETIL, g[1]), fr.p(L, ALTO_PRETIL, g[1]), fr.p(L, 3.4, g[1]), fr.p(0, 3.4, g[1])]
@@ -337,9 +337,9 @@ def _azotea(O):
     b.tapa(B, 'plaster', [casa], top, (.92, .91, .88, 1), 'lm', abajo=True)
     b.tapa(B, 'mp_hormigon', [casa], top + .2, (1.0, .62, .46, 1), 'lm', colision='concrete')
     luminarias(B, ctx, [P((u0 + u1) / 2, -13.8)], top, 3000, 900, 'portal', .6, (FR.U[0], FR.U[2]), .2)
-    # lo que ya está dibujado arriba y ahora tiene que chocar: claraboyas y bancadas de aire
+    # lo que ya está dibujado arriba y ahora tiene que chocar: claraboyas y bancadas de aire (hasta 1,9 m: subido encima se veía todo por encima del pretil)
     yaw = math.atan2(-FR.U[2], FR.U[0])
-    for u, w, sx, h, sz in ((26.6, -9.0, 6.0, 1.0, 4.2), (13.4, -8.2, 2.4, 1.0, 2.4), (14.7, -10.6, 3.4, 1.3, .7), (31.6, -9.8, 3.4, 1.2, .7), (21.2, -4.6, .3, .7, .3), (19.6, -6.0, .1, 3.0, .1)):
+    for u, w, sx, h, sz in ((26.6, -9.0, 6.0, 1.9, 4.2), (13.4, -8.2, 2.4, 1.9, 2.4), (14.7, -10.6, 3.4, 1.9, .7), (31.6, -9.8, 3.4, 1.9, .7), (21.2, -4.6, .3, .7, .3), (19.6, -6.0, .1, 3.0, .1)):
         x, z = P(u, w)
         B.collider_obox([x, y, z], [sx, h, sz], yaw, 'metal')
         if sx > 2:

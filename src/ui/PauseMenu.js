@@ -87,6 +87,7 @@ export class PauseMenu {
       const sp = new SettingsPanel({
         settings: this.settings,
         bus: this.bus,
+        engine: this.engine,
         inGame: true,
         onChange: this._settingsCbs.length ? (partial) => { for (const cb of this._settingsCbs) cb(partial); } : null,
       });

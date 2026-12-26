@@ -17,8 +17,10 @@ import {
   vec3, vec4, float, int, texture, uniformArray, property, mix, max, min, smoothstep, clamp, select, normalize, dot,
   dFdx, dFdy, log2, positionLocal, normalGeometry, cameraViewMatrix, modelWorldMatrix, materialColor, materialRoughness,
   materialMetalness, materialNormal, materialReference, output,
-  uniform, diffuseColor, metalness, specularColor, specularColorBlended, specularF90,
+  diffuseColor, metalness, specularColor, specularColorBlended, specularF90,
 } from 'three/tsl';
+import { comun } from '../render/comun.js';
+import { descarga } from '../core/descarga.js';
 
 const BASE = (import.meta.env && import.meta.env.BASE_URL) || '/';
 const DIR = `${BASE}assets/weapons/mat/`;
@@ -143,7 +145,7 @@ function makeGraph(grainTex) {
 let _graph = null;
 // El arma solo refleja cielo (no ve las fachadas que tiene al lado): con su color entero, lo negro que mira arriba sale azul
 // eléctrico. Se apaga el color del reflejo del entorno (no el del sol ni el de la luz difusa). 1 = sin tocar.
-const CIELO = uniform(0.35);
+const CIELO = comun(0.35);
 
 /** El material del GLB con los acabados encima. */
 export class WeaponMaterial extends THREE.MeshStandardNodeMaterial {
@@ -207,7 +209,7 @@ export class ArmsMaterial extends THREE.MeshStandardNodeMaterial {
     specularF90.assign(mix(ARMS.f90, float(1), metalness)); // las hebillas y el reloj sí brillan
   }
 }
-const ARMS = { f0: uniform(0.026), f90: uniform(0.45) };
+const ARMS = { f0: comun(0.026), f90: comun(0.45) };
 
 let _lens = null;
 /**
@@ -254,9 +256,7 @@ let _grain = null;
 /** Hoja gris de 5 × 3 teselas (relieve, marcas, desconchones) → textura de 5 capas RGBA (pendientes u y v, marcas, desconchones) */
 function loadGrain(aniso) {
   _grain ??= (async () => {
-    const res = await fetch(`${DIR}grain.webp`);
-    if (!res.ok) throw new Error(`grain.webp: ${res.status}`);
-    const bmp = await createImageBitmap(await res.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+    const bmp = await createImageBitmap(await descarga(`${DIR}grain.webp`, 'blob'), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
     const cv = document.createElement('canvas');
     cv.width = bmp.width; cv.height = bmp.height;
     const cx = cv.getContext('2d', { willReadFrequently: true });
@@ -442,6 +442,15 @@ export async function applyArmsMaterial(engine, meshes) {
     _parts.add(e);
     return active(engine) ? put(e) : null;
   }));
+}
+
+/** Suelta lo que es solo de esta copia del arma: el filo de la retícula y los huesos de los brazos. Lo demás lo comparten todas. */
+export function sueltaArma(raiz) {
+  raiz.traverse((o) => {
+    if (o.material?.name === 'M_ReticleRim') o.geometry.dispose();
+    o.skeleton?.dispose();
+    for (const e of _parts) if (e.mesh === o) _parts.delete(e);
+  });
 }
 
 if (import.meta.env?.DEV) {

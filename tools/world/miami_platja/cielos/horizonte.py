@@ -133,6 +133,9 @@ class Terreno:
             return self.cer[self._ij(E, N)]
         return _bil(self.lej, (self.ly - N) / 25 - .5, (E - self.lx) / 25 - .5)
 
+    def _suelo(self, E, N):
+        return self.sue_fino[self._ij(E, N)]
+
     def color(self, E, N, cerca):
         if cerca:
             return _bil(self.oc, 4543272 - N - .5, E - 325200 - .5)
@@ -145,6 +148,14 @@ class Terreno:
         gx, gy = (q(e, 0) - q(-e, 0)) / (2 * e), (q(0, e) - q(0, -e)) / (2 * e)
         n = np.stack([-gx, -gy, np.ones_like(gx)], -1)
         return n / np.linalg.norm(n, axis=-1, keepdims=True)
+
+
+def _despeja(z, suelo, phi, d, ojo, claro):
+    """Relieve sin nada encima dentro del claro, y por debajo de la línea que va del ojo a la orilla: lo que quede de tierra no tapa el agua."""
+    a = np.abs((np.degrees(phi) - claro[0] + 180) % 360 - 180)
+    k = np.clip((claro[1] + claro[2] - a) / claro[2], 0, 1)[:, None]
+    bajo = np.minimum(suelo, np.maximum(ojo - 6.0 - .040 * d, 0.0) if d[-1] < 1400 else 0 * d)
+    return np.where(k >= 1, bajo, np.where(k > 0, suelo + (z - suelo) * (1 - k) ** 1.4, z))
 
 
 def self_grad(T, e, n):
@@ -161,10 +172,11 @@ def _azar(*a):
     return ((h ^ (h >> np.uint32(16))) & np.uint32(0xFFFFFF)).astype(np.float32) / 0xFFFFFF
 
 
-def panorama(W, el_alto, bajo, ojo, luz, muestras=3, d0=230.0):
+def panorama(W, el_alto, bajo, ojo, luz, muestras=3, d0=230.0, claro=None):
     """Devuelve (rgb, cubre, z-buffer, ángulos): panorama de W columnas desde +el_alto hasta −bajo grados, a la resolución vertical de W.
 
-    ojo: (x, y, z) de juego. luz: dict con sol (dirección ENU o None), E_sol (rgb), E_cielo(n) → rgb, cielo(el, az_juego_rad) → rgb,
+    claro: (centro, medio ancho, transición) en grados desde +x hacia +z: en ese abanico se quitan edificios y copas y el terreno baja hasta el agua,
+    para que se vea el mar. ojo: (x, y, z) de juego. luz: dict con sol (dirección ENU o None), E_sol (rgb), E_cielo(n) → rgb, cielo(el, az_juego_rad) → rgb,
     aire(el, phi, d_km) → rgb, trans(el, d_km) → rgb, noche (bool), lamparas (unidades por candela)."""
     T = Terreno()
     filas = int(round((el_alto + bajo) / 360 * W))
@@ -197,6 +209,8 @@ def panorama(W, el_alto, bajo, ojo, luz, muestras=3, d0=230.0):
                 f = (Ex < 325202) | (Ex > 328398) | (Nx > 4543198) | (Nx < 4540203)
                 if f.any():
                     z = np.where(f, T.z(Ex, Nx, False), z)
+            if claro:
+                z = _despeja(z, T._suelo(Ex, Nx) if cerca else z, phi[s], d, ojo[1], claro)
             zz.append(z)
             ang.append(np.arctan2(z - d * d / (2 * R_TIERRA) - ojo[1], d))
         ang, zz, d = np.concatenate(ang, 1), np.concatenate(zz, 1), np.concatenate([dn0, dc, dl])

@@ -17,9 +17,11 @@ import { Motor } from './motion/Motor.js';
 import { turno } from './motion/Locomotor.js';
 import { Cargador3p } from './motion/Cargador3p.js';
 import { EnMano3p } from './motion/EnMano3p.js';
+import { aplanaHuesos } from './huesosPlanos.js';
 import { HuesosAux } from './huesosAux.js';
 import { CaraExpresion } from './caraExpresion.js';
 import { tramadoPelo } from './pielMaterial.js';
+import { CARGA } from '../../core/Carga.js';
 
 // base de movimiento: ?mov=0 la apaga (clips antiguos), ?mov=<url> prueba otra
 const MOV = (() => {
@@ -155,6 +157,7 @@ export class SoldierAvatar {
     this.model.rotation.y = Math.PI; // el GLB mira a +Z; en el juego "adelante" es -Z
     this._baseQ = this.model.quaternion.clone();
     this.root.add(this.model);
+    aplanaHuesos(this.model, inst.skeleton);
     const b = inst.bones;
     this.b = b;
     for (const n of ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', 'upperarm_l', 'lowerarm_l', 'hand_l', 'upperarm_r', 'lowerarm_r', 'hand_r', 'thigh_l', 'calf_l', 'foot_l', 'thigh_r', 'calf_r', 'foot_r', 'middle_01_l', 'middle_01_r', 'clavicle_r', 'clavicle_l']) {
@@ -470,6 +473,7 @@ export class SoldierAvatar {
   die(info = {}) {
     if (this.dead) return;
     this.dead = true;
+    this.inst.body.frustumCulled = this.inst.gear.frustumCulled = false; // el cuerpo puede caer lejos de su raíz
     if (this.motor) this._mueveMotor();
     const names = Object.keys(this.full);
     let pick = names[Math.floor(Math.random() * names.length)];
@@ -485,6 +489,7 @@ export class SoldierAvatar {
 
   revive() {
     this.dead = false;
+    this.inst.body.frustumCulled = this.inst.gear.frustumCulled = true;
     this.deathT = 0;
     this._gesto = 0;
     this.cara?.setExpresion('neutro');
@@ -1167,10 +1172,10 @@ export class SoldierAvatar {
     }
     if (this.weapon) {
       this.weapon.setLod(camDist < 8 ? 0 : camDist < 25 ? 1 : 2);
-      this.weapon.setShadow(camDist < 12);
+      this.weapon.setShadow(camDist < CARGA.sombraArma);
     }
-    this.inst.body.castShadow = camDist < 45;
-    this.inst.gear.castShadow = camDist < 30;
+    this.inst.body.castShadow = camDist < CARGA.sombraCuerpo;
+    this.inst.gear.castShadow = camDist < CARGA.sombraEquipo;
   }
 
   setVisible(v) {

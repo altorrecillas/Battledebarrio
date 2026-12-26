@@ -168,6 +168,8 @@ Ningún par de salidas enemigas se ve en ninguna de las dos versiones [M, con el
 
 ### 3.2 `mp_plaza`
 
+> Ya construida en volumen: lo decidido, lo medido y lo que se aparta del sitio está en §11.
+
 Tierra adentro es −z; el mar, +z.
 
 | carril | recorrido (x, z) | largo recto [M] | carácter |
@@ -604,3 +606,102 @@ Estimación a partir de lo medido en el corte y del reparto de §4.1; no es una 
 - Bots: no llegan a la tarima de la verbena ni a algunos huecos entre mesas.
 
 **Sin comprobar:** WebGPU (todo lo anterior es WebGL2), otras calidades distintas de Alta, fugas de memoria al cambiar de mapa y sesiones de más de un minuto.
+
+---
+
+## 11. Trazado de la plaza (26-12-2026)
+
+La plaza entera, 200 × 300 m, en volúmenes jugables y con luz de noche, lista para vestir. El trozo de la prueba de corte (§10) se conserva
+tal cual y lo demás encaja con él. Los módulos están en `CONTRATO.md`; el plano, en el taller (`miami/plaza/plano.png`).
+
+### 11.1 Lo decidido
+
+- **Es la noche de San Juan.** La fiesta explica los cortes de calle y sirve para partir las líneas largas: en vez de muros inventados hay
+  puestos, camiones de feriantes, vallas y coches.
+- **La feria va en orden.** Dos calles de puestos paralelas a la carretera vieja, la del norte azul y la del sur roja, con hilos de bombillas
+  en zigzag; un corro de mesas ante el escenario; una noria de 9 m como hito que se ve por encima de los tejados; una portada de luces en cada
+  punta de la calle sur. El césped de las palmeras y el aparcamiento central quedan despejados, con los furgones en sus plazas.
+- **Cada calle, su color:** norte azul, sur roja, avenida ocre, corro verde. Se sabe dónde se está sin mirar el mapa.
+- **La hoguera es el centro del mapa.** Pila de 4 m con un muñeco arriba en el cruce con Tortosa, con 4,5 m o más libres alrededor y con dos
+  focos cálidos. Sin encender: se quema a medianoche.
+- **Filtros a tresbolillo** en la avenida del Mar, Tortosa, Barcelona y la explanada del súper: cada pieza sale de una acera y deja paso por la
+  otra, siempre a escuadra con la calle.
+- **Las salidas van mezcladas en profundidad.** De las doce de cada equipo, tres o cuatro están adelantadas; al reaparecer, el juego prefiere
+  las que tienen al enemigo a 60 m o más y castiga las que quedan a su vista. Es lo que ha metido en juego el norte, la vía y los patios.
+- **Las coberturas mandan sobre los bots.** Van donde hay sitios para cubrirse, así que su separación se fija por zonas (`REPARTO`): cada 2,7 m
+  en el lado este, cada 7 m en el oeste. Su orientación decide además quién gana (`BALANZA`, §11.2).
+- **Se entra en seis locales y se cruzan dos más:** súper, oficinas del oeste, pizzería, farmacia, bar de la esquina y la Esfera; y el horno
+  de pan, que une Tortosa con el callejón del bloque turquesa, y los bajos de servicios.
+- **Rasgos del sitio:** tendido sobre postes de hormigón, farolas de doble brazo inclinadas en las bocas, semáforos en ámbar, corazón de acero
+  con su aparcabicis, plátanos en la avenida, pinos en la vía, y desde la pasarela el mar abierto entre dos torres.
+
+### 11.2 Medidas
+
+Medido sobre el mapa entregado (horneado rápido de noche). «Oficial» es `acepta_mapa.mjs`; lo demás, simulaciones sin navegador con el mismo código
+del juego.
+
+| # | Prueba | Pedido en §7 | Sale | |
+|---|---|---|---|---|
+| 1 | Descarga | ≤ 60 MB | 89,2 MB: texturas 36,7, mapa 31,8, piezas 16,0, árboles lejanos y cielo 4,6 | **no** |
+| 2 | Triángulos y mallas del nivel | ≤ 900.000 / ≤ 150 | 572.246 y 122 en el archivo (el motor las parte en 214); con piezas, 842.993 y 347. Por encima de los 350.000 que se dio esta fase | sí en el archivo; en pantalla, **no** |
+| 3 | Texturas y uniformes por sombreador | ≤ 16 y ≤ 12 | 14 y 9 | sí |
+| 7 | Recorrido cada 0,5 m | 0 caídas, 0 atascos | 42.763 m², 0 y 0 | sí |
+| 8 | Suelo al alcance de los bots | ≥ 98 % | 98,5 % | sí |
+| 9 | Salidas | 12 / 12 / 16, ≥ 1,5 m, ninguna a la vista | 12 / 12 / 16, la más junta a 13,2 m, ninguna a la vista | sí |
+| 10 | Caminos entre bases | mediana ≤ 205 m, mínimo ≥ 150 m | mediana 204 m, mínimo 87, máximo 284, los 144 caminos (con el buscador a 8.192 nodos). La oficial, con los 2.048 del motor, corta 54 | mediana sí, mínimo **no** |
+| 11 | Primer contacto | 10–15 s | mediana 17,4 s en 400 partidas (la mitad central, de 14,4 a 22,9) | **no** |
+| 12 | Equilibrio | 42–58 % | el lado de tierra gana 216 de 400 = 54 %; bajas 50,3 % | sí |
+| 13 | Carriles | ≥ 20 % | oeste 39, centro 42, este 19 % (por cortes, el este da 22 en z = −20, 19 en z = 8 y 17 en z = 38) | **no**, por un punto |
+| 14 | Líneas de más de 80 m | ≤ 2, ninguna de más de 150 m entre suelos | 133 grupos, 5.564 parejas de puntos, la más larga 213 m desde un piso alto; a ras de suelo, 76 grupos y 150 m. La oficial, con otros puntos: 142 y 213 m | **no** |
+| 15 | Detalle de textura | ≥ 512 píxeles/m | lo cumple el 92,0 % de la superficie cercana | **no** |
+| 16 | Lightmap | final, ≥ 10 texels/m | rápido, 3 texels/m: es de trabajo | **no** (toca en la fase 2) |
+| 18 | Alturas contra el LiDAR | ± 0,3 m | 106 de 114 partes; en siete el LiDAR ve una copa de árbol y en otra un balcón | sí, con esa lista |
+| 19 | Planta contra el Catastro | ± 0,3 m | peor borde, 0,27 m | sí |
+
+Respecto a la primera versión entera de la plaza: el suelo que casi nadie pisa baja del 47 % al 26 %, las parejas de puntos que se ven a más de 80 m, de
+8.974 a 5.564, el primer contacto, de 20,8 a 17,4 s, y el lado de tierra deja de ganar el 60 %.
+
+El equilibrio sale de orientar las coberturas (`BALANZA`, en `pz_juego.py`): entre la feria y la avenida hay más puntos a resguardo del norte que del
+sur. Mover las salidas o cerrar el embudo de la avenida no lo cambiaba (de 60 a 64 %). **Es un arreglo para los bots: el equilibrio entre personas no está
+medido.** Con 40 partidas el resultado baila ± 15 puntos; hacen falta 400.
+
+Topes de §7 que propongo cambiar para mapas de 200 × 300 m, con lo que enseña la plaza y lo que da Albanchez con la misma prueba:
+
+- **Primer contacto: de 10–15 s a 20 s como mucho.** Albanchez da entre 16,5 y 18,0 y se juega bien. Bajar de 16 exigiría acercar más las
+  bases, a costa de la prueba 10.
+- **Líneas largas: de «dos de más de 80 m» a «ninguna de más de 150 m a ras de suelo».** Llegar a dos grupos pediría tapar calles enteras: cada pieza
+  de más quita entre uno y dos. Lo que queda son rendijas entre puestos, azoteas y escaleras con la vista contada, y la pasarela.
+- **Camino entre bases: la mediana (≤ 205 m) se mantiene; el mínimo baja de 150 a 85 m,** porque ahora hay salidas adelantadas a propósito. El juego
+  las puntúa por la distancia al enemigo más cercano (hasta 60 m) y por si las ve; en 400 partidas nadie cayó en los cuatro primeros segundos.
+
+### 11.3 En qué se aparta del sitio real, y por qué
+
+| Sitio | Real | Aquí | Por qué |
+|---|---|---|---|
+| Avenida del Mar | recta despejada de 160 m | unas veinte piezas a los lados, la hoguera en el cruce y, entre z 62 y 70, un camión y un puesto doble a tresbolillo | era una línea de tiro de punta a punta |
+| Plaza | aparcamiento y césped abiertos | feria, escenario y noria | 180–200 m sin nada donde cubrirse |
+| Tapias | entre 1,2 y 1,9 m | muchas, a 2,25 m, y por encima no se puede andar | de pie se veía por encima; subido, medio mapa |
+| Lindes | cerradas | 102 huecos de paso contando las cancelas | callejones sin salida por todas partes |
+| Linde del extremo este (z 47–124) | pegada a la última casa | un metro más al este | por el callejón no cabían dos |
+| Tapia de la avenida, acera este | dentro de la calzada según el Catastro | al borde interior de la acera | la acera quedaba detrás de la tapia |
+| Azoteas del oeste y del súper, escalera del turquesa y galería de servicios | abiertas | pretil ciego con dos aspilleras, pantallas o celosías | desde ellas se dominaba el mapa |
+| Pasarela | barandilla | mampara en los lados y armarios encima | lo mismo, con 250 m por delante |
+| Horno de pan | el local no se sabe qué es | horno inventado, con dos puertas | el pasillo este solo tenía una entrada |
+| Barranco | cauce abierto | doce matas de caña, gaviones, senda con bombillas y dos focos de obra | 100 m de punta a punta y sin luz |
+| Vía | explanación vacía | restos de obra, barcas en seco y cuatro pinos | zona muerta |
+| Mar | se ve tras pinar y bloques | abanico de 64° despejado y dos torres inventadas a pie de playa | es la vista que da nombre al sitio |
+| Casas y comercios | – | colores, rótulos, interiores y matrículas inventados | ninguna casa es el retrato de una de verdad |
+
+### 11.4 Sin resolver
+
+- **Peso:** 89,2 MB de descarga antes de vestir nada. Para volver a 60–70 hay que rebajar entre 20 y 30 MB de texturas y piezas.
+- **Mallas:** el motor trocea las de más de 15.000 triángulos, así que de las 122 del archivo salen 214.
+- **Versión lejana:** las tripas del edificio oeste, el bazar y la Esfera se dibujan desde toda la plaza. El motor tiene que saber apagar una malla con la distancia.
+- **Suelo que se pisa poco:** el 26 % sigue siendo de paso raro (patios del sur, vía y esquinas del norte) y las bajas se concentran entre la feria y el cruce.
+- **El este, justo:** 19 % del tránsito, y el 17 % a la altura de z = 38.
+- **Desde el centro de la plaza no se ve el mar:** lo tapan los filtros de la avenida y la pasarela (medido con rayos desde 4.262 puntos del suelo). Se ve desde
+  la pasarela, la vía, el borde del barranco y el rellano alto del turquesa.
+- **Luz provisional:** 49 farolas de prueba y horneado rápido. Falta la prueba 17 (soldado a 40 m), sobre todo en el barranco y en Tortosa.
+- **Visto en las capturas y sin arreglar:** una copa lejana sin tronco flota ante el mar, a la derecha, desde la pasarela; las cancelas del paseo del mar son paños negros;
+  camiones, furgones y género de los puestos siguen siendo cajas pintadas; en la avenida de Barcelona las piezas tapan la calle y hay poca luz.
+- **Sin comprobar:** WebGPU, tiempo por fotograma (prueba 4), diez minutos de partida seguidos (6) y partidas con personas.

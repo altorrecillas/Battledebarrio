@@ -104,15 +104,12 @@ Every motion below is in the root's glTF space.
   * combat-shirt sleeves from a cloth simulation (position-based, up to a 601 × 512 grid): the tube is compressed and
     twisted over the forearm, so its slack buckles into diamonds behind the cuff and spiral tension folds toward the
     elbow. The large folds are in the game mesh (silhouette) and the rest in the normal map. Cuff band with a hem and a
-    loop-velcro tab, puckered felled seam, plain weave with a faint irregular ripstop, and an original camouflage
-    print with crisp edges. Weave and print are painted in cloth coordinates, so the folds carry them; crests are
+    loop-velcro tab, puckered felled seam, plain weave with a faint irregular ripstop. The weave is painted in cloth coordinates, so the folds carry it; crests are
     faded and worn, valleys hold a little dust
-  * each side has its **own print**, not only its own colours (`camo_print` in `arms_paint.py`): side A diagonal shards,
-    side B contour bands
   * **two colourways, one per side** (`PALETAS` in `arms_paint.py`), so that the first-person sleeve and
-    gloves are the garment the player's side wears. The tones were measured on the soldiers' uniform atlases
-    (`public/assets/characters/tex/uniform_<A|B>_color.webp`): side A is a slate urban print with black
-    gloves, side B an arid print with brown gloves. Geometry, UVs, normal map and ORM are shared; only the
+    gloves are the garment the player's side wears, with the same dyes as the soldiers' uniform (`BANDOS` in
+    `tools/characters/tex_uniforme.py`): side A is steel-blue denim with graphite gloves, side B terracotta canvas with
+    tobacco leather gloves. Geometry, UVs, normal map and ORM are shared; only the
     base colour differs
   * UVs in 24 islands. `reproject_uv` stitches every triangle that the projection leaves loose to a neighbour island, and
     `build` stops if there is an island of fewer than 4 triangles or more than 24 islands: 178 loose triangles were the
@@ -662,7 +659,7 @@ node tools/blender/weapons/ingame_tp.mjs --tag after        # soldiers holding t
     arm-turn model (`game_arm_rot`, `mesh_elbow`)
   * `bdb_manos.py` and `manos/`: hand solver, pose specifications, measurements and the animation bench (§4.2)
   * `arms_hi.py`: cloth and wrinkle simulation, rest mesh, `pose_mesh`, arm swap in the GLBs (numpy only, system python3)
-  * `arms_paint.py`: the arms texture set, painted with numpy (weave, seams, camouflage, leather, wear, dust)
+  * `arms_paint.py`: the arms texture set, painted with numpy (weave, seams, leather, wear, dust)
   * `bdb_verify.py`: re-import in a fresh Blender, then check names, axes, tris and sizes, and render
 * Intermediates go to `tools/blender/weapons/_build/<id>/`: textures, decals, `meta.json` and the ADS and detail
   renders.

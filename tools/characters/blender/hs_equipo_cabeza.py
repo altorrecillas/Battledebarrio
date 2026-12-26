@@ -739,6 +739,106 @@ def chambergo(cu):
     return V, A, B
 
 
+def cubrenuca(cu, V, arboles, az0=74.0):
+    """Paño de tela que cuelga del borde del casco, de sien a sien por detrás: tapa el cuello y cambia la silueta de la cabeza.
+    arboles: lo que tiene debajo (tirantes, braga, caras); no lo atraviesa ni al nacer del casco ni al apoyarse en los hombros."""
+    ez = cu.ojo_z
+    a0 = math.radians(az0)
+    n, m = 240, 90
+    az = np.linspace(a0, 2 * math.pi - a0, n)                       # 0 = frente; pasa por la nuca (pi)
+    s = np.linspace(0, 1, m)                                        # 0 = abajo … 1 = borde del casco
+    eje = _tubo_cuello(cu, None)
+    atras = np.clip(-np.cos(az), 0, 1)
+    P1 = V.ev(az, np.full(n, .015)) - V.nor(az, np.full(n, .03)) * .0062      # nace por dentro del ribete
+    r1 = np.hypot(P1[:, 0], P1[:, 1] - eje(P1[:, 2]))
+    arb = [cu.bvh] + list(cu.bvh_c.values()) + list(arboles)
+    dirh = np.stack([np.sin(az), -np.cos(az), 0 * az], 1)
+
+    def suelo(r):
+        """altura de lo primero que hay debajo a esa distancia del eje del cuello"""
+        z = np.full(n, 1.40)
+        for i in range(n):
+            o = np.array([0, eje(ez - .10), 0]) + dirh[i] * r[i] + [0, 0, ez - .040]
+            for t in arb:
+                h = t.ray_cast(Vector(o), Vector((0, 0, -1)), .4)
+                if h[0] is not None:
+                    z[i] = max(z[i], h[0][2])
+        return z
+    vuelo = .010 + .012 * atras
+    r0 = r1 + vuelo
+    zb = np.maximum(np.maximum(suelo(r0), suelo(r0 - .018)) + .0065, ez - .158 - .006 * atras)
+    zb = np.minimum(zb, P1[:, 2] - .050)
+    for _ in range(10):                                             # el bajo es una curva, no copia cada bulto
+        zb = np.maximum(suaviza(zb[:, None, None], 3)[:, 0, 0], zb - .003)
+    borde = sstep(0, .10, (az - a0) / (2 * math.pi - 2 * a0)) * sstep(1, .90, (az - a0) / (2 * math.pi - 2 * a0))
+    zb = zb + .016 * (1 - borde)                                    # las esquinas de delante, redondeadas hacia arriba
+    AZ, S = np.meshgrid(az, s, indexing='ij')
+    Z = zb[:, None] + (P1[:, 2] - zb)[:, None] * S
+    # cae casi recto y se abre un poco al llegar a los hombros; pliegues que nacen del borde y crecen hacia el bajo
+    u = 1 - S
+    fr = AZ * 9.5 + 1.8 * fbm(AZ * 2.2, 0 * S, 1, seed=141)
+    plie = (np.sin(fr) + .45 * np.sin(fr * 1.9 + 1.2)) * (.35 + .65 * fbm(AZ * 1.7, 0 * S, 3, seed=143) + .35)
+    Rr = r1[:, None] + (r0 - r1)[:, None] * (.35 * u + .65 * u ** 2.2) + .0062 * plie * u ** .8 + .0016 * fbm(AZ * 7, S * 6, 2, seed=145, oct=4) * u ** .5
+    ctr = np.stack([0 * Z, eje(Z), Z], -1)
+    dr = np.stack([np.sin(AZ), -np.cos(AZ), 0 * AZ], -1)
+    k = eje(P1[:, 2])[:, None] - eje(Z)                              # el eje del cuello va inclinado: el paño cuelga a plomo del casco
+    Rr = Rr + k * -np.cos(AZ)
+    # fuera de cara, orejas, braga y tirantes
+    for i in range(0, n, 2):
+        for j in range(0, m - 6, 3):
+            o = ctr[i, j]
+            d = Vector(dr[i, j])
+            q = 0.0
+            for t in arb:
+                h = t.ray_cast(Vector(o) + d * .150, -d, .150)
+                if h[0] is not None:
+                    q = max(q, .150 - h[3])
+            falta = q + .0055 - Rr[i, j]
+            if 0 < falta < .030:
+                gi, gj = np.ogrid[max(0, i - 8):i + 9, max(0, j - 9):j + 10]
+                gi, gj = gi[gi[:, 0] < n], gj[:, gj[0] < m]
+                Rr[gi, gj] = np.maximum(Rr[gi, gj], Rr[gi, gj] + falta * np.exp(-((gi - i) / 5.0) ** 2 - ((gj - j) / 6.0) ** 2) * (gj < m - 2))
+    Rr = suaviza(Rr[..., None], 2)[..., 0]
+    P = ctr + dr * Rr[..., None]
+    P[:, -1] = P1
+    A, B = Alta(), Baja()
+    la = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P[:, 0], axis=0), axis=1))])
+    lb = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=1), axis=2).mean(axis=0))])
+    S_ = SupRej(P, su=la, sv=lb)
+    a, b = np.linspace(0, la[-1], 420), np.linspace(0, lb[-1], 130)
+    AA, BB = np.meshgrid(a, b, indexing='ij')
+    Q, N = S_.ev(AA, BB)
+    Q = suaviza(Q, 2)
+    A.rejilla(Q + N * .0008, 'funda', ua=a, ub=b)
+    A.rejilla(Q - N * .0008, 'funda', ua=a, ub=b, gira=True)
+    # dobladillo de abajo y de los dos cantos, con su pespunte
+    n2 = 300
+    c = np.concatenate([np.stack([np.full(60, .002), np.linspace(lb[-1] - .004, .010, 60)], 1),
+                        np.stack([.002 + .008 * (1 - np.cos(np.linspace(0, math.pi / 2, 10))), .010 - .008 * np.sin(np.linspace(0, math.pi / 2, 10))], 1),
+                        np.stack([np.linspace(.012, la[-1] - .012, n2), np.full(n2, .002)], 1),
+                        np.stack([la[-1] - .010 + .008 * np.sin(np.linspace(0, math.pi / 2, 10)), .002 + .008 * (1 - np.cos(np.linspace(0, math.pi / 2, 10)))], 1),
+                        np.stack([np.full(60, la[-1] - .002), np.linspace(.010, lb[-1] - .004, 60)], 1)])
+    C = S_.p(c[:, 0], c[:, 1])
+    med = np.array([la[-1] / 2, lb[-1] * .6])
+    hac = c + unit(np.stack([np.clip(med[0] - c[:, 0], -.02, .02), np.clip(med[1] - c[:, 1], -.02, .02)], 1)) * .004
+    D = unit(C - S_.p(hac[:, 0], hac[:, 1]))
+    ribete(A, C, D, w=.0095, th=.0010, bulto=.0012, mat='funda', cerrado=False)
+    # tres tiras cosidas que lo sujetan al casco
+    for f in (.16, .5, .84):
+        q = np.linspace(lb[-1] - .034, lb[-1] - .003, 14)
+        P_, N_ = S_.ev(np.full(14, la[-1] * f), q)
+        cinta(A, P_ + N_ * .0010, N_, .020, .0014, 'cincha')
+    # malla del juego: cara de fuera y vuelta
+    xa = np.linspace(0, la[-1], 27)
+    xb = np.array([0, .10, .34, .62, .86, 1.0]) * lb[-1]
+    AA, BB = np.meshgrid(xa, xb, indexing='ij')
+    Q, N = S_.ev(AA, BB)
+    B.rejilla(Q + N * .0016, xa, xb, dens=.80)
+    B.rejilla(Q - N * .0010, xa, xb, gira=True, dens=.40)
+    print('   cubrenuca: alto med %.0f mm, ancho %.0f mm' % (lb[-1] * 1e3, la[-1] * 1e3))
+    return A, B
+
+
 # ------------------------------------------------------------------ cascos de comunicación
 def copa_auricular():
     """Copa de auricular: z = fuera, y = arriba, x = delante. Apoyo de la almohadilla en z = 0."""

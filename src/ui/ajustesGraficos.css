@@ -1,0 +1,28 @@
+/* Ajustes de gráficos y avisos de la calidad automática (AjustesGraficos.js y Avisos.js) */
+.bdb-rows:has(> .ag-viva) .bdb-row { padding: 8px 2px; } /* con estas filas, para que quepa entera a 1280×720 */
+.bdb-row.ag-ancha { grid-template-columns: 1fr 404px; }
+.ag-ancha .bdb-seg button { letter-spacing: .06em; padding: 9px 4px; }
+.ag-ancha .bdb-seg button:first-child { flex: 1.35; }
+.ag-viva { display: flex; align-items: center; gap: 10px; padding: 9px 2px; border-bottom: 1px solid rgba(255, 255, 255, .06); font: 500 16px/1.3 var(--bdb-font); letter-spacing: .03em; color: var(--bdb-ink-2); }
+.ag-viva i { flex: none; width: 8px; height: 8px; background: var(--bdb-ink-3); }
+.ag-viva[data-frena="pantalla"] i, .ag-viva[data-frena="limite"] i, .ag-viva[data-frena="ritmo"] i { background: var(--bdb-ok); }
+.ag-viva[data-frena="procesador"] i, .ag-viva[data-frena="grafica"] i { background: var(--bdb-accent); }
+.ag-botones { display: flex; gap: 10px; padding-top: 10px; }
+.ag-botones .bdb-btn { font-size: 14px; letter-spacing: .12em; padding: 11px 8px; }
+.bdb-btn:disabled { opacity: .5; cursor: default; }
+.ag-informe { display: block; width: 100%; margin-top: 10px; padding: 10px; border: 1px solid var(--bdb-line); background: rgba(0, 0, 0, .35); color: var(--bdb-ink-2); font: 12px/1.45 ui-monospace, monospace; resize: vertical; user-select: text; }
+.ag-informe[hidden] { display: none; }
+
+.av-entera { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(8, 9, 11, .94); pointer-events: auto; }
+.av-entera > div { width: min(560px, 100%); padding: 24px 26px; background: var(--bdb-panel-2); border: 1px solid var(--bdb-line); border-top: 2px solid var(--bdb-accent); }
+.av-entera h4 { margin: 0 0 10px; font: 500 38px/1 var(--bdb-num); letter-spacing: .03em; }
+.av-entera p { margin: 0 0 20px; font: 400 18px/1.45 var(--bdb-font); color: var(--bdb-ink-2); }
+.av-entera .bdb-btn { width: 100%; }
+
+.av-tarjeta { position: fixed; right: clamp(16px, 3vw, 44px); bottom: 46px; z-index: 25; width: min(440px, calc(100vw - 32px)); padding: 16px 18px; background: rgba(14, 17, 20, .95); border: 1px solid var(--bdb-line); border-left: 2px solid var(--bdb-accent); pointer-events: auto; animation: bdbFade .3s ease both; }
+body:has(.ag-botones) .av-tarjeta { bottom: auto; top: clamp(16px, 3vh, 44px); } /* con los ajustes de gráficos abiertos, donde no tape sus botones */
+.av-tarjeta h4 { margin: 0 0 6px; font: 600 19px/1.1 var(--bdb-font); letter-spacing: .04em; }
+.av-tarjeta p { margin: 0 0 14px; font: 400 16px/1.4 var(--bdb-font); color: var(--bdb-ink-2); }
+.av-botones { display: flex; gap: 10px; }
+.av-botones .bdb-btn { font-size: 14px; letter-spacing: .14em; padding: 10px; }
+@media (max-width: 1100px) { .bdb-row.ag-ancha { grid-template-columns: 1fr; gap: 8px; } }

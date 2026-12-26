@@ -16,13 +16,14 @@ import hs_cabeza as HC
 sst = HF.smoothstep
 DEDOS = ('index', 'middle', 'ring', 'pinky', 'thumb')
 # guante de cada cara: tipo, colores (dorso, refuerzo, palma, costura) y desgaste
+# Lobos (f1, f2, f4): grafito azulado. Cuervos (f3, f5, f6): cuero y punto tabaco. Son los del uniforme de cada bando y los de primera persona.
 GUANTES = {
-    'f1': dict(tipo='entero', dorso='#6b5a42', refuerzo='#3f3427', palma='#4a3a2a', hilo='#8a7a5e', uso=0.6),
-    'f2': dict(tipo='cortado', dorso='#2e2f2c', refuerzo='#1b1b1a', palma='#262420', hilo='#4c4c46', uso=0.7),
-    'f3': dict(tipo='entero', dorso='#2a2d2a', refuerzo='#151615', palma='#1d1d1c', hilo='#3c403a', uso=0.35),
-    'f4': dict(tipo='cortado', dorso='#7a6446', refuerzo='#5d4329', palma='#694a2c', hilo='#a08a66', uso=1.0),
-    'f5': dict(tipo='entero', dorso='#1f2022', refuerzo='#111112', palma='#181716', hilo='#35363a', uso=0.55),
-    'f6': dict(tipo='entero', dorso='#45483f', refuerzo='#1e1f1c', palma='#2b2a25', hilo='#63675a', uso=0.6),
+    'f1': dict(tipo='entero', dorso='#424a57', refuerzo='#272a30', palma='#2f333a', hilo='#7f8fa6', uso=0.45),
+    'f2': dict(tipo='cortado', dorso='#39414f', refuerzo='#212429', palma='#2a2d33', hilo='#6d7c93', uso=0.5),
+    'f3': dict(tipo='entero', dorso='#7b5d47', refuerzo='#4d392b', palma='#5d4636', hilo='#bba084', uso=0.6),
+    'f4': dict(tipo='cortado', dorso='#4a5464', refuerzo='#2b2f36', palma='#333840', hilo='#8a99af', uso=0.7),
+    'f5': dict(tipo='entero', dorso='#836149', refuerzo='#533d2e', palma='#644a38', hilo='#c2a688', uso=0.7),
+    'f6': dict(tipo='entero', dorso='#8c6a50', refuerzo='#594332', palma='#6c513d', hilo='#c9ad8e', uso=0.8),
 }
 CORTE = {0: 0.30, 1: 0.30, 2: 9.0, 3: 9.0, 4: 0.35}     # dedos cortados: fracción de la falange media donde acaba la tela
 

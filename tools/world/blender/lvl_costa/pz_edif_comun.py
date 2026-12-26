@@ -10,6 +10,7 @@ Primero se declara todo y luego se dibuja: así cada paño sabe qué vecino lo t
 el mar); en un paño, v es la cota y u va de izquierda a derecha visto desde fuera. Las caras se nombran por su rumbo en el mapa: 'n' (−z, monte),
 's' (+z, mar), 'e' (+x), 'o' (−x), y cada letra señala el tramo más largo que mira hacia ahí; un número señala la arista del contorno.
 """
+import colorsys
 import math
 from types import SimpleNamespace as NS
 
@@ -31,6 +32,19 @@ PUERTA_H, PASO_MIN = 2.10, 1.30
 LUCES = ((1.0, .62, .30, .034), (1.0, .70, .38, .045), (1.0, .58, .26, .022), (.86, .90, 1.0, .040), (1.0, .66, .34, .055))
 VIDRIOS = (.45, .5, .6, .65, .72, .3, .1, .2)
 TOPE_LUCES = 70                                      # ventanas y escaparates que además alumbran la calle (van horneadas)
+
+
+
+def viva(c, k=2.0, tope=.56):
+    """Color de fachada con más cuerpo: de noche los cremas pálidos del Catastro salían todos grises. La cal se queda en cal; crema, ocre y coral, claros."""
+    if not isinstance(c, str):
+        return c
+    r, g, a = (int(c[j:j + 2], 16) / 255 for j in (1, 3, 5))
+    h, s, v = colorsys.rgb_to_hsv(r, g, a)
+    if s < .055 or v < .55:
+        return c
+    r, g, a = colorsys.hsv_to_rgb(h, max(s, min(tope, s * k)), v)
+    return '#%02x%02x%02x' % tuple(int(round(q * 255)) for q in (r, g, a))
 
 
 def gris(c, k):
@@ -102,9 +116,10 @@ def tabique(B, p, q, y0, y1, g=.14, puertas=(), col=(.92, .90, .86, 1), mat='pla
     return fr
 
 
-def baranda(B, linea, alto=1.05, col='#e8e6df', sep=.13, choca=True, macizo=None, tope=0.0):
+def baranda(B, linea, alto=1.05, col='#e8e6df', sep=.13, choca=True, macizo=None, tope=2.0):
     """Barandilla barata por una polilínea 3D (cota del piso): pasamanos, pletina de abajo, montantes y barrotes planos por las dos caras.
-    macizo=(material, tinte): antepecho ciego en vez de barrotes. tope: metros de más que choca por encima del pasamanos."""
+    macizo=(material, tinte): antepecho ciego en vez de barrotes. tope: metros de más que choca por encima del pasamanos (solo al jugador, no a las balas):
+    sin ellos se podía andar por encima de todas las barandillas y desde ahí se veía el mapa entero."""
     c = K.liso(col, .45)
     for p, q in zip(linea, linea[1:]):
         L = math.hypot(q[0] - p[0], q[2] - p[2])
@@ -141,6 +156,47 @@ def baranda(B, linea, alto=1.05, col='#e8e6df', sep=.13, choca=True, macizo=None
                     B.quad_uv('flat', [P(*k) for k in e], [(k[0], k[1]) for k in e], c, 'vc')
         if choca:
             col_quad(B, [P(0, -.05, 0), P(L, -.05, 0), P(L, alto + tope, 0), P(0, alto + tope, 0)], 'metal')
+
+
+def celosia(B, p, q, y, alto=2.7, desde=.10, col='#a9a294', poste='#6d675c', huecos=()):
+    """Celosía de lamas de p a q (x, z) sobre la cota y: corta la vista desde las cubiertas y galerías, que si no dominaban el mapa entero.
+    huecos=[(u0, u1, v0)]: ventanas para asomarse, con antepecho hasta v0. Choca 1 m por encima."""
+    L = math.dist(p, q)
+    fr = marco_xz(p, (q[0] - p[0], q[1] - p[1]), y)
+    lama, hierro = K.pint(col), K.liso(poste, .5)
+    tramos, u = [], 0.0
+    for u0, u1, v0 in sorted(huecos):
+        tramos += [(u, u0, alto), (u0, u1, v0)]
+        u = u1
+    for u0, u1, h in tramos + [(u, L, alto)]:
+        if u1 - u0 < .05:
+            continue
+        n = max(1, int((u1 - u0) / 2.6 + .5)) if h > desde + .1 else 0
+        for i in range(n):
+            a, e = u0 + (u1 - u0) * i / n, u0 + (u1 - u0) * (i + 1) / n
+            B.box_frame('louver', fr, a + .03, e - .03, desde, h, -.03, .03, lama, 'lm', 'fkt')
+            B.box_frame('flat', fr, a - .03, a + .03, 0, alto + .03, -.05, .05, hierro, 'vc', 'frlkt')
+        B.box_frame('flat', fr, u1 - .03, u1 + .03, 0, alto + .03, -.05, .05, hierro, 'vc', 'frlkt')
+    c = [fr.p(0, 0, 0), fr.p(L, 0, 0), fr.p(L, alto + 1.0, 0), fr.p(0, alto + 1.0, 0)]
+    col_quad(B, c, 'metal')
+    col_quad(B, c[::-1], 'metal')
+
+
+def pantalla(B, linea, alto=1.95, paso=1.5, **k):
+    """Celosía por fuera de una escalera o de un rellano: linea = puntos (x, y, z) del borde, a la cota del paso. El remate va a nivel, a `alto` del punto
+    más alto: si baja con los peldaños, desde arriba se ve por encima de los paños de más abajo."""
+    cima = max(p[1] for p in linea) + alto
+    for p, q in zip(linea, linea[1:]):
+        n = max(1, int(math.dist(p, q) / paso + .5))
+        for i in range(n):
+            a, e = ([p[j] + (q[j] - p[j]) * t for j in range(3)] for t in (i / n, (i + 1) / n))
+            celosia(B, (a[0], a[2]), (e[0], e[2]), max(a[1], e[1]), alto=cima - max(a[1], e[1]), **k)
+
+
+def no_se_sube(B, fr, u0, u1, v, w0, w1, alto=1.9):
+    """Encima de un armario no se está de pie: tope invisible, solo para el jugador."""
+    c = fr.p((u0 + u1) / 2, v, (w0 + w1) / 2)
+    B.collider_obox([round(q, 3) for q in c], [round(u1 - u0, 3), alto, round(w1 - w0, 3)], round(math.atan2(-fr.U[2], fr.U[0]), 5), 'metal')
 
 
 def escalera(B, p, d, ancho, y0, y1, huella=.28, mat='mp_hormigon', col=(1.2, 1.17, 1.1, 1), lados='id', fondo=True, zanca=.16, macizo=False, n=None):
@@ -287,7 +343,7 @@ class Obra:
         c.alero = c.y + c.alto
         c.cima = c.alero + (0.0 if c.teja in ('cuatro', 'dos') else c.peto)
         c.bb = (min(q[0] for q in c.ring), min(q[1] for q in c.ring), max(q[0] for q in c.ring), max(q[1] for q in c.ring))
-        c.tinte = K.enf(c.color) if c.mat == 'mp_enfoscado' else b.hexa(c.color, (.60, .60, .60)) if isinstance(c.color, str) else c.color
+        c.tinte = K.enf(viva(c.color)) if c.mat == 'mp_enfoscado' else b.hexa(c.color, (.60, .60, .60)) if isinstance(c.color, str) else c.color
         self.cuerpos.append(c)
         return c
 

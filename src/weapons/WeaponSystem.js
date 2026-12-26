@@ -8,6 +8,7 @@
 import * as THREE from 'three/webgpu';
 import { WEAPONS, FRAG, KNIFE, DEFAULT_LOADOUT, recoilPatternAt, fireInterval } from './WeaponDefs.js';
 import { loadWeaponModel, setArmbandColor } from './WeaponModels.js';
+import { sueltaArma } from './weaponMaterials.js';
 import { Viewmodel } from './Viewmodel.js';
 import { GrenadeSystem } from './Grenades.js';
 import { DEG, damp, clamp, lerp, smooth01 } from './anim.js';
@@ -149,6 +150,13 @@ export class WeaponSystem {
     const m = await loadWeaponModel(this.engine, def);
     this.models[def.id] = m;
     return m;
+  }
+
+  /** Cuelga también el arma que no se lleva en la mano, para que el precalentado la dibuje. Devuelve cómo recogerla. */
+  muestraTodas() {
+    const sueltas = Object.values(this.slots).map((s) => s?.model?.holder).filter((h) => h && !h.parent);
+    for (const h of sueltas) this.vm.rig.add(h);
+    return () => { for (const h of sueltas) if (h !== this.vm.model?.holder) h.removeFromParent(); };
   }
 
   _slot(def, model) {
@@ -1028,6 +1036,7 @@ export class WeaponSystem {
     this._offs = [];
     this.flash.dispose();
     this.vm.dispose();
+    for (const o of [this.vm.root, ...Object.values(this.models).map((m) => m.holder)]) sueltaArma(o);
     this.grenades.dispose();
     this.scope.dispose();
     if (this._ownsFx) this.fx.dispose();

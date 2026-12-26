@@ -13,13 +13,16 @@
 // Las sondas solo cambian la parte especular. La difusa de lo que no lleva luz horneada sale de la rejilla de luz del mapa
 // (LightGrid.js) si la hay, y si no, del cielo.
 //
-// La captura reutiliza el destino, el MRT y el contexto del pase de escena, y la cámara del jugador (las sombras en
-// cascada la siguen): así no se compila ni una variante nueva de material y el coste es solo el de renderizar.
+// La captura reutiliza el destino, el MRT y el contexto del pase de escena, y las sombras en cascada siguen a su cámara: así
+// no se compila ni una variante nueva de material y el coste es solo el de renderizar. La cámara es suya: si moviera la del
+// jugador, lo que recuerda «la cámara del fotograma anterior» (sombras de contacto, velocidad, SSR) se quedaría con la de la
+// sonda, y en las capturas a ratos el menú parpadeaba.
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, vec3, float, uniform, cubeTexture, texture, positionWorld, mix, max, min, smoothstep, normalize, length,
+  Fn, If, vec3, float, cubeTexture, texture, positionWorld, mix, max, min, smoothstep, normalize, length,
   pmremTexture, materialEnvIntensity, cameraPosition,
 } from 'three/tsl';
+import { comun } from './comun.js';
 import { figura } from './LightGrid.js';
 
 const SLOTS = 4; // 0,1: salas (interior) · 2,3: exterior
@@ -44,18 +47,18 @@ const sharedTex = () => {
 };
 const U = {
   slots: Array.from({ length: SLOTS }, () => ({
-    bmin: uniform(new THREE.Vector3(-1, -1, -1)),
-    bmax: uniform(new THREE.Vector3(1, 1, 1)),
-    pos: uniform(new THREE.Vector3()),
-    w: uniform(0),
-    maxLod: uniform(0),
+    bmin: comun(new THREE.Vector3(-1, -1, -1)),
+    bmax: comun(new THREE.Vector3(1, 1, 1)),
+    pos: comun(new THREE.Vector3()),
+    w: comun(0),
+    maxLod: comun(0),
     tex: cubeTexture(sharedTex()),
   })),
-  vmPos: uniform(new THREE.Vector3()), // posición de la cámara del mundo (para el arma en primera persona)
-  strength: uniform(1), // 0 = solo cielo (depuración / A-B)
+  vmPos: comun(new THREE.Vector3()), // posición de la cámara del mundo (para el arma en primera persona)
+  strength: comun(1), // 0 = solo cielo (depuración / A-B)
   // cuánto se relaja, donde manda una sonda, la oclusión especular que los materiales del nivel aplican al cielo
   // (0 = se mantiene entera, 1 = desaparece). La sonda ya trae el brillo del sitio; queda algo para los rincones.
-  soRelax: uniform(0.65),
+  soRelax: comun(0.65),
 };
 
 // ---------------------------------------------------------------- TSL
@@ -212,32 +215,34 @@ export class ReflectionProbes {
   }
 
   /**
-   * Captura todas las zonas (6 caras cada una) y las prefiltra. Con una pantalla de carga delante: mueve la
-   * cámara del jugador y la devuelve a su sitio.
+   * Captura todas las zonas (6 caras cada una) y las prefiltra.
+   * turno (opcional): se llama tras cada cara; si devuelve una promesa, se deja todo como estaba hasta que se cumpla. Así se capturan a
+   * ratos con el menú en pantalla. Si entretanto se cambia de mapa, la captura se abandona.
    */
-  async capture(onProgress) {
+  async capture(onProgress, turno = null) {
     if (!this.active || !this.zones.length) return;
     // una captura cada vez: la siguiente espera a que acabe la que está en curso
     while (this._capturing) await this._capturing;
     let release;
     this._capturing = new Promise((res) => { release = res; });
     try {
-      await this._capture(onProgress);
+      await this._capture(onProgress, turno);
     } finally {
       this._capturing = null;
       release();
     }
   }
 
-  async _capture(onProgress) {
+  async _capture(onProgress, turno) {
     if (!this.active || !this.zones.length) return;
+    const zonas = this.zones;
     const engine = this.engine;
     const r = engine.renderer;
     const pass = engine.pipeline?.scenePass;
     if (!pass?.renderTarget) return;
     const t0 = performance.now();
     for (const z of this.zones) z.size = z.kind === 'interior' ? Math.min(this.size, 128) : this.size;
-    const cam = engine.camera;
+    const cam = new THREE.PerspectiveCamera().copy(engine.camera, false);
     const scene = engine.scene;
     const csm = engine.world?.sky?.csm || null;
     const pu = engine.pipeline.u;
@@ -266,30 +271,43 @@ export class ReflectionProbes {
     cubeCam.updateCoordinateSystem();
 
     // estado a restaurar
-    const saved = {
-      pos: cam.position.clone(), quat: cam.quaternion.clone(), scale: cam.scale.clone(),
-      proj: cam.projectionMatrix.clone(), projInv: cam.projectionMatrixInverse.clone(),
-      rt: r.getRenderTarget(), face: r.getActiveCubeFace?.() ?? 0, mip: r.getActiveMipmapLevel?.() ?? 0,
-      mrt: r.getMRT(), ctx: r.contextNode, autoClear: r.autoClear,
-      ssr: pu.ssrStrength?.value, contact: pu.contactStrength?.value, hold: engine._holdRender, csmCam: csm?.camera,
-      weights: U.slots.map((s) => s.w.value),
-    };
+    let saved = null;
     const debugWasVisible = this._debug?.visible;
-    if (this._debug) this._debug.visible = false;
-    engine._holdRender = true;
-    // el SSR y las sombras de contacto leen los búferes de la pantalla: en una cara de cubo no pintan nada
-    if (pu.ssrStrength) pu.ssrStrength.value = 0;
-    if (pu.contactStrength) pu.contactStrength.value = 0;
-    for (const s of U.slots) s.w.value = 0; // primera vuelta: las capturas ven el entorno de cielo
+    const pon = () => {
+      saved = {
+        rt: r.getRenderTarget(), face: r.getActiveCubeFace?.() ?? 0, mip: r.getActiveMipmapLevel?.() ?? 0,
+        mrt: r.getMRT(), ctx: r.contextNode, autoClear: r.autoClear,
+        ssr: pu.ssrStrength?.value, contact: pu.contactStrength?.value, hold: engine._holdRender, csmCam: csm?.camera,
+        weights: U.slots.map((s) => s.w.value),
+      };
+      if (this._debug) this._debug.visible = false;
+      engine._holdRender = true;
+      // el SSR y las sombras de contacto leen los búferes de la pantalla: en una cara de cubo no pintan nada
+      if (pu.ssrStrength) pu.ssrStrength.value = 0;
+      if (pu.contactStrength) pu.contactStrength.value = 0;
+      for (const s of U.slots) s.w.value = 0; // primera vuelta: las capturas ven el entorno de cielo
+      if (csm) { csm.camera = cam; csm.updateFrustums(); } // sombras nuevas para la primera cara
+    };
+    const quita = () => {
+      if (csm) { csm.camera = saved.csmCam || engine.camera; csm.updateFrustums(); }
+      r.setRenderTarget(saved.rt, saved.face, saved.mip);
+      r.setMRT(saved.mrt);
+      r.contextNode = saved.ctx;
+      r.autoClear = saved.autoClear;
+      if (pu.ssrStrength) pu.ssrStrength.value = saved.ssr;
+      if (pu.contactStrength) pu.contactStrength.value = saved.contact;
+      U.slots.forEach((s, i) => { s.w.value = saved.weights[i]; });
+      engine._holdRender = saved.hold;
+      if (this._debug) this._debug.visible = debugWasVisible;
+      saved = null;
+    };
     // Las salas dan otra vuelta con la primera captura ya puesta: si no, el acero y los espejos de un bar salen en su propia
     // sonda reflejando cielo azul, y luego toda la sala lo repite.
     const vueltas = [...this.zones, ...this.zones.filter((z) => z.kind === 'interior')];
-    const parentInv = new THREE.Matrix4();
-    const local = new THREE.Matrix4();
     const nodeFrame = r._nodes?.nodeFrame;
     let done = 0;
     try {
-      if (csm) csm.camera = cam;
+      pon();
       for (const z of vueltas) {
         const { rt, cube, blit, pmrem } = kitFor(z.size);
         if (done >= this.zones.length) { this._bind(this._slots[0], z); U.slots[0].w.value = 1; }
@@ -297,18 +315,10 @@ export class ReflectionProbes {
         cubeCam.updateMatrixWorld(true);
         for (let face = 0; face < 6; face++) {
           const fc = cubeCam.children[face];
-          // la cámara del jugador toma la pose y la proyección de la cara (puede colgar de otro objeto)
-          if (cam.parent) {
-            cam.parent.updateWorldMatrix(true, false);
-            local.multiplyMatrices(parentInv.copy(cam.parent.matrixWorld).invert(), fc.matrixWorld);
-          } else {
-            local.copy(fc.matrixWorld);
-          }
-          local.decompose(cam.position, cam.quaternion, cam.scale);
+          fc.matrixWorld.decompose(cam.position, cam.quaternion, cam.scale);
           cam.updateMatrixWorld(true);
           cam.projectionMatrix.copy(fc.projectionMatrix);
           cam.projectionMatrixInverse.copy(fc.projectionMatrixInverse);
-          if (csm && face === 0 && done === 0) csm.updateFrustums(); // la forma del frustum es la misma en todas las caras
           nodeFrame?.update?.(); // frame nuevo para los nodos: las sombras se renderizan una vez por frame y cámara
           r.setRenderTarget(rt);
           r.setMRT(pass.getMRT?.() ?? null);
@@ -319,6 +329,14 @@ export class ReflectionProbes {
           r.contextNode = saved.ctx; // el renderer siempre tiene un contexto (nunca null)
           r.setRenderTarget(cube, face);
           blit.render(r);
+          const espera = turno?.();
+          if (espera) {
+            quita();
+            await espera;
+            if (this.zones !== zonas) return;
+            pon();
+            if (done >= zonas.length) { this._bind(this._slots[0], z); U.slots[0].w.value = 1; }
+          }
         }
         const previa = z.pmrem;
         z.pmrem = pmrem.fromCubemap(cube.texture);
@@ -326,29 +344,15 @@ export class ReflectionProbes {
         previa?.dispose();
         done++;
         onProgress?.(done / vueltas.length);
-        if (done % 4 === 0) await new Promise((res) => setTimeout(res, 0)); // que la página respire
+        if (!turno && done % 4 === 0) await new Promise((res) => setTimeout(res, 0)); // que la página respire
       }
     } finally {
-      cam.position.copy(saved.pos);
-      cam.quaternion.copy(saved.quat);
-      cam.scale.copy(saved.scale);
-      cam.projectionMatrix.copy(saved.proj);
-      cam.projectionMatrixInverse.copy(saved.projInv);
-      cam.updateMatrixWorld(true);
-      if (csm) { csm.camera = saved.csmCam || cam; csm.updateFrustums(); }
-      r.setRenderTarget(saved.rt, saved.face, saved.mip);
-      r.setMRT(saved.mrt);
-      r.contextNode = saved.ctx;
-      r.autoClear = saved.autoClear;
-      if (pu.ssrStrength) pu.ssrStrength.value = saved.ssr;
-      if (pu.contactStrength) pu.contactStrength.value = saved.contact;
-      engine._holdRender = saved.hold;
-      if (this._debug) this._debug.visible = debugWasVisible;
+      if (saved) quita();
       for (const k of kits.values()) { k.rt.dispose(); k.cube.dispose(); k.blitMat.dispose(); k.pmrem.dispose(); }
     }
     this.ready = true;
-    for (const s of this._slots) { s.zone = null; s.want = null; }
-    this._assign(true);
+    for (const s of this._slots) { s.zone = null; s.want = null; s.u.w.value = 0; }
+    this._assign(!turno); // con el menú delante, los reflejos entran fundidos
     console.info(`[engine] sondas de reflexión: ${this.zones.length} zonas, ${done} capturas (exterior ${this.size}², salas ${Math.min(this.size, 128)}²) en ${Math.round(performance.now() - t0)} ms`);
   }
 

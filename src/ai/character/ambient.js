@@ -13,6 +13,7 @@
 /** Copia de un material compartido con el IBL de la escena propio (intensidad base en userData.envBase). */
 export function ownMaterial(m, scene) {
   const c = m.clone();
+  Object.defineProperty(c.userData, 'origen', { value: m, enumerable: false, configurable: true }); // comparten los nodos de sombra (materialPatches.js); fuera de copias y JSON
   if (scene?.environment) {
     c.envMap = scene.environment;
     c.envMapIntensity = (m.envMapIntensity ?? 1) * (scene.environmentIntensity ?? 1);

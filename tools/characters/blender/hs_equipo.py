@@ -26,17 +26,18 @@ MX = np.diag([-1.0, 1, 1, 1])
 # variantes: piezas de equipo de cada soldado (la cara la pone build_human / SoldierAssets)
 BASE = ['G_PlateFront', 'G_PlateBack', 'G_Cummerbund', 'G_Straps', 'G_Belt', 'G_Armband']
 VARIANTES = {
-    # Lobos: perfil limpio y técnico (casco de corte alto o gorra, cascos de radio, antena, cargadores a la vista)
+    # Lobos: cabeza limpia (casco de corte alto pintado o gorra, cascos de radio a la vista, cara y cuello al aire) y espalda plana, sin mochila
     'lobos_asalto': BASE + ['G_MagsOpen', 'G_PistolMags', 'G_Radio', 'G_Antenna', 'G_PTT', 'G_IFAK', 'G_Tourniquet', 'G_Holster', 'G_KneePads',
                             'G_HelmetHigh', 'G_HeadsetH', 'G_Glasses'],
     'lobos_operador': BASE + ['G_MagsOpen', 'G_Admin', 'G_PistolMags', 'G_Radio', 'G_PTT', 'G_IFAK', 'G_Tourniquet', 'G_ZipTies', 'G_Holster',
                               'G_Cap', 'G_Headset'],
-    'lobos_fusilero': BASE + ['G_MagsOpen', 'G_PistolMags', 'G_Dump', 'G_ZipTies', 'G_Tourniquet', 'G_KneePads', 'G_Pack', 'G_HelmetHigh', 'G_HeadsetH', 'G_NVG',
-                              'G_GaiterDown'],
-    # Cuervos: perfil cargado y de tela (casco con funda, chambergo, pasamontañas, bolsas con tapa, mochila)
-    'cuervos_asalto': BASE + ['G_MagsFlap', 'G_Utility', 'G_Dump', 'G_IFAK', 'G_Tourniquet', 'G_KneePads', 'G_Pack', 'G_HelmetCover', 'G_ChinGaiter', 'G_Gaiter', 'G_Glasses'],
-    'cuervos_operador': BASE + ['G_MagsFlap', 'G_Utility', 'G_Radio', 'G_Antenna', 'G_PistolMags', 'G_IFAK', 'G_ZipTies', 'G_Holster', 'G_Boonie', 'G_GaiterDown'],
-    'cuervos_fusilero': BASE + ['G_MagsFlap', 'G_Utility', 'G_Dump', 'G_IFAK', 'G_ZipTies', 'G_Holster', 'G_KneePads', 'G_HelmetCover', 'G_ChinMask', 'G_Goggles', 'G_Balaclava', 'G_GaiterDown'],
+    'lobos_fusilero': BASE + ['G_MagsOpen', 'G_PistolMags', 'G_Dump', 'G_IFAK', 'G_ZipTies', 'G_Tourniquet', 'G_KneePads', 'G_HelmetHigh', 'G_HeadsetH', 'G_NVG'],
+    # Cuervos: cabeza de tela (casco con funda y cubrenuca, o chambergo), cara siempre tapada y mochila los tres
+    'cuervos_asalto': BASE + ['G_MagsFlap', 'G_Utility', 'G_Dump', 'G_IFAK', 'G_Tourniquet', 'G_KneePads', 'G_Pack', 'G_HelmetCover', 'G_NeckFlap', 'G_ChinGaiter', 'G_Gaiter',
+                              'G_Glasses'],
+    'cuervos_operador': BASE + ['G_MagsFlap', 'G_Utility', 'G_Radio', 'G_Antenna', 'G_PistolMags', 'G_IFAK', 'G_ZipTies', 'G_Holster', 'G_Pack', 'G_Boonie', 'G_Gaiter'],
+    'cuervos_fusilero': BASE + ['G_MagsFlap', 'G_Utility', 'G_Dump', 'G_IFAK', 'G_ZipTies', 'G_Holster', 'G_KneePads', 'G_Pack', 'G_HelmetCover', 'G_NeckFlap', 'G_ChinMask', 'G_Goggles',
+                                'G_Balaclava', 'G_GaiterDown'],
 }
 CARA_PASAMONTANAS = 'Head_f6'
 
@@ -250,6 +251,7 @@ def construye(cu, solo=None, log=print):
     pt, A, B = CH.placa_trasera(cu)
     L.append(C('placa_trasera', A, B, [('G_PlateBack', None, pecho)], (.36, ('casco', 12))))
     A, B, (Ch, Nh, Th) = CH.hombreras(cu, pd, pt)
+    tirante = A
 
     def w_hombro(co):
         W = P.piel(co, .0, quita=(('upperarm_l', 'clavicle_l'), ('upperarm_r', 'clavicle_r')))
@@ -372,7 +374,7 @@ def construye(cu, solo=None, log=print):
         return W
     t_braga = lambda co: (w_braga(co), w_braga.k)[1]
     Aa, Ba = CA.braga(cu, True)
-    ajusta_tela(cu, Aa, Ba, ('Head_f5',))
+    ajusta_tela(cu, Aa, Ba, ('Head_f5', 'Head_f3'))            # la llevan subida dos caras
     bajo_hombrera(Aa, Ba, Ch, Nh, Th)
     L.append(C('braga_alta', Aa, Ba, [('G_Gaiter', None, w_braga)], (.20, .06), tela=t_braga, jaula=.0050))
     A, B = CA.braga(cu, False, 9)
@@ -406,6 +408,17 @@ def construye(cu, solo=None, log=print):
         CA.barboquejo(cu, Vf, A, B, az_d=56, az_t=120)
         cu.sobre = []
         L.append(C('barboquejo_' + nom, A, B, [(pza, None, cabeza)], (.45, .14), jaula=.0040))
+    # cubrenuca de los Cuervos, colgado del casco con funda
+    espejo = Alta()
+    espejo.une(tirante, MX)
+    sobre_ = lambda a: BVHTree.FromPolygons(np.concatenate(a.V).tolist(), [tuple(map(int, f)) for q in a.Q for f in q])
+    A, B = CA.cubrenuca(cu, Vf, [sobre_(tirante), sobre_(espejo), telas['braga'], telas['mascara']])
+
+    def w_nuca(co):
+        """arriba va con el casco; el bajo se reparte entre cabeza, cuello y pecho, como un paño que roza los hombros"""
+        k = sstep(cu.ojo_z - .045, cu.ojo_z - .150, co[:, 2])[:, None]
+        return P.rig({'Head': 1}, len(co)) * (1 - .62 * k) + P.rig({'neck_01': .55, 'spine_03': .45}, len(co)) * .62 * k
+    L.append(C('cubrenuca', A, B, [('G_NeckFlap', None, w_nuca)], (.42, .16), jaula=.0050))
     A, B = CA.antiparras(cu, Vf)
     L.append(C('antiparras', A, B, [('G_Goggles', None, cabeza)], (.310, .124)))
     L.append(C('gorra', Ag, Bg, [('G_Cap', None, cabeza)], (.211, .085)))

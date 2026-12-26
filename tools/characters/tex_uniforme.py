@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 # Battle de Barrio - texturas del uniforme y las botas a partir de la tela simulada (blender/hs_prenda.py).
 #
-#   python3 tools/characters/tex_uniforme.py --dir DIR_TELA --out SALIDA [--media] [--solo A]
+#   python3 tools/characters/tex_uniforme.py --dir DIR_TELA --out SALIDA [--media] [--solo A] [--guarda | --color]
+#       --guarda deja además DIR/color/ (lo que hace falta para pintar, 0,8 GB); con eso, --color rehace solo los colores en medio minuto
 #   python3 tools/characters/tex_uniforme.py --une SALIDA/uniforme_normal.webp cabezas_normal.webp body_normal.webp   (y lo mismo con el orm)
 #
 # Lee DIR/prenda.npz y DIR/horno.npz. Escribe en SALIDA:
-#   uniforme_A.webp / uniforme_B.webp   color 4096 x 3072 (camuflaje «Barrio» impreso sobre el patrón, desgaste, sudor, polvo)
+#   uniforme_A.webp / uniforme_B.webp   color 4096 x 3072 (cada bando, su tela y su estampado: BANDOS; encima, desgaste, sudor y polvo)
 #   uniforme_normal.webp                4096 x 4096: arriba (v > 0,25) normales de los pliegues + costuras; abajo a la izquierda, la
 #                                       diferencia de pendientes hacia la pose flexionada (1/3 de resolución); a la derecha, los tejidos
 #   uniforme_orm.webp                   2048 x 2048 con el mismo reparto (r oclusión, g rugosidad, b metal; en los tejidos, b = tono del hilo)
@@ -18,6 +19,7 @@ import numpy as np
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(AQUI, 'blender'))
 from PIL import Image
+from hs_equipo_texturas import afina
 Image.MAX_IMAGE_PIXELS = None
 
 ARG = sys.argv[1:]
@@ -114,8 +116,10 @@ def srgb(x):
     return np.where(x <= 0.0031308, x * 12.92, 1.055 * np.power(np.maximum(x, 1e-8), 1 / 2.4) - 0.055)
 
 
-def guarda(ruta, a, q=92, sinperdida=False):
+def guarda(ruta, a, q=92, sinperdida=False, detalle=None):
     im = Image.fromarray(a[::-1])                                    # v hacia arriba -> fila 0 arriba
+    if detalle:                                                      # que la gráfica pueda subirla a la mitad sin que se note
+        im = afina(im, *detalle)
     tmp = ruta + '.tmp~'
     im.save(tmp, 'WEBP', quality=q, method=4, lossless=sinperdida, exact=True)
     os.replace(tmp, ruta)
@@ -383,7 +387,7 @@ class Pieza:
     def __init__(self, i, nom, Q, d, ds):
         self.i, self.nom, self.Q, self.d, self.s = i, nom, Q, d, ds
         n = len(i)
-        self.h, self.hilo, self.cav, self.roce = (np.zeros(n, np.float32) for _ in range(4))
+        self.h, self.hilo, self.cav, self.roce, self.ref = (np.zeros(n, np.float32) for _ in range(5))
         self.r = ruido(np.c_[Q, np.zeros(n)], 55.0, 3, 5)
 
     def puntada(self, d, s, d0, largo=0.0034, hueco=0.0009, hondo=0.00030, m=1.0):
@@ -433,6 +437,12 @@ class Pieza:
         if tipo != 'pliegue':
             self.frunce(d, s, 0.00035 * m)
         return d, s, l
+
+    def refuerzo(self, *a, **k):
+        """Una capa cosida que además lleva la tela de los refuerzos (rodillera, culera y codera)."""
+        x = self.capa(*a, **k)
+        self.ref = np.maximum(self.ref, sst(-0.0003, 0.0010, x))
+        return x
 
     def capa(self, pol, alto=0.0009, radio=0.0, puntadas=(0.0026, 0.0088), m=1.0):
         """Refuerzo o bolsillo plano cosido encima: polígono cerrado (m)."""
@@ -567,7 +577,7 @@ def detalla(z, k, pat, D):
                 presilla(z, L(-3.2, 1.3), L(-3.2, 2.3) - L(-2.4, .6))
             # rodillera doble, cosida en todo su contorno, con pinzas a los lados
             r = [L(11.2, 4.2), L(11.2, 13.6), L(17, 14.6), L(25, 13.8), L(27.4, 12), L(27.4, 5), L(25, 3.4), L(17, 3.0)]
-            z.capa(r, 0.0010, 0.022)
+            z.refuerzo(r, 0.0010, 0.022)
             for f in (15.2, 18.0, 20.8):
                 for c0, c1 in ((14.7, 11.9), (2.9, 5.6)):
                     p = np.array([L(f, c0), L(f + 0.1, (c0 + c1) / 2), L(f + .05, c1)])
@@ -575,7 +585,7 @@ def detalla(z, k, pat, D):
             z.linea(suave_linea([L(19.6, c) for c in (3.3, 6, 9, 12, 14.2)]), 'doble', 0.8)
         else:
             # culera doble y bolsillo trasero con solapa
-            z.capa([L(-9.6, 20.2), L(-10.2, 31.9), L(-1.0, 33.0), L(5.5, 32.0), L(7.2, 26), L(4.5, 20.5), L(-3, 18.6)], 0.0009, 0.035, m=0.9)
+            z.refuerzo([L(-9.6, 20.2), L(-10.2, 31.9), L(-1.0, 33.0), L(5.5, 32.0), L(7.2, 26), L(4.5, 20.5), L(-3, 18.6)], 0.0009, 0.035, m=0.9)
             z.capa([L(-10.6, 20.0), L(-10.6, 28.2), L(-4.6, 28.0), L(-3.9, 24.0), L(-4.6, 20.2)], 0.0011, 0.006)
             z.capa([L(-11.6, 19.6), L(-11.6, 28.6), L(-9.2, 28.6), L(-8.5, 24.1), L(-9.2, 19.6)], 0.0016, 0.004)
             for c in (20.2, 28.0):
@@ -591,7 +601,7 @@ def detalla(z, k, pat, D):
         if '_sup_' in n:
             # codera doble acolchada
             r = [L(12.6, 18.6), L(12.6, 27.0), L(19, 27.6), L(26.4, 26.8), L(27.2, 23), L(26.4, 18.8), L(19, 17.8)]
-            x = z.capa(r, 0.0013, 0.016)
+            x = z.refuerzo(r, 0.0013, 0.016)
             q = np.array([L(19, 18.5), L(19, 27)])
             u = (q[1] - q[0]) / np.linalg.norm(q[1] - q[0])
             v = (Q - q[0]) @ np.array([-u[1], u[0]])
@@ -824,37 +834,39 @@ def bota(z, n, D):
         z.cav += 0.25 * (0.5 - 0.5 * t)
 
 
-# ------------------------------------------------------------------ colores por bando
+# ------------------------------------------------------------------ ropa de cada bando
+# Dos telas distintas, no un camuflaje en dos colores: tienen que separarse de un vistazo, de lejos, a la sombra y también con daltonismo. Por eso
+# cambian a la vez el tono (azul contra naranja) y la claridad (oscuro contra claro), en toda la superficie:
+#   A, Lobos    mono de trabajo de mezclilla azul, casi liso: un solo tono de arriba abajo, con refuerzos marino y pespunte claro
+#   B, Cuervos  camisa de lona teja comida por el sol y pantalón arena con brochazos anchos, con refuerzos de lona tabaco
+# Cada prenda: tela, refuerzos (rodillera, culera, codera, solapas, pretina) y cómo queda la tela donde el roce se ha llevado el tinte.
 BANDOS = {
-    # camuflaje «Barrio»: fondo, manchas grandes, medianas y trazos (tinta sobre algodón, contraste bajo)
-    'A': dict(camo=['#52564d', '#42463f', '#66695c', '#343731'], punto='#545850', cuero='#2f2c29', goma='#1d1c1b', cordon='#282726', hilo='#53554f', metal='#6a6864', polvo=0.75),
-    'B': dict(camo=['#6b5f48', '#544a38', '#7a6d54', '#3f372a'], punto='#5f5440', cuero='#5f4c38', goma='#362c24', cordon='#514333', hilo='#6d614c', metal='#8a7a5c', polvo=1.0),
+    'A': dict(camisa=('#485d79', '#344357', '#77889c'), pantalon=('#4c5869', '#39404c', '#78828f'), punto='#3d4c61', dibujo='jaspe', tintas=None,
+              lona='#3a4352', velcro='#333c49', cuero='#2f2d2d', goma='#1f1e1e', cordon='#2a2b2d', hilo='#929fb1', metal='#6a6864', polvo=0.45),
+    'B': dict(camisa=('#aa663f', '#865232', '#c99975'), pantalon=('#ab926e', '#866e54', '#c2aa8a'), punto='#8c5638', dibujo='brochazo', tintas=('#bda583', '#8e7559'),
+              lona='#70553e', velcro='#614b39', cuero='#5a4332', goma='#352d27', cordon='#4f3f31', hilo='#cfbb95', metal='#8a7a5c', polvo=0.80),
 }
 POLVO, BARRO, SAL = lin('#a08d6e'), lin('#54432f'), lin('#b9b2a2')
 
 
-def camuflaje(Q, sem):
-    """Clase de tinta por téxel (mezclas 0..1 de cada capa) en metros del patrón. Manchas de 6-20 cm, estiradas a lo ancho, con
-    trazos finos que las cosen; el borde sangra lo que sangra la tinta en el hilo (1-2 mm)."""
+def dibujo(Q, sem):
+    """Lo que lleva encima cada tela, en metros del patrón: (jaspe, brochazo claro, brochazo oscuro).
+    Jaspe: hilos de urdimbre más gordos y peor teñidos, como en la mezclilla (−1..1). Brochazos: pasadas anchas de brocha, tumbadas 20 grados, que
+    se abren en cerdas en los extremos; el borde sangra lo que sangra la tinta en el hilo (1-2 mm)."""
     z = np.full(len(Q), sem * 7.31, np.float32)
-    P = lambda q: np.c_[q, z]
-    w1 = np.stack([ruido(P(Q), 7.0, 2, 11 + k) for k in (0, 1)], 1) * 0.030
-    w2 = np.stack([ruido(P(Q), 42.0, 3, 21 + k) for k in (0, 1)], 1) * 0.0060
-    q = Q + w1 + w2
-    # el hilo se lleva la tinta a su aire: trazos cortos a favor de la urdimbre y de la trama
-    sangra = 0.55 * ruido(P(Q), (1500.0, 420.0, 1), 1, 31) + 0.55 * ruido(P(Q), (420.0, 1500.0, 1), 1, 33) + 0.35 * ruido(P(Q), 260.0, 2, 32)
-    def capa(f, umbral, fr, k=0.00075):
-        e = k * fr
-        return sst(umbral - e, umbral + e, f + sangra * 0.0011 * fr)
-    f1 = ruido(P(q), (4.6, 8.0, 1), 3, 41, 0.42)
-    f2 = ruido(P(q + 3.1), (8.2, 13.5, 1), 3, 42, 0.42)
-    f3 = ruido(P(q + 7.7), (15.0, 24.0, 1), 2, 43, 0.4)
-    c1 = capa(f1, 0.055, 9)
-    c2 = capa(f2, 0.17, 14) * (1 - 0.0 * c1)
-    # trazos oscuros: manchas pequeñas y tumbadas, a menudo pegadas al borde de las grandes
-    f4 = ruido(P(q * (1, 1.0) + 1.3), (11.0, 27.0, 1), 2, 44, 0.45)
-    c3 = capa(f4 + 0.10 * gau(f1, 0.055, 0.12), 0.335, 24)
-    return c1, c2, c3, f3
+    P = lambda a, b: np.c_[a, b, z]
+    x, y = Q[:, 0], Q[:, 1]
+    jaspe = 0.60 * ruido(P(x, y), (820.0, 16.0, 1), 1, 31) + 0.40 * ruido(P(x, y), (420.0, 34.0, 1), 1, 32) + 0.30 * ruido(P(x, y), (30.0, 700.0, 1), 1, 33)
+    c, s = math.cos(math.radians(20)), math.sin(math.radians(20))
+    w = ruido(P(x, y), 7.0, 2, 11) * 0.020
+    a, b = x * c + y * s + w, y * c - x * s + 0.5 * w
+    cerda = 0.6 * ruido(P(a, b), (9.0, 620.0, 1), 1, 34) + 0.4 * ruido(P(a, b), (22.0, 1300.0, 1), 1, 35)
+    sangra = 0.012 * ruido(P(x, y), (1500.0, 420.0, 1), 1, 36) + 0.012 * ruido(P(x, y), (420.0, 1500.0, 1), 1, 37)
+    out = [jaspe]
+    for k, (fa, fb, u) in enumerate(((3.6, 12.5, 0.15), (4.4, 16.0, 0.24))):
+        f = ruido(P(a + 3.1 * k, b + 1.7 * k), (fa, fb, 1), 2, 41 + k, 0.35)
+        out.append(sst(u - 0.012, u + 0.012, f + 0.075 * cerda + sangra))
+    return np.stack(out, 1).astype(np.float32)
 
 
 def main():
@@ -940,8 +952,8 @@ def main():
     ds = ((-vy * X + vx * Y) / l * mpp[isla]).astype(np.float32)
     di('bordes')
     # ---- piezas con su detalle cosido
-    alt, hilo, cav, roce, metal, tinte = (np.zeros(n, np.float32) for _ in range(6))
-    material = np.zeros(n, np.int8)                                   # 0 camuflaje, 1 punto liso, 2 cuero, 3 goma, 4 cordón, 5 lona, 6 velcro
+    alt, hilo, cav, roce, metal, tinte, ref = (np.zeros(n, np.float32) for _ in range(7))
+    material = np.zeros(n, np.int8)                                   # 0 tela, 1 punto liso, 2 cuero, 3 goma, 4 cordón, 5 lona, 6 velcro
     pat = Patron(D)
     orden = np.argsort(isla, kind='stable')
     lim = np.searchsorted(isla[orden], np.arange(len(nom) + 1))
@@ -971,7 +983,7 @@ def main():
                 cresta = np.exp(-np.abs(v) / 0.11)
                 z.h += f * 0.00036 * cresta * donde
                 z.roce = np.maximum(z.roce, 0.13 * f * np.exp(-np.abs(v) / 0.03) * donde)
-        alt[i], hilo[i], cav[i], roce[i], material[i], metal[i], tinte[i] = z.h, z.hilo, z.cav, z.roce, z.mat, z.met, z.tin
+        alt[i], hilo[i], cav[i], roce[i], material[i], metal[i], tinte[i], ref[i] = z.h, z.hilo, z.cav, z.roce, z.mat, z.met, z.tin, z.ref
     di('detalle cosido')
     # ---- altura -> pendientes (diferencias dentro de la isla)
     hi = np.zeros((H, W), np.float32)
@@ -1030,27 +1042,45 @@ def main():
     O[:512 // MEDIA] = ex if MEDIA == 1 else m2(ex)
     guarda(os.path.join(OUT, 'uniforme_orm.webp'), np.round(np.clip(O, 0, 1) * 255).astype(np.uint8), 92)
     # ---- color por bando
-    camo = np.zeros((n, 4), np.float32)
+    dib = np.zeros((n, 3), np.float32)
     for k, nm in enumerate(nom):
         i = orden[lim[k]:lim[k + 1]]
-        if len(i) and not nm.startswith(('bota', 'camisa')):
-            camo[i] = np.stack(camuflaje(Q[i] + (k * 0.731 % 1.9, k * 1.273 % 2.3), 3), 1)
+        if len(i) and not nm.startswith('bota'):
+            dib[i] = dibujo(Q[i] + (k * 0.731 % 1.9, k * 1.273 % 2.3), 3)
+    en = lambda *q: np.isin(isla, [i for i, x in enumerate(nom) if x.startswith(q)])
+    ref = np.where(en('pretina', 'cargo_solapa', 'trabilla'), 1, ref).astype(np.float32)
     met = np.stack([X, Y], 1) * MEDIA / (D.esc * D.dens[isla])[:, None]        # metros desde el origen del atlas, como en el material
-    di('camuflaje')
-    solo = arg('--solo')
-    for eq, C in BANDOS.items():
-        if solo and eq != solo:
-            continue
-        col = colorea(C, camo, material, hilo, cav, roce, CU, AO, Q, isla, manchas, tinte, metal, D, met)
-        im3 = np.zeros((H, W, 3), np.float32)
-        im3.reshape(-1, 3)[I] = srgb(col)
-        guarda(os.path.join(OUT, f'uniforme_{eq}.webp'), np.round(rell(im3) * 255).astype(np.uint8), 93)
+    di('dibujo de las telas')
+    d = dict(I=I, hueco=im < 0, dib=dib, material=material, hilo=hilo, cav=cav, roce=roce, ref=ref, CU=CU, AO=AO, Q=Q, isla=isla, tinte=tinte, metal=metal,
+             met=met.astype(np.float32), pantalon=en('pant', 'pretina', 'cargo', 'trabilla'), **{'M_' + k: v for k, v in manchas.items()})
+    if '--guarda' in ARG:
+        os.makedirs(os.path.join(DIR, 'color'), exist_ok=True)
+        for k, v in d.items():
+            np.save(os.path.join(DIR, 'color', k + '.npy'), v)
+    pinta(d, rell)
     json.dump(dict(atlas=[4096, 3072], esc=D.esc, dens={a: round(float(b), 3) for a, b in zip(nom, D.dens)}, rango=RANGO,
                    tejidos={k: dict(id=v[0], x=v[1], y=v[2], lado=v[3], margen=v[4], metros=v[5],
                                    media=round(float(tx[v[2] + v[4]:v[2] + v[3] - v[4], v[1] + v[4]:v[1] + v[3] - v[4], 0].mean()), 3)) for k, v in TEJIDOS.items()},   # cavidad media
                    flex=dict(ancho=dfl.shape[1], alto=1024),
                    arrugas=dict(ancho=JW, alto=JH, honda=JUEGOS['honda'], atras=JUEGOS['atras'], angulos=np.round(h['ang_honda'], 4).tolist()), angulos=np.round(g['ang'], 4).tolist(), nombres=nom),
               open(os.path.join(OUT, 'uniforme.json'), 'w'), ensure_ascii=False, indent=1)
+    di('FIN')
+
+
+def pinta(d, rell):
+    for eq, C in BANDOS.items():
+        if arg('--solo') in (None, eq):
+            im3 = np.zeros((H, W, 3), np.float32)
+            im3.reshape(-1, 3)[d['I']] = srgb(colorea(C, d))
+            guarda(os.path.join(OUT, f'uniforme_{eq}.webp'), np.round(rell(im3) * 255).astype(np.uint8), 93, detalle=(4.1, 8.2))
+
+
+def repinta():
+    """Solo los colores, con lo que dejó --guarda."""
+    os.makedirs(OUT, exist_ok=True)
+    r = os.path.join(DIR, 'color')
+    d = {f[:-4]: np.load(os.path.join(r, f)) for f in os.listdir(r)}
+    pinta(d, rellena(~d['hueco'], cerca_de(~d['hueco'])))
     di('FIN')
 
 
@@ -1246,47 +1276,55 @@ def suciedad(P, Q, isla, material, ix, AO, CU, roce, D):
     return dict(polvo=pol.astype(np.float32), barro=bar.astype(np.float32), sudor=sud.astype(np.float32), sal=sal.astype(np.float32), rodilla=rod)
 
 
-def colorea(C, camo, material, hilo, cav, roce, CU, AO, Q, isla, M, tinte, metal, D, met):
-    pal = [lin(x) for x in C['camo']]
-    col = np.tile(pal[0], (len(Q), 1))
-    for k, c in ((0, pal[1]), (1, pal[2]), (2, pal[3])):
-        col += (c - col) * camo[:, k:k + 1] * 0.96
+def colorea(C, d):
+    material, hilo, cav, roce, CU, Q, isla, tinte, metal, met, dib, ref = (d[k] for k in (
+        'material', 'hilo', 'cav', 'roce', 'CU', 'Q', 'isla', 'tinte', 'metal', 'met', 'dib', 'ref'))
+    M = {k[2:]: v for k, v in d.items() if k.startswith('M_')}
+    pan = d['pantalon'][:, None]
+    tela, refu, lavado = (np.where(pan, lin(C['pantalon'][k]), lin(C['camisa'][k])) for k in range(3))
     q3 = np.c_[Q, isla * 3.7]
-    # estampado gastado: la tinta varía a rodales y por hilos
-    col *= (1 + 0.05 * ruido(q3, 26.0, 3, 301) + 0.050 * ruido(q3, (1300.0, 45.0, 1), 1, 302) + 0.045 * ruido(q3, (45.0, 1300.0, 1), 1, 303)
-            + 0.018 * ruido(q3, (480.0, 40.0, 1), 1, 304) + 0.018 * ruido(q3, (40.0, 480.0, 1), 1, 305))[:, None]
+    col = tela.copy()
+    if C['tintas']:                                                    # el pantalón, estampado a brochazos
+        for k, c in enumerate(C['tintas']):
+            col += (lin(c) - col) * dib[:, k + 1:k + 2] * 0.92 * pan
+    col += (refu - col) * ref[:, None]
+    # cada pieza se corta de un sitio de la pieza de tela: no todas han cogido el tinte igual
+    col *= (1 + 0.05 * np.sin(isla * 2.399))[:, None]
+    # tinte gastado: a rodales grandes y pequeños, y por hilos
+    n1 = ruido(q3, 5.0, 3, 300)
+    col += (lavado - col) * (0.30 * sst(0.0, 0.75, n1))[:, None]
+    j = 0.130 if C['dibujo'] == 'jaspe' else 0.040
+    col *= (1 + 0.05 * ruido(q3, 26.0, 3, 301) + j * dib[:, 0] + 0.035 * ruido(q3, (1300.0, 45.0, 1), 1, 302) + 0.035 * ruido(q3, (45.0, 1300.0, 1), 1, 303))[:, None]
     # cuadrícula del ripstop, en fase con la tesela de cerca (telaMaterial.js mide desde el origen del atlas)
     u, v = ((met[:, k] - 0.0220 / 72) / 0.0055 for k in (0, 1))
     r_ = np.minimum(np.abs(u - np.round(u)), np.abs(v - np.round(v))) * 0.0055
-    col *= (1 + np.where(np.isin(material, (0,)), 0.045 * np.exp(-(r_ / 0.0005) ** 2) - 0.035 * np.exp(-((r_ - 0.0011) / 0.0006) ** 2), 0))[:, None]
-    liso = {1: C['punto'], 2: C['cuero'], 3: C['goma'], 4: C['cordon'], 5: C['camo'][1], 6: C['camo'][3]}
-    for m, x in liso.items():
+    col *= (1 + np.where(material == 0, 0.045 * np.exp(-(r_ / 0.0005) ** 2) - 0.035 * np.exp(-((r_ - 0.0011) / 0.0006) ** 2), 0))[:, None]
+    for m, x in {1: 'punto', 2: 'cuero', 3: 'goma', 4: 'cordon', 5: 'lona', 6: 'velcro'}.items():
         i = material == m
         if i.any():
             v = 1 + 0.10 * ruido(q3[i], 30.0, 4, 310 + m) + 0.05 * ruido(q3[i], 420.0, 2, 320 + m)
-            col[i] = lin(x) * v[:, None]
+            col[i] = lin(C[x]) * v[:, None]
     if metal.any():
         i = metal > 0.4
         col[i] = lin(C['metal'])
     # hilo de coser
-    col += (lin(C['hilo']) * 1.12 - col) * (hilo * 0.75 * (metal < 0.4))[:, None]
-    lum = col @ np.array([.2126, .7152, .0722], np.float32)
-    tela = np.isin(material, (0, 1, 5))
-    # desgaste: aristas de costura, crestas de los pliegues y rodillas pierden tinta
+    col += (lin(C['hilo']) - col) * (hilo * 0.75 * (metal < 0.4) * np.where(np.isin(material, (2, 3)), 0.35, 1))[:, None]
+    es_tela = np.isin(material, (0, 1, 5))
+    # desgaste: aristas de costura, crestas de los pliegues y rodillas pierden el tinte
     n = ruido(q3, 90.0, 3, 330)
-    d = np.clip(roce * np.clip(0.55 + 0.8 * n, 0, 1) * 0.55 + np.clip(CU, 0, 1.2) * 0.22 + M['rodilla'] * 0.30 * np.clip(0.6 + n, 0, 1), 0, 0.8) * tela
-    col += ((0.62 * col + 0.38 * lum[:, None]) * 1.42 + 0.006 - col) * d[:, None]
+    g = np.clip(roce * np.clip(0.55 + 0.8 * n, 0, 1) * 0.80 + np.clip(CU, 0, 1.2) * 0.30 + M['rodilla'] * 0.35 * np.clip(0.6 + n, 0, 1), 0, 0.85) * es_tela
+    col += (lavado - col) * g[:, None]
     # cuero: aristas y puntera raspadas hacia su color natural
     cu = (material == 2)
     ras = np.clip(roce * 0.7 + tinte, 0, 1) * np.clip(0.55 + 0.6 * n + 0.35 * ruido(q3, 260.0, 2, 331), 0, 1) * cu
     col += (lin('#8b7358') * 0.8 - col) * (ras * 0.5)[:, None]
     # huecos: algo más oscuros y sucios (además de la oclusión)
-    col *= (1 - 0.30 * np.clip(cav, 0, 1) - 0.14 * np.clip(-CU, 0, 1) * tela)[:, None]
+    col *= (1 - 0.30 * np.clip(cav, 0, 1) - 0.14 * np.clip(-CU, 0, 1) * es_tela)[:, None]
     # sudor, sal, polvo, barro
-    col *= (1 - 0.27 * M['sudor'] * tela)[:, None]
-    col += (SAL - col) * (0.045 * M['sal'] * tela)[:, None]
+    col *= (1 - 0.27 * M['sudor'] * es_tela)[:, None]
+    col += (SAL - col) * (0.045 * M['sal'] * es_tela)[:, None]
     col += (POLVO - col) * (M['polvo'] * C['polvo'] * np.where(material == 3, 0.50, np.where(material == 2, 0.34, 0.30)))[:, None]
-    col += (BARRO - col) * (M['barro'] * 0.62)[:, None]
+    col += (BARRO - col) * (M['barro'] * 0.62 * (0.4 + 0.6 * C['polvo']))[:, None]
     return np.clip(col, 0.004, 0.85)
 
 
@@ -1304,5 +1342,7 @@ def une_atlas(uniforme, cabezas, salida, q=94):
 if __name__ == '__main__':
     if '--une' in ARG:                                                 # --une uniforme.webp cabezas.webp salida.webp
         une_atlas(*ARG[ARG.index('--une') + 1:ARG.index('--une') + 4])
+    elif '--color' in ARG:
+        repinta()
     else:
         main()

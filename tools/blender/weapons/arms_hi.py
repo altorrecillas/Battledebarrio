@@ -31,6 +31,7 @@ import time
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'characters', 'blender'))
 import arms_paint as AP
 from arms_paint import f4, gauss, log, noise, sst
 
@@ -1678,12 +1679,16 @@ def pack(a=GLB_DIR, q=(86, 90, 86)):
     """arms.glb (bando A) y arms_b.glb (bando B): un triángulo mínimo con M_arms y sus texturas; misma normal y ORM,
     cambia el color. q = calidad WebP de base, normal y ORM"""
     from PIL import Image
+    from hs_equipo_texturas import afina
     Image.MAX_IMAGE_PIXELS = None
     os.makedirs(a, exist_ok=True)
 
     def webp(f, c):
         b = io.BytesIO()
-        Image.open(os.path.join(TEX, f)).save(b, 'WEBP', quality=c, method=4)
+        im = Image.open(os.path.join(TEX, f))
+        # el color, sin el grano que no cabe a la mitad de tamaño: la gráfica sube entonces la mitad
+        im = afina(im.convert('RGB'), 4.1, 8.2) if 'base' in f else im
+        im.save(b, 'WEBP', quality=c, method=4)
         return b.getvalue()
     nor, orm = webp('arms_normal.png', q[1]), webp('arms_orm.png', q[2])
     P = np.array([(0, 0, 0), (0.01, 0, 0), (0, 0, -0.01)], '<f4')

@@ -18,6 +18,7 @@ import { Bot } from './Bot.js';
 import { BotBrain } from './BotBrain.js';
 import { getDifficulty } from './difficulty.js';
 import { URLP } from '../config.js';
+import { CARGA } from '../core/Carga.js';
 
 const _v = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
@@ -71,10 +72,11 @@ export class BotManager {
     return grupo;
   }
 
-  /** El mapa se va: su malla de navegación también. */
+  /** El mapa se va: su malla de navegación y los huesos de sus soldados de muestra, también. */
   static suelta(world) {
     if (!world) return;
     sueltaNav(world);
+    muestras.get(world)?.traverse((o) => o.skeleton?.dispose());
     muestras.delete(world);
   }
 
@@ -483,7 +485,8 @@ export class BotManager {
       _sphere.center.copy(bot.position).y += 0.9;
       _sphere.radius = 1.4;
       const vis = _frustum.intersectsSphere(_sphere);
-      let step = vis ? (d < 14 ? 1 : d < 32 ? 2 : d < 60 ? 3 : 4) : 8;
+      const hasta = CARGA.animacion;
+      let step = vis ? (d < hasta[0] ? 1 : d < hasta[1] ? 2 : d < hasta[2] ? 3 : 4) : 8;
       if (!bot.alive && now - bot.deathTime > 4) step = 1e9; // cadáver quieto
       bot._aAcc = (bot._aAcc || 0) + dt;
       bot._aCnt = (bot._aCnt ?? i) + 1; // fase inicial distinta por bot: no animar a todos en el mismo frame

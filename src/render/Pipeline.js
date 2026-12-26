@@ -22,6 +22,7 @@ import {
   convertToTexture, rtt, log2, exp2, rand, time, max, clamp, step, Fn, Loop, texture, uv,
   roughness, metalness, clearcoat, clearcoatRoughness, builtinIndirectSpecularContext, builtinShadowContext, reference,
 } from 'three/tsl';
+import { comun } from './comun.js';
 import { AoLigera } from './AoLigera.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { ssgi } from 'three/addons/tsl/display/SSGINode.js';
@@ -59,7 +60,7 @@ const ssrWeight = (r) => float(1).sub(smoothstep(SSR_R0, SSR_R1, r));
  * Normal de vista empaquetada y, en el canal alfa, cuánta oclusión de pantalla admite la superficie. Las hojas ya traen horneada la
  * sombra de la copa (textura y vértice): sumarles la de pantalla, que toma cada racimo por un muro, dejaba manojos negros.
  */
-const LEAF_AO = uniform(0.3);
+const LEAF_AO = comun(0.3);
 class NormalAONode extends THREE.Node {
   static get type() { return 'NormalAONode'; }
 
@@ -175,11 +176,11 @@ export class Pipeline {
       aoStrength: uniform(1.0),
       leafAO: LEAF_AO, // parte de la oclusión de pantalla que reciben las hojas
       aoBlur: uniform(1.0), // 0 = oclusión sin filtrar (para comparar)
-      giStrength: uniform(1.0),
-      ssrStrength: uniform(1.0), // 0 = sin reflejos en pantalla (solo los del entorno)
-      contactStrength: uniform(1.0), // 0 = sin sombras de contacto (solo los mapas de sombra)
-      microShadow: uniform(0.6), // cuánto cierran al sol rasante las cavidades que marca la textura de oclusión
-      sunDir: uniform(new THREE.Vector3(0, 1, 0)), // hacia el sol, en espacio de mundo
+      giStrength: comun(1.0),
+      ssrStrength: comun(1.0), // 0 = sin reflejos en pantalla (solo los del entorno)
+      contactStrength: comun(1.0), // 0 = sin sombras de contacto (solo los mapas de sombra)
+      microShadow: comun(0.6), // cuánto cierran al sol rasante las cavidades que marca la textura de oclusión
+      sunDir: comun(new THREE.Vector3(0, 1, 0)), // hacia el sol, en espacio de mundo
       // nitidez tras el TAA (CAS): 0 = máxima, 2 = ninguna. Con supermuestreo se afila más, porque la reducción
       // a la resolución de pantalla vuelve a suavizar (lo ajusta Engine._applySize)
       sharpness: uniform(0.55),
@@ -228,7 +229,7 @@ export class Pipeline {
 
     const rp = new THREE.RenderPipeline(renderer);
     this.rp = rp;
-    ordena(scene, vmScene, camera);
+    ordena(this.engine);
     // Nodos con render targets propios: se liberan en dispose() (si no, cada cambio de calidad los filtra)
     const own = (node) => { this._owned.push(node); return node; };
 

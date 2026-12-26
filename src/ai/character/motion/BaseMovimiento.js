@@ -376,6 +376,7 @@ export function cargaBase(url) {
         return await BaseMovimiento.lee(await descarga(url));
       } catch (e) {
         console.warn('[movimiento] no se pudo leer la base', url, e);
+        if (e.corte) _bases.delete(url); // la próxima vez se vuelve a pedir
         return null;
       }
     })());

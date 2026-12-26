@@ -15,7 +15,7 @@ COTA = 24.13
 CANTO = .30
 ESC = dict(ancho=2.0, huella=.30, meseta=1.45)                # escaleras hacia el oeste
 RAMPA = dict(ancho=1.60, largo=12.2, meseta=1.65)             # rampas hacia el este, plegadas
-MAMPARA = (11.6, 25.0, COTA + 1.95)                           # de x a x y altura de la mampara de la orilla de tierra
+MAMPARA = (11.6, 35.4, COTA + 2.90)                           # de x a x y altura de la mampara de la orilla de tierra
 BLANCO, OXIDO, SUELO = '#e4e5df', '#8a5a3c', (1.02, .99, .93, 1)
 RESERVA = set()
 
@@ -108,20 +108,21 @@ def construir(B, ctx):
     ym = (COTA + float(ctx.suelo(6.0, Z0 + 1.04))) / 2
     LR = RAMPA['largo'] + .45
     yr = float(ctx.suelo(X1 + .45, Z0 + .16 + 1.5 * RAMPA['ancho'])) * .5 + COTA * .5
-    piso = lambda x: ym if x < X0 - L else ym + (COTA - ym) * (x - X0 + L) / L if x < X0 else COTA if x < X1 else COTA + (yr - COTA) * (x - X1) / LR  # noqa: E731
+    piso = lambda x: yr if x > X1 + LR else ym if x < X0 - L else ym + (COTA - ym) * (x - X0 + L) / L if x < X0 else COTA if x < X1 else COTA + (yr - COTA) * (x - X1) / LR  # noqa: E731
     zm = Z0 - .06
-    cortes = [xa, X0 - L, (X0 - L + X0) / 2, X0, X1, (X1 + xe) / 2, xe]
+    cima = lambda x: top if x < 25 else min(top, piso(min(x, X1 + LR)) + 2.35)  # noqa: E731  sobre la rampa baja con ella
+    cortes = [xa, X0 - L, (X0 - L + X0) / 2, X0, X1, 22.5, 25.0, 28.8, X1 + LR, xe]
     f = marco_xz((0, zm), (1, 0), 0)
     for p, q in zip(cortes, cortes[1:]):
         for w, s in ((.03, 1), (-.03, -1)):
-            P = [f.p(p, piso(p) - .25, w), f.p(q, piso(q) - .25, w), f.p(q, top, w), f.p(p, top, w)]
-            uv = [(p, piso(p) - .25), (q, piso(q) - .25), (q, top), (p, top)]
-            B.quad_uv('corrugated', P[::s], uv[::s], b.hexa('#9fb3b4', (.62, .62, .62)), 'lm')
-        col_quad(B, [f.p(p, piso(p) - .25, 0), f.p(q, piso(q) - .25, 0), f.p(q, top, 0), f.p(p, top, 0)], 'metal')
-    B.box_frame('mp_metal_pintado', f, xa - .04, xe + .04, top, top + .06, -.06, .06, blanco, 'vc', 'fktlr')
-    for k in range(8):
-        x = xa + (xe - xa) * k / 7
-        B.box_frame('mp_metal_pintado', f, x - .04, x + .04, piso(x) - .3, top, .03, .10, blanco, 'vc', 'frl')
+            P = [f.p(p, piso(p) - .25, w), f.p(q, piso(q) - .25, w), f.p(q, cima(q), w), f.p(p, cima(p), w)]
+            uv = [(p, piso(p) - .25), (q, piso(q) - .25), (q, cima(q)), (p, cima(p))]
+            B.quad_uv('louver', P[::s], uv[::s], K.pint('#9fb3b4'), 'lm')        # la chapa ondulada es metal puro y de noche sale negra
+        col_quad(B, [f.p(p, piso(p) - .25, 0), f.p(q, piso(q) - .25, 0), f.p(q, cima(q), 0), f.p(p, cima(p), 0)], 'metal')
+    B.box_frame('mp_metal_pintado', f, xa - .04, 25.04, top, top + .06, -.06, .06, blanco, 'vc', 'fktlr')
+    for k in range(12):
+        x = xa + (xe - xa) * k / 11
+        B.box_frame('mp_metal_pintado', f, x - .04, x + .04, piso(x) - .3, cima(x), .03, .10, blanco, 'vc', 'frl')
     fn = marco_xz((0, zm - .03), (-1, 0), 0)
     for nom, x, y in (('pintada_a', 18.8, COTA + .75), ('pintada_b', 14.2, COTA + .5), ('pintada_b', 22.4, COTA + .6)):
         K.calca(B, nom, fn, -x, y, .012, trozo=0)

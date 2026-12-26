@@ -17,10 +17,11 @@
 // Solo TSL. Texturas: color (BC7), normal y oclusión + fondo (BC5): tres por sombreador.
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, float, int, vec2, vec3, vec4, attribute, uniform, uniformArray, varyingProperty, property, texture, positionPrevious,
+  Fn, If, float, int, vec2, vec3, vec4, attribute, uniformArray, varyingProperty, property, texture, positionPrevious,
   positionView, cameraPosition, cameraViewMatrix, screenCoordinate, interleavedGradientNoise, dFdx, dFdy, max, min, mix, clamp, floor, fract, round,
   smoothstep, step, select, dot, cross, sqrt, exp, log2, sin, cos, atan, asin, length, normalize, mx_noise_float,
 } from 'three/tsl';
+import { comun } from '../render/comun.js';
 import { FoliageMaterial, FoliageLightingModel, SPECIES } from './foliage.js';
 import { fxOnlyColor } from '../fx/fxMRT.js';
 
@@ -186,23 +187,23 @@ export async function creaImpostores(engine, grupo, { lista, ficha, pagina, foli
   const T = uniformArray(tabla, 'vec4');
   const F = foliage.uniforms;
   const u = {
-    sol: uniform(sol.clone().normalize()),
-    sigma: uniform(12), // cuánto se cierra la sombra por metro de copa que haya por delante…
-    margen: uniform(0.1), // …a partir de aquí (m: ruido del fondo guardado)
-    trasluz: uniform(0.3), // sol que dejan pasar las hojas de la propia copa, y cuánto se apaga por metro (como SunShadows.js)
-    apaga: uniform(1.6),
-    propiaMin: uniform(0),
-    grano: uniform(3), // sombra de unas hojas en otras (por m): la que está más honda que sus vecinas, vista desde el sol
-    frente: uniform(0.2), // con el sol a la espalda, lo que en la copa de verdad se llevan las sombras de hoja a hoja
-    detalle: uniform(0.55), // escala de las derivadas: < 1, mipmap más fino (lo limpia el TRAA)
-    nitidez: uniform(1.3), // 1 = cobertura tal cual (blanda); más = copa más recortada
-    centro: uniform(0.54), // cobertura que cuenta como medio tapado
-    fundido: uniform(0.09), // media anchura de la franja en que se mezclan dos vistas (0,5 = siempre)
-    paralaje: uniform(1),
-    suave: uniform(8), // cuánto se difumina el fondo con que se recoloca cada píxel: con poco, las hojas se arremolinan
-    tono: uniform(1),
-    sombraK: uniform(0.62), // fuerza de las sombras tendidas
-    ver: uniform(0), // depuración: 1 = impostores desde 0 m, 2 = tinte
+    sol: comun(sol.clone().normalize()),
+    sigma: comun(12), // cuánto se cierra la sombra por metro de copa que haya por delante…
+    margen: comun(0.1), // …a partir de aquí (m: ruido del fondo guardado)
+    trasluz: comun(0.3), // sol que dejan pasar las hojas de la propia copa, y cuánto se apaga por metro (como SunShadows.js)
+    apaga: comun(1.6),
+    propiaMin: comun(0),
+    grano: comun(3), // sombra de unas hojas en otras (por m): la que está más honda que sus vecinas, vista desde el sol
+    frente: comun(0.2), // con el sol a la espalda, lo que en la copa de verdad se llevan las sombras de hoja a hoja
+    detalle: comun(0.55), // escala de las derivadas: < 1, mipmap más fino (lo limpia el TRAA)
+    nitidez: comun(1.3), // 1 = cobertura tal cual (blanda); más = copa más recortada
+    centro: comun(0.54), // cobertura que cuenta como medio tapado
+    fundido: comun(0.09), // media anchura de la franja en que se mezclan dos vistas (0,5 = siempre)
+    paralaje: comun(1),
+    suave: comun(8), // cuánto se difumina el fondo con que se recoloca cada píxel: con poco, las hojas se arremolinan
+    tono: comun(1),
+    sombraK: comun(0.62), // fuerza de las sombras tendidas
+    ver: comun(0), // depuración: 1 = impostores desde 0 m, 2 = tinte
   };
 
   // ---------------- nodos comunes

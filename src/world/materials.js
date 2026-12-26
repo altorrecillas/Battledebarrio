@@ -24,12 +24,13 @@
 // Medidas A/B: ?wmat=-detail,-pom,-pomshadow,-wear,-window (lo de detrás de los cristales)
 import * as THREE from 'three/webgpu';
 import {
-  texture, uv, attribute, vec2, vec3, vec4, float, uniform, normalMap, positionWorld, smoothstep, mix, clamp,
+  texture, uv, attribute, vec2, vec3, vec4, float, normalMap, positionWorld, smoothstep, mix, clamp,
   max, min, fract, sin, dot, step, Fn, normalWorld, abs, pow, cameraPosition, length, time,
   dFdx, dFdy, cross, normalize, log2, exp2, transformNormalToView, select, frontFacing,
   property, If, Loop, Break, TBNViewMatrix, positionView, positionViewDirection, normalViewGeometry, inverseSqrt,
   normalWorldGeometry, floor, fwidth, positionLocal, positionPrevious, deltaTime, mod, normalView, diffuseContribution, BRDF_Lambert,
 } from 'three/tsl';
+import { comun } from '../render/comun.js';
 import { poolMaterial, jetMaterial } from './water.js';
 
 import { probeSpecularOcclusion } from '../render/ReflectionProbes.js';
@@ -431,31 +432,31 @@ export class MaterialLibrary {
     // depuración / medidas A/B (tools/world/test/views.mjs --ab): acceso a la biblioteca activa
     if (import.meta.env.DEV && !features) globalThis.__BDB_MATLIB = this;
     this.u = {
-      lmScale: uniform(1.0),
-      lmLogMin: uniform(-12.0),
-      lmLogStops: uniform(15.0),
-      vcScale: uniform(1.0),
+      lmScale: comun(1.0),
+      lmLogMin: comun(-12.0),
+      lmLogStops: comun(15.0),
+      vcScale: comun(1.0),
       // Curva artística de la luz indirecta horneada: E' = E·gain·(lum(E)/ref)^(gamma-1) + floor
       // (gamma < 1 levanta más las sombras profundas que las zonas abiertas; floor: interiores nunca negros)
-      giGain: uniform(1.0),
-      giRef: uniform(1.4),
-      giGamma: uniform(1.0),
-      giFloor: uniform(new THREE.Color(0, 0, 0)),
+      giGain: comun(1.0),
+      giRef: comun(1.4),
+      giGamma: comun(1.0),
+      giFloor: comun(new THREE.Color(0, 0, 0)),
       // oclusión especular desde la irradiancia horneada: so = clamp(lum(E)/soRef, soMin, 1)
-      soRef: uniform(1.0),
-      soMin: uniform(0.12),
-      envDiffuseBaked: uniform(bake ? 0.0 : 1.0),
-      envDiffuseUnbaked: uniform(1.0),
-      envDiffuseProps: uniform(1.0),
-      grime: uniform(1.0),
-      glassTint: uniform(new THREE.Color(0.018, 0.022, 0.026)),
-      interiorGain: uniform(1.0),
-      noche: uniform(1.0),   // 1 = encendidas las luces que solo lucen de noche (look.noche en maps.js)
-      mojado: uniform(0.0),  // agua en los suelos mp_* (look.mojado): 0 seco, 0,5 recién regado, 1 tras la lluvia
-      sol: uniform(new THREE.Vector3(0, 1, 0)), // hacia el sol (World.js): lo usa la tela a contraluz
+      soRef: comun(1.0),
+      soMin: comun(0.12),
+      envDiffuseBaked: comun(bake ? 0.0 : 1.0),
+      envDiffuseUnbaked: comun(1.0),
+      envDiffuseProps: comun(1.0),
+      grime: comun(1.0),
+      glassTint: comun(new THREE.Color(0.018, 0.022, 0.026)),
+      interiorGain: comun(1.0),
+      noche: comun(1.0),   // 1 = encendidas las luces que solo lucen de noche (look.noche en maps.js)
+      mojado: comun(0.0),  // agua en los suelos mp_* (look.mojado): 0 seco, 0,5 recién regado, 1 tras la lluvia
+      sol: comun(new THREE.Vector3(0, 1, 0)), // hacia el sol (World.js): lo usa la tela a contraluz
       // relieve en sombra: la luz horneada es irradiancia para la normal GEOMÉTRICA; se reparte según la
       // normal final respecto a una dirección dominante (cielo arriba y fuera del muro)
-      lmNormalK: uniform(0.9),
+      lmNormalK: comun(0.9),
     };
   }
 
