@@ -4,7 +4,7 @@ import { init as recastInit, NavMeshQuery, floodFillPruneNavMesh, exportNavMesh,
 import { generateTiledNavMesh, generateSoloNavMesh } from '@recast-navigation/generators';
 
 let _init = null;
-export const initRecast = () => (_init ??= recastInit());
+export const initRecast = () => (_init ??= recastInit().catch((e) => { _init = null; throw e; })); // si no ha llegado, que se pueda repetir
 
 export const AGENTE = { agentRadius: 0.36, agentHeight: 1.75, maxClimb: 0.42, maxSlope: 47 };
 

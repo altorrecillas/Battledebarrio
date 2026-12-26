@@ -605,7 +605,7 @@ def _alrededor(B, ctx):
             r = b.azar('lejos', i, j)
             if K[i, j] in (2, 3) or h['tejado'][i, j] >= 6:
                 casas.append((x + r.uniform(-2, 2), M[i, j], z + r.uniform(-2, 2), r))
-            elif r.random() < (.9 if K[i, j] == 1 else .22):
+            elif r.random() < (.9 if K[i, j] == 1 else .22) and not _ante_el_mar(ctx, x, z):
                 matas.append((x + r.uniform(-5, 5), M[i, j], z + r.uniform(-5, 5), r))
     for x, y, z, r in casas:
         a, l_, h_ = r.choice((0, math.pi / 2)) + r.uniform(-.05, .05), r.uniform(4, 7), r.choice((3.4, 6.2, 6.6, 7.0, 9.4 if z > 150 else 6.4, 14.0 if z > 260 else 6.0))
@@ -624,6 +624,13 @@ def _alrededor(B, ctx):
     for x, y, z, r in matas:
         _mata(B, x, y, z, r.uniform(2.6, 4.6), r.uniform(4.5, 9.5), r)
     print(f'[entorno] lejos: {len(casas)} casas y {len(matas)} árboles')
+
+
+def _ante_el_mar(ctx, x, z):
+    """En la plaza, el abanico de mar que se ve desde la pasarela (CLAROS de cielos/hace_cielo.py): ahí una copa sin tronco flotaba sobre el agua."""
+    if ctx.ficha.id != 'mp_plaza' or z < 148.5:
+        return False
+    return abs(math.degrees(math.atan2(z - 140.0, x - 18.7)) - 88.5) < 32.0 + 14.0
 
 
 def _mata(B, x, y, z, R, H, r):

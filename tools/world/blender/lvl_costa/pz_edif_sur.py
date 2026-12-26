@@ -33,7 +33,7 @@ LUNAS_B = [((5.70, -13.9), 1.9), ((5.80, -8.6), 2.0), ((-2.95, -17.05), 1.1), ((
 def bar(O):
     c = O.parte(BAR + '_part3', CUB_B - PISO_B, y=PISO_B, n=2, pb=3.55, piso=2.9, peto=.40, color='#d8a878', zoc='#8a5a3a', zoc_h=.8, caras='nseo', paso=2.7, an=1.15, hv=(9, 0), balcon='', carp='#5b3a26', tinte_cub=RASILLA,
                 extra=[(q, 'x', w, 0.0, h, dict(color='#4a2c1c')) for q, w, h in PUERTAS_B] + [(q, 'y', w, .75, 1.65, dict(color='#4a2c1c', lum=60.0)) for q, w in LUNAS_B] + _altas(),
-                interior=dict(muro=.26, techo=TECHO_B, pared=(.90, .78, .58, 1), tinte_suelo=(.86, .66, .52, 1)))
+                interior=dict(muro=.26, techo=TECHO_B, mat='mp_revoco', pared=K.enf('#e6d9bd'), cielo=K.enf('#e4dccb'), tinte_suelo=(.86, .66, .52, 1)))
     O.parte(BAR + '_part4', 4.60, peto=.30, color='#e3cfa6', zoc='#8a5a3a', caras='so', paso=3.0, puerta=[(-6.8, 1.9)])
     O.parte(BAR + '_part2', 4.66, peto=.30, color='#e3cfa6', zoc='#8a5a3a', caras='e', paso=2.4, extra=[((2.2, 2.05), 'g', 2.3, None, 2.3, dict(color='#6d7f76'))])
     O.parte(BAR + '_part5', 6.58, peto=.30, color='#d8a878', zoc='#8a5a3a', caras='e', paso=2.4, n=2, pb=3.55)
@@ -56,13 +56,12 @@ def _bar(O, c):
         fr, W = b.marco(c.ring[i], c.ring[(i + 1) % len(c.ring)])
         umbral(B, ctx, fr, u - w / 2, u + w / 2, y)
     i, u = O.cerca(c, (5.7, -11.6))
-    fr, W = b.marco(c.ring[i], c.ring[(i + 1) % len(c.ring)])
-    K.letras(B, 'BAR DEL PI', fr.sub(u - 1.6, y + 2.75, .02), .36, .05, '#e9dcb8', 'romana', .02, ancho=3.2)
+    fr, W = b.marco(c.ring[i], c.ring[(i + 1) % len(c.ring)])                          # (el rótulo encendido lo pone pz_v_sur.py)
     B.box_frame('mp_hormigon', fr, .3, W - .3, y + 3.38, y + 3.54, 0, .95, (1.45, 1.4, 1.3, 1), 'lm', 'ftblr')          # balcón corrido
     q = lambda k: fr.p(k, y + 3.54, .90)  # noqa: E731
     baranda(B, [q(.32), q(W - .32)], 1.0, '#2a2a2c', choca=False)
     # dentro: barra al oeste, mesas junto a las lunas, almacén y aseos al fondo con dos pasos
-    tabique(B, (-3.62, -5.2), (3.72, -5.2), y - .02, y + TECHO_B, .14, [(.40, 2.25, 2.2), (4.9, 6.75, 2.2)], (.90, .78, .58, 1))
+    tabique(B, (-3.62, -5.2), (3.72, -5.2), y - .02, y + TECHO_B, .14, [(.40, 2.25, 2.2), (4.9, 6.75, 2.2)], K.enf('#e6d9bd'), 'mp_revoco')
     m = marco_xz((-.90, -9.3), (0, 1), y)
     caja(B, 'mp_madera', m, 0, 3.6, 0, 1.08, -.28, .28, (1.0, .72, .52, 1), 'frltk', ctx=ctx, cubre='fk', sup='wood')
     B.box_frame('mp_terrazo', m, -.05, 3.65, 1.08, 1.13, -.34, .34, (.9, .88, .84, 1), 'vc', 'frltkb')
@@ -79,7 +78,7 @@ def _bar(O, c):
     caja(B, 'mp_metal_pintado', marco_xz((.95, -15.4), (0, 1), y), -.35, .55, 0, 1.45, -.4, .4, K.pint('#8a2f2a'), 'frltk', ctx=ctx, cubre='fk', sup='metal')      # máquina de discos
     for x, z, sx, h, sz in ((-2.6, -2.4, 1.6, 1.1, .8), (1.2, -2.2, 1.4, 1.25, .9)):
         caja(B, 'mp_madera', marco_xz((x, z), (1, 0), y), -sx / 2, sx / 2, 0, h, -sz / 2, sz / 2, (1.6, 1.35, 1.1, 1), 'frltk', ctx=ctx, cubre='frlk')
-    luminarias(B, ctx, [(1.6, -14.4), (3.4, -11.0), (.4, -9.6), (2.6, -7.2), (-2.4, -9.6), (.2, -3.2)], y + TECHO_B, 2500, 1100, 'bar', .6, (1, 0), .20)
+    luminarias(B, ctx, [(1.6, -14.4), (3.4, -11.0), (.4, -9.6), (2.6, -7.2), (-2.4, -9.6), (.2, -3.2)], y + TECHO_B, 2850, 1100, 'bar', .6, (1, 0), .20)
     B.probes += [(2.4, y + 1.5, -11.0), (.2, y + 1.5, -3.4)]
 
 

@@ -22,6 +22,7 @@ from lvl.geo import Frame
 from . import base as b
 from . import carpinteria as K
 from . import datos as D
+from . import pz_paleta as P
 
 # materiales que el plan quiere cambiar por propios (mp_teja, mp_chapa): están solo aquí
 T_TEJA, T_CHAPA, T_CIERRE, T_LAMA = 'roof_tiles', 'corrugated', 'shutter_metal', 'louver'
@@ -311,7 +312,8 @@ DEF = dict(
     carp='#e8e6df', persiana='#d9d3c6', puerta=None, puerta_col='#5b3a26',
     extra=(), quita=(),                                          # huecos a mano: (cara, u, tipo, ancho, alféizar, alto[, dict]); aristas que no se dibujan
     choca=True, topa=1.6, azotea=False,                          # topa: lo que sigue chocando por encima; azotea: se pisa
-    interior=None, clase='macizo', tapa=True, luces=.30, cubierta=True, luz_calle=True)
+    interior=None, clase='macizo', tapa=True, luces=.30, cubierta=True, luz_calle=True,
+    sucio=.6)                                                    # sucio: salpicadura y humedad al pie de la fachada (0: ninguna)
 
 
 class Obra:
@@ -471,7 +473,10 @@ class Obra:
                 abajo = [(u, s - (b.ENTERRADO + .1 if base is None else .1)) for u, s in zip(us, S)]
                 sv = lambda u: float(np.interp(u, us, S))  # noqa: E731, B023
                 hs = [h for h in H if h.u0 > u0 + .06 and h.u1 < u1 - .06 and h.v1 < c.cima - .1 and (h.v0 > max(sv(h.u0), sv(h.u1)) + (.35 if h.auto and h.tipo == 'v' else -.6))]
-                b.muro(B, c.mat, fr, W, abajo, c.cima, [(h.u0, h.v0, h.u1, h.v1) for h in hs], c.tinte, 'lm', None, u=(u0, u1))
+                if c.sucio and base is None and not c.zoc and c.mat == 'mp_enfoscado':
+                    P.muro_sucio(B, fr, W, abajo, c.cima, [(h.u0, h.v0, h.u1, h.v1) for h in hs], c.tinte, .7, c.sucio, (c.id, i, round(u0, 1)), u=(u0, u1), suelo=list(zip(us, S)))
+                else:
+                    b.muro(B, c.mat, fr, W, abajo, c.cima, [(h.u0, h.v0, h.u1, h.v1) for h in hs], c.tinte, 'lm', None, u=(u0, u1))
                 if c.choca:
                     ar = c.cima if c.azotea else c.cima + c.topa
                     pol = [(u0, abajo[0][1])] + [(a_, v) for a_, v in abajo[1:-1]] + [(u1, abajo[-1][1]), (u1, ar), (u0, ar)]
@@ -581,15 +586,18 @@ class Obra:
             q(B, 'flat', fr, h.u0, h.v0, h.u1, h.v1, -p, carp)
             enc = noche and h.luz.random() < c.luces and h.luz.choice(LUCES)
             baja = r.choice((0, 0, .25, .4, .6, 1.0)) if c.persiana else 0.0
+            hojas, todo_, cuarto = [], (h.u0 + .055, h.u1 - .055), h.o.get('que') or ('tele' if enc and enc[0] < .95 else 'casa')
             f, m = .055, 2 if h.u1 - h.u0 > .85 else 1
             if baja < 1:
                 for j in range(m):
                     a, e = h.u0 + (h.u1 - h.u0) * j / m + f, h.u0 + (h.u1 - h.u0) * (j + 1) / m - f
                     dentro = r.choice(VIDRIOS)
                     if enc:
-                        q(B, 'emit', fr, a, h.v0 + f, e, h.v1 - f, -p + .025, enc, 'nb')
+                        hojas.append((a, e))
                     else:
                         B.quad_uv('glass', [fr.p(a, h.v0 + f, -p + .025), fr.p(e, h.v0 + f, -p + .025), fr.p(e, h.v1 - f, -p + .025), fr.p(a, h.v1 - f, -p + .025)], [(0, 0), (1, 0), (1, 1), (0, 1)], (1, 1, 1, dentro), 'nb')
+                if hojas:
+                    P.ventana(B, fr, *(todo_[0], h.v0 + f, todo_[1], h.v1 - f), -p + .025, cuarto, .09 + 2.4 * enc[3], (c.id, h.pl), hojas=hojas)
                 if enc and h.pl < 2 and c.luz_calle and baja < .5:
                     self._enciende(fr, h, enc, 45.0)
             if baja:
@@ -645,13 +653,14 @@ class Obra:
     def _zocalo(self, c, fr, u0, u1, us, S, hs):
         B, col, w = self.B, K.enf(c.zoc) if c.mat == 'mp_enfoscado' else (.7, .68, .64, 1), .022
         en = lambda u: float(np.interp(u, us, S))  # noqa: E731
+        mancha = lambda u: P.suciedad(col, c.sucio * b.azar('zoc', c.id, round(fr.u0 + u, 1)).uniform(.8, 1.7))  # noqa: E731
         x = u0
         for a, e in sorted((h.u0, h.u1) for h in hs if h.v0 < en(h.u0) + c.zoc_h) + [(u1, u1)]:
             if a - x > .08:
                 q = [x] + [u for u in us if x + .05 < u < a - .05] + [a]
                 for s, t in zip(q, q[1:]):
                     v = [en(s) - .4, en(t) - .4, en(t) + c.zoc_h, en(s) + c.zoc_h]
-                    B.quad_uv(c.mat, [fr.p(s, v[0], w), fr.p(t, v[1], w), fr.p(t, v[2], w), fr.p(s, v[3], w)], [(fr.u0 + s, v[0]), (fr.u0 + t, v[1]), (fr.u0 + t, v[2]), (fr.u0 + s, v[3])], col, 'lm')
+                    P.degradado(B, c.mat, [fr.p(s, v[0], w), fr.p(t, v[1], w), fr.p(t, v[2], w), fr.p(s, v[3], w)], [(fr.u0 + s, v[0]), (fr.u0 + t, v[1]), (fr.u0 + t, v[2]), (fr.u0 + s, v[3])], [mancha(s), mancha(t), col, col], 'lm')
                     B.quad_uv(c.mat, [fr.p(s, v[3], w), fr.p(t, v[2], w), fr.p(t, v[2], 0), fr.p(s, v[3], 0)], [(s, 0), (t, 0), (t, w), (s, w)], col, 'vc')
             x = max(x, e)
         for h in hs:                                                               # bajo las ventanas, hasta el alféizar

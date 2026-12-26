@@ -40,17 +40,17 @@ function especie(mallas) {
 
 export class Follaje {
   constructor(world) {
-    this.plantas = []; // { e: especie, x, y, z, s: escala }
+    this.plantas = []; // { e: especie, x, y, z, s: escala, L, k: cuál es entre las de su modelo (props.js) }
     const zona = world?.bounds && new THREE.Box3().copy(world.bounds).expandByScalar(1); // las de fuera no se interponen entre dos que juegan
     for (const L of world?.root?.getObjectByName('kit-props')?.userData.plantas || []) {
       if (!L.sets[0]?.some((o) => o.userData.isFoliage) && !/^prickly_pear/.test(L.items[0].id)) continue; // la chumbera es toda pala, sin hojas
       const e = especie(L.sets[0]);
-      for (const { elements: q } of L.matrices) {
-        const s = Math.hypot(q[0], q[1], q[2]);
+      for (let k = 0; k < L.matrices.length; k++) {
+        const q = L.matrices[k].elements, s = Math.hypot(q[0], q[1], q[2]);
         if (e.alto * s < BAJA) continue;
         const R = e.R * s;
         if (zona && (q[12] < zona.min.x - R || q[12] > zona.max.x + R || q[14] < zona.min.z - R || q[14] > zona.max.z + R)) continue;
-        this.plantas.push({ e, x: q[12], y: q[13], z: q[14], s });
+        this.plantas.push({ e, x: q[12], y: q[13], z: q[14], s, L, k });
       }
     }
   }
@@ -59,7 +59,8 @@ export class Follaje {
   espesor(a, b, tope = Infinity) {
     const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, h2 = dx * dx + dz * dz + 1e-6, largo = Math.sqrt(h2 + dy * dy);
     let suma = 0;
-    for (const { e, x, y, z, s } of this.plantas) {
+    for (const { e, x, y, z, s, L, k: i0 } of this.plantas) {
+      if (L.fuera?.[i0]) continue; // la han roto
       const px = x - a.x, pz = z - a.z, R = e.R * s, t = (px * dx + pz * dz) / h2;
       const q2 = R * R - (px - t * dx) ** 2 - (pz - t * dz) ** 2;
       if (q2 <= 0) continue;

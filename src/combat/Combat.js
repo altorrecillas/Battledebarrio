@@ -164,6 +164,7 @@ export class Combat {
         _dir.addScaledVector(u, Math.cos(a) * r).addScaledVector(v, Math.sin(a) * r).normalize();
       }
       const hit = this.hitscan(origin, _dir, range, { shooter });
+      this.collision.objetos?.bala(origin, _dir, hit, def, range, shooter); // macetas, sillas… (world/Sueltos.js)
       if (!hit) continue;
       hit.dir = _dir.clone();
       results.push(hit);
@@ -223,6 +224,7 @@ export class Combat {
       const dir = center.clone().sub(position).normalize();
       this.applyDamage(attacker, e, dmg, { weaponId, zone: 'torso', point: center.clone(), dir, explosive: true, distance: d });
     }
+    this.collision.objetos?.granada(position, radius); // después: lo que se rompe con ella ha tapado a quien tuviera detrás
   }
 
   update() {}

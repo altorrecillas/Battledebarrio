@@ -18,7 +18,9 @@ REGIONES = {
 _CORTE = ('terreno', 'edificio_oeste', 'bazar', 'esfera', 'entorno', 'juego', 'suciedad')
 
 # la plaza entera: lo del corte y, con prefijo pz_, lo nuevo. Un módulo que aún no exista se salta: se puede apuntar aquí antes de escribirlo
-_PLAZA = ('terreno', 'pz_trazado', 'pz_barranco', 'pz_via', 'edificio_oeste', 'bazar', 'pz_edificios', 'pz_pasarela', 'pz_tapias', 'esfera', 'entorno', 'juego', 'pz_rasgos', 'pz_juego', 'suciedad')
+# (pz_v_*: detalle de cada zona; pz_verde: plantas y suelo; pz_feria: la feria vestida; pz_luces: el encendido, detrás de todo lo que lleva lámpara)
+_PLAZA = ('terreno', 'pz_trazado', 'pz_barranco', 'pz_via', 'pz_verde', 'edificio_oeste', 'bazar', 'pz_edificios', 'pz_v_oeste', 'pz_v_super', 'pz_v_este', 'pz_v_sur', 'pz_pasarela', 'pz_tapias',
+          'pz_v_avenida', 'esfera', 'entorno', 'juego', 'pz_rasgos', 'pz_juego', 'pz_feria', 'pz_luces', 'suciedad')
 
 # contorno jugable del corte: el cuadrado y, por el norte, el soportal y el bazar
 _POLI_CORTE = [(-22.0, -125.0), (-6.95, -125.0), (-9.0, -128.0), (3.2, -136.0), (9.0, -126.5), (6.84, -125.0), (22.0, -125.0), (22.0, -81.0), (-22.0, -81.0)]
@@ -29,6 +31,10 @@ _POLI_PLAZA = [(9.3, -127.4), (34.0, -127.4), (38.0, -126.0), (58.0, -122.0), (6
                (-98.8, 79.7), (-93.7, 75.8), (-91.3, 66.2), (-88.2, 60.1), (-83.2, 56.1), (-80.3, 53.6), (-79.5, 46.2), (-90.0, 45.4), (-90.0, 34.0), (-82.0, 12.8), (-91.7, 1.2),
                (-92.3, -72.0), (-100.0, -78.0), (-100.0, -113.5), (-79.3, -109.4), (-56.0, -104.3), (-56.0, -142.0), (-1.0, -142.0), (3.4, -136.2)]
 
+# texturas grandes de otros mapas → las ligeras de la plaza (10,2 MB → 0,9; level._cambia corrige el tinte)
+_LIGEROS = {'plaster': ('mp_enfoscado', 'color'), 'terrace': ('mp_rasilla', 'color'), 'gravel': ('mp_grava', 'color'), 'shutter_metal': ('mp_persiana', 'color'),
+            'corrugated': ('mp_ondulada', 'color'), 'roof_tiles': ('mp_teja', .65)}
+
 FICHAS = {
     # prueba de corte: 40 × 40 m de la plaza. Las dos comparten geometría; cambian cielo, luces y horneado.
     'mp_corte_noche': dict(nombre='Plaça de Tarragona · noche', region='mp_plaza', momento='noche', caja=(-22.0, -125.0, 22.0, -81.0), poligono=_POLI_CORTE,
@@ -37,7 +43,7 @@ FICHAS = {
                          minimapa=(-40.0, -143.0, 40.0, -63.0), modulos=_CORTE),
     # mapas enteros: por ahora solo suelo, entorno y juego; cada oleada añade sus módulos aquí
     'mp_plaza': dict(nombre='Plaça de Tarragona', region='mp_plaza', trazado='plaza', momento='noche', caja=(-100.0, -150.0, 100.0, 150.0), poligono=_POLI_PLAZA, detalle=(-22.0, -125.0, 22.0, -81.0),
-                     minimapa=(-110.0, -160.0, 110.0, 160.0), modulos=_PLAZA),
+                     minimapa=(-110.0, -160.0, 110.0, 160.0), modulos=_PLAZA, cambia=_LIGEROS),
     'mp_calas': dict(nombre='Les Cales', region='mp_calas', momento='dia', caja=(-105.0, -172.5, 122.0, 172.5),
                      minimapa=(-115.0, -182.0, 132.0, 182.0), modulos=('terreno', 'entorno', 'juego', 'suciedad')),
     'mp_jaen': dict(nombre='Barri de Jaén', region='mp_jaen', momento='dia', caja=(-123.0, -142.0, 123.0, 142.0),
@@ -54,7 +60,7 @@ def mapa():
 
 def ficha(mid=None):
     """Ficha del mapa, con los datos de su región ya puestos: id, nombre, region, centro, giro, datos, caja, poligono, minimapa, momento, modulos,
-    trazado (None: el de su región) y detalle (caja en la que el suelo lleva todo el despiece; por defecto, la del mapa)."""
+    trazado (None: el de su región), cambia (materiales que se sustituyen por otros más ligeros) y detalle (caja en la que el suelo lleva todo el despiece; por defecto, la del mapa)."""
     mid = mid or mapa()
     f = FICHAS[mid]
-    return SimpleNamespace(id=mid, **{'poligono': None, 'trazado': None, 'detalle': f['caja'], **REGIONES[f['region']], **f})
+    return SimpleNamespace(id=mid, **{'poligono': None, 'trazado': None, 'cambia': {}, 'detalle': f['caja'], **REGIONES[f['region']], **f})

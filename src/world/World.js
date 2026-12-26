@@ -8,6 +8,8 @@ import { createSky } from './sky.js';
 import { mapInfo } from './maps.js';
 import { buildGameplay } from './gameplay.js';
 import { loadKitProps } from './props.js';
+import { ObjetosSueltos } from './Sueltos.js';
+import { FICHAS } from './sueltos/fichas.js';
 import { splitMesh } from './cells.js';
 import { CAPA_TAPADO, Descarte } from './Descarte.js';
 import { restaura } from './malla.js';
@@ -235,7 +237,8 @@ export async function createWorld(engine, { mapId = 'calle_del_sol', quality } =
 
   const luces = look.luz && LUCES['./luces.js'] ? (await LUCES['./luces.js']()).creaLuces(engine, root, data, { sky, S, luz: look.luz }) : null;
   const siluetas = sky.csm?.setSiluetas ? new ShadowProxies() : null; // de noche no hay sol
-  const kit = await loadKitProps(engine, root, data.props || [], { envDiffuse: lib.u.envDiffuseProps, arboles: data.arboles, sol: sky.sunDir, zona: data.play, escalaLuz: S, farol: S * (LUZ.emision ?? 1) * (look.noche ?? 0), siluetas });
+  const sueltos = new ObjetosSueltos(engine, data.props || []); // lo que se cae y se rompe: antes que las piezas
+  const kit = await loadKitProps(engine, root, data.props || [], { envDiffuse: lib.u.envDiffuseProps, arboles: data.arboles, sol: sky.sunDir, zona: data.play, escalaLuz: S, farol: S * (LUZ.emision ?? 1) * (look.noche ?? 0), siluetas, sueltos });
   const gp = buildGameplay(engine, root, data);
   gp.ponNav(kit.navMesh);
 
@@ -370,11 +373,17 @@ export async function createWorld(engine, { mapId = 'calle_del_sol', quality } =
       bloom: { strength: qn('bloom', 0.05), radius: 0.45, threshold: qn('bloomth', 3.4) * S },
       ...look.postFX,
     },
+    piezas: kit,
+    sueltos,
+    depositos: (data.props || []).filter((p) => FICHAS[p.id]?.chorro), // si los perforan sale agua
+    /** Con la malla de colisión hecha (main.loadWorld). */
+    conColision() { sueltos.prepara(kit); },
     telas,
     surfaceAt(point) {
       return gp.surfaceAt(point);
     },
     update(dt) {
+      sueltos.update(dt); // antes que las piezas: lo que se duerma se dibuja ya entre las quietas
       kit.update(dt, engine.camera);
       gp.update?.(dt);
       luces?.update?.(dt);
@@ -386,6 +395,7 @@ export async function createWorld(engine, { mapId = 'calle_del_sol', quality } =
       root.removeFromParent();
       lib.dispose();
       siluetas?.dispose();
+      sueltos.dispose();
       kit.dispose();
       telas.clear();
       luces?.dispose?.();

@@ -7,7 +7,8 @@ from lvl.geo import Frame
 
 from . import base as b
 from . import carpinteria as K
-from .pz_edif_comun import BLANCA, RASILLA, balcones, baranda, caja, celosia, escalera, losa, luminarias, marco_xz, pantalla, quad, tabique, umbral
+from . import pz_paleta as P
+from .pz_edif_comun import BLANCA, RASILLA, baranda, caja, celosia, escalera, losa, luminarias, marco_xz, pantalla, quad, tabique, umbral
 
 # ================================================================== farmacia
 FARMACIA = '6921104CF2462S'
@@ -20,9 +21,9 @@ REBOTICA = 9.6                                                 # a cuántos metr
 
 
 def farmacia(O):
-    f = O.cuerpo(FARMACIA + '_part1', LOCAL, y=PISO_F, alto=CUB_F - PISO_F, peto=.45, color='#f1f0ea', zoc='#7f8c86', zoc_h=.7, caras='', tinte_cub=BLANCA,
+    f = O.cuerpo(FARMACIA + '_part1', LOCAL, y=PISO_F, alto=CUB_F - PISO_F, peto=.45, mat='mp_azulejo', color=P.tinte('mp_azulejo', '#f1f0ea'), zoc=None, caras='', tinte_cub=BLANCA,
                  extra=[(p, 'x', w, 0.0, h, dict(color='#d9dcdb')) for p, w, h in PUERTAS_F] + [(p, 'y', w, .55, 1.95, dict(color='#d9dcdb', lum=70.0)) for p, w in LUNAS_F] + [((83.6, -36.45), 'g', 2.4, .02, 2.4, dict(color='#c9cdca'))],
-                 interior=dict(muro=.26, techo=TECHO_F, pared=(.94, .95, .94, 1), tinte_suelo=(1.05, 1.04, 1.02, 1)))
+                 interior=dict(muro=.26, techo=TECHO_F, mat='mp_revoco', pared=K.enf('#e4e8e5'), cielo=K.enf('#e8e9e4'), tinte_suelo=(1.05, 1.04, 1.02, 1)))
     # los chalets de detrás: planta baja con patio, casa de dos plantas y cochera blanca
     O.cuerpo(FARMACIA + '_part1c', CHALET, y=22.55, alto=3.55, peto=.40, color='#e9dfce', caras='nseo', paso=3.4, an=1.3, zoc='#a08f78', puerta=[(58.4, -26.5)], tinte_cub=RASILLA)
     O.parte(FARMACIA + '_part2', 3.73, clase='techado', mat='mp_enfoscado', color='#e9dfce')
@@ -41,8 +42,7 @@ def _farmacia(O, c):
         umbral(B, ctx, fr, u - w / 2, u + w / 2, y)
     i, u = O.cerca(c, PUERTAS_F[0][0])                         # letrero y cruz verde a la plaza
     fr, L = b.marco(c.ring[i], c.ring[(i + 1) % len(c.ring)])
-    B.box_frame('mp_metal_pintado', fr, .3, L - .3, y + 2.75, y + 3.45, 0, .12, K.pint('#2f7f56'), 'lm', 'ftblr')
-    K.letras(B, 'FARMÀCIA', fr.sub(L / 2 - 1.55, y + 2.92, .12), .36, .03, '#f4f6f2', 'gotica', .01, ancho=3.1)
+    B.box_frame('mp_chapa', fr, .3, L - .3, y + 2.75, y + 3.45, 0, .12, K.pint('#2f7f56'), 'lm', 'ftblr')         # el nombre y la luz, en pz_v_este.py
     k, uk = O.cerca(c, (69.0, -40.15))
     fk, _ = b.marco(c.ring[k], c.ring[(k + 1) % len(c.ring)])
     q = Frame(fk.p(uk, y + 3.45, .75), tuple(-v for v in fk.W), fk.V, fk.U)          # cruz en bandera
@@ -54,17 +54,15 @@ def _farmacia(O, c):
         F.cruz(ctx, fk.p(uk, y + 3.45, .75), fk.U, .8)
     # dentro: mostrador, estanterías y trastienda con dos pasos
     a, e = en(REBOTICA, .27), en(REBOTICA, 11.55)
-    tabique(B, a, e, y - .02, y + TECHO_F, .14, [(1.1, 3.0, 2.2), (8.0, 9.9, 2.2)], (.94, .95, .94, 1))
+    tabique(B, a, e, y - .02, y + TECHO_F, .14, [(1.1, 3.0, 2.2), (8.0, 9.9, 2.2)], K.enf('#e4e8e5'), 'mp_revoco')
     fu = lambda s, t: marco_xz(en(s, t), U, y)  # noqa: E731
-    caja(B, 'mp_metal_pintado', fu(5.9, 5.6), -.35, .35, 0, 1.05, -2.6, 2.6, K.pint('#e6eae7'), 'frltk', ctx=ctx, cubre='lr', sup='wood')
-    B.box_frame('mp_metal_pintado', fu(5.9, 5.6), -.42, .42, 1.05, 1.10, -2.66, 2.66, K.pint('#2f7f56'), 'vc', 'frltkb')
+    caja(B, 'mp_chapa', fu(5.9, 5.6), -.35, .35, 0, 1.05, -2.6, 2.6, K.pint('#e6eae7'), 'frltk', ctx=ctx, cubre='lr', sup='wood')
+    B.box_frame('mp_chapa', fu(5.9, 5.6), -.42, .42, 1.05, 1.10, -2.66, 2.66, K.pint('#2f7f56'), 'vc', 'frltkb')
     for s, t, L_, h, d in ((1.4, 4.4, 1.6, 1.45, .5), (1.6, 7.4, 1.8, 1.45, .5)):    # góndolas bajas
-        caja(B, 'mp_metal_pintado', fu(s, t), -L_ / 2, L_ / 2, 0, h, -d / 2, d / 2, K.pint('#dfe3e1'), 'frltk', ctx=ctx, cubre='fk', sup='wood')
-        for v in (.35, .75, 1.12):
-            B.box_frame('flat', fu(s, t), -L_ / 2 + .05, L_ / 2 - .05, v, v + .2, -d / 2 - .01, d / 2 + .01, K.liso(('#c9dbe6', '#e2c9c0', '#cfe0c4')[int(v * 3) % 3], .5), 'vc', 'fk')
-    caja(B, 'mp_metal_pintado', fu(REBOTICA - .30, 5.5), -.18, .18, 0, 2.2, -2.2, 2.2, K.pint('#e9ecea'), 'frltk', sup='wood')
+        caja(B, 'mp_chapa', fu(s, t), -L_ / 2, L_ / 2, 0, h, -d / 2, d / 2, K.pint('#dfe3e1'), '', ctx=ctx, cubre='fk', sup='wood')      # se dibuja en pz_v_este.py
+    caja(B, 'mp_chapa', fu(REBOTICA - .30, 5.5), -.18, .18, 0, 2.2, -2.2, 2.2, K.pint('#e9ecea'), 'k', sup='wood')
     for s, t, L_, h, d, c_ in ((13.7, 5.6, .5, 2.1, 3.4, ''), (16.9, 1.2, 1.4, 1.05, 1.0, 'frlk'), (16.6, 10.5, 1.8, .95, .8, 'fk'), (12.0, 10.9, 2.2, 2.1, .5, '')):
-        caja(B, 'mp_metal_pintado' if not c_ else 'mp_madera', fu(s, t), -L_ / 2, L_ / 2, 0, h, -d / 2, d / 2, K.pint('#a9b0b0') if not c_ else (1.7, 1.45, 1.15, 1), 'frltk', ctx=ctx, cubre=c_)
+        caja(B, 'mp_chapa', fu(s, t), -L_ / 2, L_ / 2, 0, h, -d / 2, d / 2, K.pint('#a9b0b0'), '', ctx=ctx, cubre=c_)       # estanterías y cajas: se dibujan en pz_v_este.py
     luminarias(B, ctx, [en(2.5, 3.2), en(2.8, 8.0), en(7.6, 3.2), en(7.6, 8.4), en(12.0, 4.0), en(15.0, 7.5)], y + TECHO_F, 4300, 2600, 'local', 1.5, U, .30)
     for p in (en(3.5, 5.5), en(13.5, 7.5)):
         B.probes.append((p[0], y + 1.5, p[1]))
@@ -73,7 +71,8 @@ def _farmacia(O, c):
 # ================================================================== bloque turquesa
 TURQUESA = '6921105CF2462S'
 T_PB, T_PISO = 3.25, 2.95                                     # planta baja y plantas de los cuerpos
-BANDA, HUESO, OCRE = '#3f9fb5', '#ecebe4', '#a98a5a'
+BANDA, HUESO, OCRE = '#3f9fb5', '#ecebe4', '#c2ad86'
+ZOC = 23.05                                                   # el zócalo ocre acaba a la misma cota en todos los cuerpos
 # escalera abierta del testero: hueco entre el cuerpo tercero y el bajo de detrás (partes 1, 5 y 8 del Catastro)
 HUECO = [(84.30, 14.89), (91.25, 16.70), (90.75, 18.53), (89.90, 21.69), (84.11, 19.86)]
 E_O, E_E, E_T = (84.35, 14.95), (.9684, .2495), (-.2495, .9684)      # esquina noroeste; e: hacia dentro (este); t: hacia el sur
@@ -88,30 +87,52 @@ PUERTAS_H, TECHO_H = [((85.3, 36.57), 1.50, 2.25), ((83.85, 26.2), 1.50, 2.25)],
 
 
 def turquesa(O):
-    com = dict(n=5, pb=T_PB, piso=T_PISO, peto=.55, color=HUESO, zoc=OCRE, zoc_h=T_PB - .45, carp='#d8dcdc', an=1.4, hv=(1.0, 1.25), luces=.26, tinte_cub=(.62, .26, .22, 1), caras='nseo', balcon='o', puerta_col='#3b4a50')
-    P = lambda k, alto=None, **q: O.parte(f'{TURQUESA}_part{k}', alto or O.cat[f'{TURQUESA}_part{k}']['alto'][1], **{**com, **q})  # noqa: E731
-    a, c, d, e = P(18, puerta='e'), P(20, puerta='e'), P(21, puerta=[(94.2, 5.5)]), P(23, puerta='e')
-    P(22, balcon='e'), P(19, balcon='e')
-    P(4, caras='', balcon='', color='#dfe3e2'), P(2, caras='', balcon='', color='#dfe3e2')
+    com = dict(n=5, pb=T_PB, piso=T_PISO, peto=.55, color=HUESO, zoc=OCRE, carp='#d8dcdc', an=1.4, hv=(1.0, 1.25), luces=.26, tinte_cub=(.62, .26, .22, 1), caras='nseo', balcon='o', puerta_col='#3b4a50')
+    T = lambda k, alto=None, **q: O.parte(f'{TURQUESA}_part{k}', alto or O.cat[f'{TURQUESA}_part{k}']['alto'][1], **{**com, 'zoc_h': ZOC - O.cat[f'{TURQUESA}_part{k}']['suelo'], **q})  # noqa: E731
+    a, c, d, e = T(18, puerta='e'), T(20, puerta='e'), T(21, puerta=[(94.2, 5.5)]), T(23, puerta='e')
+    T(22, balcon='e'), T(19, balcon='e')
+    T(4, caras='', balcon='', color='#dfe3e2'), T(2, caras='', balcon='', color='#dfe3e2')
     for k in range(9, 18):                                    # castilletes metidos en el cuerpo
         if f'{TURQUESA}_part{k}' in O.cat:
-            P(k, caras='', balcon='', peto=.10)
-    P(6, caras='s', balcon='s')
+            T(k, caras='', balcon='', peto=.10)
+    T(6, caras='s', balcon='s')
     bajo = dict(color='#e9e4d6', zoc=OCRE, zoc_h=.6, carp='#d8dcdc')
     y3, y7 = (O.cat[f'{TURQUESA}_part{k}']['suelo'] for k in (3, 7))
     # el horno de pan se cruza de la calle al callejón: es la segunda vía del pasillo del extremo este
     f = O.parte(TURQUESA + '_part3', CUB_3 - y3, peto=.34, azotea=True, caras='', **bajo,
                 extra=[(p, 'x', w, 0.0, h, dict(color='#d9dcdb')) for p, w, h in PUERTAS_H] + [((88.4, 36.57), 'y', 2.0, .75, 1.75, dict(color='#d9dcdb', lum=90.0)), ((92.6, 36.57), 'e', 3.0, None, 2.4, dict(luz=False))],
-                interior=dict(muro=.26, techo=TECHO_H, pared=(1.0, .97, .90, 1), tinte_suelo=(1.05, 1.0, .94, 1)))
+                interior=dict(muro=.26, techo=TECHO_H, mat='mp_revoco', pared=K.enf('#efe8d8'), cielo=K.enf('#ece7da'), tinte_suelo=(1.05, 1.0, .94, 1)))
     O.luego(_horno, f)
     O.parte(TURQUESA + '_part7', CUB_7 - y7, peto=0.0, azotea=True, n=2, pb=3.0, caras='o', paso=3.2, **bajo)
     corta = [(.45, 6.0), (6.5, -.45)]
     for q, i, us in ((a, (93.2, -24), corta), (c, (90.5, -8), corta), (d, (86.0, 9.5), [(.5, -.4)]), (d, (87.9, 1.8), [(.4, -.4)]), (e, (88.4, 27.0), [(.4, -.4)])):
-        O.luego(balcones, q, i, us, (1, 2, 3, 4), 1.10, K.pint(BANDA), None, 'chapa', 1.0)
+        O.luego(_balcones_t, q, i, us)
     for q in (a, c, d, e):
         O.luego(_banda, q)
     O.luego(_escalera_turquesa)
     O.luego(_subida_callejon)
+
+
+def _balcones_t(O, c, cara, tramos, vuelo=1.10, alto=1.0):
+    """Balcones de losa blanca y antepecho de chapa turquesa bien pintada, con pasamanos y montantes."""
+    B, pared, canto = O.B, K.pint(BANDA), (1.5, 1.47, 1.4, 1)
+    i, _ = O.cerca(c, cara)
+    fr, W = b.marco(c.ring[i], c.ring[(i + 1) % len(c.ring)])
+    for pl in (1, 2, 3, 4):
+        y = c.y + c.pb + (pl - 1) * c.piso
+        for u0, u1 in tramos:
+            u0, u1 = (W + u0 if u0 < 0 else u0), (W + u1 if u1 <= 0 else u1)
+            B.box_frame('mp_hormigon', fr, u0, u1, y - .18, y, 0, vuelo, canto, 'lm', 'ftblr')
+            B.box_frame('mp_chapa', fr, u0, u1, y + .06, y + alto - .05, vuelo - .09, vuelo - .05, pared, 'lm', 'fkb')
+            for a, e in ((u0 + .02, u0 + .06), (u1 - .06, u1 - .02)):
+                B.box_frame('mp_chapa', fr, a, e, y + .06, y + alto - .05, 0, vuelo - .09, pared, 'vc', 'lrb')
+            B.box_frame('flat', fr, u0, u1, y + alto - .05, y + alto, vuelo - .11, vuelo - .02, K.liso('#dcdcd6', .4), 'vc', 'ftkblr')
+            for a, e in ((u0, u0 + .08), (u1 - .08, u1)):
+                B.box_frame('flat', fr, a, e, y + alto - .05, y + alto, 0, vuelo - .11, K.liso('#dcdcd6', .4), 'vc', 'lrtb')
+            m = max(1, int((u1 - u0) / 1.35 + .5))
+            for k in range(1, m):
+                x = u0 + (u1 - u0) * k / m
+                B.box_frame('flat', fr, x - .02, x + .02, y, y + alto - .05, vuelo - .05, vuelo - .035, K.liso('#dcdcd6', .4), 'vc', 'frl')
 
 
 def _horno(O, c):
@@ -123,22 +144,16 @@ def _horno(O, c):
         umbral(B, ctx, fr, u - w / 2, u + w / 2, y)
     i, u = O.cerca(c, (87.4, 36.57))
     fr, L = b.marco(c.ring[i], c.ring[(i + 1) % len(c.ring)])
-    B.box_frame('mp_metal_pintado', fr, u - 3.0, u + 3.0, y + 2.62, y + 3.24, 0, .12, K.pint('#8a5a2f'), 'lm', 'ftblr')
-    K.letras(B, 'FORN DE PA', fr.sub(u - 1.75, y + 2.76, .12), .34, .03, '#f6ecd6', 'gotica', .01, ancho=3.5)
+    B.box_frame('mp_chapa', fr, u - 3.0, u + 3.0, y + 2.62, y + 3.24, 0, .12, K.pint('#8a5a2f'), 'lm', 'ftblr')     # el nombre y la luz, en pz_v_este.py
     g = lambda x, z: marco_xz((x, z), (1, 0), y)  # noqa: E731
     mad, inox = (1.7, 1.40, 1.05, 1), K.pint('#c3c8c8')
     caja(B, 'mp_madera', g(88.0, 34.0), -1.3, 1.7, 0, 1.05, -.34, .34, mad, 'frltk', ctx=ctx, cubre='fk', sup='wood')
     B.box_frame('flat', g(88.0, 34.0), -1.36, 1.76, 1.05, 1.09, -.40, .40, K.liso('#e8e2d4', .3), 'vc', 'frltkb')
-    caja(B, 'mp_madera', g(88.6, 32.2), -1.6, .9, 0, 2.05, -.18, .18, mad, 'frltk', ctx=ctx, sup='wood')            # estantería de los panes, detrás del mostrador
-    r = b.azar('pan', 1)
-    for v in (.95, 1.30, 1.65):
-        for k in range(7):
-            q = g(88.6, 32.2).p(-1.4 + .33 * k, v + .07, .20)
-            B.obox('flat', q, (r.uniform(.20, .29), r.uniform(.09, .13), .14), r.uniform(-.2, .2), K.liso(r.choice(('#b9793a', '#a5652c', '#c98f4e')), .8), 'vc', 'frltk')
-    caja(B, 'mp_metal_pintado', g(87.0, 28.7), -.55, .55, 0, 1.95, -.95, .95, inox, 'frltk', ctx=ctx, cubre='l', sup='metal')     # horno de pisos
+    caja(B, 'mp_madera', g(88.6, 32.2), -1.6, .9, 0, 2.05, -.18, .18, mad, 'krl', ctx=ctx, sup='wood')            # estantería de los panes: baldas y género, en pz_v_este.py
+    caja(B, 'mp_chapa', g(87.0, 28.7), -.55, .55, 0, 1.95, -.95, .95, inox, 'frltk', ctx=ctx, cubre='l', sup='metal')     # horno de pisos
     for v in (.55, 1.0, 1.45):
         B.box_frame('emit' if ctx.noche else 'flat', g(87.0, 28.7), -.565, -.55, v, v + .22, -.70, .70, (1.0, .52, .18, .30) if ctx.noche else K.liso('#3a2a1e', .4), 'nb' if ctx.noche else 'vc', 'l')
-    caja(B, 'mp_metal_pintado', g(86.3, 31.2), -.45, .45, 0, .92, -.75, .75, inox, 'frltk', ctx=ctx, cubre='lrf', sup='metal')     # mesa de amasar
+    caja(B, 'mp_chapa', g(86.3, 31.2), -.45, .45, 0, .92, -.75, .75, inox, 'frltk', ctx=ctx, cubre='lrf', sup='metal')     # mesa de amasar
     luminarias(B, ctx, [(85.4, 34.6), (89.4, 35.2), (85.3, 30.2), (85.6, 26.2)], y + TECHO_H, 3600, 2500, 'local', 1.3, (1.0, 0.0), .28)
     B.probes.append((85.2, y + 1.5, 32.5))
 

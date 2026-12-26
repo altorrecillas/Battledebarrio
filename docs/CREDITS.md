@@ -194,4 +194,6 @@ Procedencia y fechas: [`docs/maps/miami_platja/FUENTES.md`](maps/miami_platja/FU
 - **Audio y música:** diseño sonoro, mezcla, espacialización y la música propios (`tools/audio/`, `src/audio/`); la
   música, la interfaz, las rachas y el resto de sonidos sin grabación son síntesis propia. Las grabaciones de
   terceros que se usan como materia prima están en «Audio — grabaciones CC0».
+- **Objetos que se caen y se rompen:** física propia (`src/physics/Sueltos.js`), trozos partidos por script en Blender
+  (`tools/world/blender/props/parte.py`) y sus sonidos, por síntesis (`tools/audio/sueltos.mjs`).
 - **Efectos visuales:** texturas de humo, fogonazos, chispas, impactos y casquillos generadas por código.

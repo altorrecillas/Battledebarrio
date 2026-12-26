@@ -42,6 +42,9 @@ _MP = {   # id: (superficie, color medio lineal)
 }
 
 
+_FASE2 = {}
+
+
 def _materiales():
     """Suma a matlib lo que declaren matlib_mp_*.py y, para el horno, el color medio de los manifiestos del borrador."""
     for m in ('matlib_mp_suelos', 'matlib_mp_muros'):
@@ -63,6 +66,8 @@ def _materiales():
     for k, v in _manifiestos('textures', 'materials', 'materials').items():
         if isinstance(v, dict) and v.get('avg'):
             matlib.FLAT[k] = tuple(v['avg'][:3])
+        if isinstance(v, dict) and v.get('fase2'):                              # texturas/fase2.py: la superficie, en su ficha
+            _FASE2[k] = v.get('surface', 'concrete')
         if isinstance(v, dict) and v.get('ground'):
             base.SUELOS.add(k)
     for k, v in matlib.MATERIALS.items():
@@ -88,6 +93,7 @@ SURFACE = {k: v.get('surface', 'concrete') for k, v in matlib.MATERIALS.items()}
     'iron': 'metal', 'paint': 'metal', 'plastic': 'plastic', 'glass': 'glass', 'flat': 'metal'}
 for _k, (_s, _) in _MP.items():
     SURFACE.setdefault(_k, _s)
+SURFACE.update(_FASE2)
 
 
 class Ctx:
@@ -268,10 +274,59 @@ def build(only=None):
             L.setdefault('rebote', True)
     global _ctx
     _ctx = ctx
+    _cambia(B)
     _agrupa(B)
     _baja_oclusor(B)
     print(f'[costa] {F.id}: {B.tri_count} triángulos en total, {len(ctx.props)} objetos del kit, {time.time() - t0:.1f} s')
     return B, ctx, []
+
+
+def _cambia(B):
+    """Lo que diga `cambia` en la ficha del mapa: {material: (otro que pesa menos, 'color', 'luz' o de 0 a 1)}. El tinte se corrige para que
+    quede el mismo color medio, solo la misma luminancia, o a medio camino (la teja: ni naranja viva ni, de noche, violeta). Así bajan megas y mallas sin tocar cada módulo; donde falte el nuevo, se deja el viejo."""
+    if not F.cambia:
+        return
+    luma, hechos = (.2126, .7152, .0722), {}
+    pub = json.load(open(os.path.join(base.RAIZ, 'public', 'assets', 'env', 'textures', 'materials.json')))
+    pub = pub.get('materials', pub)
+    for (mat, modo, celda) in [k for k in B.buckets if k[0] in F.cambia]:
+        otro, como = F.cambia[mat]
+        if otro not in matlib.FLAT:
+            continue
+        a, n = pub.get(mat, {}).get('avg') or matlib.FLAT.get(mat), matlib.FLAT[otro]
+        if not a:
+            continue
+        l = sum(x * y for x, y in zip(a, luma)) / sum(x * y for x, y in zip(n, luma))
+        m = {'color': 1.0, 'luz': 0.0}.get(como, como)
+        k = [(x / y) ** m * l ** (1 - m) for x, y in zip(a, n)]
+        q = B.buckets.pop((mat, modo, celda))
+        c = np.array(q.col, float).reshape(-1, 4)
+        c[:, :3] *= k
+        q.col = c.ravel().tolist()
+        d = B.bucket(otro, modo, celda)
+        hechos[mat] = hechos.get(mat, 0) + sum(len(p) - 2 for p in q.polys)
+        _junta(d, q)
+    if hechos:
+        print('[costa] cambiados: ' + ', '.join(f'{m} → {F.cambia[m][0]} ({t})' for m, t in sorted(hechos.items())))
+
+
+def _junta(d, q):
+    """Añade el cubo q al d."""
+    n = d.nverts()
+    if q.nrm is not None or d.nrm is not None:
+        for r in (d, q):
+            if r.nrm is None:
+                r.nrm = geo.corner_normals(r.verts, r.polys, r.smooth)
+        d.nrm.extend(q.nrm)
+    if q.isl is not None or d.isl is not None:
+        d.isl = (d.isl or [0] * d.npoly) + (q.isl or [0] * q.npoly)
+    d.verts.extend(q.verts)
+    d.polys.extend(tuple(i + n for i in p) for p in q.polys)
+    d.uv.extend(q.uv)
+    d.col.extend(q.col)
+    d.smooth.extend(q.smooth)
+    d.flags |= q.flags
+    d.npoly += q.npoly
 
 
 def _agrupa(B, chica=2500, tope=12000):
@@ -315,21 +370,7 @@ def _agrupa(B, chica=2500, tope=12000):
             nuevos[k] = q
             q.key = k
             continue
-        n = d.nverts()
-        if q.nrm is not None or d.nrm is not None:
-            for r in (d, q):
-                if r.nrm is None:
-                    r.nrm = geo.corner_normals(r.verts, r.polys, r.smooth)
-            d.nrm.extend(q.nrm)
-        if q.isl is not None or d.isl is not None:
-            d.isl = (d.isl or [0] * d.npoly) + (q.isl or [0] * q.npoly)
-        d.verts.extend(q.verts)
-        d.polys.extend(tuple(i + n for i in p) for p in q.polys)
-        d.uv.extend(q.uv)
-        d.col.extend(q.col)
-        d.smooth.extend(q.smooth)
-        d.flags |= q.flags
-        d.npoly += q.npoly
+        _junta(d, q)
     B.buckets = nuevos
     print(f'[costa] mallas: {antes} trozos de {geo.CELL:.0f} m agrupados en {luego}')
 
@@ -385,7 +426,7 @@ def _baja_oclusor(B):
 # bake.py, lmpack.py y wearmask.py suponen suelo llano en y = 0. Se adaptan desde aquí, sin tocarlos.
 _ctx = None
 _MATS = []                # material de cada objeto 'lm', en el orden en que bake.unwrap los pasa a lmpack.pack
-SIN_DETALLE = {'mp_teja': .35, 'roof_tiles': .35, 'terrace': .35, 'mp_tierra': .88}       # densidad relativa de lightmap
+SIN_DETALLE = {'mp_teja': .35, 'mp_rasilla': .35, 'roof_tiles': .35, 'terrace': .35, 'mp_tierra': .88}       # densidad relativa de lightmap
 
 
 def _importancia(cen, mat):

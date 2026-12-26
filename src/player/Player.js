@@ -410,14 +410,14 @@ export class Player {
     let wall = null;
     for (const h of [0.55, 0.85, 1.15]) {
       _mo.set(pos.x, pos.y + h, pos.z);
-      const hit = col.raycast(_mo, _md, this.radius + 0.6, { solid: true });
+      const hit = col.raycast(_mo, _md, this.radius + 0.6, { solid: true, movidos: false }); // a lo que se ha volcado no se trepa
       if (hit && Math.abs(hit.normal.y) < 0.5) { wall = hit; break; }
     }
     if (!wall) return false;
     // 2) Parte superior del obstáculo, un poco por dentro de la cara de la pared
     const inset = this.radius + 0.12;
     _mo.set(wall.point.x + _md.x * inset, pos.y + MANTLE_MAX + 0.4, wall.point.z + _md.z * inset);
-    const top = col.raycast(_mo, _DOWN, MANTLE_MAX + 0.4, { solid: true });
+    const top = col.raycast(_mo, _DOWN, MANTLE_MAX + 0.4, { solid: true, movidos: false });
     if (!top || top.normal.y < 0.7 || top.object?.userData.planta) return false;
     const rise = top.point.y - pos.y;
     if (rise < MANTLE_MIN || rise > MANTLE_MAX) return false;
@@ -432,7 +432,7 @@ export class Player {
     if (!col.capsuleFits(lift, this.radius * 0.9, P.crouchHeight)) return false;
     // ¿Hay algo entre el punto de subida y el de llegada (p. ej. una barandilla)?
     _mo.set(lift.x, lift.y + 0.5, lift.z);
-    const clear = col.raycast(_mo, _md, lift.distanceTo(end) + this.radius, { solid: true });
+    const clear = col.raycast(_mo, _md, lift.distanceTo(end) + this.radius, { solid: true, movidos: false });
     if (clear && clear.distance < lift.distanceTo(end)) return false;
 
     const dur = 0.3 + 0.2 * ((rise - MANTLE_MIN) / (MANTLE_MAX - MANTLE_MIN));

@@ -1,7 +1,7 @@
 // Battle de Barrio: arranque, flujo menú → partida y cableado de sistemas.
 import * as THREE from 'three/webgpu';
 import { Engine } from './core/Engine.js';
-import { GpuGuard } from './core/GpuGuard.js';
+import { GpuGuard, pideAdaptador } from './core/GpuGuard.js';
 import { cuentaMapa, siHayOtraVersion, hayCortes, recuperaCortes, EDICION } from './core/descarga.js';
 import { Equipo } from './core/Equipo.js';
 import { Turno } from './core/Turno.js';
@@ -240,7 +240,7 @@ async function eligeSegunMemoria(settings) { // → true si se ha bajado de esca
   let device = null;
   try {
     const t0 = performance.now();
-    const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance', featureLevel: 'compatibility' });
+    const adapter = await pideAdaptador({ powerPreference: 'high-performance', featureLevel: 'compatibility' });
     if (!adapter) return;
     device = await adapter.requestDevice();
     const hace = mbPartida(settings);
@@ -273,6 +273,16 @@ const BOT_NAMES = [
   'El Rubio', 'Paco', 'La Chari', 'Moha', 'El Niño', 'Kike', 'Yeray', 'Toñi', 'El Gallego', 'Fran',
   'Lucía', 'Iker', 'Dani', 'Vane', 'Rocky', 'Jonny', 'La Mari', 'Curro', 'Nacho', 'Sole', 'Tito', 'Brenda',
 ];
+
+/** ¿Nombra la página que da ahora el servidor otro programa que el que está en marcha? null: no contesta, o contesta otra cosa (el aviso de una wifi). */
+async function publicadaOtra() {
+  const programa = (texto) => texto.match(/<script[^>]+type="module"[^>]*\ssrc="([^"]+)"/)?.[1];
+  try {
+    const r = await fetch(import.meta.env.BASE_URL || '/', { cache: 'no-store', signal: AbortSignal.timeout(6000) });
+    const suyo = r.ok ? programa(await r.text()) : null, mio = document.querySelector('script[type="module"][src]')?.getAttribute('src');
+    return suyo && mio ? suyo !== mio : null;
+  } catch { return null; }
+}
 
 class Game {
   constructor() {
@@ -413,13 +423,20 @@ class Game {
   }
 
   /**
-   * Se ha publicado otra versión con esta abierta: falta un trozo del programa o los archivos del mapa ya no son los suyos. Se recarga, para no jugar
-   * con mitad de cada una. En partida se deja para cuando se vuelva al menú. Solo una vez por versión: si la página que llega sigue siendo esta, se
-   * sigue como se pueda.
+   * Falta un trozo del programa o los archivos del mapa ya no son los suyos: puede que se haya publicado otra versión con esta abierta. Si es así se
+   * recarga, para no jugar con mitad de cada una. Si solo se ha cortado la red no se toca nada: recargar dejaría al jugador en la página de error del
+   * navegador, y los cortes ya tienen su aviso con «Reintentar». En partida se deja para cuando se vuelva al menú. Solo una vez por versión: si la
+   * página que llega sigue siendo esta, se sigue como se pueda.
    */
-  _otraVersion() {
+  async _otraVersion() {
     this._hayOtra = true;
-    if (DEV || caida || !['boot', 'menu'].includes(this.state)) return;
+    const puede = () => !DEV && !caida && ['boot', 'menu'].includes(this.state);
+    if (!puede() || this._mirandoVersion) return;
+    this._mirandoVersion = true;
+    const nueva = await publicadaOtra();
+    this._mirandoVersion = false;
+    if (nueva === false) this._hayOtra = false; // sin respuesta (null) se vuelve a mirar en el próximo menú
+    if (!nueva || !puede()) return;
     const CLAVE = 'bdb.version', esta = String(EDICION);
     try { if (sessionStorage.getItem(CLAVE) === esta) return; sessionStorage.setItem(CLAVE, esta); } catch { return; } // sin poder apuntarlo sería un bucle
     showLoading('Hay una versión nueva del juego. Actualizando…');
@@ -635,6 +652,7 @@ class Game {
     $('loading-nota').textContent = '';
     if (world.id === this.mapId && !antes) apuntaArchivos(world.id, assets.loaded);
     if (!engine.collision.ready) engine.collision.finalize();
+    world.conColision?.();
     engine.setWorld(world);
   }
 
@@ -706,7 +724,7 @@ class Game {
     saveSettings(this.settings);
     const e = this.engine;
     // Solo se reconstruye el pipeline si la calidad cambia de verdad (s.quality es un id: 'low'…'ultra')
-    if (s.backend === 'webgpu') GpuGuard.olvidaWebGPU();
+    if (s.backend === 'webgpu') { GpuGuard.olvida(); GpuGuard.olvidaWebGPU(); } // el fallo de otras visitas y el de esta pestaña
     if (s.quality && s.quality !== prevQuality) { GpuGuard.olvida(); this._cambiaCalidad(); }
     e.baseFov = this.settings.fov;
     e.setWorldFov(this.settings.fov);
@@ -873,6 +891,7 @@ class Game {
           for (let i = 0; i < m.bots; i++) await spawnBot(null);
         }
       } catch (e) {
+        if (e.corte) throw e;
         console.error('[main] BotManager falló', e);
         showDevError('BotManager: ' + e.message);
       }

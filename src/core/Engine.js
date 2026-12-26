@@ -1,7 +1,7 @@
 // Motor: renderer WebGPU (con fallback WebGL2), escenas, cámaras, bucle y sistemas.
 import * as THREE from 'three/webgpu';
 import { ponRutaRapida } from '../render/rutaRapida.js';
-import { GpuGuard, webgpuEntero } from './GpuGuard.js';
+import { GpuGuard, pideAdaptador, webgpuEntero } from './GpuGuard.js';
 import { ponCola, carreraEnControlador } from './colaPipelines.js';
 import '../render/materialPatches.js';
 import { EventBus } from './EventBus.js';
@@ -135,7 +135,7 @@ export class Engine {
   /** ¿Hay un WebGPU que valga? Se pide igual que lo pide three, que se conforma con el modo compatible. */
   async _hayWebGPU() {
     try {
-      const a = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance', featureLevel: 'compatibility' });
+      const a = await pideAdaptador({ powerPreference: 'high-performance', featureLevel: 'compatibility' });
       if (a && !webgpuEntero(a)) console.info('[engine] WebGPU solo en modo compatible: se usa WebGL2');
       return webgpuEntero(a);
     } catch { return false; }

@@ -57,6 +57,39 @@ def tono(x, z, D):
     return .74 + .10 * D.ruido(x, z, 3.1, 24) + .52 * (1 - D._sm(-.5, .9, d + .5 * D.ruido(x, z, 1.1, 25)))
 
 
+def manchas(D):
+    """Manchas de pasto seco y pinocha sobre la tierra: contornos irregulares que no pisan las sendas (el suelo lleva ahí otro material)."""
+    import random
+    r = random.Random(4107)
+    ejes = [(densa(q)[:, :2], q['ancho'] / 2) for q in SENDAS]
+    out = []
+    for i in range(400):
+        x, z, R = r.uniform(-97, -58), r.uniform(49, 128), r.uniform(1.6, 3.9)
+        if len(out) >= 26:
+            break
+        if any(math.hypot(x - c[0], z - c[1]) < (R + c[2]) * .92 for c in out):
+            continue
+        out.append((x, z, R))
+    an = []
+    for i, (x, z, R) in enumerate(out):
+        n, f0, f1 = 48, r.uniform(0, 6.28), r.uniform(0, 6.28)
+        P = []
+        for k in range(n):
+            a = 2 * math.pi * k / n
+            q = R * (1 + .24 * math.sin(2 * a + f0) + .16 * math.sin(3 * a + f1) + .09 * math.sin(7 * a + f0) + .05 * math.sin(13 * a + f1) + r.uniform(-.05, .05))
+            P.append((x + 1.25 * q * math.cos(a), z + q * math.sin(a)))
+        X, Z = np.array(P).T
+        d = min((D.a_linea(np.append(X, x), np.append(Z, z), e)[0] - w).min() for e, w in ejes)
+        if d > .35 and D._dentro(_contorno(), X, Z).all() and math.dist((x, z), BOCA[:2]) > R + 4:
+            an.append(P)
+    return an
+
+
+def _contorno():
+    from .pz_trazado import BARRANCO
+    return BARRANCO
+
+
 def guias():
     """Líneas que la malla del suelo tiene que respetar: bordes de las sendas y las dos caras del muro de la boca."""
     from .pz_trazado import desplaza
@@ -73,47 +106,24 @@ GALVA = (.42, .44, .45, 1.0)
 
 
 def _piedra(B, b, x, y, z, r, clave):
-    """Bolo de veinte caras, aplastado y girado, con su colisión."""
-    g, t = b.azar('bolo', clave), (1 + 5 ** .5) / 2
-    V = [(-1, t, 0), (1, t, 0), (-1, -t, 0), (1, -t, 0), (0, -1, t), (0, 1, t), (0, -1, -t), (0, 1, -t), (t, 0, -1), (t, 0, 1), (-t, 0, -1), (-t, 0, 1)]
-    F = [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8),
-         (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)]
-    a, k = g.random() * 6.28, r / 1.9
-    ex, ey = g.uniform(1.0, 1.35), g.uniform(.68, .85)
-    P = []
-    for v in V:
-        q = g.uniform(.86, 1.12) * k
-        u, w = v[0] * q * ex, v[2] * q
-        P.append((x + u * math.cos(a) - w * math.sin(a), y + v[1] * q * ey + r * .28, z + u * math.sin(a) + w * math.cos(a)))
-    c = g.uniform(.80, 1.0)
-    for f in F:                                            # cara a cara: canto vivo y textura sin estirar (la tierra ya colisiona sola)
-        B.poly('mp_tierra', [P[i] for i in f], (c * .86, c * .92, c, 1), 'vc')
+    from . import pz_monte
+    pz_monte.piedra(B, b, x, y, z, r, clave)
 
 
-def _tronco(B, b, p, q, r0, r1, n=8):
-    """Tronco tumbado de p a q (puntos 3D de su eje), con las dos testas y colisión."""
+def _tronco(B, b, ctx, p, q):
+    """Pino caído (mp_tronco_caido, 5,6 m a lo largo de su X) con el eje del punto p al q y su colisión: un prisma de ocho caras."""
     d = [q[i] - p[i] for i in range(3)]
     L = math.sqrt(sum(v * v for v in d))
     d = [v / L for v in d]
     h = math.hypot(d[0], d[2])
-    u = (-d[2] / h, 0.0, d[0] / h)
-    w = (d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0])
-    P, uv = [], []
-    for c, r, s in ((p, r0, 0.0), (q, r1, L)):
-        for i in range(n):
-            a = 2 * math.pi * i / n
-            P.append(tuple(c[k] + r * (math.cos(a) * u[k] + math.sin(a) * w[k]) for k in range(3)))
-            uv.append((r0 * a, s))
-    T = [t for i in range(n) for j in ((i + 1) % n,) for t in ((i, j, n + j), (i, n + j, n + i))] + [(0, i + 1, i) for i in range(1, n - 1)] + [(n, n + i, n + i + 1) for i in range(1, n - 1)]
     c = [(p[k] + q[k]) / 2 for k in range(3)]
-    A = np.array(P)
-    out = []
-    for t in T:                                            # todas las caras, hacia fuera
-        N = np.cross(A[t[1]] - A[t[0]], A[t[2]] - A[t[0]])
-        m = A[list(t)].mean(0) - np.array(c)
-        out.append(t if N @ m > 0 else t[::-1])
-    b.malla(B, 'mp_madera', P, out, uv, (.50, .62, .80, 1), 'vc')
-    b.col_tris(B, P, out, 'wood')
+    e = L / 5.6
+    ctx.prop('mp_tronco_caido', c[0], c[2], math.atan2(-d[2], d[0]), y=c[1], escala=e, up=[round(v, 4) for v in (-d[0] * d[1] / h, h, -d[2] * d[1] / h)])
+    u, w = (-d[2] / h, 0.0, d[0] / h), (-d[0] * d[1] / h, h, -d[2] * d[1] / h)
+    P = [tuple(o[k] + r * (math.cos(a) * u[k] + math.sin(a) * w[k]) for k in range(3)) for o, r in ((p, .35 * e), (q, .24 * e)) for a in (math.pi * i / 4 for i in range(8))]
+    T = [t for i in range(8) for j in ((i + 1) % 8,) for t in ((i, j, 8 + j), (i, 8 + j, 8 + i))] + [(0, i + 1, i) for i in range(1, 7)] + [(8, 8 + i, 9 + i) for i in range(1, 7)]
+    A, m = np.array(P), np.array(c)
+    b.col_tris(B, P, [t if np.cross(A[t[1]] - A[t[0]], A[t[2]] - A[t[0]]) @ (A[list(t)].mean(0) - m) > 0 else t[::-1] for t in T], 'wood', disparo=True)
 
 
 def _baranda(B, b, P, alto=1.0, cada=2.4, hilos=(.98, .55), r=.024, color=GALVA, colision=True):
@@ -193,7 +203,7 @@ def construir(B, ctx):
         ctx.cobertura(x + d[0] / n * (r + .35), z + d[1] / n * (r + .35), d[0] / n, d[1] / n, r * 1.1)
     # troncos caídos: cortan la línea del fondo
     for a, c, r in (((-81.0, 88.6), (-76.4, 90.4), .34), ((-73.4, 95.6), (-70.2, 101.0), .30), ((-86.6, 101.0), (-81.9, 103.0), .36), ((-74.4, 65.0), (-70.4, 63.4), .28), ((-88.4, 118.6), (-86.9, 113.2), .30)):
-        _tronco(B, b, (a[0], y(*a) + r * .72, a[1]), (c[0], y(*c) + r * .66, c[1]), r, r * .8)
+        _tronco(B, b, ctx, (a[0], y(*a) + r * .72, a[1]), (c[0], y(*c) + r * .66, c[1]))
         m, d = ((a[0] + c[0]) / 2, (a[1] + c[1]) / 2), (c[0] - a[0], c[1] - a[1])
         n = math.hypot(*d)
         for s in (1, -1):
@@ -208,9 +218,83 @@ def construir(B, ctx):
             i = len(pinos)
             pid = 'mp_pino_0%d' % (1 + i % 2)
             ctx.prop(pid if pid in ctx.kit else 'pine_tree_01', x, z, g.uniform(0, 6.28), escala=g.uniform(1.25, 1.65), dy=-.12)
-    n = 0
-    while n < 46:                                          # matorral y esparto
-        x, z = g.uniform(-98, -57), g.uniform(49, 130)
-        if dentro(x, z) and libre(x, z) > .5:
-            n += 1
-            ctx.prop(g.choice(('esparto_01', 'esparto_01', 'dry_shrub_01', 'dry_shrub_02')), x, z, g.uniform(0, 6.28), escala=g.uniform(.8, 1.5), dy=-.08)
+    _monte(ctx, b, dentro, libre, pinos)
+
+
+def _monte(ctx, b, dentro, libre, pinos):
+    """Lo que tapa la tierra pelada: raíces al aire y pinocha bajo cada pino, esparto y pasto por la ladera, lentisco arriba, cantos en el cauce. Todo piezas
+    sueltas sin colisión; lo alto, lejos de las sendas para no tapar la pelea."""
+    from . import datos as D
+    g = b.azar('monte')
+    giro = lambda: g.uniform(0, 6.28)  # noqa: E731
+    fondo = densa(SENDAS[1])[:, :2]
+    pega = lambda pid, x, z, e, dy=-.03, ap=.8: ctx.prop(pid, x, z, giro(), escala=round(e, 3), dy=dy, apoyo=(ap, ap))  # noqa: E731
+    pend = lambda x, z: math.hypot(float(ctx.suelo(x + .6, z)) - float(ctx.suelo(x - .6, z)), float(ctx.suelo(x, z + .6)) - float(ctx.suelo(x, z - .6))) / 1.2  # noqa: E731
+    n = {}
+
+    def pon(pid, *a, **k):
+        n[pid] = n.get(pid, 0) + bool(pega(pid, *a, **k))
+    for i, (x, z) in enumerate(pinos):
+        pon('mp_raices_ladera', x, z, g.uniform(.95, 1.25), -.02 - .04 * pend(x, z), 1.6)
+        for k in range(9):                                 # pinocha: espesa junto al tronco y rodada ladera abajo
+            a, R = giro(), .5 + 3.4 * g.random() ** 1.3
+            u, w = x + R * math.cos(a), z + R * math.sin(a)
+            if dentro(u, w) and libre(u, w) > -.6:
+                pon('mp_pinaza_01', u, w, g.uniform(1.1, 1.9), .012, 1.1)
+    puestos = []
+
+    def siembra(pid, cuantos, margen, e0, e1, sep, si=None, junto=0, dy=-.03):
+        k = v = 0
+        while k < cuantos and v < 6000:
+            v += 1
+            x, z = g.uniform(-98, -57), g.uniform(48, 130)
+            if not dentro(x, z) or libre(x, z) < margen or si and not si(x, z) or any(math.dist((x, z), q[:2]) < max(sep, q[2]) for q in puestos):
+                continue
+            pon(pid, x, z, g.uniform(e0, e1), dy)
+            puestos.append((x, z, sep * .6))
+            k += 1
+            for _ in range(junto):                         # matas hermanas alrededor
+                a, R = giro(), g.uniform(.6, 1.5)
+                u, w = x + R * math.cos(a), z + R * math.sin(a)
+                if dentro(u, w) and libre(u, w) > .1:
+                    pon(g.choice(('mp_pasto_seco', 'mp_pasto_seco', 'mp_hierba_02')), u, w, g.uniform(.7, 1.15), -.02)
+    alta = lambda x, z: float(ctx.suelo(x, z)) > 12.6  # noqa: E731
+    from .pz_trazado import BARRANCO
+    for an in manchas(D):                                  # el borde de las manchas de pasto, deshecho con matas
+        for p, c in zip(an, an[1:] + an[:1]):
+            m = math.dist(p, c) / .62
+            for _ in range(int(m) + (g.random() < m % 1)):
+                t = g.random()
+                x, z = p[0] + (c[0] - p[0]) * t + g.gauss(0, .22), p[1] + (c[1] - p[1]) * t + g.gauss(0, .22)
+                if g.random() < .62 and dentro(x, z) and libre(x, z) > .1:
+                    pon(g.choice(('mp_pasto_seco', 'mp_hierba_02', 'mp_hierba_02')), x, z, g.uniform(.75, 1.2), -.02)
+        x, z = (sum(p[k] for p in an) / len(an) for k in (0, 1))
+        for _ in range(5):
+            pon(g.choice(('mp_pasto_seco', 'mp_pinaza_01', 'mp_hierba_02')), x + g.uniform(-1.6, 1.6), z + g.uniform(-1.3, 1.3), g.uniform(.9, 1.4), .0)
+    siembra('mp_lentisco', 34, 1.8, .85, 1.35, 2.4, alta, 1, -.05)
+    siembra('mp_esparto', 66, .70, .75, 1.2, 1.6, None, 2)
+    siembra('mp_mata_seca', 26, .7, .8, 1.25, 1.7, None, 1, .0)
+    siembra('mp_pasto_seco', 90, .25, .8, 1.25, .9, None, 1)
+    siembra('mp_pinaza_01', 80, -.2, 1.1, 1.8, .8, None, 0, .012)
+    siembra('mp_hojas_caidas_01', 46, -.4, 1.0, 1.5, .8, None, 0, .012)
+    for p, c in zip(BARRANCO, BARRANCO[1:]):               # al pie de la chapa que lo rodea
+        for _ in range(int(math.dist(p, c) / .85)):
+            t = g.random()
+            x, z = p[0] + (c[0] - p[0]) * t, p[1] + (c[1] - p[1]) * t
+            m = math.hypot(-77 - x, 90 - z)
+            x, z = x + (-77 - x) / m * g.uniform(.3, .9), z + (90 - z) / m * g.uniform(.3, .9)
+            if dentro(x, z) and libre(x, z) > .15 and g.random() < .7:
+                pon(g.choice(('mp_pasto_seco', 'mp_pasto_seco', 'mp_hierba_02', 'mp_mata_seca')), x, z, g.uniform(.7, 1.1), -.03)
+    siembra('mp_piedras_01', 16, -.4, .8, 1.35, 2.2, lambda x, z: float(D.a_linea([x], [z], fondo)[0][0]) < 4.2, 0, -.02)
+    siembra('mp_piedras_01', 10, .3, .7, 1.1, 2.4, None, 0, -.02)
+    for q in SENDAS:                                       # hierba que orilla las sendas
+        P = densa(q, 1.5)[:, :2]
+        for p, c in zip(P, P[1:]):
+            d = (c - p) / max(math.dist(p, c), 1e-6)
+            for s in (1, -1):
+                if g.random() < .55:
+                    t = q['ancho'] / 2 + g.uniform(.05, .55)
+                    x, z = p[0] - d[1] * t * s, p[1] + d[0] * t * s
+                    if dentro(x, z) and libre(x, z) > 0:
+                        pon(g.choice(('mp_hierba_02', 'mp_hierba_02', 'mp_pasto_seco')), x, z, g.uniform(.8, 1.2), -.015)
+    print('[barranco] ' + ', '.join(f'{k} {v}' for k, v in sorted(n.items())))

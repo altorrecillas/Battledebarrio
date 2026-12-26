@@ -8,7 +8,7 @@ import { DEDOS } from './armas3p.js';
 
 const G2R = Math.PI / 180;
 const _q = new Float64Array(4), _q2 = new Float64Array(4), _q3 = new Float64Array(4), _r = new Float64Array(3), _v = new Float64Array(3), _w = new Float64Array(3);
-const _d = new Float64Array(4), _dc = new Float64Array(4), _dh = new Float64Array(4), _qf = new Float64Array(4);
+const _d = new Float64Array(4), _dc = new Float64Array(4), _dh = new Float64Array(4), _qf = new Float64Array(4), _c = new Float64Array(12), _e = new Float64Array(9);
 const ARMA0 = Float64Array.of(0, 1, 0, 0); // del espacio del arma al del cuerpo, apuntando al frente
 const FR = [0.3, 0.66, 1];                 // reparto del giro del tronco en la columna
 
@@ -39,8 +39,9 @@ const POSTURA = {
   granada: [0.03, -0.12, 0.0, 30, -44, -12, 0],
 };
 
-// encare de un arma larga: hueco del hombro respecto a la articulación (dentro, arriba, delante) y lo que ponen el cuerpo y la cabeza para llegar a la mira
-export const AJ = { hueco: [0.05, 0.006, 0.072], alza: 0.02, perfil: 0.1, pecho: 0.15, sube: 13, junta: 0.3, ladea: 0.35, tope: 0.55, holgura: 0.034 };
+// encare de un arma larga: hueco del hombro respecto a la articulación (dentro, arriba, delante) y lo que ponen el cuerpo y la cabeza para llegar a la mira;
+// sin encarar: roce, lo que se aparta del chaleco (m); torso, medio ancho y fondo que esquiva el codo, con el grueso del brazo, y cuánto le importa
+export const AJ = { hueco: [0.05, 0.006, 0.072], alza: 0.02, perfil: 0.1, pecho: 0.15, sube: 13, junta: 0.3, ladea: 0.35, tope: 0.55, holgura: 0.034, roce: [0.02, 0.06], torso: [0.23, 0.285, 600] };
 
 export class CapaArma {
   constructor(cuerpo, manos, ojo, semilla = 0) {
@@ -263,7 +264,7 @@ export class CapaArma {
     const { ap, co, mir, py, vy, vp, resp, acc, u, rec, gra } = e;
     const corto = ag.tipo === 'corto';
     // ---- postura: mezcla de las que tocan
-    const m = this.m, cal = 1 - suave(0.18, 0.36, this.apunta);
+    const m = this.m, cal = s.agachado ? 0 : 1 - suave(0.18, 0.36, this.apunta); // rodilla en tierra no se baja del todo: el antebrazo daría en el muslo
     const O = m.obj;
     for (let i = 0; i < 7; i++) {
       let v = lerp(POSTURA.preparada[i], POSTURA.baja[i], cal);
@@ -374,9 +375,9 @@ export class CapaArma {
     }
   }
 
-  /** Cuánto hay que adelantar el arma (ejes del pecho) para que ningún punto de su costado quede a menos de la holgura del chaleco. */
+  /** Cuánto hay que adelantar el arma (ejes del pecho) para que ningún punto de su costado quede a menos de la holgura del chaleco. Se pide algo de más: al arrimarla para que llegue la mano izquierda se pierde parte. */
   _separa(co) {
-    const c = this.c, P = c.P, E = c.e, W = this.arma, A = this.ag.cuerpo, hol = lerp(-0.035, 0.027, co);
+    const c = this.c, P = c.P, E = c.e, W = this.arma, A = this.ag.cuerpo, hol = lerp(AJ.roce[0], AJ.roce[1], co);
     let n = 0;
     for (let i = 0; i < A.length; i += 3) {
       _v[0] = A[i]; _v[1] = A[i + 1]; _v[2] = A[i + 2]; qRot(_v, 0, W.q, 0, _v, 0);
@@ -413,6 +414,23 @@ export class CapaArma {
     }
     for (let i = 0; i < 3; i++) S.p[i] = m.p[i] - P[s + i];
     S.q.set(m.q); S.hay = true;
+  }
+
+  /**
+   * Cuánto estorba el chaleco a un codo: C trae (ejes del pecho) el hombro, la línea a la muñeca, el polo y el costado; el codo cae en
+   * h·línea + k·polo + s·costado. Se miran el codo y el antebrazo a un tercio, contra un torso de esquinas redondas con el grueso del brazo ya sumado,
+   * del que solo se sale por su costado o por delante (cruzando al otro lado o por la espalda no vale: habría dos salidas y el codo dudaría).
+   */
+  _chaleco(C, g, h, k, s, L, E) {
+    let n = 0;
+    for (let j = 0; j < 2; j++) {
+      const q = j * 0.36, a = h + (L - h) * q, b = k * (1 - q), d = s * (1 - q);
+      const x = Math.max(0, g * (C[0] + C[3] * a + C[6] * b + C[9] * d) / (AJ.torso[0] * E)), y = (C[1] + C[4] * a + C[7] * b + C[10] * d) / E, z = Math.max(0, ((C[2] + C[5] * a + C[8] * b + C[11] * d) / E - 0.03) / AJ.torso[1]);
+      if (y > 0.24 || y < -0.28) continue;
+      const r = 1 - Math.sqrt(Math.sqrt(x ** 4 + z ** 4)); // 0 en la superficie, 1 en el eje
+      if (r > 0) n += (r * suave(-0.28, -0.2, y) * (1 - suave(0.14, 0.24, y))) ** 2;
+    }
+    return n * AJ.torso[2];
   }
 
   /** Orientación global del hueso de la mano y muñeca para un agarre {y, n, p} en ejes del arma. */
@@ -486,7 +504,11 @@ export class CapaArma {
     _w[0] = lado ? 1 : -1; _w[1] = 0; _w[2] = 0; qRot(_w, 0, _q2, 0, _w, 0); const ix = _w[0], iy = _w[1], iz = _w[2];
     _w[0] = 0; _w[1] = 1; qRot(_w, 0, _q2, 0, _w, 0); const yx = _w[0], yy = _w[1], yz = _w[2];
     _w[0] = 0; _w[1] = 0; _w[2] = 1; qRot(_w, 0, _q2, 0, _w, 0); const nx = _w[0], ny = _w[1], nz = _w[2];
-    let W = 0, T = 0;
+    // hombro, línea a la muñeca, polo y costado, en ejes del pecho: para saber qué codos caen dentro del chaleco
+    const C = _c;
+    C[0] = P[u] - P[9]; C[1] = P[u + 1] - P[10]; C[2] = P[u + 2] - P[11]; C[3] = dx; C[4] = dy; C[5] = dz; C[6] = ax; C[7] = ay; C[8] = az; C[9] = bx; C[10] = by; C[11] = bz;
+    for (let i = 0; i < 12; i += 3) qRotInv(C, i, _dc, 0, C, i);
+    let W = 0, T = 0, m0 = 1e9;
     for (let i = -4; i <= 4; i++) {
       const t = i * 0.2, s = Math.sin(t) * l1 * si, k = Math.cos(t) * l1 * si;
       const fx = (dx * (L - l1 * co) - ax * k - bx * s) / l2, fy = (dy * (L - l1 * co) - ay * k - by * s) / l2, fz = (dz * (L - l1 * co) - az * k - bz * s) / l2;
@@ -495,10 +517,11 @@ export class CapaArma {
       const cs = Math.cos(t), sn = Math.sin(t), hx = ax * cs + bx * sn, hy = ay * cs + by * sn, hz = az * cs + bz * sn;
       const ex = hy * dz - hz * dy, ey = hz * dx - hx * dz, ez = hx * dy - hy * dx; // eje del codo
       const sup = Math.atan2(-(nx * (fy * ez - fz * ey) + ny * (fz * ex - fx * ez) + nz * (fx * ey - fy * ex)), -(nx * ex + ny * ey + nz * ez) * g), de = Math.max(0, Math.abs(sup - 0.15) - 1.2), af = Math.max(0, t - (lado ? 0.2 : 0.5)); // el codo no se levanta como un ala
-      const e = Math.exp(-0.5 * (flex * flex * 7 + desv * desv * 34 + t * t * 5 + af * af * 90 + de * de * 14)); // σ: 22° de flexión, 10° de desvío, 26° de codo
-      W += e; T += e * t;
+      _e[i + 4] = flex * flex * 7 + desv * desv * 34 + t * t * 5 + af * af * 90 + de * de * 14 + this._chaleco(C, -g, l1 * co, k, s, L, c.e); // σ: 22° de flexión, 10° de desvío, 26° de codo
+      if (_e[i + 4] < m0) m0 = _e[i + 4];
     }
-    const obj = W > 1e-9 ? T / W : 0;
+    for (let i = -4; i <= 4; i++) { const e = Math.exp(-0.5 * (_e[i + 4] - m0)); W += e; T += e * i * 0.2; } // respecto al menos malo: por mal que esté todo, siempre hay uno
+    const obj = T / W;
     this.codo[lado] += (obj - this.codo[lado]) * (dt > 0 ? 1 - Math.exp(-dt * 10) : 0);
     const cs = Math.cos(this.codo[lado]), sn = Math.sin(this.codo[lado]);
     _v[0] = ax * cs + bx * sn; _v[1] = ay * cs + by * sn; _v[2] = az * cs + bz * sn;

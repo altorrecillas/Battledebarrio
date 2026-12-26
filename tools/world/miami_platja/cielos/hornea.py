@@ -60,6 +60,19 @@ def raiz(mapa):
     return R
 
 
+def cristal_transparente(bake):
+    """En la plaza, los cristales (planos sin hornear, 2,5 cm por delante de su carpintería) no tapan la luz: los marcos salían negros."""
+    real = bake.hide_from_rays
+
+    def oculta(objs):
+        real(objs)
+        for ob in objs:
+            if ob.get('mat') in ('glass', 'mp_ventanas'):
+                for k in ('visible_diffuse', 'visible_glossy', 'visible_transmission', 'visible_shadow', 'visible_volume_scatter'):
+                    setattr(ob, k, False)
+    bake.hide_from_rays = oculta
+
+
 def main():
     import bpy
     mapa, banco = opt('--map', 'mp_corte_noche'), '--banco' in argv
@@ -82,6 +95,8 @@ def main():
         if sc.cycles.device == 'CPU':
             sc.render.threads_mode, sc.render.threads = 'FIXED', hilos
     bake.setup_cycles = setup_cycles
+    if mapa == 'mp_plaza':
+        cristal_transparente(bake)
     os.makedirs(out, exist_ok=True)
     calidad, muestras = opt('--bake', 'full'), opt('--samples')
     comun = ['--map', mapa, '--level', nivel, '--out', out] + (['--samples', muestras] if muestras else []) + (['--cpu'] if '--cpu' in argv else [])

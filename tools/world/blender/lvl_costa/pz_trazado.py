@@ -197,13 +197,15 @@ def trazado(D):
         copia(f'bache{i}')
     for k in ('isla_no', 'isla_se', 'cesped_no', 'paseo_no', 'camino_esfera', 'arriate_no', 'canto_no', 'paseo_se'):
         copia(k)
+    _calvas(D, capa)
     # --- mar: vía, calzada de la costa y explanada de losa; barranco
     capa('costa', 'acera', 'mp_losa', [(x0, 139.0)] + VIA_SUR + [(x1, z1), (x0, z1)], dentro=todo, rumbo=(.998, .055))
     capa('costa_calzada', 'calzada', 'mp_asfalto_parche', VIA_SUR + [(p[0], p[1] + 7.2) for p in VIA_SUR[::-1]], dentro=('costa',) + todo)
     capa('via', 'via', 'mp_tierra', VIA_NORTE + VIA_SUR[::-1], dentro=todo + ('explanada',), tinte=(.66, .70, .80), canto='mp_hormigon')
-    lomo = [p for p in pz_via.EJE]
-    capa('balasto', 'via', 'gravel', desplaza(lomo, 2.8) + desplaza(lomo, -2.8)[::-1], dentro=('via',), tinte=(.62, .84, 1.0))
+    capa('balasto', 'via', 'gravel', pz_via.balasto(D), dentro=('via',), tinte=(.62, .84, 1.0))
     capa('barranco', 'barranco', 'mp_tierra', BARRANCO, dentro=todo + ('explanada', 'via'), tinte=(.72, .66, .56))
+    for i, an in enumerate(pz_barranco.manchas(D)):
+        capa(f'monte{i}', 'barranco', 'mp_cesped', an, dentro=('barranco',), tinte=(1.0, .70, .66))
     T['guias'], T['finos'] = pz_barranco.guias() + pz_via.guias(), pz_via.finos()
     for i, t in enumerate(TERRAZAS):
         capa(f"terraza_{t['id']}", 'terraza', t.get('mat', 'mp_losa'), t['anillo'], dentro=pav, cota=t['cota'], rumbo=t.get('rumbo', (0.0, 1.0)))
@@ -269,6 +271,39 @@ def _alcorques():
     for x, z, n, k in ((33.4, -114.8, 1, 1.0), (61.4, -87.4, 2, 1.05), (66.2, -79.6, 1, .95), (58.6, -36.4, 2, .95), (43.6, -24.6, 1, 1.0), (-2.2, -26.4, 2, 1.0), (-13.2, -28.4, 1, .85)):
         pon(x, z, 1.5, N(n, x, k))
     return out
+
+
+def _mancha(r, x, z, a, c, giro=0.0, n=54, comido=.10, crece=0.0):
+    """Contorno comido de semiejes a × c (metros): ondas de varias escalas, como se pela un césped; crece: metros de más hacia fuera."""
+    F = [r.uniform(0, 6.28) for _ in range(5)]
+    J = [r.uniform(-comido, comido) for _ in range(n)]
+    ca, sa = math.cos(giro), math.sin(giro)
+    P = []
+    for k in range(n):
+        t = 2 * math.pi * k / n
+        q = 1 + .15 * math.sin(2 * t + F[0]) + .11 * math.sin(3 * t + F[1]) + .08 * math.sin(5 * t + F[2]) + .06 * math.sin(9 * t + F[3]) + .05 * math.sin(14 * t + F[4])
+        u, v = (a * q + J[k] + crece) * math.cos(t), (c * q + J[k] + crece) * math.sin(t)
+        P.append((x + u * ca - v * sa, z + u * sa + v * ca))
+    return P
+
+
+def _calvas(D, capa):
+    """Césped pisado hasta la tierra en el corro (delante del escenario, por donde se cruza y entre las mesas) y parches y zanjas del asfalto en las calles."""
+    import random
+    r = random.Random(2606)
+    for i, (x, z, a, c, g) in enumerate(((19.6, -35.0, 5.6, 1.5, .02), (25.4, -45.4, 1.1, 5.0, .30), (13.2, -44.0, 1.0, 4.2, -.42), (6.2, -49.0, 2.2, 1.2, .3), (31.6, -40.6, 1.9, 1.1, -.5), (36.0, -51.0, 1.2, 2.3, .4),
+                                         (17.6, -51.6, 2.6, .9, .2), (0.4, -47.4, 1.3, 1.9, .6), (24.0, -39.2, 1.0, .8, 0), (43.0, -55.6, 1.6, 1.0, .1))):
+        sem = r.random()
+        capa(f'rala{i}', 'isla', 'mp_cesped', _mancha(random.Random(sem), x, z, a, c, g, crece=.48), dentro=('isla_se',), tinte=(1.0, .80, .60))
+        capa(f'calva{i}', 'isla', 'mp_tierra', _mancha(random.Random(sem), x, z, a, c, g), dentro=(f'rala{i}',), tinte=(.62, .57, .46))
+    n = 0
+    for x0, z0, x1, z1, an in ((16.9, -9.0, 16.3, 24.0, .62), (22.6, 2.0, 22.4, 12.6, 1.5), (18.4, 24.6, 25.0, 24.8, .55), (-28.0, 42.2, 1.6, 42.7, .60), (-52.0, 38.2, -43.0, 38.3, 1.7), (31.0, 43.4, 47.0, 43.7, .55), (15.4, 60.0, 15.2, 92.0, .60),
+                               (20.8, 76.0, 20.7, 83.4, 1.9), (16.0, 103.0, 22.0, 103.2, .55), (-24.6, -26.6, -44.0, -11.0, .60), (-58.6, .8, -63.0, 4.4, 1.6), (-97.6, -30.0, -97.8, 6.0, .62), (66.0, 40.9, 71.4, 41.0, 1.5)):
+        L = math.hypot(x1 - x0, z1 - z0)
+        d, m = ((x1 - x0) / L, (z1 - z0) / L), max(2, int(L / 2.2))
+        lado = lambda s: [(x0 + (x1 - x0) * k / m - d[1] * s * (an / 2 + r.uniform(-.04, .04)), z0 + (z1 - z0) * k / m + d[0] * s * (an / 2 + r.uniform(-.04, .04))) for k in range(m + 1)]  # noqa: E731, B023
+        capa(f'parche{n}', 'calzada', 'mp_asfalto_parche', lado(1) + lado(-1)[::-1], dentro=('calzada',), tinte=(.80, .80, .82))
+        n += 1
 
 
 def _marcas(D, T, base):

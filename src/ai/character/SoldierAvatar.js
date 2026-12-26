@@ -102,7 +102,7 @@ class Spring {
 // Clips de locomoción usados por la capa inferior
 const LOCO_FWD = ['walk_fwd', 'run_fwd', 'jog', 'sprint'];
 
-/** De la articulación de la rodilla a lo que toca el suelo al arrodillarse: con rodilleras, dos dedos más (se mira en la malla del equipo). */
+/** De la articulación de la rodilla a lo que toca el suelo al arrodillarse: con rodilleras, cinco centímetros más (se mira en la malla del equipo). */
 const _rodillera = new WeakMap();
 function grosorRodilla(inst) {
   const g = inst?.geos?.[0]?.gear, i = inst?.skeleton?.bones.findIndex((b) => b.name === 'calf_r') ?? -1;
@@ -112,7 +112,7 @@ function grosorRodilla(inst) {
     _v.setFromMatrixPosition(_m.copy(inst.skeleton.boneInverses[i]).invert());
     const A = g.attributes.position; let hay = false;
     for (let j = 0; j < A.count && !hay; j++) hay = Math.abs(A.getX(j) - _v.x) < 0.09 && Math.abs(A.getY(j) - _v.y) < 0.07 && A.getZ(j) - _v.z > 0.1;
-    _rodillera.set(g, (r = hay ? 0.08 : 0.059));
+    _rodillera.set(g, (r = hay ? 0.108 : 0.059));
   }
   return r;
 }

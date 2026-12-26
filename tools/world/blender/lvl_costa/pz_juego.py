@@ -24,6 +24,7 @@ import sys
 from . import base as b
 from . import carpinteria as K
 from . import datos as D
+from . import pz_feria as FE
 
 MM = 'mp_metal_pintado'
 # clase: (ancho, alto, fondo)
@@ -134,7 +135,6 @@ BALANZA = [
 
 FERIA = ('#a8483e', '#3a6476', '#cfa25a', '#4a7a62', '#b9714f', '#75506b', '#e0d6c0')
 CAJAS = ('#3f627f', '#96503f', '#4d7259', '#8d8f8c', '#b08a4a')
-FURGON = ('#e9e8e2', '#d8d9d6', '#e9e8e2', '#3f5f7f', '#8f9496', '#b34a32')
 
 
 def marco(ctx, x, z, a, L, f, hunde=.12):
@@ -161,100 +161,19 @@ def _cubre(ctx, fr, L, f, alto, lados='fklr', paso=2.4):
             ctx.cobertura(q[0], q[2], n[0], n[2], alto)
 
 
-def _rueda(B, fr, u, w, r=.42, g=.24):
-    q = fr.p(u, r + .1, w)
-    n = fr.W if w > 0 else tuple(-t for t in fr.W)
-    B.cylinder('plastic', [q[i] - n[i] * g for i in range(3)], r, g + .02, 12, (.03, .03, .032, .8), 'vc', (False, True), axis=n)
-    B.cylinder(MM, [q[i] + n[i] * .02 for i in range(3)], r * .55, .015, 8, K.pint('#9a9d9e'), 'vc', (False, True), axis=n)
-
-
-def _bombillas(B, ctx, fr, u0, u1, v, w, n, luz=.5):
-    for i in range(n):
-        q = fr.p(u0 + (u1 - u0) * (i + .5) / n, v, w)
-        B.obox('emit' if ctx.noche else 'flat', q, (.09, .09, .09), 0, (1.0, .74, .36, luz) if ctx.noche else (.9, .85, .7, .4), 'nb' if ctx.noche else 'vc', 'frlkb')
+_bombillas = FE.bombillas
 
 
 # ------------------------------------------------------------------------------------------------ casetas de feria
 def _caseta(B, ctx, fr, d, L, h, f, a, i):
-    """Caseta de chapa: mostrador con género, toldo a franjas, letrero con bombillas. Una de cada tres está cerrada."""
-    c1, c2 = FERIA[i % len(FERIA)], FERIA[(i * 3 + 2) % len(FERIA)]
-    col, claro, gris = K.pint(c1), K.pint('#e9e2d0'), K.pint('#7d8286')
-    abierta, u, w, y = i % 3 != 2, L / 2, f / 2, d + .10
-    B.box_frame(MM, fr, -u + .1, u - .1, 0, y + .05, -w + .1, w - .1, gris, 'lm', 'frlk')                   # faldón hasta el suelo
-    B.box_frame(MM, fr, -u, u, y, y + h - d - .35, -w, w - .5, col, 'lm', 'rlk')
-    B.box_frame(MM, fr, -u - .06, u + .06, y + h - d - .35, y + h - d - .22, -w - .06, w + .06, claro, 'lm', 'frlktb')
-    B.box_frame(MM, fr, -u, u, y, y + .98, w - .5, w, col, 'lm', 'frl')                                     # peto
-    B.box_frame('mp_madera', fr, -u - .03, u + .03, y + .98, y + 1.04, w - .56, w + .10, (.9, .8, .68, 1), 'lm', 'frlktb')
-    for s in (-u, u - .08):
-        B.box_frame(MM, fr, s, s + .08, y + 1.04, y + h - d - .35, w - .5, w, claro, 'vc', 'frlk')
-    top = y + h - d - .35
-    if abierta:
-        fondo = K.oscuro(K.pint(c2), .75)
-        B.box_frame(MM, fr, -u + .08, u - .08, y + 1.04, top, w - .52, w - .5, fondo, 'lm', 'f')
-        for j, v in enumerate((1.22, 1.62)):                                                              # baldas con género
-            B.box_frame('mp_madera', fr, -u + .15, u - .15, y + v - .03, y + v, w - .5, w - .24, (.8, .7, .6, 1), 'vc', 'ft')
-            n = max(4, int(L / .55))
-            for k in range(n):
-                g = -u + .35 + (L - .7) * k / (n - 1)
-                q = .10 + .05 * ((k * 7 + j * 3 + i) % 4) / 3
-                B.box_frame('flat', fr, g - q, g + q, y + v, y + v + .16 + .12 * ((k * 5 + i + j) % 3) / 2, w - .46, w - .28, K.liso(FERIA[(k + j * 2 + i) % len(FERIA)], .6), 'vc', 'frlt')
-        if ctx.noche:
-            import fotometria as F
-            B.box_frame('emit', fr, -u + .3, u - .3, top - .07, top - .03, w - .40, w - .34, (1.0, .82, .55, .20), 'nb', 'fkb')
-            q = fr.p(0, top - .35, w + .35)
-            F.interior(ctx, tuple(q), 'bar', 900 + 260 * L, 2700)
-    else:
-        B.box_frame('louver', fr, -u + .08, u - .08, y + 1.04, top, w - .12, w - .08, K.pint('#a8aba8'), 'lm', 'f')
-        K.calca(B, 'revetlla', K.sub(fr, 0, 0, w - .078), -u + .8, y + 1.55)
-    n = max(4, int(L / .5))                                                                              # toldo a franjas
-    for k in range(n):
-        u0, u1 = -u + L * k / n, -u + L * (k + 1) / n
-        t = K.tela(c1 if k % 2 else '#efe6d2')
-        P = [fr.p(u0, top - .05, w + .02), fr.p(u1, top - .05, w + .02), fr.p(u1, top - .42, w + .95), fr.p(u0, top - .42, w + .95)]
-        uv = [(u0, 0), (u1, 0), (u1, 1), (u0, 1)]
-        B.quad_uv('mp_lona', P[::-1], uv[::-1], t, 'vc')
-        B.quad_uv('mp_lona', P, uv, K.oscuro(t, .6), 'vc')
-        P = [fr.p(u0, top - .60, w + .95), fr.p(u1, top - .60, w + .95), fr.p(u1, top - .42, w + .95), fr.p(u0, top - .42, w + .95)]
-        B.quad_uv('mp_lona', P, uv, t, 'vc')
-        B.quad_uv('mp_lona', P[::-1], uv[::-1], t, 'vc')
-    B.box_frame(MM, fr, -u * .72, u * .72, y + h - d - .24, y + h - d + .22, w - .30, w - .18, K.pint(c2), 'lm', 'frlkt')         # letrero
-    _bombillas(B, ctx, fr, -u * .70, u * .70, y + h - d + .22, w - .24, max(5, int(L * 1.6)))
+    """Puesto de feria: lo dibuja pz_feria. Una de cada tres está cerrada."""
+    FE.puesto(B, ctx, fr, d, L, h, f, a, i, FERIA[i % len(FERIA)])
     _choca(B, fr, L, d + h, f, a)
     _cubre(ctx, fr, L, f, 2.3)
 
 
 def _remolque(B, ctx, fr, d, L, h, f, a, i):
-    """Remolque de comida: carrocería sobre ruedas, trampilla abierta y barra."""
-    c1 = ('#e6dcc6', '#2f7d5b', '#c8643b', '#1f5f7a')[i % 4]
-    col, u, w, y = K.pint(c1), L / 2, f / 2, d + .38
-    B.box_frame(MM, fr, -u, u, y, h + d - .1, -w, w - .02, col, 'lm', 'rlkb')
-    B.box_frame(MM, fr, -u, u, y, y + .72, w - .04, w, col, 'lm', 'f')
-    B.box_frame(MM, fr, -u, -u + .7, y + .72, h + d - .1, w - .04, w, col, 'lm', 'fr')
-    B.box_frame(MM, fr, u - .7, u, y + .72, h + d - .1, w - .04, w, col, 'lm', 'fl')
-    B.box_frame(MM, fr, -u + .7, u - .7, h + d - .45, h + d - .1, w - .04, w, col, 'lm', 'fb')
-    B.box_frame(MM, fr, -u + .7, u - .7, y + .72, h + d - .45, w - .62, w - .6, K.pint('#c9cdce'), 'lm', 'f')
-    B.box_frame(MM, fr, -u + .6, u - .6, y + .68, y + .74, w - .6, w + .34, K.pint('#c9cdce'), 'lm', 'frltb')
-    for m0, m1, cara in ((-u + .66, -u + .70, 'r'), (u - .70, u - .66, 'l')):                               # paredes y techo por dentro: sin ellos se veía hueco
-        B.box_frame(MM, fr, m0, m1, y + .72, h + d - .45, w - .62, w - .04, K.pint('#c9cdce'), 'lm', cara)
-    B.box_frame(MM, fr, -u + .7, u - .7, h + d - .45, h + d - .43, w - .62, w - .04, K.pint('#d9dcdb'), 'lm', 'b')
-    for k in range(5):                                                                                      # baldas del fondo con género
-        x = -u + 1.1 + (L - 2.2) * k / 4
-        B.box_frame('flat', fr, x - .2, x + .2, y + 1.12, y + 1.34 + .06 * ((k + i) % 3), w - .59, w - .44, K.liso(FERIA[(k + i) % 6], .55), 'vc', 'frlt')
-    B.box_frame(MM, fr, -u + .75, u - .75, y + 1.08, y + 1.12, w - .6, w - .4, K.pint('#9a9d9e'), 'vc', 'ftb')
-    B.box_frame(MM, fr, -u - .05, u + .05, h + d - .1, h + d, -w - .05, w + .05, K.pint('#e9e8e2'), 'lm', 'frlkt')
-    P = [fr.p(-u + .7, h + d - .46, w), fr.p(u - .7, h + d - .46, w), fr.p(u - .7, h + d - .05, w + 1.05), fr.p(-u + .7, h + d - .05, w + 1.05)]
-    B.quad_uv(MM, P, [(0, 0), (L, 0), (L, 1.1), (0, 1.1)], K.pint('#e9e8e2'), 'lm')
-    B.quad_uv(MM, P[::-1], [(0, 1.1), (L, 1.1), (L, 0), (0, 0)], col, 'lm')
-    B.box_frame('plastic', fr, -u + .1, u - .1, 0, y, -w + .12, w - .2, (.04, .04, .045, .8), 'vc', 'frlk')
-    for s in (-.55, .55):
-        for k in (-w + .02, w - .02):
-            _rueda(B, K.sub(fr, 0, d - .1, 0), s, k, .33, .2)
-    B.box_frame('iron', fr, u, u + .9, y - .05, y + .03, -.05, .05, (.2, .2, .21, .6), 'vc', 'frlktb')
-    if ctx.noche:
-        import fotometria as F
-        B.box_frame('emit', fr, -u + .9, u - .9, h + d - .52, h + d - .47, w - .5, w - .42, (1.0, .84, .60, .24), 'nb', 'fkb')
-        F.interior(ctx, tuple(fr.p(0, h + d - .8, w + .3)), 'bar', 2400, 2900)
-    K.rotulo(B, 'menu', K.sub(fr, 0, 0, w + .002), -u + .35, y + 1.35)
+    FE.remolque(B, ctx, fr, d, L, h, f, a, i)
     _choca(B, fr, L, d + h, f, a)
     _cubre(ctx, fr, L, f, 2.3)
 
@@ -265,72 +184,19 @@ def _ventana(B, fr, u0, u1, v0, v1, w, cara='f'):
 
 
 def _camion(B, ctx, fr, d, L, h, f, a, i):
-    u, w, y = L / 2, f / 2, d
-    col = K.pint(('#e9e8e2', '#dfe3e2', '#c9a24a')[i % 3])
-    cab = K.pint(('#e9e8e2', '#2f5f8a', '#e9e8e2')[i % 3])
-    B.box_frame(MM, fr, -u, u - 2.0, y + 1.0, y + h, -w, w, col, 'lm', 'frlktb')                            # caja
-    B.box_frame(MM, fr, -u, u - 2.0, y + 1.62, y + 1.86, -w - .006, w + .006, K.pint(CAJAS[i % 5]), 'lm', 'fk')
-    P = [(u - 1.92, .45), (u, .45), (u, 1.35), (u - .35, 2.35), (u - 1.92, 2.45)]                           # cabina de perfil
-    for s in (1, -1):
-        q = [fr.p(x, y + v, s * (w - .1)) for x, v in (P if s > 0 else P[::-1])]
-        B.poly(MM, q, cab, 'lm', frame=fr)
-    for (x0, v0), (x1, v1) in zip(P, P[1:] + P[:1]):
-        B.poly(MM, [fr.p(x0, y + v0, -w + .1), fr.p(x0, y + v0, w - .1), fr.p(x1, y + v1, w - .1), fr.p(x1, y + v1, -w + .1)][::-1], cab, 'lm', frame=fr)
-    lun = [fr.p(u - .03 + .012, y + 1.44, -w + .22), fr.p(u - .03 + .012, y + 1.44, w - .22), fr.p(u - .32 + .012, y + 2.27, w - .28), fr.p(u - .32 + .012, y + 2.27, -w + .28)]
-    B.quad_uv('plastic', lun[::-1], [(0, 0), (1, 0), (1, 1), (0, 1)], (.025, .03, .036, .12), 'vc')
-    for s in (1, -1):
-        q = [fr.p(x, y + v, s * (w - .09)) for x, v in ((u - 1.5, 1.45), (u - .35, 1.45), (u - .52, 2.12), (u - 1.5, 2.2))]
-        B.quad_uv('plastic', q if s > 0 else q[::-1], [(0, 0), (1, 0), (1, 1), (0, 1)], (.025, .03, .036, .12), 'vc')
-    B.box_frame('plastic', fr, -u + .2, u - .2, y + .42, y + 1.0, -w + .35, w - .35, (.05, .05, .055, .8), 'vc', 'frlkb')
-    for s in (-u + 1.3, u - 1.05):
-        for k in (-w + .05, w - .05):
-            _rueda(B, K.sub(fr, 0, d - .1, 0), s, k, .46)
-    for s in (1, -1):                                                                                    # faldones laterales
-        B.box_frame(MM, fr, -u + 1.95, u - 1.75, y + .35, y + .98, s * (w - .12) - .02, s * (w - .12) + .02, K.pint('#8f9496'), 'vc', 'frlkb')
+    FE.vehiculo(B, ctx, fr, d, L, h, f, a, i, 'camion')
     _choca(B, fr, L, d + h, f, a)
     _cubre(ctx, fr, L, f, 2.3)
 
 
 def _furgon(B, ctx, fr, d, L, h, f, a, i):
-    """Furgón de reparto sin marca: perfil de una pieza, lunas oscuras y ruedas."""
-    u, w, y = L / 2, f / 2, d
-    col = K.pint(FURGON[i % len(FURGON)])
-    P = [(-u, .35), (u - .05, .35), (u, .85), (u - .15, 1.12), (u - .95, 1.34), (u - 1.62, 2.30), (u - 2.0, h), (-u + .1, h), (-u, h - .15)]
-    for s in (1, -1):
-        B.poly(MM, [fr.p(x, y + v, s * w) for x, v in (P if s > 0 else P[::-1])], col, 'lm', frame=fr)
-        q = [fr.p(x, y + v, s * (w + .006)) for x, v in ((u - 2.25, 1.34), (u - 1.10, 1.34), (u - 1.70, 2.16), (u - 2.25, 2.2))]
-        B.quad_uv('plastic', q if s > 0 else q[::-1], [(0, 0), (1, 0), (1, 1), (0, 1)], (.025, .03, .036, .12), 'vc')
-        B.box_frame('plastic', fr, -u + .1, u - .3, y + .42, y + .56, s * (w + .008) - .008, s * (w + .008) + .008, (.05, .05, .055, .8), 'vc', 'fk')
-    for (x0, v0), (x1, v1) in zip(P, P[1:] + P[:1]):
-        B.poly(MM, [fr.p(x0, y + v0, -w), fr.p(x0, y + v0, w), fr.p(x1, y + v1, w), fr.p(x1, y + v1, -w)][::-1], col, 'lm', frame=fr)
-    n = (.82, .57)
-    q = [fr.p(x + n[0] * .008, y + v + n[1] * .008, k) for x, v, k in ((u - 1.0, 1.415, -w + .14), (u - 1.0, 1.415, w - .14), (u - 1.57, 2.228, w - .2), (u - 1.57, 2.228, -w + .2))]
-    B.quad_uv('plastic', q[::-1], [(0, 0), (1, 0), (1, 1), (0, 1)], (.025, .03, .036, .12), 'vc')
-    for s in (-1, 1):
-        B.box_frame('plastic', fr, u - .10, u + .008, y + .80, y + .98, s * (w - .28) - .16, s * (w - .28) + .16, (.75, .75, .72, .15), 'vc', 'fkrt')
-        B.box_frame('plastic', fr, -u - .008, -u + .02, y + .9, y + 1.3, s * (w - .10) - .06, s * (w - .10) + .06, (.28, .02, .015, .2), 'vc', 'fklt')
-    for s in (-u + .95, u - .85):
-        for k in (-w + .02, w - .02):
-            _rueda(B, K.sub(fr, 0, d - .1, 0), s, k, .34, .2)
+    FE.vehiculo(B, ctx, fr, d, L, h, f, a, i, 'furgon')
     _choca(B, fr, L, d + h, f, a)
     _cubre(ctx, fr, L, f, 2.1)
 
 
 def _bus(B, ctx, fr, d, L, h, f, a, i):
-    u, w, y = L / 2, f / 2, d
-    col, fr2 = K.pint('#e9e4d6'), K.pint('#7a2230')
-    B.box_frame(MM, fr, -u, u, y + .35, y + h, -w, w, col, 'lm', 'frlktb')
-    B.box_frame(MM, fr, -u - .005, u + .005, y + .55, y + .95, -w - .005, w + .005, fr2, 'lm', 'frlk')
-    for s in (1, -1):
-        for k in range(6):
-            x0 = -u + .35 + (L - .7) * k / 6
-            _ventana(B, fr, x0 + .05, x0 + (L - .7) / 6 - .05, y + 1.25, y + 2.45, s * w + (.012 if s > 0 else -.012), 'f' if s > 0 else 'k')
-    for s in (-u, u):
-        B.box_frame('plastic', fr, s - .012, s + .012, y + 1.15, y + 2.6, -w + .15, w - .15, (.025, .03, .036, .12), 'vc', 'rl')
-    B.box_frame('plastic', fr, -u + .1, u - .1, y, y + .36, -w + .3, w - .3, (.05, .05, .055, .8), 'vc', 'frlk')
-    for s in (-u + 2.6, u - 2.4):
-        for k in (-w + .03, w - .03):
-            _rueda(B, K.sub(fr, 0, d - .1, 0), s, k, .5)
+    FE.autobus(B, ctx, fr, d, L, h, f)
     _choca(B, fr, L, d + h, f, a)
     _cubre(ctx, fr, L, f, 2.3)
 
@@ -357,22 +223,14 @@ def _contenedor(B, ctx, fr, d, L, h, f, a, i):
     for s in (-u, u - .1):
         for k in (-w, w - .1):
             B.box_frame(MM, fr, s, s + .1, 0, top, k, k + .1, K.oscuro(col, .9), 'vc', 'frlkt')
-    for k in (-.75, -.25, .25, .75):
-        B.box_frame('iron', fr, u - .01, u + .03, .2, top - .15, k * w - .02, k * w + .02, (.42, .43, .43, .5), 'vc', 'frk')
+    FE.contenedor_remates(B, ctx, fr, u, w, top, col, i)
     _choca(B, fr, L, top, f, a)
     _cubre(ctx, fr, L, f, 2.3)
 
 
 def _obra(B, ctx, fr, d, L, h, f, a, i):
     """Caseta de obra: paneles blancos, puerta y ventana con reja."""
-    u, w, y, col = L / 2, f / 2, d, K.pint('#e4e6e3')
-    B.box_frame(MM, fr, -u, u, y + .12, y + h - .1, -w, w, col, 'lm', 'frlk')
-    B.box_frame(MM, fr, -u - .05, u + .05, y + h - .16, y + h, -w - .05, w + .05, K.pint('#2f5f8a'), 'lm', 'frlktb')
-    B.box_frame(MM, fr, -u - .02, u + .02, 0, y + .16, -w - .02, w + .02, K.pint('#2f5f8a'), 'lm', 'frlkt')
-    B.box_frame(MM, fr, -u + .6, -u + 1.5, y + .2, y + 2.2, w, w + .03, K.pint('#9fa6a8'), 'lm', 'frlt')
-    _ventana(B, fr, u - 2.2, u - .9, y + 1.1, y + 2.0, w + .02)
-    for k in range(7):
-        B.box_frame('iron', fr, u - 2.2 + .2 * k, u - 2.18 + .2 * k, y + 1.05, y + 2.05, w + .03, w + .05, (.35, .36, .36, .5), 'vc', 'frl')
+    FE.obra(B, ctx, fr, d, L, h, f, i)
     _choca(B, fr, L, d + h, f, a)
     _cubre(ctx, fr, L, f, 2.3)
 
@@ -419,16 +277,25 @@ def _valla(B, ctx, x, z, a, L, i, clase):
         U = [(L * k / n, 0), (L * (k + 1) / n, 0), (L * (k + 1) / n, h), (L * k / n, h)]
         P = [(A[0], ya - .25, A[1]), (E[0], ye - .25, E[1]), (E[0], ye + h, E[1]), (A[0], ya + h, A[1])]
         if clase == 'chapa':
-            col, mat = K.pint('#a9aeab' if (k + i) % 5 else '#8fa3a8'), 'louver'
+            mat, col = FE.P.ondulada('#9ba09e' if (k + i) % 5 else '#7f9296', (1.0, .93, .97)[(k * 5 + i) % 3])
+            e = (s * .018, c * .018)
+            B.quad_uv(mat, [(p[0] + e[0], p[1], p[2] + e[1]) for p in P], U, col, 'lm')
+            B.quad_uv(mat, [(p[0] - e[0], p[1], p[2] - e[1]) for p in P[::-1]], U[::-1], col, 'lm')
+            FE.riel(B, P[3], P[2], (s, 0.0, c))
         else:
-            col, mat = K.tela(('#1f5f7a', '#e6dcc6', '#b5392f', '#e6dcc6')[(k + i) % 4]), 'mp_lona'
-        e = (s * .012, c * .012)
-        B.quad_uv(mat, [(p[0] + e[0], p[1], p[2] + e[1]) for p in P], U, col, 'lm')
-        B.quad_uv(mat, [(p[0] - e[0], p[1], p[2] - e[1]) for p in P[::-1]], U[::-1], col, 'lm')
+            FE.pano_lona(B, P, U, (('azul_feria', 'crema_feria'), ('rojo_feria', 'crema_feria'), ('verde_feria', 'crema_feria'))[i % 3], b.azar('lona', round(x, 1), k))
         b.col_tris(B, [(p[0], p[1] + (-.1 if j < 2 else 0), p[2]) for j, p in enumerate(P)], [(0, 1, 2), (0, 2, 3), (2, 1, 0), (3, 2, 0)], 'metal', True, clase == 'lona')
         if clase == 'chapa' and (k * 7 + i) % 6 == 2:
             fr = b.Frame((A[0], ya, A[1]), (c, 0.0, -s), (0.0, 1.0, 0.0), (s, 0.0, c))
             K.calca(B, ('pintada_a', 'revetlla', 'correfoc')[(k + i) % 3], K.sub(fr, 0, 0, .02), 1.2, 1.35)
+        if clase == 'chapa' and (k * 5 + 2 * i) % 7 in (0, 3):                                             # y por la otra cara, o en otro paño: carteles y pintadas de menos tamaño
+            g = (k + i) % 2
+            fr = b.Frame((E[0], ye, E[1]), (-c, 0.0, s), (0.0, 1.0, 0.0), (-s, 0.0, -c)) if g else b.Frame((A[0], ya, A[1]), (c, 0.0, -s), (0.0, 1.0, 0.0), (s, 0.0, c))
+            que = ('pintada_b', 'havaneres', 'revetlla_rota', 'pintada_a', 'revetlla')[(k * 3 + i) % 5]
+            w0, h0 = K.SG.CALCAS.medida(que)
+            e = min(1.0, (1.7 if 'pintada' in que else .62) / w0)
+            for j in range(1 if 'pintada' in que else 2):
+                K.calca(B, que, K.sub(fr, 0, 0, .021), (1.2 if 'pintada' in que else .85) + .68 * j, 1.35 + .03 * j, ancho=w0 * e, alto=h0 * e, giro=.03 * ((k + j) % 3 - 1), trozo=1.8)
     for k in range(n + 1):
         B.obox('iron', (q[k][0], Y[k], q[k][1]), (.05, h + .03, .05), a, (.45, .46, .46, .5), 'vc', 'frlkt')
         B.obox('mp_hormigon', (q[k][0], Y[k] - .04, q[k][1]), (.22, .16, .62), a, (1.2, 1.18, 1.12, 1), 'vc', 'frlkt')
@@ -443,8 +310,7 @@ def _valla(B, ctx, x, z, a, L, i, clase):
 def _telon(B, ctx, fr, d, L, h, f, a, i):
     """Escenario de la verbena: telón de fondo de seis metros que tapa la bajada al mar y tarima de 1,1 m con escaleras a los lados."""
     u = L / 2
-    negro, metal = K.tela('#23252b'), (.40, .41, .42, .4)
-    B.box_frame('mp_lona', fr, -u + .2, u - .2, .1, d + h - .3, -.03, .03, negro, 'lm', 'f')
+    metal = (.40, .41, .42, .4)
     m = 11                                                                                                # por detrás, que es lo que se ve subiendo del mar: lona a franjas con el letrero
     for k in range(m):
         x0 = -u + .2 + (L - .4) * k / m
@@ -455,17 +321,12 @@ def _telon(B, ctx, fr, d, L, h, f, a, i):
     _bombillas(B, ctx, tras, -4.6, 4.6, d + 5.06, .03, 18, .6)
     _bombillas(B, ctx, tras, -4.6, 4.6, d + 3.49, .03, 18, .6)
     for k, (x, a1, h1, e1) in enumerate(((-5.9, 1.2, 1.15, .9), (-4.55, 1.2, .75, .9), (5.2, 1.6, 1.15, .9))):  # baúles del equipo, y cables hasta el generador
-        B.box_frame('plastic', tras, x - a1 / 2, x + a1 / 2, .12, d + h1, .35, .35 + e1, (.05, .05, .055, .6), 'lm', 'frlkt')
-        for v in (.14, d + h1 - .05):
-            B.box_frame('iron', tras, x - a1 / 2 - .01, x + a1 / 2 + .01, v, v + .05, .34, .36 + e1, (.5, .51, .52, .4), 'vc', 'frlkt')
+        FE.baul(B, tras.sub(x, d * .5, .35 + e1 / 2), a1, d * .5 + h1, e1)
         _choca(B, tras, a1, d + h1, e1, a + math.pi, 'metal', True, u=x, w=.35 + e1 / 2)
         q = tras.p(x, 0, .35 + e1 + .5)
         ctx.cobertura(q[0], q[2], tras.W[0], tras.W[2], h1)
     for x0, x1, w1 in ((-4.0, 4.4, .75), (-2.4, 5.0, 1.0)):
         K.tubo(B, tras, [(x0, d + .3, .2), (x0 + .1, .16, .4), ((x0 + x1) / 2, .15, w1), (x1, .16, .5)], .022, (.03, .03, .03, .6), 5, 'plastic')
-    for k in range(7):                                                                                   # franjas de color por delante
-        x0 = -u * .8 + 1.6 * u * k / 7
-        B.box_frame('mp_lona', fr, x0 + .08, x0 + 1.6 * u / 7 - .08, d + 2.2 + .5 * math.sin(k * 1.3), d + h - .6, .035, .05, K.tela(FERIA[k % 6]), 'vc', 'f')
     n = 6
     for k in range(n + 1):
         x = -u + L * k / n
@@ -478,7 +339,7 @@ def _telon(B, ctx, fr, d, L, h, f, a, i):
     # tarima
     y, p0, p1, U = d + 1.10, .45, 5.2, 5.2
     B.box_frame('mp_madera', fr, -U, U, y - .06, y, p0, p1, (.55, .47, .38, 1), 'lm', 'frlkt')
-    B.box_frame('mp_lona', fr, -U + .02, U - .02, .05, y - .06, p1 - .04, p1 - .02, K.tela('#b5392f'), 'lm', 'f')
+    FE.escenario(B, ctx, fr, d, L, h, y, p0, p1, U)
     for s in (1, -1):
         B.box_frame('mp_lona', fr, s * (U - .03) - .01, s * (U - .03) + .01, .05, y - .06, p0, p1, K.tela('#b5392f'), 'lm', 'rl')
     q = [fr.p(x, y, w) for x, w in ((-U, p0), (U, p0), (U, p1), (-U, p1))]
@@ -497,7 +358,6 @@ def _telon(B, ctx, fr, d, L, h, f, a, i):
                 B.poly('mp_madera', o, (.4, .34, .28, 1), 'vc', frame=fr)
             b.col_tris(B, T, [(0, 1, 2), (2, 1, 0)], 'wood')
     for x in (-3.4, 3.4):                                                                                # monitores: cobertura arriba
-        B.box_frame('plastic', fr, x - .8, x + .8, y, y + 1.0, 2.0, 2.7, (.035, .035, .04, .7), 'vc', 'frlkt')
         _choca(B, fr, 1.6, 1.0, .7, a, 'metal', False, u=x, v=y, w=2.35)
         for g in (1, -1):
             q = fr.p(x, y, 2.35 + g * .8)
@@ -513,7 +373,6 @@ def _telon(B, ctx, fr, d, L, h, f, a, i):
         F.foco(ctx, tuple(tras.p(0, d + 6.2, 2.6)), (-tras.W[0] * .55, -1, -tras.W[2] * .55), 3600, 2900, 120)
         for k, c in enumerate(((1.0, .45, .30), (1.0, .80, .50), (.45, .65, 1.0), (1.0, .80, .50), (1.0, .45, .30))):
             x = -5 + 2.5 * k
-            B.box_frame('emit', fr, x - .12, x + .12, d + h - .55, d + h - .35, .10, .30, (*c, .8), 'nb', 'frlb')
             q = fr.p(x, d + h - .7, .6)
             ctx.luz(*q, color=c, intensidad=70, radio=13)
         F.foco(ctx, tuple(fr.p(0, d + h - .2, 1.0)), (fr.W[0] * .5, -1, fr.W[2] * .5), 4200, 3200, 110)
@@ -521,30 +380,14 @@ def _telon(B, ctx, fr, d, L, h, f, a, i):
 
 
 def _torre(B, ctx, fr, d, L, h, f, a, i):
-    """Torre de sonido: cajas apiladas sobre un andamio corto."""
-    u, w = L / 2, f / 2
-    B.box_frame('iron', fr, -u, u, 0, d + .5, -w, w, (.25, .26, .27, .6), 'lm', 'frlkt')
-    for k in range(4):
-        v0 = d + .5 + (h - .5) * k / 4
-        B.box_frame('plastic', fr, -u + .1, u - .1, v0 + .03, v0 + (h - .5) / 4, -w + .1, w - .1, (.035, .035, .04, .75), 'lm', 'frlkt')
-        for x in (-.5, .5):
-            q = fr.p(x, v0 + (h - .5) / 8, w - .1)
-            B.cylinder('plastic', q, .36, .02, 12, (.09, .09, .10, .5), 'vc', (False, True), axis=fr.W)
+    FE.torre(B, ctx, fr, d, L, h, f)
     _choca(B, fr, L, d + h, f, a, 'metal', True)
     _cubre(ctx, fr, L, f, 2.3)
 
 
 def _muneco(B, ctx, fr, v, i):
     """Muñeco de trapo en lo alto de la hoguera, con su palo y su banderola; dos focos cálidos lo señalan de lejos."""
-    palo, tela, saco = (.55, .42, .30, 1), K.tela('#b5392f'), K.tela('#cbb68a')
-    K.tubo(B, fr, [(0, v - .8, -.12), (0, v + 2.5, -.12)], .045, palo, 6, 'mp_madera')
-    B.box_frame('mp_lona', fr, -.24, .24, v + .55, v + 1.2, -.13, .15, tela, 'vc', 'frlktb')                 # cuerpo
-    for s in (1, -1):
-        B.box_frame('mp_lona', fr, s * .13 - .10, s * .13 + .10, v - .15, v + .56, -.09, .11, K.tela('#2f4a63'), 'vc', 'frlkb')
-        K.tubo(B, fr, [(s * .22, v + 1.1, 0), (s * .62, v + 1.0, .04), (s * .95, v + 1.22, .08)], .075, tela, 7, 'mp_lona')
-    K.cil(B, fr, 0, v + 1.2, .0, .17, .34, saco, 9, 'v', 'mp_lona', tapas=(True, True))
-    K.cil(B, fr, 0, v + 1.52, .0, .30, .03, (.75, .6, .38, 1), 10, 'v', 'mp_madera', tapas=(True, True))
-    K.cil(B, fr, 0, v + 1.55, .0, .16, .17, (.75, .6, .38, 1), 9, 'v', 'mp_madera', tapas=(False, True))
+    FE.muneco(B, fr, v)
     P = [(.02, v + 2.45, -.12), (.02, v + 1.95, -.12), (1.05, v + 2.1, -.02), (.75, v + 2.22, -.05), (1.1, v + 2.36, -.02)]
     Q = [fr.p(*p) for p in P]
     for o in ((0, 1, 2, 3), (0, 3, 4)):
@@ -561,27 +404,15 @@ def _muneco(B, ctx, fr, v, i):
 
 def _hoguera(B, ctx, fr, d, L, h, f, a, i):
     """La hoguera de San Juan sin encender, en mitad del cruce: muebles viejos, palés y ramas en pila, con su muñeco arriba. Es el objetivo central del mapa."""
-    r = b.azar('hoguera', i)
     R = L / 2
-    for k, (q, v0, v1) in enumerate(((1.0, 0, d + 1.0), (.88, d + 1.0, d + 1.95), (.70, d + 1.95, d + 2.85), (.46, d + 2.85, d + h))):
-        n = (7, 6, 5, 3)[k]
-        for j in range(n):                                                                               # corona de tablones y palés de canto
-            t = math.tau * (j + .5 * k) / n + r.uniform(-.1, .1)
-            e = R * q * .72
-            g = K.sub(fr, e * math.cos(t), 0, e * math.sin(t), yaw=-t + math.pi / 2, lad=r.uniform(-.12, .12))
-            m = R * q * .55 * r.uniform(.85, 1.1)
-            c = r.uniform(.45, .85)
-            B.box_frame('mp_madera', g, -m, m, v0, v1 + r.uniform(-.1, .12), -.28, .28, (c, c * .84, c * .66, 1), 'lm', 'frlkt')
+    FE.hoguera(B, ctx, fr, d, h, R, b.azar('hoguera', i))
+    for q, v0, v1 in ((1.0, 0, d + 1.0), (.88, d + 1.0, d + 1.95), (.70, d + 1.95, d + 2.85), (.46, d + 2.85, d + h)):
         rr = R * q
         B.collider_obox([fr.p(0, v0, 0)[0], fr.p(0, v0, 0)[1], fr.p(0, v0, 0)[2]], [rr * 1.55, v1 - v0, rr * 1.55], a, 'wood', shoot=True)
         B.collider_obox([fr.p(0, v0, 0)[0], fr.p(0, v0, 0)[1], fr.p(0, v0, 0)[2]], [rr * 1.55, v1 - v0, rr * 1.55], a + math.pi / 4, 'wood', shoot=True)
     q = fr.p(0, d + 1.0, 0)                                                                              # no se escala: desde lo alto se dominaba el cruce
     B.collider_obox([q[0], q[1], q[2]], [R * 1.45, 5.0, R * 1.45], a, 'wood')
     _muneco(B, ctx, fr, d + h, i)
-    for j in range(16):                                                                                  # palos apoyados
-        t = math.tau * j / 16 + r.uniform(-.15, .15)
-        e0, e1 = R * r.uniform(.92, 1.02), R * r.uniform(.10, .30)
-        K.tubo(B, fr, [(e0 * math.cos(t), d * .5, e0 * math.sin(t)), (e1 * math.cos(t + .2), d + h * r.uniform(.75, 1.05), e1 * math.sin(t + .2))], r.uniform(.03, .055), (.62, .50, .38, 1), 5, 'mp_madera')
     for j in range(8):
         t = math.tau * j / 8
         q = fr.p((R + .35) * math.cos(t), 0, (R + .35) * math.sin(t))
@@ -593,45 +424,8 @@ def _hoguera(B, ctx, fr, d, L, h, f, a, i):
 # ------------------------------------------------------------------------------------------------ noria, portadas de luces, marquesina y cañas
 def _noria(B, ctx, fr, d, L, h, f, a, i):
     """Noria pequeña de feria, de trece metros: el hito que se ve desde media plaza. Quieta, con las luces puestas."""
-    blanco, hierro, eje, R = K.pint('#e9e4d6'), (.46, .47, .48, .45), d + 7.6, 5.7
-    u, w = L / 2, f / 2
-    for k in range(9):                                                                                   # friso de la plataforma, a paños de color
-        x0 = -u + L * k / 9
-        for g in 'fk':
-            B.box_frame(MM, fr, x0, x0 + L / 9, 0, d + h, -w, w, K.pint(FERIA[k % 6] if k % 2 else '#e6dcc6'), 'lm', g)
-    B.box_frame(MM, fr, -u, u, 0, d + h, -w, w, blanco, 'lm', 'rl')
-    B.box_frame('mp_madera', fr, -u, u, d + h - .3, d + h - .24, -w + .05, w - .05, (.55, .47, .38, 1), 'lm', 't')
-    _bombillas(B, ctx, fr, -u + .2, u - .2, d + h + .06, w - .04, 16, .6)
-    _bombillas(B, ctx, fr, -u + .2, u - .2, d + h + .06, -w + .04, 16, .6)
-    n = 20
-    for s in (.72, -.72):
-        for r in (R, R * .62):
-            P = [(r * math.cos(math.tau * k / n), eje + r * math.sin(math.tau * k / n), s) for k in range(n + 1)]
-            K.tubo(B, fr, P, .05 if r == R else .035, blanco, 5, MM)
-        for k in range(10):
-            t = math.tau * (k + .5) / 10
-            K.tubo(B, fr, [(.2 * math.cos(t), eje + .2 * math.sin(t), s), (R * math.cos(t), eje + R * math.sin(t), s)], .035, blanco, 4, MM)
-            for m in range(1, 7):                                                                        # bombillas de los radios y de la llanta
-                q = fr.p(R * m / 6.4 * math.cos(t), eje + R * m / 6.4 * math.sin(t), s * 1.09)
-                B.obox('emit' if ctx.noche else 'flat', q, (.11, .11, .11), a, ((1.0, .30, .16, .8) if k % 2 else (1.0, .78, .38, .8)) if ctx.noche else (.9, .85, .7, .4), 'nb' if ctx.noche else 'vc', 'frlktb')
-        for k in range(n * 2):
-            t = math.tau * k / n / 2
-            q = fr.p((R + .06) * math.cos(t), eje + (R + .06) * math.sin(t), s * 1.09)
-            B.obox('emit' if ctx.noche else 'flat', q, (.11, .11, .11), a, (1.0, .80, .42, .9) if ctx.noche else (.9, .85, .7, .4), 'nb' if ctx.noche else 'vc', 'frlktb')
-        for g in (-1, 1):                                                                                # patas en A
-            K.tubo(B, fr, [(g * 3.3, d + .2, s * 2.2), (0, eje, s * 1.5)], .11, K.pint('#3a6476'), 7, MM)
-        K.tubo(B, fr, [(-1.75, d + 3.6, s * 1.86), (1.75, d + 3.6, s * 1.86)], .06, K.pint('#3a6476'), 5, MM)
-    K.cil(B, fr, 0, eje, -1.6, .22, 3.2, K.pint('#a8483e'), 10, 'w', MM, tapas=(True, True))
-    for k in range(10):                                                                                  # cestas
-        t = math.tau * (k + .5) / 10
-        x, y = R * math.cos(t), eje + R * math.sin(t)
-        col = K.pint(FERIA[k % 6])
-        B.box_frame(MM, fr, x - .52, x + .52, y - 1.45, y - .85, -.5, .5, col, 'vc', 'frlkb')
-        B.box_frame(MM, fr, x - .46, x + .46, y - 1.3, y - .85, -.44, .44, K.oscuro(col, .5), 'vc', 't')
-        B.box_frame('mp_lona', fr, x - .62, x + .62, y - .08, y + .04, -.6, .6, K.tela('#efe6d2' if k % 2 else '#b5392f'), 'vc', 'frlktb')
-        for g in (-.46, .46):
-            K.tubo(B, fr, [(x + g, y - .9, 0), (x + g, y - .02, 0)], .025, hierro, 4, 'iron')
-        K.tubo(B, fr, [(x, y, -.75), (x, y, .75)], .03, hierro, 4, 'iron')
+    eje, R, w = d + 7.6, 5.7, f / 2
+    FE.noria(B, ctx, fr, d, L, h, f, eje, R)
     _choca(B, fr, L, d + h, f, a, 'metal', True)
     _choca(B, fr, L, 5.5, f, a, 'metal', v=d + h)                                                         # no se sube
     _cubre(ctx, fr, L, f, 1.6)
@@ -654,7 +448,7 @@ def _portada(B, ctx, fr, d, L, h, f, a, i):
             v0, v1 = d + .2 + .7 * k, d + .9 + .7 * k
             K.tubo(B, fr, [(x - .2, v0, .2), (x + .2, v1, .2)], .018, hierro, 3, 'iron')
             K.tubo(B, fr, [(x + .2, v0, -.2), (x - .2, v1, -.2)], .018, hierro, 3, 'iron')
-        B.box_frame('mp_lona', fr, x - .24, x + .24, d + .1, d + 2.2, -.24, .24, K.tela('#b5392f' if s > 0 else '#d9cdb0'), 'vc', 'frlk')
+        FE.pie_portada(B, ctx, fr, x, d, s)
         _choca(B, fr, .5, d + 4.4, .5, a, 'metal', True, u=x)
     n = 12
     arco = lambda r0: [(2.75 * -math.cos(math.pi * k / n) * r0, d + 4.4 + 1.25 * math.sin(math.pi * k / n) * r0, 0) for k in range(n + 1)]  # noqa: E731
@@ -670,7 +464,7 @@ def _portada(B, ctx, fr, d, L, h, f, a, i):
             t = (k % 2) * .5 if k < n * 2 else 1.0
             o = [p[j] + (q[j] - p[j]) * t for j in range(3)]
             for s in (.2, -.2):
-                B.obox('emit' if ctx.noche else 'flat', fr.p(o[0], o[1], s), (.10, .10, .10), a, cols[k % 2] if ctx.noche else (.9, .85, .7, .4), 'nb' if ctx.noche else 'vc', 'frlktb')
+                FE.bola(B, fr.p(o[0], o[1], s), .062, cols[k % 2] if ctx.noche else (.9, .85, .7, .4), 'emit' if ctx.noche else 'flat', 'nb' if ctx.noche else 'vc')
     if ctx.noche:
         ctx.luz(*fr.p(0, d + 4.4, 0), color=(1.0, .68, .36), intensidad=42, radio=12)
 
@@ -682,13 +476,21 @@ def _panel(B, ctx, fr, d, L, h, f, a, i):
         B.box_frame(MM, fr, s * (u - .08) - .06, s * (u - .08) + .06, 0, d + h, -.06, .06, col, 'vc', 'frlkt')
         B.box_frame('mp_hormigon', fr, s * (u - .08) - .28, s * (u - .08) + .28, 0, d + .18, -.45, .45, (1.25, 1.2, 1.1, 1), 'vc', 'frlkt')
         _choca(B, fr, .56, d + .18, .9, a, 'concrete', u=s * (u - .08))
-    B.box_frame('mp_madera', fr, -u + .02, u - .02, d + .10, d + h - .08, -.04, .04, (1.5, 1.35, 1.1, 1), 'lm', 'frlkt')
+    m, c = FE.P.tabla(('#cdbb95', '#b7c2bd', '#c9b08c', '#c4bda6')[i % 4])
+    K.caja(B, fr, -u + .02, u - .02, d + .10, d + h - .08, -.03, .03, c, 'frlkt', m, trozo=1.1)
     t = b.Frame(fr.O, tuple(-v for v in fr.U), fr.V, tuple(-v for v in fr.W))
     B.box_frame(MM, fr, -u + .14, u - .14, d + 2.45, d + h - .16, .04, .055, K.pint('#24476b'), 'vc', 'f')
     K.letras(B, 'NIT DE SANT JOAN', fr.sub(-1.60, d + 2.62, .055), .30, .02, '#f4e6c4', 'gotica', .004, ancho=3.2)
-    for q, us in ((fr, (-1.35, 0.0, 1.35)), (t, (-.9, .75))):
-        for k, x in enumerate(us):
-            K.calca(B, 'revetlla' if (k + i) % 3 else 'revetlla_rota', q, x, d + 1.55, .045, 1.05, 1.42, giro=.02 * ((k * 7 + i) % 5 - 2))
+    for q in (fr, t):                                                                                    # listones
+        for x in ((-u + .10, u - .10) if q is fr else (-u + .10, -.62, .62, u - .10)):
+            K.caja(B, q, x - .045, x + .045, d + .10, d + h - .09, .03, .055, FE.P.tabla('#8f7a5c')[1], 'frlt', m, trozo=1.4)
+    for q, us in ((fr, ((-1.30, 'revetlla', 1.55), (-.06, 'havaneres', 1.60), (1.22, 'revetlla_rota', 1.50))),
+                  (t, ((-1.22, 'havaneres', 1.52), (.02, 'revetlla' if i % 2 else 'revetlla_rota', 1.60), (1.24, 'correfoc', 1.50)))):
+        for k, (x, que, v) in enumerate(us):
+            w0, h0 = K.SG.CALCAS.medida(que)
+            e = min(1.08 / w0, 1.44 / h0)
+            K.calca(B, que, q, x, d + v, .034, w0 * e, h0 * e, giro=.02 * ((k * 7 + i) % 5 - 2))
+    K.calca(B, 'full_a', t, -.95, d + .62, .034, giro=.05)
     _choca(B, fr, L, d + h, .12, a, 'wood')
     if ctx.noche:
         for x in (-1.1, 1.1):
@@ -714,6 +516,11 @@ def _wc(B, ctx, fr, d, L, h, f, a, i):
         for v in (.30, 1.86):
             B.box_frame('flat', g, -r + .2, r - .2, d + v, d + v + .10, s + .025, s + .03, K.liso('#59626a', .6), 'vc', 'f')
         B.box_frame('plastic', g, -r, r, 0, d + .08, -s, s, K.liso('#3a4046', .7), 'vc', 'frlk')
+        for x1 in (-r + .06, -.17, .17, r - .06):                                                        # nervios del plástico por detrás, y los respiraderos
+            B.box_frame('plastic', g, x1 - .035, x1 + .035, d + .10, d + h - .40, -s - .022, -s, K.liso(c, .6), 'vc', 'krl')
+        for v in (.0, .055, .11):
+            B.box_frame('flat', g, -r + .12, r - .12, d + h - .37 + v, d + h - .34 + v, -s - .004, -s, (.02, .025, .03, .8), 'vc', 'k')
+        B.box_frame('plastic', g, -.05, .05, d + h - .2, d + h + .18, -s + .06, -s + .16, K.liso('#dfe6e8', .5), 'vc', 'frlkt')
     _choca(B, fr, L, d + h, f, a, 'metal')
     _cubre(ctx, fr, L, f, 2.2, 'fk')
 
@@ -756,10 +563,10 @@ def _canas(B, ctx, fr, d, L, h, f, a, i):
     """Cañaveral: el cañizo que crece en los recodos del barranco. Tapa la vista y se rodea."""
     r = b.azar('canas', i)
     u, w = L / 2, f / 2
-    for k in range(int(L * 26)):
+    for k in range(int(L * 15)):
         x, z = r.uniform(-u, u), r.gauss(0, .30) * w * 1.4
         alto = d + h * r.uniform(.72, 1.12) * (1 - .25 * abs(x / u) ** 3)
-        g, t, e = r.uniform(.035, .075), r.uniform(-.9, .9), r.uniform(-.35, .35)
+        g, t, e = r.uniform(.045, .095), r.uniform(-.9, .9), r.uniform(-.35, .35)
         c1, c2 = math.cos(t) * g, math.sin(t) * g
         v = r.uniform(.7, 1.15)
         col = (.17 * v, .19 * v, .075 * v, .9) if r.random() < .72 else (.36 * v, .30 * v, .16 * v, .9)
@@ -771,7 +578,7 @@ def _canas(B, ctx, fr, d, L, h, f, a, i):
             q, s = r.uniform(0, 6.28), r.uniform(.35, .7)
             x1, z1 = x + e * y0 / alto, z + e * .4 * y0 / alto
             A, C, E = fr.p(x1, y0, z1), fr.p(x1 + math.cos(q) * s * .55, y0 + .14, z1 + math.sin(q) * s * .55), fr.p(x1 + math.cos(q) * s, y0 - .22, z1 + math.sin(q) * s)
-            o = (math.sin(q) * .035, -math.cos(q) * .035)
+            o = (math.sin(q) * .055, -math.cos(q) * .055)
             C1, C2 = tuple(C[j] + (o[0] * fr.U[j] + o[1] * fr.W[j]) for j in range(3)), tuple(C[j] - (o[0] * fr.U[j] + o[1] * fr.W[j]) for j in range(3))
             for T in ((A, C1, E, C2), (C2, E, C1, A)):
                 B.quad_uv('flat', T, [(0, 0), (1, 0), (1, 1), (0, 1)], col, 'vc')
@@ -781,27 +588,21 @@ def _canas(B, ctx, fr, d, L, h, f, a, i):
 
 # ------------------------------------------------------------------------------------------------ coberturas bajas
 def _barra(B, ctx, fr, d, L, h, f, a, i):
-    u, w = L / 2, f / 2
-    B.box_frame(MM, fr, -u, u, 0, d + h - .08, -w + .1, w - .1, K.pint(FERIA[i % 6]), 'lm', 'frlk')
-    B.box_frame('mp_madera', fr, -u - .05, u + .05, d + h - .08, d + h, -w, w, (.95, .85, .7, 1), 'lm', 'frlktb')
+    FE.barra(B, ctx, fr, d, L, h, f, i)
     _choca(B, fr, L, d + h, f - .1, a, 'wood')
     _cubre(ctx, fr, L, f, 1.12)
 
 
 def _pales(B, ctx, fr, d, L, h, f, a, i):
-    for k in range(8):
-        v = d + h * k / 8 if k else 0
-        B.box_frame('mp_madera', K.sub(fr, .02 * math.sin(k * 2.1 + i), 0, .02 * math.cos(k * 1.7)), -L / 2, L / 2, v, d + h * (k + 1) / 8 - .045, -f / 2, f / 2, (.95, .82, .64, 1), 'lm', 'frlkt')
-        B.box_frame('mp_madera', fr, -L / 2 + .12, L / 2 - .12, d + h * (k + 1) / 8 - .045, d + h * (k + 1) / 8, -f / 2 + .08, f / 2 - .08, (.2, .17, .13, 1), 'vc', 'frlk')
+    """Pila de ocho palés, del kit. La colisión es la caja del mapa: es cobertura y no se mueve."""
+    x, _, z = fr.p(0, 0, 0)
+    ctx.prop('mp_palet_pila', x, z, a, apoyo=(.8, 1.0), escala=1.07)
     _choca(B, fr, L, d + h, f, a, 'wood')
     _cubre(ctx, fr, L, f, h)
 
 
 def _generador(B, ctx, fr, d, L, h, f, a, i):
-    u, w = L / 2, f / 2
-    B.box_frame(MM, fr, -u, u, d + .12, d + h, -w, w, K.pint('#c9a02c'), 'lm', 'frlktb')
-    B.box_frame('louver', fr, -u + .15, u - 1.1, d + .35, d + h - .2, -w - .01, w + .01, K.pint('#3a3d3f'), 'lm', 'fk')
-    B.box_frame('iron', fr, -u + .05, u - .05, 0, d + .14, -w + .1, w - .1, (.12, .12, .13, .7), 'vc', 'frlk')
+    FE.generador(B, ctx, fr, d, L, h, f, i)
     _choca(B, fr, L, d + h, f, a)
     _cubre(ctx, fr, L, f, h)
 
@@ -814,7 +615,8 @@ def _brezo(B, ctx, fr, d, L, h, f, a, i):
     for s, cara in ((1, 'f'), (-1, 'k')):
         for k in range(4):                                                                               # haces atados: cada paño con su tono
             x0, q = -u + L * k / 4, c * r.uniform(.86, 1.12)
-            B.box_frame('mp_madera', fr, x0, x0 + L / 4, .05, d + h - r.uniform(.0, .05), -.05, .05, (q, q * .74, q * .52, 1), 'lm', cara)
+            g, v1 = fr if s > 0 else K.sub(fr, 0, 0, 0, yaw=math.pi), d + h - r.uniform(.0, .05)          # la fibra de pie y menuda: ramitas, no un tablón
+            K.lamina(B, 'mp_madera', g, x0, x0 + L / 4, .05, v1, .05, (q * 1.25, q * .98, q * .72, 1), (.0 + .37 * k, x0 * 4.5, v1 * .8 + .37 * k, (x0 + L / 4) * 4.5), 'lm', girar=1)
     B.box_frame('mp_madera', fr, -u, u, d + h - .06, d + h, -.055, .055, (c * .8, c * .6, c * .42, 1), 'vc', 'frlkt')
     for k in range(3):
         x = -u + L * k / 2
@@ -873,7 +675,7 @@ def _barca(B, ctx, fr, d, L, h, f, a, i):
     galva = (.45, .46, .46, .45)
     for s in (1, -1):
         B.box_frame('iron', fr, -L / 2 + .4, L / 2 - .9, d + .42, d + .52, s * .55 - .04, s * .55 + .04, galva, 'vc', 'frlktb')
-        _rueda(B, K.sub(fr, 0, d - .1, 0), -.5, s * .95, .3, .18)
+        FE.rueda(B, fr, -.5, d + .3, s * .95, .3, .18)
         for x in (-1.6, 1.0):
             B.box_frame('iron', fr, x - .03, x + .03, d + .5, d + .95, s * .7 - .03, s * .7 + .03, galva, 'vc', 'frlk')
     B.box_frame('iron', fr, -.55, -.45, d + .36, d + .44, -.95, .95, galva, 'vc', 'frlktb')
@@ -898,24 +700,13 @@ def _jardinera(B, ctx, fr, d, L, h, f, a, i):
 
 
 def _mesas(B, ctx, fr, d, L, h, f, a, i):
-    """Mesa larga de verbena con sus dos bancos y el mantel de papel."""
-    u = L / 2
-    B.box_frame('mp_madera', fr, -u, u, d + h - .04, d + h, -.36, .36, (.9, .76, .6, 1), 'lm', 'frlktb')
-    B.box_frame('mp_lona', fr, -u + .06, u - .06, d + h + .001, d + h + .004, -.37, .37, (.93, .91, .86, 0.0), 'vc', 't')
+    """Mesa larga de verbena con sus dos bancos: tres objetos sueltos del kit, con su propia colisión."""
+    r = b.azar('mesas', i, round(fr.O[0], 1))
+    x, _, z = fr.p(0, 0, 0)
+    ctx.prop('mp_mesa_verbena', x, z, a, apoyo=(.58, 1.72))
     for s in (1, -1):
-        B.box_frame('mp_lona', fr, -u + .06, u - .06, d + h - .22, d + h + .004, s * .37 - .003, s * .37 + .003, (.93, .91, .86, 0.0), 'vc', 'fk')
-        B.box_frame('mp_madera', fr, -u, u, d + .41, d + .45, s * .76 - .13, s * .76 + .13, (.9, .76, .6, 1), 'vc', 'frlktb')
-        for x in (-u + .3, u - .3):
-            B.box_frame('iron', fr, x - .02, x + .02, 0, d + h - .04, s * .28 - .02, s * .28 + .02, (.3, .3, .31, .5), 'vc', 'frlk')
-            B.box_frame('iron', fr, x - .02, x + .02, 0, d + .41, s * .76 - .02, s * .76 + .02, (.3, .3, .31, .5), 'vc', 'frlk')
-    r = b.azar('mesas', i)
-    for _ in range(5):
-        x, z = r.uniform(-u + .2, u - .2), r.uniform(-.25, .25)
-        c = r.choice(((.05, .11, .05), (.16, .07, .02), (.86, .86, .84), (.27, .03, .018)))
-        K.cil(B, fr, x, d + h, z, .034, r.uniform(.10, .24), (*c, .4), 7, 'v', tapas=(False, True))
-    _choca(B, fr, L, d + h, .74, a, 'wood')
-    for s in (1, -1):
-        _choca(B, fr, L, d + .45, .26, a, 'wood', w=s * .76)
+        x, _, z = fr.p(r.uniform(-.10, .10), 0, s * (.72 + r.uniform(-.03, .06)))
+        ctx.prop('mp_banco_verbena', x, z, a + r.uniform(-.06, .06), apoyo=(.19, 1.72))
 
 
 def _malla(B, ctx, x, z, a, L, i):

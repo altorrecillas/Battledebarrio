@@ -52,9 +52,9 @@ export class Descarte {
     });
   }
 
-  /** tandas: [{ sets, estado, esferas: Float32Array(n*4), prop: Int32Array(n) }] (loadKitProps) */
+  /** tandas: [{ sets, estado, esferas: Float32Array(n*4), prop: Int32Array(n) }] (loadKitProps); prop −1: no está donde se horneó, vale solo el encuadre */
   ponPiezas(tandas) {
-    this.grupos = tandas.map((t) => ({ ...t, n: t.prop.length, cand: null, visto: new Uint8Array(t.sets.length) }));
+    this.grupos = tandas.map((t) => Object.assign(t, { n: t.prop.length, cand: null, visto: new Uint8Array(t.sets.length) })); // props.js pone cand = null si mueve una
   }
 
   /** Lo horneado, si corresponde a este mapa. */

@@ -39,6 +39,8 @@ function huellas() {
     const plantas = existsSync(join(raiz, `${I}impostores.json`)) ? json(`${I}impostores.json`) : { plantas: {} };
     for (const p of new Set([...(mapa.props || []).map((x) => x.id), ...Object.keys(mapa.arboles || {})])) {
       s.add(`assets/env/props/${p}.glb`);
+      const roto = `assets/env/props/rotos/${p}.glb`; // sus trozos
+      if (existsSync(join(raiz, roto))) s.add(roto).add('assets/env/props/rotos/rotos.json');
       const atlas = plantas.paginas?.[plantas.plantas[p]?.pagina];
       if (atlas) for (const f of ['impostores.json', atlas.color, atlas.normal, atlas.aux]) s.add(I + f);
     }

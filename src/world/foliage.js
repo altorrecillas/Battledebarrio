@@ -209,6 +209,13 @@ export function createFoliage(engine) {
     return p.add(windDisp(p, uTime, w, veg));
   })();
 
+  /** Lo mismo para una maceta suelta que cae o rueda: lo de antes sale de su matriz de antes (three ya la ha aplicado a positionPrevious). */
+  const vientoMovil = Fn((builder) => {
+    const w = attribute('_wind', 'vec3'), veg = attribute('_veg', 'vec2'), p = positionLocal;
+    if (builder.needsPreviousData?.()) positionPrevious.assign(positionPrevious.add(windDisp(positionPrevious, uTimePrev, w, veg)));
+    return p.add(windDisp(p, uTime, w, veg));
+  })();
+
   const texCache = new Map(); // especie -> { map, normalMap, ormMap }
   const matCache = new Map();
 
@@ -230,10 +237,11 @@ export function createFoliage(engine) {
    * _veg.y >= 2 (AO + 2). Así cada LOD de cada prop es un único draw call en cada pase (vista + 4 cascadas).
    * El grafo es idéntico con o sin parte opaca (texturas de relleno) -> un solo programa para toda la vegetación.
    * `rango` (uniform vec2): distancias del cambio al impostor, si la planta lo tiene.
+   * `posicion`: nodo de posición propio (los trozos de una maceta rota, sueltos/Trozos.js, o vientoMovil) en vez del viento; no se comparte.
    */
-  function foliageMaterial(src, species, envDiffuse, solid = null, rango = null) {
+  function foliageMaterial(src, species, envDiffuse, solid = null, rango = null, posicion = null) {
     const key = species + '|' + src.uuid + '|' + (solid ? solid.uuid : '-');
-    if (matCache.has(key)) return matCache.get(key);
+    if (!posicion && matCache.has(key)) return matCache.get(key);
     // los modelos de costa traen los ajustes de su hoja en el propio material (extras.follaje) y comparten un atlas (`atlas`)
     const sp = src.userData?.follaje ? { ...SPECIES.default, ...src.userData.follaje } : SPECIES[species] || SPECIES.default;
     const tx = sharedTextures(sp.atlas || species, src);
@@ -321,15 +329,16 @@ export function createFoliage(engine) {
     m.foliageParams.gloss = r.clamp(0.4, 1);
     m.roughnessNode = r.max(0.64).min(1);
     const aoLeaf = tx.ormMap ? orm.r : float(1);
-    const aoSolid = solid?.aoMap ? sorm.r : float(1);
+    // de lo roto se ve lo que antes tapaban el tiesto y la planta, que en la textura viene casi negro
+    const aoSolid = solid?.aoMap ? (posicion && posicion !== vientoMovil ? sorm.r.max(0.85) : sorm.r) : float(1);
     m.aoNode = mix(aoLeaf, aoSolid, sf).mul(veg.y.sub(sf.mul(2)));
     m.metalnessNode = float(0);
-    m.positionNode = windPosition;
+    m.positionNode = posicion ?? windPosition;
     m.userData.foliage = species;
     // sin sondas de reflexión (src/render/ReflectionProbes.js): hoja rugosa (≥ 0,64) con mucho sobredibujado; el
     // especular de la sonda apenas se ve y cuesta 4 muestras cúbicas por fragmento. Cielo de siempre.
     m.userData.envProbes = false;
-    matCache.set(key, m);
+    if (!posicion) matCache.set(key, m);
     return m;
   }
 
@@ -425,6 +434,6 @@ export function createFoliage(engine) {
 
   return {
     uniforms: { uTime, uTimePrev, uFrame, uDither, uTone, uLeafNV, uLeafSpec, uLeafHorizon, uLeafNat, uLeafBack, uFino, uLeafSun, uWindDir, uStrength, uMainAmp, uBranchAmp, uFlutterAmp, uCam, uZoom },
-    foliageMaterial, mascaraLejos, mergeParts, applyWind, prepareGeometry, instanceTint, update,
+    foliageMaterial, vientoMovil, mascaraLejos, mergeParts, applyWind, prepareGeometry, instanceTint, update,
   };
 }

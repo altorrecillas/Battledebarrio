@@ -4,6 +4,7 @@ import math
 
 from . import base as b
 from . import carpinteria as K
+from . import pz_v_super as V
 from .pz_edif_comun import baranda, caja, col_muro, col_quad, escalera, losa, luminarias, marco_xz, pantalla, quad, reves, tabique, umbral
 
 REF = '6820101CF2462S'
@@ -17,6 +18,7 @@ LUNAS = [((-59.0, -69.3), 3.0), ((-55.3, -68.3), 3.0), ((-51.6, -67.2), 3.0), ((
 MUELLE = (-45.3, -24.5)                                      # portón de la descarga
 # caja de la escalera interior: x0, x1, z0, z1. Dentro, dos tramos de metro y medio con meseta al este
 CAJA = (-51.0, -43.3, -32.15, -28.75)
+CLARABOYAS = ((-56.0, -62.0), (-46.0, -58.0), (-56.0, -50.0), (-40.0, -50.0), (-54.0, -39.5), (-39.0, -39.0))
 ALTO_CAJA = 2.45
 # escalera de hierro del muelle: u de la fachada SE (0 = esquina de la calle, 27,3 = esquina de la plaza)
 HIERRO = dict(pie=25.6, ancho=1.70, huella=.27, meseta=1.8)
@@ -33,9 +35,9 @@ def supermercado(O):
     # el muelle: hueco de persiana cerrado, solo se ve
     s = O.cuerpo(REF + '_part1', O.anillo(REF + '_part1'), y=PISO, alto=CUBIERTA - PISO, peto=PETO, color=BLANCO, zoc=GRIS, zoc_h=.70, caras='', persiana=None,
                  tinte_cub=(1.5, 1.5, 1.48, 1), azotea=dict(hueco=[hueco]), extra=puertas + lunas + [(MUELLE, 'g', 3.4, -.02, 3.1, dict(color='#c3c7c8'))],
-                 interior=dict(muro=.28, techo=TECHO, pared=(.95, .96, .96, 1), tinte_suelo=(1.05, 1.03, 1.0, 1), hueco_techo=[hueco]))
+                 interior=dict(muro=.28, techo=TECHO, mat='mp_revoco', pared=K.enf('#dcdcd6'), cielo=K.enf('#e2e1da'), tinte_suelo=(1.05, 1.03, 1.0, 1), hueco_techo=[hueco]))
     O.cuerpo(REF + '_part2', O.anillo(REF + '_part2'), alto=7.02, peto=.45, n=2, pb=3.6, piso=3.0, color='#dfe3e4', zoc=GRIS, caras='os', paso=4.2, an=1.6, hv=(1.3, .9), carp=AZUL,
-             tinte_cub=(1.5, 1.5, 1.48, 1), puerta='s', puerta_col='#6d7377')
+             tinte_cub=(1.5, 1.5, 1.48, 1), puerta='s', puerta_col='#6d7377', luces=.55)
     O.luego(_fachada, s)
     O.luego(_sala)
     O.luego(_trastienda)
@@ -54,87 +56,45 @@ def _umbral(O, c, i, u, w):
 
 
 def _fachada(O, c):
-    """Franja azul, letras y marquesinas de las dos entradas."""
-    B, noche = O.B, O.ctx.noche
-    azul = K.pint(AZUL)
-    for p, w, h in PUERTAS[:2]:                                                    # marquesina
-        i, u = O.cerca(c, p)
-        fr, W = b.marco(c.ring[i], c.ring[(i + 1) % len(c.ring)])
-        B.box_frame('mp_metal_pintado', fr, u - w / 2 - 1.0, u + w / 2 + 1.0, PISO + 2.85, PISO + 3.10, 0, 1.6, azul, 'lm', 'ftblr')
-        B.box_frame('emit', fr, u - w / 2 - .4, u + w / 2 + .4, PISO + 2.845, PISO + 2.85, .5, .9, (1.0, .97, .92, .28 if noche else .02), 'nb', 'b')
-    i, _ = O.cerca(c, (-48.0, -66.2))
-    fr, W = b.marco(c.ring[i], c.ring[(i + 1) % len(c.ring)])
-    quad(B, 'mp_metal_pintado', fr, .4, PISO + 4.15, W - .4, PISO + 5.25, .035, azul, 'lm')
-    K.letras(B, 'GREGAL', fr.sub(W * .5 - 4.2, PISO + 4.40, .04), .62, .05, '#f3f4f2', 'gotica', .02, ancho=5.6)
-    j, _ = O.cerca(c, (-62.2, -50.0))
-    f2, W2 = b.marco(c.ring[j], c.ring[(j + 1) % len(c.ring)])
-    u = O.cerca(c, (-62.2, -44.0))[1]
-    quad(B, 'mp_metal_pintado', f2, u - 9.5, PISO + 4.15, u + 9.5, PISO + 5.25, .035, azul, 'lm')
-    K.letras(B, 'GREGAL', f2.sub(u - 2.8, PISO + 4.40, .04), .62, .05, '#f3f4f2', 'gotica', .02, ancho=5.6)
-    if noche:
-        import fotometria as F
-        for f, x in ((fr, W * .5), (f2, u)):
-            F.rotulo(O.ctx, f.p(x, PISO + 4.7, .12), f.W, 6.0, .8, K=5500, luminancia=140.0)
+    """La piel de la nave, los carteles y las entradas: todo el dibujo está en pz_v_super."""
+    V.fachada(O, c, PISO, c.cima, PUERTAS, MUELLE)
 
 
-def _gondola(O, x0, x1, z, alto=1.65, fondo=.95):
-    """Estantería de dos caras: cuerpo, baldas marcadas y género en bloques. Se cubre uno detrás."""
-    B, r = O.B, b.azar('gondola', round(x0), round(z))
-    fr = marco_xz(((x0 + x1) / 2, z), (1, 0), PISO)
-    a, f = (x1 - x0) / 2, fondo / 2
-    caja(B, 'mp_metal_pintado', fr, -a, a, 0, alto, -.05, .05, K.pint('#d5d8d8'), 'fkt', 'vc', choca=False)
-    caja(B, 'mp_metal_pintado', fr, -a, a, 0, .18, -f, f, K.pint('#6f777b'), 'fklr', 'vc', choca=False)
-    B.collider_obox([round((x0 + x1) / 2, 3), PISO, z], [round(2 * a, 3), alto, fondo], 0.0, 'metal')
-    for s in (-1, 1):
-        for v in (.18, .60, 1.02, 1.40):
-            w0, w1 = sorted((s * .05, s * f))
-            B.box_frame('mp_metal_pintado', fr, -a, a, v - .03, v, w0, w1, K.pint('#e2e4e3'), 'vc', 'ft' if s > 0 else 'kt')
-            u = -a + .05
-            while u < a - .3 and v < 1.4:                                          # cajas y envases, agrupados por color
-                w = min(r.uniform(.5, 1.1), a - .05 - u)
-                h = r.uniform(.24, .34)
-                q = sorted((s * .06, s * (f - r.uniform(.04, .16))))
-                B.box_frame('flat', fr, u, u + w, v, v + h, q[0], q[1], K.liso(r.choice(('#b8442f', '#d9a036', '#e8e2cf', '#3f7f4f', '#2f5f93', '#c9c4b6', '#7a4a2a', '#d8d9d4')), .55), 'vc', ('f' if s > 0 else 'k') + 't')
-                u += w + r.uniform(.03, .2)
-    for s in (-1, 1):                                                              # cabeceras
-        B.box_frame('mp_metal_pintado', fr, s * a - .02, s * a + .02, 0, alto, -f, f, K.pint('#e2e4e3'), 'vc', 'lr')
-        O.ctx.cover.append(dict(p=[round(fr.O[0] + s * (a + .45), 2), PISO, z], n=[s, 0.0, 0.0], h=alto))
+def _bulto(B, ctx, fr, u0, u1, alto, w0, w1, cubre, sup):
+    """Lo que choca y lo que cubre de un mueble; el dibujo va aparte."""
+    caja(B, 'flat', fr, u0, u1, 0, alto, w0, w1, b.BLANCO, '', ctx=ctx, cubre=cubre, sup=sup)
 
 
 def _sala(O):
     B, ctx = O.B, O.ctx
-    tabique(B, (-61.86, TABIQUE_Z), (-33.98, TABIQUE_Z), PISO, PISO + TECHO, .16, [(2.0, 4.0, 2.3), (21.4, 23.4, 2.3)], (.94, .95, .95, 1))
-    for z in GONDOLAS_Z:                                                           # filas partidas por un pasillo central de 2,6 m
-        _gondola(O, -54.0, -47.4, z)
-        _gondola(O, -44.8, -38.2 if z > -58 else -39.6, z)
+    tabique(B, (-61.86, TABIQUE_Z), (-33.98, TABIQUE_Z), PISO, PISO + TECHO, .16, [(2.0, 4.0, 2.3), (21.4, 23.4, 2.3)], K.enf('#dcdcd6'), 'mp_revoco')
+    for k, z in enumerate(GONDOLAS_Z):                                             # filas partidas por un pasillo central de 2,6 m
+        V.gondola(O, -54.0, -47.4, z, PISO, k=k)
+        V.gondola(O, -44.8, -38.2 if z > -58 else -39.6, z, PISO, k=k + 1)
     fr = marco_xz((-46.1, -44.9), (1, 0), PISO)
     for x0, x1 in ((-7.6, -1.6), (1.4, 7.2)):                                      # arcones de congelados: a media altura
-        caja(B, 'mp_metal_pintado', fr, x0, x1, 0, .92, -.55, .55, K.pint('#e9ebea'), 'frltk', ctx=ctx, cubre='fk', sup='metal')
-        B.box_frame('flat', fr, x0 + .12, x1 - .12, .92, .925, -.42, .42, K.liso('#26343a', .1), 'vc', 't')
-        B.box_frame('mp_metal_pintado', fr, x0, x1, .30, .42, -.555, .555, K.pint(AZUL), 'vc', 'fk')
+        _bulto(B, ctx, fr, x0, x1, .92, -.55, .55, 'fk', 'metal')
+        V.congelador(B, fr, x0, x1)
     w = marco_xz((-34.0, -60.0), (0, 1), PISO)                                      # neveras murales en el muro ciego: u = z + 60, w hacia −x
-    caja(B, 'mp_metal_pintado', w, .4, 18.6, 0, 2.05, .02, .80, K.pint('#d9dcdc'), 'flrt', ctx=ctx, sup='metal')
-    for i in range(7):
-        B.box_frame('emit' if ctx.noche else 'flat', w, .5 + i * 2.6, 2.95 + i * 2.6, .45, 1.85, .80, .81, (.90, .96, 1.0, .05) if ctx.noche else K.liso('#aebcc2', .2), 'nb' if ctx.noche else 'vc', 'f')
+    _bulto(B, ctx, w, .4, 18.6, 2.05, .02, .80, '', 'metal')
+    V.murales(B, ctx, w, .4, 18.6)
     s = marco_xz((-60.6, TABIQUE_Z - .10), (1, 0), PISO)                            # mostrador de carne y pescado contra el tabique (u = x + 60,6; w hacia −z negativo)
-    for a, e in ((4.6, 12.4), (13.8, 20.0)):
-        caja(B, 'mp_azulejo', s, a, e, 0, 1.05, -2.35, -1.55, (1, 1, 1, 1), 'frltk', ctx=ctx, cubre='k')
-        B.box_frame('flat', s, a, e, 1.05, 1.35, -2.33, -2.31, K.liso('#cfe0e2', .08), 'vc', 'fk')
+    for a, e, q in ((4.6, 12.4, ('m_peix', 'PEIX', '#2f7f93')), (13.8, 20.0, ('m_carn', 'CARN', '#a3392f'))):
+        _bulto(B, ctx, s, a, e, 1.05, -2.35, -1.55, 'k', 'metal')
+        V.mostrador(B, ctx, marco_xz((-60.6 + e, TABIQUE_Z - 2.45), (-1, 0), PISO), e - a, *q)
     for i, z in enumerate((-62.6, -59.9, -57.2, -54.5)):                            # cajas de cobro, junto a la entrada del aparcamiento
         c = marco_xz((-58.6, z), (1, 0), PISO)
-        caja(B, 'mp_metal_pintado', c, -1.1, 1.1, 0, .88, -.36, .36, K.pint('#cfd3d4'), 'frltk', ctx=ctx, cubre='lr', sup='metal')
-        B.box_frame('flat', c, -1.0, .4, .88, .885, -.25, .25, K.liso('#1b1c1e', .6), 'vc', 't')
-        caja(B, 'flat', c, .55, .85, .88, 1.32, -.16, .12, K.liso('#25272a', .4), 'frltk', 'vc', choca=False)
-        if ctx.noche:
-            B.box_frame('emit', c, -.2, .2, 1.95, 2.15, -.03, .03, (.35, .85, .45, .12) if i in (1, 2) else (.5, .5, .5, .004), 'nb', 'frlk')
+        _bulto(B, ctx, c, -1.1, 1.1, .88, -.36, .36, 'lr', 'metal')
+        V.caja_cobro(B, ctx, c, i)
     for x, z in ((-53.0, -64.2), (-48.2, -63.2)):
         g = marco_xz((x, z), (.965, .262), PISO)
-        caja(B, 'mp_madera', g, -1.7, 1.7, 0, .85, -.6, .6, (1.6, 1.35, 1.1, 1), 'frltk', ctx=ctx, cubre='fk')
-        for k, col in enumerate(('#c8562a', '#d9a62f', '#5f8c3a', '#a52c2c', '#7a9a45')):
-            B.box_frame('flat', g, -1.6 + .64 * k, -1.02 + .64 * k, .85, .97, -.5, .5, K.liso(col, .6), 'vc', 'frltk')
+        _bulto(B, ctx, g, -1.7, 1.7, .85, -.6, .6, 'fk', 'wood')
+        V.fruta(B, g, r=b.azar('fruta', x))
     for x, z in ((-56.4, -46.6), (-35.9, -38.2)):                                   # palés de agua
         g = marco_xz((x, z), (1, 0), PISO)
-        caja(B, 'flat', g, -.6, .6, 0, 1.25, -.4, .4, K.liso('#7fa3b5', .25), 'frltk', ctx=ctx, cubre='frlk')
+        _bulto(B, ctx, g, -.6, .6, 1.25, -.4, .4, 'frlk', 'plastic')
+        V.pale_aigua(B, g, 0, 0, 0)
+    V.sala(O, PISO, TECHO)
     for x, z in ((-46.1, -56.0), (-46.1, -46.9), (-57.6, -50.6)):                   # pilares
         B.obox('mp_enfoscado', (x, PISO, z), (.38, TECHO, .38), 0, K.enf(BLANCO), 'lm', 'frlk')
         B.collider_obox([x, PISO, z], [.38, TECHO, .38], 0, 'concrete')
@@ -148,7 +108,8 @@ def _trastienda(O):
     B, ctx = O.B, O.ctx
     for x, z, w, d, h, c in ((-58.0, -31.6, 3.0, 1.0, 2.2, '#8f979b'), (-37.6, -34.2, 2.2, .9, 2.2, '#8f979b'), (-41.6, -30.2, 1.2, 1.0, 1.25, '#a98a5c'), (-50.2, -26.2, 1.2, 1.0, 1.10, '#a98a5c'), (-46.6, -26.6, 1.2, 1.2, 1.4, '#a98a5c'), (-55.4, -26.6, 1.2, .8, 1.15, '#a98a5c')):
         g = marco_xz((x, z), (1, 0), PISO)
-        caja(B, 'mp_metal_pintado' if h > 2 else 'mp_madera', g, -w / 2, w / 2, 0, h, -d / 2, d / 2, K.pint(c) if h > 2 else (1.7, 1.45, 1.15, 1), 'frltk', ctx=ctx, cubre='' if h > 2 else 'frlk')
+        _bulto(B, ctx, g, -w / 2, w / 2, h, -d / 2, d / 2, '' if h > 2 else 'frlk', 'metal' if h > 2 else 'wood')
+    V.instala(O, PISO, TECHO)
     luminarias(B, ctx, LUCES_T, PISO + TECHO, 4000, 2600, 'local', 1.5, (1, 0), .25)
     B.probes += [(-55.0, PISO + 1.5, -33.0), (-42.0, PISO + 1.5, -31.0)]
 
@@ -169,7 +130,7 @@ def _escalera_interior(O):
     y1 = PISO + TECHO
     # muros de la caja: abajo, en la trastienda (abierta por el oeste); arriba, el casetón con su puerta al oeste
     for p, q in (((x0 + 1.45, z1), (x1, z1)), ((x1, z1), (x1, z0)), ((x1, z0), (x0 + 1.45, z0))):
-        tabique(B, p, q, PISO, CUBIERTA, .14, (), (.93, .93, .92, 1))
+        tabique(B, p, q, PISO, CUBIERTA, .14, (), K.enf('#d6d6d0'), 'mp_revoco')
     quad(B, 'plaster', marco_xz((x0 + 1.45, z0), (0, 1), 0), 0, y1, z1 - z0, CUBIERTA, 0, (.9, .9, .9, 1), 'lm')
     f = marco_xz((x0 + 1.45, z1), (0, -1), 0)
     quad(B, 'plaster', f, 0, y1, z1 - z0, CUBIERTA, 0, (.9, .9, .9, 1), 'lm')
@@ -251,7 +212,7 @@ def _azotea(O):
         caja(B, 'louver', fr, 0, L, .12, 1.75, -.04, .04, lama, 'fktlr', 'lm', ctx=ctx, cubre='fk', sup='metal')
     for x, z, a in ((-49.0, -25.6, 0.0), (-47.4, -25.6, 0.0), (-45.8, -26.2, 0.0), (-49.0, -27.0, math.pi), (-47.4, -27.0, math.pi)):
         ctx.prop('ac_unit_01', x, z, a, y=y + .02)
-    for x, z in ((-56.0, -62.0), (-46.0, -58.0), (-56.0, -50.0), (-40.0, -50.0), (-54.0, -39.5), (-39.0, -39.0)):      # claraboyas: a la altura de un agachado
+    for x, z in CLARABOYAS:      # claraboyas: a la altura de un agachado
         fr = marco_xz((x, z), (1, 0), y)
         caja(B, 'mp_enfoscado', fr, -1.5, 1.5, 0, .75, -.8, .8, K.enf('#dfe2e1'), 'frlk', 'lm', ctx=ctx, cubre='frlk', sup='concrete')
         B.box_frame('emit' if ctx.noche else 'flat', fr, -1.42, 1.42, .75, .78, -.72, .72, (1.0, .97, .9, .035) if ctx.noche else K.liso('#dfe6e6', .2), 'nb' if ctx.noche else 'vc', 'tfrlk')
@@ -260,6 +221,7 @@ def _azotea(O):
     for u in (.3, 4.5, 8.7):
         B.box_frame('flat', fr, u - .05, u + .05, 0, .15, -.3, .3, K.liso('#6d7377', .5), 'vc', 'frlk')
     B.probes.append((-48.0, y + 1.6, -45.0))
+    V.azotea(O, next(c for c in O.cuerpos if c.id == REF + '_part1'), y, CLARABOYAS, CAJA)
 
 
 def _pantallas(O, c):

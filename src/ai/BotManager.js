@@ -114,6 +114,8 @@ export class BotManager {
     await Promise.all([
       this.assets.load(),
       this.nav.build({ seeds }).catch((e) => {
+        // sin red no llega el programa que calcula los caminos: no se empieza así (main.js ofrece reintentar)
+        if (/dynamically imported module|module script failed/i.test(e.message)) throw Object.assign(e, { corte: true });
         console.error('[ai] navmesh no disponible: los bots se moverán en línea recta', e);
       }),
     ]);

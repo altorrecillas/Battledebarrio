@@ -28,6 +28,7 @@ _A, _B = (-6.9, -134.3), (-31.0, -118.3)                      # el muro del fond
 FB, WB = b.marco(_B, _A)                                      # u' = 0 en _A, crece hacia el sur
 _ua = (_A[0] - FR.O[0]) * FR.U[0] + (_A[1] - FR.O[2]) * FR.U[2]
 _cos = -(FB.U[0] * FR.U[0] + FB.U[2] * FR.U[2])
+CORTES = (5.0, 9.4, 14.6, 19.95, 24.5)                        # juntas del muro del fondo, con su pilastra; esquivan las dos puertas
 
 
 def P(u, w):
@@ -82,7 +83,14 @@ class _Base:
     def muro(self, B, mat, fr, W, abajo, arriba, huecos=(), *a, **k):
         if abs(W - WB) < .01 and math.dist(fr.O, FB.O) < 40 and abs(fr.W[0] - FB.W[0]) < .01 and math.hypot(fr.O[0] - FB.O[0], fr.O[2] - FB.O[2]) < .01:
             huecos = [*huecos, *_huecos_fondo()]
-        b.muro(B, mat, fr, W, abajo, arriba, huecos, *a, **k)
+            corte = [0.0, *CORTES, W]
+        else:
+            n = max(1, math.ceil(W / 6.0)) if not huecos and 'u' not in k and len(a) < 4 else 1
+            corte = [W * i / n for i in range(n + 1)]
+        if len(corte) == 2:
+            return b.muro(B, mat, fr, W, abajo, arriba, huecos, *a, **k)
+        for u0, u1 in zip(corte, corte[1:]):                     # por paños: en un muro de más de 14 m el mapa de luz deja cortes en diagonal
+            b.muro(B, mat, fr, W, abajo, arriba, [h for h in huecos if h[0] >= u0 and h[2] <= u1], *a, u=(u0, u1), **k)
 
 
 def _hueco():
@@ -92,6 +100,11 @@ def _hueco():
 
 def _huecos_fondo():
     return [(ub(PUERTA_PATIO[1]), Y0, ub(PUERTA_PATIO[0]), Y0 + 2.15), (ub(PUERTA_HIERRO[1]), Y1, ub(PUERTA_HIERRO[0]), Y1 + 2.10)]
+
+
+def libres():
+    """Tramos del muro del fondo sin escalera ni puertas: lo que se puede vestir."""
+    return [(CORTES[3] + .16, WB)]
 
 
 def engancha():
@@ -297,11 +310,20 @@ def _azotea(O):
     for (p, q) in ((P(a, W_PRETIL), P(e, W_PRETIL)),):                              # pretil
         L = math.dist(p, q)
         fr = marco_xz(p, (q[0] - p[0], q[1] - p[1]), y)
-        caja(B, 'mp_enfoscado', fr, 0, L, -.02, .82, -.12, .12, col, 'fklrt', 'lm', ctx=ctx, cubre='k', sup='plaster')
-        caja(B, 'mp_enfoscado', fr, 0, L, 1.22, ALTO_PRETIL, -.12, .12, col, 'fklrb', 'lm', sup='plaster')
+        caja(B, 'mp_enfoscado', fr, 0, L, -.02, .82, -.12, .12, col, '', 'lm', ctx=ctx, cubre='k', sup='plaster')
+        caja(B, 'mp_enfoscado', fr, 0, L, 1.22, ALTO_PRETIL, -.12, .12, col, '', 'lm', sup='plaster')
         asp = [L * k - .30 for k in (.24, .78)]                                  # aspilleras
         for u, v in zip([0] + [s + .60 for s in asp], asp + [L]):
-            caja(B, 'mp_enfoscado', fr, u, v, .82, 1.22, -.12, .12, col, 'fklr', 'lm', sup='plaster')
+            caja(B, 'mp_enfoscado', fr, u, v, .82, 1.22, -.12, .12, col, '', 'lm', sup='plaster')
+        for g, m in ((fr.sub(0, 0, .12), [(s, .82, s + .60, 1.22) for s in asp]), (reves(fr, L, -.12), [(L - s - .60, .82, L - s, 1.22) for s in asp])):     # las dos caras, por paños enteros con sus aspilleras
+            k = max(1, math.ceil(L / 5.5))
+            cor = [0.0] + [min((x for x in (L * i / k, L * i / k + .8, L * i / k - .8) if all(not h[0] - .1 < x < h[2] + .1 for h in m)), key=lambda x: abs(x - L * i / k)) for i in range(1, k)] + [L]
+            for u, v in zip(cor, cor[1:]):
+                b.muro(B, 'mp_enfoscado', g, L, -.02, ALTO_PRETIL, [h for h in m if h[0] >= u and h[2] <= v], col, 'lm', None, u=(u, v))
+        for u in asp:                                                              # y el grueso del muro en cada una
+            for q in ([(u, .82, .12), (u + .6, .82, .12), (u + .6, .82, -.12), (u, .82, -.12)], [(u, 1.22, -.12), (u + .6, 1.22, -.12), (u + .6, 1.22, .12), (u, 1.22, .12)],
+                      [(u, .82, .12), (u, .82, -.12), (u, 1.22, -.12), (u, 1.22, .12)], [(u + .6, .82, -.12), (u + .6, .82, .12), (u + .6, 1.22, .12), (u + .6, 1.22, -.12)]):
+                B.poly('mp_enfoscado', [fr.p(*x) for x in q], col, 'vc')
         B.box_frame('mp_hormigon', fr, -.03, L + .03, ALTO_PRETIL, ALTO_PRETIL + .07, -.16, .16, (1.6, 1.55, 1.46, 1), 'vc', 'fktlr')
         for g in ((0, 0), (0, .02)):                                               # y por encima no se anda: lo que choca sigue hasta los 3,4 m
             q = [fr.p(0, ALTO_PRETIL, g[1]), fr.p(L, ALTO_PRETIL, g[1]), fr.p(L, 3.4, g[1]), fr.p(0, 3.4, g[1])]
@@ -355,11 +377,13 @@ def edificio_oeste(O):
     for f in (_traseras, _bajo, _escalera, _oficinas, _hierro, _azotea):
         O.luego(f)
     # local de la avenida, pegado al ala sur; tienda con dos escaparates
+    # (lo que se ve detrás de las lunas, los rótulos y los toldos: pz_v_oeste.py)
+    luna = lambda col: dict(color=col, luz=False, sucio=.2)  # noqa: E731
     O.parte(REF + '_part4', 4.40, color='#e7dcc4', caras='n', paso=3.0, zoc='#9c8f78', tinte_cub=(.95, .60, .46, 1),
-            extra=[('s', 2.3, 'e', 2.8, .05, 2.5, dict(rotulo='f_forn', puerta=1, luz=True)), ('s', 6.0, 'e', 2.6, .05, 2.5, dict(toldo=('#8f3b2e', '#e9dcc0')))])
+            extra=[('s', 2.3, 'y', 2.8, .05, 2.5, luna('#5b3a26')), ('s', 6.0, 'y', 2.6, .05, 2.5, luna('#3f5a4a'))])
     # bar bajo de la avenida
     O.parte(REF + '_part5', 2.75, peto=.25, color='#efe9da', caras='eo', paso=3.4, zoc='#7e8c86',
-            extra=[('s', 2.4, 'e', 2.4, .05, 2.2, dict(luz=True, puerta=0)), ('s', 6.1, 'e', 2.6, .05, 2.2, dict(luz=True))])
+            extra=[('s', 2.4, 'y', 2.4, .05, 2.2, luna('#7a2f28')), ('s', 6.1, 'y', 2.6, .05, 2.2, luna('#7a2f28'))])
     # el bar del patio, de una planta, con su porche hacia el jardín
     O.parte(REF + '_part1', 3.06, peto=.30, color='#f0e7d3', caras='nseo', paso=3.1, an=1.3, zoc='#8f6a4a', puerta=[(-42.0, -136.5), (-49.4, -128.5)], puerta_col='#3f5a4a')
     # tira del norte y caseta del jardín

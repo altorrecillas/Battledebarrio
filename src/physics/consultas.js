@@ -101,7 +101,7 @@ function extremo(x, y, z, ax, ay, az, bx, by, bz, cx, cy, cz) {
 
 /** Hojas del BVH que rodean a un personaje, copiadas seguidas en memoria: [caja (6), cuántos triángulos, 9 números por triángulo]… */
 class Zona {
-  constructor() { this.x0 = this.y0 = this.z0 = Infinity; this.x1 = this.y1 = this.z1 = -Infinity; this.n = 0; this.d = new Float32Array(2048); }
+  constructor() { this.x0 = this.y0 = this.z0 = Infinity; this.x1 = this.y1 = this.z1 = -Infinity; this.n = 0; this.vez = 0; this.d = new Float32Array(2048); }
   cabe(n) { if (n > this.d.length) { const d = new Float32Array(n * 1.5 | 0); d.set(this.d); this.d = d; } }
 }
 const MARGEN = 0.6, ALTO = 0.5; // m: lo que se recoge de más, para que la zona valga varios fotogramas (corriendo, unos 6)
@@ -117,6 +117,8 @@ export class Consultas {
     this.i = g.index.array;
     this.zonas = new WeakMap(); // de quién → Zona
     this.suelta = new Zona();
+    this.vez = 0; // cambia cuando se apaga o se enciende algún triángulo: las zonas recogidas antes ya no valen
+    this.deSuelto = null; // por triángulo: 1 + el objeto suelto al que pertenece, 0 si es del mapa (lo pone CollisionWorld)
     this.recogidas = 0;
   }
 
@@ -135,8 +137,16 @@ export class Consultas {
     return z;
   }
 
-  _recoge(z, x0, y0, z0, x1, y1, z1) {
+  /** Como `cercanos`, sin los triángulos de los objetos que pueden moverse: de esos se encarga Sueltos. */
+  fijos(min, max) {
+    const z = (this._fija ??= new Zona());
+    this._recoge(z, min.x, min.y, min.z, max.x, max.y, max.z, this.deSuelto);
+    return z;
+  }
+
+  _recoge(z, x0, y0, z0, x1, y1, z1, sin = null) {
     const { f, u, p, i: ix } = this;
+    z.vez = this.vez;
     z.x0 = x0; z.y0 = y0; z.z0 = z0; z.x1 = x1; z.y1 = y1; z.z1 = z1;
     this.recogidas++;
     let k = 0, n = 1;
@@ -156,7 +166,16 @@ export class Consultas {
       if (q) { d[k] = f[q]; d[k + 1] = f[q + 1]; d[k + 2] = f[q + 2]; d[k + 3] = f[q + 3]; d[k + 4] = f[q + 4]; d[k + 5] = f[q + 5]; }
       else { d[k] = d[k + 1] = d[k + 2] = -Infinity; d[k + 3] = d[k + 4] = d[k + 5] = Infinity; }
       d[k + 6] = cuantos;
+      const cab = k + 6;
       k += 7;
+      if (sin) {
+        for (let q3 = u[q + 6], fin = q3 + cuantos; q3 < fin; q3++) {
+          if (sin[q3]) { d[cab]--; continue; }
+          for (let t = q3 * 3; t < q3 * 3 + 3; t++, k += 3) { const v = ix[t] * 3; d[k] = p[v]; d[k + 1] = p[v + 1]; d[k + 2] = p[v + 2]; }
+        }
+        if (!d[cab]) k = cab - 6;
+        continue;
+      }
       for (let t = u[q + 6] * 3, fin = t + cuantos * 3; t < fin; t++, k += 3) { const v = ix[t] * 3; d[k] = p[v]; d[k + 1] = p[v + 1]; d[k + 2] = p[v + 2]; }
     }
     z.n = k;
@@ -173,7 +192,7 @@ export class Consultas {
     const x0 = Math.min(s0, e0) - radio, y0 = Math.min(s1, e1) - radio, z0 = Math.min(s2, e2) - radio;
     const x1 = Math.max(s0, e0) + radio, y1 = Math.max(s1, e1) + radio, z1 = Math.max(s2, e2) + radio;
     const Z = this.zona(quien);
-    if (!(x0 >= Z.x0 && y0 >= Z.y0 && z0 >= Z.z0 && x1 <= Z.x1 && y1 <= Z.y1 && z1 <= Z.z1)) this._recoge(Z, x0 - MARGEN, y0 - ALTO, z0 - MARGEN, x1 + MARGEN, y1 + ALTO, z1 + MARGEN);
+    if (Z.vez !== this.vez || !(x0 >= Z.x0 && y0 >= Z.y0 && z0 >= Z.z0 && x1 <= Z.x1 && y1 <= Z.y1 && z1 <= Z.z1)) this._recoge(Z, x0 - MARGEN, y0 - ALTO, z0 - MARGEN, x1 + MARGEN, y1 + ALTO, z1 + MARGEN);
     const p = Z.d, total = Z.n;
     const r2 = radio * radio + HOLGURA, m = radio + HOLGURA;
     // y la de donde está ahora, que descarta triángulos
@@ -242,12 +261,13 @@ export class Consultas {
 
   /**
    * Rayo (dirección de longitud 1) contra la malla, por las dos caras. `primero`: el choque más cercano hasta `lejos`, en _hit (se
-   * reutiliza en cada llamada), o null. `tapado`: true en cuanto aparece un choque a menos de `lejos`.
+   * reutiliza en cada llamada), o null. `tapado`: true en cuanto aparece un choque a menos de `lejos`. `sin`: los triángulos marcados
+   * ahí no cuentan (ver deSuelto).
    */
-  primero(rayo, lejos) { return this._rayo(rayo.origin, rayo.direction, lejos, false) ? _hit : null; }
-  tapado(rayo, lejos) { return this._rayo(rayo.origin, rayo.direction, lejos, true); }
+  primero(rayo, lejos, sin = null) { return this._rayo(rayo.origin, rayo.direction, lejos, false, sin) ? _hit : null; }
+  tapado(rayo, lejos, sin = null) { return this._rayo(rayo.origin, rayo.direction, lejos, true, sin); }
 
-  _rayo(o, d, lejos, basta) {
+  _rayo(o, d, lejos, basta, sin = null) {
     const { f, u, p, i: ix } = this;
     const ox = o.x, oy = o.y, oz = o.z, dx = d.x, dy = d.y, dz = d.z;
     const ix0 = 1 / dx, iy0 = 1 / dy, iz0 = 1 / dz;
@@ -297,6 +317,7 @@ export class Consultas {
         if (det > 0 ? te < 0 : te > 0) continue;
         const k = te / det, x = ox - (ox + dx * k), y = oy - (oy + dy * k), z = oz - (oz + dz * k);
         const dist = Math.sqrt(x * x + y * y + z * z);
+        if (sin !== null && dist <= lejos && sin[t / 3]) continue;
         if (basta) { if (dist < lejos) return true; continue; }
         if (dist <= lejos && dist < mejor) { mejor = dist; tri = t; mt = k; }
       }

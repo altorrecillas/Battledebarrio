@@ -11,6 +11,8 @@
 //  - Las piezas del kit entran dos veces: finas (LOD0) para las capas cercanas y simplificadas (LOD1) para las lejanas. Las que pasan de
 //    PESADA triángulos (coches, motos) no se copian: su modelo fino se funde una sola vez y cada una es un dibujo.
 //  - Los materiales de dos caras llevan sus triángulos repetidos del revés: así todo va en el mismo dibujo.
+//  - Lo que puede moverse (sillas, bombonas…) está dentro como lo demás, sin un dibujo más. Al dejar su sitio, sus vértices se juntan en un
+//    punto y deja de dar sombra ahí (`quita`); al quedarse quieto en otro, se escriben donde está (`pon`).
 import * as THREE from 'three/webgpu';
 
 export const CAPA_CERCA = 1, CAPA_MEDIA = 2, CAPA_LEJOS = 3; // capas (THREE.Layers) que ven las cámaras de sombra, además de la 0
@@ -18,7 +20,20 @@ const CELDA = 32; // m
 const ZONA = 3; // celdas de lado de una zona
 const PESADA = 20000; // triángulos
 
-const _box = new THREE.Box3(), _id = new THREE.Matrix4();
+const _box = new THREE.Box3(), _id = new THREE.Matrix4(), _id2 = new THREE.Matrix4(), _p = new THREE.Vector3();
+const _crudos = new WeakMap(); // posiciones de una malla que puede moverse → las mismas, sin comprimir
+
+function crudos(pos) {
+  let v = _crudos.get(pos);
+  if (!v) {
+    _crudos.set(pos, (v = new Float64Array(pos.count * 3)));
+    for (let k = 0; k < pos.count; k++) _p.fromBufferAttribute(pos, k).toArray(v, k * 3);
+  }
+  return v;
+}
+
+/** Un trozo del búfer, a la gráfica en el próximo dibujo. */
+function sube(position, desde, n) { position.addUpdateRange(desde, n); position.needsUpdate = true; }
 
 /** ¿Escribe solo su forma en el mapa de sombra, y siempre la misma? */
 export function esSilueta(m, { quieto = null } = {}) {
@@ -34,10 +49,10 @@ const lados = (m) => {
   return { atras: s !== THREE.FrontSide, delante: s !== THREE.BackSide };
 };
 
-/** Ya dibujada una vez, la gráfica tiene su copia: los números de este lado (decenas de MB) no hacen falta. */
+/** Ya dibujada una vez, la gráfica tiene su copia: los números de este lado (decenas de MB) no hacen falta, salvo los de lo que puede moverse, que van delante. */
 function suelta(_r, o) {
   const { attributes: { position }, index } = o.geometry;
-  if (position.array.length) position.array = new Float32Array(0);
+  if (position.array.length > position.sueltos) position.array = position.array.slice(0, position.sueltos);
   if (index.array.length) index.array = new Uint32Array(0);
   delete o.onAfterShadow;
 }
@@ -46,12 +61,12 @@ function suelta(_r, o) {
 class Tanda {
   constructor() { this.partes = []; this.nv = 0; this.ni = 0; }
 
-  /** matriz: null si la malla ya está en coordenadas del mundo. entera: todos sus triángulos van a la misma celda (la de su sitio). */
-  anade(geometry, material, matriz, entera = false) {
+  /** matriz: null si la malla ya está en coordenadas del mundo. entera: todos sus triángulos van a la misma celda (la de su sitio). suelto: orden del objeto que puede moverse. */
+  anade(geometry, material, matriz, entera = false, suelto = -1, local = null) {
     const pos = geometry.attributes.position, idx = geometry.index, n = idx ? idx.count : pos.count, l = lados(material);
     if (!n || !(l.atras || l.delante)) return;
     if (entera && !geometry.boundingBox) geometry.computeBoundingBox();
-    this.partes.push({ pos, ix: idx?.array, n, matriz, box: entera ? geometry.boundingBox : null, ...l });
+    this.partes.push({ pos, ix: idx?.array, n, matriz, box: entera ? geometry.boundingBox : null, suelto, local, ...l });
     this.nv += pos.count;
     this.ni += n * (l.atras && l.delante ? 2 : 1);
   }
@@ -69,8 +84,11 @@ class Tanda {
       uk = k; uq = q;
       return q;
     };
-    let v0 = 0;
+    let v0 = 0, sueltos = 0;
+    const mueven = [];
+    this.partes.sort((a, b) => (b.suelto >= 0) - (a.suelto >= 0)); // lo que puede moverse, al principio del búfer
     for (const p of this.partes) {
+      if (p.suelto >= 0) { sueltos = (v0 + p.pos.count) * 3; mueven.push(p); }
       const { pos, ix, n, matriz, atras, delante } = p, nv = pos.count, veces = atras && delante ? 2 : 1;
       p.v0 = v0;
       if (!matriz && pos.array instanceof Float32Array && !pos.isInterleavedBufferAttribute && pos.itemSize === 3) P.set(pos.array.subarray(0, nv * 3), v0 * 3);
@@ -113,14 +131,17 @@ class Tanda {
         if (delante) { const d = w.va++ * 3; I[d] = a; I[d + 1] = espejo ? b : c; I[d + 2] = espejo ? c : b; }
       }
     }
-    this.partes.length = 0;
+    this.partes = [];
     const zonas = [];
     let z = null;
     for (const c of orden) {
       if (z && z.zx === c.zx && z.zz === c.zz) { z.n += c.n; z.box.union(c.box); } else zonas.push((z = { zx: c.zx, zz: c.zz, ini: c.ini, n: c.n, box: c.box.clone() }));
     }
     const todo = [{ ini: 0, n: this.ni / 3, box: zonas.reduce((a, c) => a.union(c.box), new THREE.Box3()) }];
-    return { position: new THREE.BufferAttribute(P, 3), index: new THREE.BufferAttribute(I, 1), celdas: orden, zonas, todo };
+    const position = new THREE.BufferAttribute(P, 3);
+    position.sueltos = sueltos;
+    for (const p of mueven) { const c = info[p.q]; p.position = position; p.tramos = [c, zonas.find((w) => w.zx === c.zx && w.zz === c.zz), todo[0]]; }
+    return { position, index: new THREE.BufferAttribute(I, 1), celdas: orden, zonas, todo, mueven };
   }
 }
 
@@ -137,13 +158,14 @@ export class ShadowProxies {
     this.fino = new Tanda();
     this.simple = new Tanda();
     this.pesadas = []; // [{ tanda, matrices }]
+    this.mueven = new Map(); // orden del objeto que puede moverse → sus partes
     this.quietos = []; // [{ o, vivos }]: grupos cuyos hijos ya están en las siluetas, y los que siguen dibujándose uno a uno
   }
 
-  /** Una pieza del kit, repetida en `matrices`: sus mallas opacas [{ geometry, material, local }] finas y simplificadas. */
-  anadePieza(finas, simples, matrices) {
+  /** Una pieza del kit, repetida en `matrices`: sus mallas opacas [{ geometry, material, local }] finas y simplificadas. `sueltos`: cuál es cada una entre los objetos que pueden moverse. */
+  anadePieza(finas, simples, matrices, sueltos = null) {
     const _m = new THREE.Matrix4();
-    const copia = (tanda, partes) => { for (const m of matrices) for (const p of partes) tanda.anade(p.geometry, p.material, _m.multiplyMatrices(m, p.local).clone(), true); };
+    const copia = (tanda, partes) => { matrices.forEach((m, i) => { for (const p of partes) tanda.anade(p.geometry, p.material, _m.multiplyMatrices(m, p.local).clone(), true, sueltos ? sueltos[i] : -1, p.local); }); };
     copia(this.simple, simples);
     const n = finas.reduce((a, { geometry: g }) => a + (g.index ? g.index.count : g.attributes.position.count) / 3, 0);
     if (n < PESADA) { copia(this.fino, finas); return; }
@@ -159,13 +181,15 @@ export class ShadowProxies {
     const t0 = performance.now();
     let bytes = 0, dibujos = 0;
     const mallas = (f, tramos, capa, nombre) => {
-      for (const { ini, n, box } of tramos) {
+      for (const tramo of tramos) {
+        const { ini, n, box } = tramo;
         const g = new THREE.BufferGeometry();
         g.setAttribute('position', f.position);
         g.setIndex(f.index);
         g.setDrawRange(ini * 3, n * 3);
         g.boundingBox = box;
         g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+        tramo.esfera = g.boundingSphere;
         const m = new THREE.Mesh(g, this.material);
         m.name = `silueta:${nombre}`;
         m.castShadow = true;
@@ -193,12 +217,41 @@ export class ShadowProxies {
         if (this.group.children.length - 1 > de) { o.geometry.dispose(); o.geometry = this.group.children[de].geometry; }
       }
     }
+    for (const f of [F, S]) for (const p of f?.mueven || []) { p.crudos = crudos(p.pos); (this.mueven.get(p.suelto) ?? this.mueven.set(p.suelto, []).get(p.suelto)).push(p); }
     this.nivel = this.fino = this.simple = this.pesadas = null;
     const tri = (f) => Math.round((f?.index.count || 0) / 3000);
     this.group.updateMatrixWorld(true);
     this.group.updateMatrixWorld = () => {}; // quietas: no hace falta recorrerlas en cada fotograma
     console.info(`[world] siluetas de sombra: nivel ${tri(N)}k, piezas ${tri(F)}k y ${tri(S)}k triángulos, ${dibujos} mallas, ${(bytes / 1048576).toFixed(1)} MB, ${(performance.now() - t0).toFixed(0)} ms`);
     return this;
+  }
+
+  /** El objeto suelto i ya no está ahí: sus triángulos se quedan en nada. */
+  quita(i) {
+    for (const { position, v0, pos } of this.mueven.get(i) || []) {
+      const a = position.array, o = v0 * 3, n = pos.count * 3;
+      for (let k = 3; k < n; k += 3) { a[o + k] = a[o]; a[o + k + 1] = a[o + 1]; a[o + k + 2] = a[o + 2]; }
+      sube(position, o, n);
+    }
+  }
+
+  /** El objeto suelto i está quieto en `matriz`. */
+  pon(i, matriz) {
+    for (const { position, v0, crudos: v, local, tramos } of this.mueven.get(i) || []) {
+      const a = position.array, o = v0 * 3, n = v.length, m = _id2.multiplyMatrices(matriz, local).elements;
+      let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+      for (let k = 0; k < n; k += 3) {
+        const vx = v[k], vy = v[k + 1], vz = v[k + 2];
+        const x = m[0] * vx + m[4] * vy + m[8] * vz + m[12], y = m[1] * vx + m[5] * vy + m[9] * vz + m[13], z = m[2] * vx + m[6] * vy + m[10] * vz + m[14];
+        a[o + k] = x; a[o + k + 1] = y; a[o + k + 2] = z;
+        if (x < x0) x0 = x; if (x > x1) x1 = x;
+        if (y < y0) y0 = y; if (y > y1) y1 = y;
+        if (z < z0) z0 = z; if (z > z1) z1 = z;
+      }
+      _box.min.set(x0, y0, z0); _box.max.set(x1, y1, z1);
+      for (const t of tramos) if (!t.box.containsBox(_box)) { t.box.union(_box); if (t.esfera) t.box.getBoundingSphere(t.esfera); } // puede haber cambiado de celda: la suya crece
+      sube(position, o, n);
+    }
   }
 
   /** Corre `dibuja` con las siluetas en vez de lo que representan. */

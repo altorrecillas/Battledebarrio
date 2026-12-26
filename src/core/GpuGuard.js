@@ -31,6 +31,16 @@ export const ESCALONES = [
  */
 export const webgpuEntero = (adaptador) => !!adaptador?.features?.has('core-features-and-limits');
 
+/** El adaptador de WebGPU, con plazo: hay controladores en los que pedirlo no contesta nunca, y el juego se quedaba en el 1 %. null: no hay, o no contesta. */
+export async function pideAdaptador(opciones, plazo = 4000) {
+  let reloj;
+  const tarda = new Promise((r) => { reloj = setTimeout(r, plazo, 'tarda'); });
+  const a = await Promise.race([navigator.gpu?.requestAdapter(opciones), tarda]).finally(() => clearTimeout(reloj));
+  if (a !== 'tarda') return a ?? null;
+  console.warn('[gráfica] WebGPU no contesta: se sigue sin él');
+  return null;
+}
+
 const caidasWebGPU = () => {
   try { const s = JSON.parse(localStorage.getItem(CLAVE_WEBGPU)); return s?.e === EDICION ? s.n | 0 : 0; } catch { return 0; }
 };

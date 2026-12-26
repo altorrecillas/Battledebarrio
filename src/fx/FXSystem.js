@@ -3,6 +3,7 @@
 //   `weapon:fire` de bots (fogonazo, trazadora, luz), `explosion` (explosión completa).
 // - API directa para el arma del jugador: muzzleWorld(), tracer(), ejectShell(), explosion()...
 // Todo con pools fijos: cero asignaciones durante el combate.
+import { Roturas } from './roturas.js';
 import * as THREE from 'three/webgpu';
 import { fxOnlyColor, protectGBuffer } from './fxMRT.js';
 import { getFXTextures } from './FXTextures.js';
@@ -76,6 +77,7 @@ export class FXSystem {
     this.priority = 60;
     const preset = engine.preset || {};
     this.quality = preset.particles ?? 1;
+    this.roturas = bus?.on ? new Roturas(this, bus) : null;
     this.textures = getFXTextures();
 
     const scene = engine.scene;
@@ -727,6 +729,7 @@ export class FXSystem {
     const sp = this.engine.pipeline?.scenePass || null;
     if (sp !== this._gbufPass) this._gbufPass = protectGBuffer(this.engine);
     if (dt <= 0) return;
+    this.roturas?.update(dt);
     const cam = this.engine.camera;
     // emisiones programadas
     for (let i = 0; i < this._sched.length; i++) {
@@ -788,6 +791,7 @@ export class FXSystem {
   }
 
   dispose() {
+    this.roturas?.dispose();
     for (const off of this._offs) off();
     this._offs = [];
     this.add.dispose();

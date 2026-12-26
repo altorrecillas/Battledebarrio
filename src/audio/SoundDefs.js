@@ -14,7 +14,7 @@ export const MAX_VOICES = 72;
 
 export const GROUP_LIMITS = {
   gun: 16, gunfar: 8, tail: 6, mech: 8, foot: 12, impact: 12, casing: 8, whizz: 4, expl: 8,
-  fb: 4, ui: 6, player: 6, ks: 6, amb: 12, bed: 6, music: 3, misc: 8,
+  fb: 4, ui: 6, player: 6, ks: 6, amb: 12, bed: 6, music: 3, misc: 8, suelto: 10, rueda: 3,
 };
 
 const MECH = { group: 'mech', pri: 45, ref: 1.6, roll: 1.4, max: 28, send: 0.05, pr: 0.4, vr: 1.5 };
@@ -46,6 +46,12 @@ const RULES = [
   ['impact.flesh', { pri: 60, send: 0.06 }],
   ['bullet.', { group: 'whizz', pri: 75, ref: 2, roll: 1, max: 30, send: 0.04, pr: 1.0, vr: 1.5, occl: false, cooldown: 0.04 }],
   ['bullet.ricochet', { group: 'impact', pri: 48, ref: 5, roll: 0.9, max: 120, send: 0.2, pr: 1.5, vr: 2, occl: true }],
+
+  // ---- things that fall, roll and break (audio/sueltos.js)
+  ['suelto.', { group: 'suelto', pri: 34, ref: 2.4, roll: 1.2, max: 45, send: 0.14, pr: 0.9, vr: 2, cooldown: 0.02 }],
+  [/^suelto\.(bombona|bidon)\./, { ref: 4, max: 70 }],
+  [/^suelto\.\w+\.rompe$/, { pri: 52, ref: 4, roll: 1, max: 80, send: 0.18 }],
+  [/^suelto\.(rueda|arrastra)\./, { group: 'rueda', pri: 30, ref: 2, max: 30, pr: 0, vr: 0, cooldown: 0 }],
 
   // ---- explosions
   ['explosion.', { group: 'expl', pri: 95, ref: 14, roll: 0.8, max: 500, send: 0.08, pr: 0.5, vr: 1, cooldown: 0.02 }],

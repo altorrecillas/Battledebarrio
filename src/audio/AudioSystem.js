@@ -19,6 +19,7 @@ import { EventRouter } from './EventRouter.js';
 import { Acoustics } from './Acoustics.js';
 import { AmbienceDirector } from './Ambience.js';
 import { MusicDirector } from './Music.js';
+import { SonidoSueltos } from './sueltos.js';
 
 const BUSES = ['sfx', 'ui', 'music', 'ambience'];
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -28,7 +29,7 @@ function preloadPrio(n) {
   if (n.startsWith('ui.')) return 1;
   if (/\.(fire|tail|tail_plaza|tail_cal)$/.test(n) || n.startsWith('foot.') || n.startsWith('impact.') || n.startsWith('bullet.')) return 3;
   if (n.startsWith('player.') || n.startsWith('wpn.') || n.startsWith('casing.') || /^(toro_ar|chispa_smg|bravo_pistol|trueno_sg|halcon_sr)\./.test(n)) return 4;
-  if (n.startsWith('explosion.') || n.startsWith('grenade.') || n.startsWith('melee.') || n.startsWith('ks.')) return 5;
+  if (n.startsWith('explosion.') || n.startsWith('grenade.') || n.startsWith('melee.') || n.startsWith('ks.') || n.startsWith('suelto.')) return 5;
   if (n.startsWith('stinger.')) return 6;
   return 99; // amb.* and music.* load on demand
 }
@@ -66,6 +67,7 @@ export class AudioSystem {
     this.router = new EventRouter(this);
     this.ambience = new AmbienceDirector(this);
     this.music = new MusicDirector(this);
+    this.sueltos = this.bus?.on ? new SonidoSueltos(this, this.bus) : null;
     if (this.bus?.on) this.router.attach(this.bus);
     if (domUi && typeof document !== 'undefined') this._installDomUi();
     if (preload) {
@@ -575,6 +577,7 @@ export class AudioSystem {
     dt = Math.min(Math.max(dt || 0, 0), 0.25);
     const now = this.ctx.currentTime;
     this._updateListener();
+    this.sueltos?.update(dt);
     try {
       this.acoustics.update(dt);
     } catch (e) {
@@ -677,6 +680,7 @@ export class AudioSystem {
 
   dispose() {
     this.router.detach();
+    this.sueltos?.dispose();
     for (const off of this._domOffs) off();
     this._domOffs.length = 0;
     this._removeRetry?.();
