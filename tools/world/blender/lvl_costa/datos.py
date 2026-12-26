@@ -51,14 +51,43 @@ def _bilineal(M, c, r):
     return (M[r0, c0] * (1 - fc) + M[r0, c0 + 1] * fc) * (1 - fr) + (M[r0 + 1, c0] * (1 - fc) + M[r0 + 1, c0 + 1] * fc) * fr
 
 
+def _clave(region=None):
+    """Trazado que toca: el de la ficha («plaza» = la plaza entera, pz_trazado.py) o el de su región."""
+    f = ficha()
+    return f.trazado if region in (None, f.region) and f.trazado else region or f.region
+
+
 @lru_cache(None)
 def _relieve(region):
     d = np.load(os.path.join(DERIVADOS, f'{region}_relieve.npz'))
     return d['suelo'].astype(np.float64) * .002, d['encima'].astype(np.float64) * .02, float(d['x0']), float(d['z0'])
 
 
+@lru_cache(None)
+def _relieve_limpio(clave, region):
+    """El relieve sin lo que el LiDAR tomó por suelo y no lo es (las rampas de la pasarela): se rellena con lo de alrededor."""
+    M = _relieve(region)
+    if clave != 'plaza':
+        return M
+    from . import pz_trazado
+    S = M[0].copy()
+    X, Z = np.meshgrid(M[2] + np.arange(S.shape[1]) * PASO, M[3] + np.arange(S.shape[0]) * PASO)
+    m = np.zeros(S.shape, bool)
+    for r in pz_trazado.RELLENOS:
+        m |= _dentro(r, X, Z)
+    j, i = np.nonzero(m)
+    v = (slice(j.min() - 12, j.max() + 13), slice(i.min() - 12, i.max() + 13))
+    A = np.where(m[v], np.nan, S[v])
+    A = _rellena(A)
+    for _ in range(60):                                   # y se alisa el remiendo, dejando quieto lo de fuera
+        P = np.pad(A, 1, 'edge')
+        A = np.where(m[v], (P[:-2, 1:-1] + P[2:, 1:-1] + P[1:-1, :-2] + P[1:-1, 2:]) / 4, A)
+    S[v] = A
+    return (S, *M[1:])
+
+
 def _lee(k, x, z):
-    M = _relieve(ficha().region)
+    M = _relieve_limpio(_clave(), ficha().region)
     x, z = np.asarray(x, float), np.asarray(z, float)
     v = _bilineal(M[k], (x - M[2]) / PASO, (z - M[3]) / PASO)
     return float(v) if v.ndim == 0 else v
@@ -77,7 +106,7 @@ def superficie(x, z):
 # El suelo es una pila de capas pintadas unas sobre otras: en cada punto manda la última que lo contiene. Cada capa es un
 # polígono en planta con su tipo (qué fórmula de altura lleva) y su material. Las líneas de bordillo van aparte, dibujadas por
 # la cara que ve la calzada. Todo medido sobre la ortofoto de 2025 y el LiDAR; terreno.py solo lo convierte en malla.
-AMBITO = {'mp_plaza': (-88.0, -188.0, 88.0, -12.0)}      # hasta aquí llega el trazado; fuera, relieve tal cual
+AMBITO = {'mp_plaza': (-88.0, -188.0, 88.0, -12.0), 'plaza': (-150.0, -212.0, 150.0, 196.0)}      # hasta aquí llega el trazado; fuera, relieve tal cual
 ANILLO = (20.0, -67.2, 35.4, 45.5)                       # rotonda de la plaza: centro x, z; radio de la isla y del bordillo de fuera
 ROSADO = (.9744, .2250)                                  # rumbo del paseo y del aparcamiento central
 FACHADA = (.8202, -.5721)                                # rumbo de la fachada del edificio del oeste: orienta panot y losa
@@ -226,11 +255,20 @@ def _trazado_mp_plaza():
     return T
 
 
+def _trazado_plaza():
+    from . import pz_trazado
+    return pz_trazado.trazado(sys.modules[__name__])
+
+
+def ambito():
+    """Rectángulo (x0, z0, x1, z1) hasta el que llega el suelo trazado del mapa."""
+    return AMBITO[_clave()]
+
+
 @lru_cache(None)
 def trazado(region=None):
     """Capas, bordillos y piezas del suelo de la región, o None si aún no se ha trazado (calas y Jaén)."""
-    r = region or ficha().region
-    f = globals().get('_trazado_' + r)
+    f = globals().get('_trazado_' + _clave(region))
     if not f:
         return None
     T = f()
@@ -238,6 +276,10 @@ def trazado(region=None):
         a = np.array(c['anillo'])
         c['caja'] = (*a.min(0), *a.max(0))
     T['orden'] = {c['id']: i for i, c in enumerate(T['capas'])}
+    T['cajas'] = np.array([c['caja'] for c in T['capas']])
+    for c in T['capas']:                                   # sobre qué capas se pinta: tabla de sí o no (la última casilla, la −1, es «fuera»)
+        c['sobre'] = np.zeros(len(T['capas']) + 1, bool)
+        c['sobre'][[T['orden'][q] for q in c.get('dentro', ()) if q in T['orden']]] = True
     return T
 
 
@@ -248,11 +290,16 @@ def capa_en(x, z):
     k = np.full(x.shape, -1)
     if T is None:
         return k
-    for i, c in enumerate(T['capas']):
+    todas = range(len(T['capas']))
+    if x.size <= 64:                                       # pocos puntos: solo las capas cuya caja toca alguno
+        C, X, Z = T['cajas'], x.reshape(-1, 1), z.reshape(-1, 1)
+        todas = np.nonzero(((X >= C[:, 0]) & (X <= C[:, 2]) & (Z >= C[:, 1]) & (Z <= C[:, 3])).any(0))[0].tolist()
+    for i in todas:
+        c = T['capas'][i]
         a, b_, e, g = c['caja']
         m = (x >= a) & (x <= e) & (z >= b_) & (z <= g)
         if c.get('dentro'):
-            m &= np.isin(k, [T['orden'][q] for q in c['dentro']])
+            m &= c['sobre'][k]
         if m.any():
             m[m] = _dentro(c['anillo'], x[m], z[m])
             k[m] = i
@@ -330,6 +377,10 @@ def _guardado(nombre, region, construye):
     h = hashlib.sha1(open(os.path.abspath(__file__).replace('.pyc', '.py'), 'rb').read())
     for f in (f'{region}_relieve.npz', f'{region}_catastro.json'):
         h.update(open(os.path.join(DERIVADOS, f), 'rb').read())
+    if _clave(region) == 'plaza':
+        nombre = 'pz_' + nombre
+        for f in ('pz_trazado.py', 'pz_barranco.py', 'pz_via.py'):
+            h.update(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), f), 'rb').read())
     d = os.path.join(os.path.expanduser('~'), '.cache', 'battledebarrio', 'costa')
     ruta = os.path.join(d, f'{region}_{nombre}_{h.hexdigest()[:12]}.npz')
     if os.path.exists(ruta):
@@ -362,7 +413,7 @@ def _finos(region):
     def haz():
         C = _campos(region)
         _calzada_lista[region] = C['calzada']                 # la coronación del bordillo se apoya en ella
-        x0, z0, x1, z1 = AMBITO[region]
+        x0, z0, x1, z1 = ambito()
         X, Z = np.meshgrid(np.arange(x0, x1 + .01, .25), np.arange(z0, z1 + .01, .25))
         v = {n: _acera(n, C[n], X.ravel(), Z.ravel()).reshape(X.shape).astype(np.float32) for n in ('acera', 'parcela', 'isla', 'paseo')}
         k = capa_en(X.ravel(), Z.ravel()).reshape(X.shape)
@@ -372,7 +423,7 @@ def _finos(region):
             w = np.clip(2 * _difumina(m, 1.8), 0, 1)
             w = w * w * (3 - 2 * w)
             v[de] = (v[de] * (1 - w) + v[a] * w).astype(np.float32)
-        return dict(v, calzada=C['calzada'].astype(np.float32))
+        return dict(v, calzada=C['calzada'].astype(np.float32), **({'ladera': C['ladera'].astype(np.float32)} if 'ladera' in C else {}))
     return _guardado('suelos', region, haz)
 
 
@@ -380,7 +431,7 @@ def _finos(region):
 def _campos(region):
     """Cota de cada clase de suelo en la rejilla de 50 cm, suavizada solo con celdas de su clase: la calzada no se ensucia con la
     acera ni la acera con el podio, y cada una sigue valiendo unos metros más allá de su borde."""
-    M, _, x0, z0 = _relieve(region)
+    M, _, x0, z0 = _relieve_limpio(_clave(region), region)
     T = trazado(region)
     X, Z = np.meshgrid(x0 + np.arange(M.shape[1]) * PASO, z0 + np.arange(M.shape[0]) * PASO)
     k = capa_en(X.ravel(), Z.ravel()).reshape(X.shape)
@@ -396,7 +447,8 @@ def _campos(region):
         casas |= _dentro(p['anillos'][0], X, Z)
     lejos = borde > .8
     calz = _suaviza(M, (tipo == 'calzada') & lejos, 1.6)
-    return dict(calzada=calz, acera=_suaviza(M, (tipo == 'acera') & lejos & ~casas, 1.4), parcela=_suaviza(M, (tipo == 'parcela') & ~casas, 1.6),
+    ladera = dict(ladera=_suaviza(M, np.ones(M.shape, bool), .7)) if _clave(region) == 'plaza' else {}
+    return dict(ladera, calzada=calz, acera=_suaviza(M, (tipo == 'acera') & lejos & ~casas, 1.4), parcela=_suaviza(M, (tipo == 'parcela') & ~casas, 1.6),
                 isla=_suaviza(M, ((tipo == 'isla') | (tipo == 'arriate')) & (borde > .6), .45), paseo=_suaviza(M, (tipo == 'paseo') & lejos, 1.5))
 
 
@@ -416,7 +468,7 @@ def _sm(a, b_, t):
 def realce(b_, x, z):
     """Altura del bordillo b_ sobre la calzada en los puntos (x, z) de su línea: baja a 1,5 cm en los vados."""
     f = np.ones(np.shape(x))
-    for vx, vz, r in trazado()['vados']:
+    for vx, vz, r in list(trazado()['vados']) + list(b_.get('vados', ())):
         f = np.minimum(f, _sm(r, r + 1.0, np.hypot(x - vx, z - vz)))
     return .015 + (b_['realce'] - .015) * f
 
@@ -486,12 +538,26 @@ def altura(x, z):
     f, x, z = x.shape, x.ravel(), z.ravel()
     k = capa_en(x, z)
     y = np.array(np.atleast_1d(terreno(x, z)), float)
-    tipos = [c['tipo'] for c in T['capas']]
-    for t in set(tipos):
-        m = np.isin(k, [i for i, q in enumerate(tipos) if q == t])
+    tipos = np.array([c['tipo'] for c in T['capas']] + [''])[k]
+    for t in set(tipos.tolist()) - {''}:
+        m = tipos == t
         if m.any():
             y[m] = altura_tipo(t, x[m], z[m])
     return float(y[0]) if esc else y.reshape(f)
+
+
+def _terraza(x, z):
+    """Cota de los suelos en alto: la de la terraza en la que cae el punto o, en su borde, la más cercana."""
+    y, mejor = np.zeros(np.shape(x)), np.full(np.shape(x), 1e9)
+    for c in trazado()['capas']:
+        if c['tipo'] != 'terraza':
+            continue
+        d = np.where(_dentro(c['anillo'], x, z), 0.0, a_linea(x, z, c['anillo'], True)[0])
+        k = d < mejor
+        q = c['cota']
+        y = np.where(k, q if np.isscalar(q) else q[0] + q[1] * x + q[2] * z, y)
+        mejor = np.minimum(mejor, d)
+    return y
 
 
 def altura_tipo(t, x, z):
@@ -502,8 +568,15 @@ def altura_tipo(t, x, z):
         return calzada(x, z, False) + .09
     if t == 'alcorque':
         return altura_tipo('acera', x, z) - .045 + .02 * ruido(x, z, .28, 41)
-    r = ficha().region
-    y = _bilineal(_finos(r)[{'arriate': 'paseo'}.get(t, t)], (x - AMBITO[r][0]) / .25, (z - AMBITO[r][1]) / .25).astype(float)
+    if t == 'arriate_acera':                              # parterre a ras de la acera, con la tierra un poco hundida
+        return altura_tipo('acera', x, z) - .05 + .015 * ruido(x, z, .35, 31)
+    if t == 'terraza':
+        return _terraza(x, z)
+    r, A = ficha().region, ambito()
+    if t in ('barranco', 'via'):
+        import importlib
+        return importlib.import_module('.pz_' + t, __package__).cota(x, z, lambda a, c: _a_rejilla(_finos(r)['ladera'], a, c).astype(float), sys.modules[__name__])
+    y = _bilineal(_finos(r)[{'arriate': 'paseo'}.get(t, t)], (x - A[0]) / .25, (z - A[1]) / .25).astype(float)
     if t == 'acera':
         for a in trazado()['alcorques']:                  # las raíces levantan la losa alrededor del tronco
             d = np.hypot(x - a['p'][0], z - a['p'][1]) / a['lado']
@@ -511,7 +584,7 @@ def altura_tipo(t, x, z):
     elif t == 'arriate':
         y = y - .05 + .015 * ruido(x, z, .35, 31)
     elif t == 'isla':
-        y = y + (.014 * ruido(x, z, .9, 33) + .006 * ruido(x, z, .35, 34)) * np.clip((np.abs(y - _bilineal(_finos(r)['paseo'], (x - AMBITO[r][0]) / .25, (z - AMBITO[r][1]) / .25)) / .02), 0, 1)
+        y = y + (.014 * ruido(x, z, .9, 33) + .006 * ruido(x, z, .35, 34)) * np.clip((np.abs(y - _bilineal(_finos(r)['paseo'], (x - A[0]) / .25, (z - A[1]) / .25)) / .02), 0, 1)
     return y
 
 

@@ -13,6 +13,7 @@ import * as THREE from 'three/webgpu';
 import { NavSystem, preparaNav, sueltaNav } from './nav/NavSystem.js';
 import { SoldierAssets } from './character/SoldierAssets.js';
 import { SoldierAvatar } from './character/SoldierAvatar.js';
+import { GrupoMunecos } from './character/Ragdoll.js';
 import { Bot } from './Bot.js';
 import { BotBrain } from './BotBrain.js';
 import { getDifficulty } from './difficulty.js';
@@ -253,6 +254,7 @@ export class BotManager {
     bot.respawn(position ? position.clone() : new THREE.Vector3(), yaw);
     // primera pose (hitboxes válidas desde el principio)
     bot.updateAvatar(0, true);
+    if (!this._munecos && bot.avatar) (this._munecos = new GrupoMunecos(this.collision)).ensaya(bot.avatar);
     this.bus.emit('bot:spawn', { bot, entity: bot });
     return bot;
   }

@@ -9,6 +9,7 @@
 // cambia despacio y así no gasta ninguna de las 16 texturas por píxel) y la normal se aplica por píxel.
 import * as THREE from 'three/webgpu';
 import { vec2, vec3, float, uniform, texture, texture3D, vertexStage, dot, log, pow, max, clamp, smoothstep, mix, length } from 'three/tsl';
+import { descarga } from '../core/descarga.js';
 
 const LUMA = vec3(0.2126, 0.7152, 0.0722);
 
@@ -18,9 +19,7 @@ export const figura = { activa: false, contraluz: uniform(0), minimo: uniform(0)
 export class LightGrid {
   /** @param entry `bake.grid` del JSON del mapa · @param curve uniformes de la luz horneada (MaterialLibrary.u) */
   static async load(entry, url, curve) {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`rejilla de luz: ${res.status}`);
-    return new LightGrid(entry, await res.arrayBuffer(), curve);
+    return new LightGrid(entry, await descarga(url), curve);
   }
 
   constructor(e, buf, curve) {

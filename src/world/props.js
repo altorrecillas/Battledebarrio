@@ -228,6 +228,23 @@ function nearShadows(set, cerca) {
   for (const inst of set) { inst.onBeforeShadow = antes; inst.onAfterShadow = despues; }
 }
 
+/** Prisma de ocho lados con el volumen de una planta (algo metido hacia dentro: las puntas de las hojas ceden), para lo que choca con el cuerpo. */
+function bulto(node) {
+  const { min, max } = new THREE.Box3().setFromObject(node);
+  const cx = (min.x + max.x) / 2, cz = (min.z + max.z) / 2, rx = (max.x - min.x) * 0.42, rz = (max.z - min.z) * 0.42, y1 = min.y + (max.y - min.y) * 0.88;
+  const p = [], ix = [];
+  for (let i = 0; i < 8; i++) {
+    const a = ((i + 0.5) * Math.PI) / 4, b = (i + 1) % 8;
+    for (const y of [min.y, y1]) p.push(cx + Math.cos(a) * rx, y, cz + Math.sin(a) * rz);
+    ix.push(i * 2, i * 2 + 1, b * 2 + 1, i * 2, b * 2 + 1, b * 2);
+    if (i > 1) ix.push(1, i * 2 + 1, i * 2 - 1, 0, i * 2 - 2, i * 2);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  g.setIndex(ix);
+  return new THREE.Mesh(g);
+}
+
 /**
  * @param {object[]} list campo `props` del mapa
  * @param {object} [o.arboles] campo `arboles` del mapa (leeArboles en impostors.js)
@@ -432,20 +449,24 @@ export async function loadKitProps(engine, root, list, { envDiffuse, arboles = n
     // colisión (p.nocol: sin colisión, p. ej. sillas de terraza; p.noshoot: frena el paso pero no las balas, p. ej. malla)
     // las piezas de costa (mp_*) sin nodo COL no chocan: matas, pinocha, hojarasca (su LOD0 entero serían 850.000 triángulos)
     const colSrc = col || (id.startsWith('mp_') ? null : lod0);
+    // Sin COL (macetas, matas, tendederos), a las balas les basta el modelo simplificado y al cuerpo, si es una planta, un bulto de ocho lados: con
+    // el modelo fino, las hojas de los geranios eran el 86 % de los triángulos sólidos de Albanchez y el 97 % de los de la Calle del Sol.
+    const formas = !colSrc || col ? [[colSrc, true, true]] : isVeg ? [[lod1 || lod0, false, true], [bulto(lod0), true, false]] : [[lod1 || lod0, true, true]];
     for (const shootable of colSrc ? [true, false] : []) {
       const idx = [];
       items.forEach((p, i) => { if (!p.nocol && !p.noshoot === shootable) idx.push(i); });
       if (!idx.length) continue;
-      colSrc.traverse((o) => {
+      for (const [forma, solid, tiros] of formas) forma.traverse((o) => {
         if (!o.isMesh) return;
         const ci = new THREE.InstancedMesh(o.geometry, undefined, idx.length);
-        const local = o.matrixWorld.clone();
-        idx.forEach((i, k) => {
-          tmpM.multiplyMatrices(matrices[i], local);
-          ci.setMatrixAt(k, tmpM);
-        });
+        idx.forEach((i, k) => ci.setMatrixAt(k, tmpM.multiplyMatrices(matrices[i], o.matrixWorld)));
         ci.updateMatrixWorld(true);
-        collision.addMesh(ci, { surface, solid: true, shootable });
+        ci.userData.planta = !tiros; // el prisma de una mata frena, pero nadie se encarama a él (Player._tryMantle)
+        collision.addMesh(ci, { surface, solid, shootable: tiros && shootable });
+      });
+      colSrc.traverse((o) => {
+        if (!o.isMesh) return;
+        const local = o.matrixWorld;
         // copia en coordenadas de mundo para el navmesh (los bots deben rodear coches, cabina, cajas…)
         const base = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry;
         for (const i of idx) {

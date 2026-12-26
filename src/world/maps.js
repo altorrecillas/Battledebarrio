@@ -74,6 +74,22 @@ export const PRUEBAS = {
       postFX: { exposure: 0.88, contrast: 1.11, saturation: 1.07, shadowTint: [1, 1, 1], highlightTint: [1.035, 1, 0.945] },
     },
   },
+  // la plaza entera (200 × 300 m), de noche: en construcción, sin publicar
+  mp_plaza: {
+    id: 'mp_plaza', name: 'Plaza de Tarragona', place: 'Costa de Tarragona', article: 'la plaza', desc: '', traits: [],
+    look: {
+      ...PLAZA, noche: 1,
+      luz: {
+        giGain: 1.15, giRef: 1, giGamma: 0.86, giFloor: [0.004, 0.006, 0.012], soRef: 0.45, propsEnv: 1, emision: 0.3,
+        contraluz: 0.55, minimo: 0.05, rellenoArma: 0.25, humo: [0.13, 0.12, 0.13], halo: 1,
+      },
+      sky: { fogDensity: 0.0016, fogHeight: 70, fogColor: [0.035, 0.045, 0.1], fogSunColor: [0.17, 0.085, 0.06], fogMax: 0.4 },
+      postFX: {
+        exposure: 1.1, autoExposure: { refLum: 0.15, strength: 0.3, min: 0.8, max: 1.5 }, bloom: { strength: 0.09, radius: 0.6, threshold: 2.4 },
+        contrast: 1.05, saturation: 1.04, shadowTint: [0.97, 0.99, 1.04], highlightTint: [1.02, 1, 0.98],
+      },
+    },
+  },
 };
 
 const ficha = (id) => (Object.hasOwn(MAPS, id ?? '') ? MAPS[id] : Object.hasOwn(PRUEBAS, id ?? '') ? PRUEBAS[id] : null);

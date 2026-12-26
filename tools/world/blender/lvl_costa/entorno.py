@@ -13,11 +13,14 @@ from lvl.geo import Frame
 from . import base as b
 from . import carpinteria as K
 from . import datos as D
+from . import ficha
 
 # paredes: color sRGB buscado; el enfoscado tiene media (.87 .87 .87) aprox. en lineal .72
 PAREDES = ('#ece8df', '#efe9da', '#ece8df', '#e6dcc6', '#e9dfd0', '#dcc9a4', '#e3cfa6', '#d9d6cf', '#e6cdb4', '#d7ad84', '#dfc2a0', '#cfd4d2')
 CARPINTERIAS = ((.62, .62, .60, 1), (.10, .055, .03, 1), (.60, .59, .55, 1), (.045, .10, .07, 1), (.20, .20, .20, 1))
 CERCA, MEDIO = 75.0, 125.0
+if ficha().id == 'mp_plaza':                               # en el mapa entero la caja ya llega casi hasta el horizonte: el detalle, solo en la primera línea
+    CERCA, MEDIO = 9.0, 45.0
 
 
 def _lejos(ctx, x, z):
@@ -424,6 +427,8 @@ def _edificio(B, ctx, p, todos):
 # ------------------------------------------------------------------------------------------------ cierres de parcela
 def _tapias(B, ctx, partes):
     """Muretes y tapias en el borde de las parcelas que da a la calle, y una tapia sencilla entre vecinas."""
+    plaza = ctx.ficha.id == 'mp_plaza'                       # dentro de la caja las pone pz_tapias.py
+    hasta = 26 if plaza else 62
     T, C = D.trazado(), D.catastro()
     vistos = set()
     tipo_en = lambda x, z: (lambda k: T['capas'][k]['tipo'] if k >= 0 else '')(D.capa_en(x, z)[0])  # noqa: E731
@@ -446,7 +451,7 @@ def _tapias(B, ctx, partes):
             a, e = ring[i], ring[(i + 1) % len(ring)]
             L = math.dist(a, e)
             m = ((a[0] + e[0]) / 2, (a[1] + e[1]) / 2)
-            if L < 1.0 or min(_lejos(ctx, *a), _lejos(ctx, *e), _lejos(ctx, *m)) > 62:
+            if L < 1.0 or min(_lejos(ctx, *a), _lejos(ctx, *e), _lejos(ctx, *m)) > hasta or plaza and (len(ring) > 400 or L > 90 or max(_lejos(ctx, *a), _lejos(ctx, *e)) < 1 or ctx.en_caja(*m)):
                 continue
             k = tuple(sorted((tuple(int(v * 2) for v in a), tuple(int(v * 2) for v in e))))
             if k in vistos:
@@ -507,15 +512,20 @@ def _arboles(ctx, partes):
         puestos.append((x, z))
         out.append((x, z, max(h, float(G.flat[i]))))
     x0, z0, x1, z1 = ctx.ficha.caja
-    n = 0
+    n, plaza, libres = 0, ctx.ficha.id == 'mp_plaza', []
+    if plaza:
+        from . import pz_edificios, pz_tapias
+        libres = [q[:3] for q in pz_tapias.PASOS] + [(q[1][0], q[1][2], q[2] + 1.0) for q in pz_edificios.PASOS] + [(x, z, 1.0) for q in pz_tapias.SUELTOS for x, z in q[0]]
     for x, z, h in sorted(out, key=lambda t: _lejos(ctx, t[0], t[1])):
         lejos = _lejos(ctx, x, z)
         r = b.azar('arbol', round(x), round(z))
-        if lejos == 0 or lejos > 170 or (lejos > 95 and r.random() < .45):
+        if lejos == 0 and not plaza or lejos > 170 or (lejos > 95 and r.random() < .45):
             continue
         k = D.capa_en(x, z)[0]
         if k >= 0 and D.trazado()['capas'][k]['tipo'] == 'calzada':
             continue
+        if plaza and lejos == 0 and (k < 0 or D.trazado()['capas'][k]['tipo'] != 'parcela' or any(math.hypot(x - q[0], z - q[1]) < 1.6 + q[2] / 2 for q in libres)):
+            continue                                          # en la caja, solo dentro de las fincas y sin estorbar en los pasos
         if h > 6.8:
             pid, e = r.choice(('mp_pino_01', 'mp_pino_02')), min(1.55, h / 11.9)
         elif h > 3.4:
@@ -524,7 +534,7 @@ def _arboles(ctx, partes):
             pid, e = 'mp_adelfa', h / 2.5
         ctx.prop(pid, x, z, r.uniform(0, 6.28), escala=max(.55, min(1.6, e)), y=float(D.terreno(x, z)) if k < 0 else None)
         n += 1
-        if n >= 190:
+        if n >= (300 if plaza else 190):
             break
     print(f'[entorno] {n} árboles de {len(out)} copas')
 
@@ -534,7 +544,7 @@ MIOS = [(36.0, -82.5), (47.5, -80.5), (13.2, -100.2), (15.4, -100.5), (27.5, -98
 
 # ------------------------------------------------------------------------------------------------ terreno de alrededor
 def _alrededor(B, ctx):
-    ax0, az0, ax1, az1 = D.AMBITO[ctx.ficha.region]
+    ax0, az0, ax1, az1 = D.ambito()
     r0, s0, r1, s1 = D.REGIONES[ctx.ficha.region]['datos']
     # corona hasta el final del relieve fino
     xs = np.unique(np.concatenate([np.linspace(r0, ax0, 7), np.linspace(ax0, ax1, 13), np.linspace(ax1, r1, 7)]))
@@ -576,7 +586,9 @@ def _alrededor(B, ctx):
     P = np.stack([X[np.ix_(I, I)], Y[np.ix_(I, I)], Z[np.ix_(I, I)]], -1).reshape(-1, 3)
     w = len(I)
     seco = (K[np.ix_(I, I)] != 5).ravel()
-    T = [t for i in range(w - 1) for j in range(w - 1) for v in (i * w + j,) if seco[[v, v + 1, v + w, v + w + 1]].any() for t in ((v, v + w, v + w + 1), (v, v + w + 1, v + 1))]
+    # en el mapa entero no pasa por debajo de lo trazado: el fondo del barranco es más hondo que ella y saldría por encima
+    bajo = dentro[np.ix_(I, I)].ravel() & (ctx.ficha.id == 'mp_plaza')
+    T = [t for i in range(w - 1) for j in range(w - 1) for v in (i * w + j,) if seco[[v, v + 1, v + w, v + w + 1]].any() and not bajo[[v, v + 1, v + w, v + w + 1]].all() for t in ((v, v + w, v + w + 1), (v, v + w + 1, v + 1))]
     b.malla(B, 'mp_tierra', P.tolist(), T, [(p[0], -p[2]) for p in P], (.66, .68, .56, 1), 'nb', True)
     ejes = [math.atan2(*q) for q in ((-1, .2256), (-.05, -1), (.62, -.45), (.97, .23), (0, 1), (-.72, .70))]     # por donde se cuelan las calles
     cx, cz = ctx.ficha.caja[0] / 2 + ctx.ficha.caja[2] / 2, (ctx.ficha.caja[1] + ctx.ficha.caja[3]) / 2

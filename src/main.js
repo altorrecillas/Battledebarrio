@@ -206,11 +206,14 @@ function mbPartida(settings) {
 async function eligeSegunMemoria(settings) { // → true si se ha bajado de escalón
   const pide = URLP.get('memoria'); // ?memoria=0 no mira; ?memoria=900 hace como si solo cupieran 900 MB
   if (!navigator.gpu || settings.backend === 'webgl' || pide === '0' || navigator.userAgentData?.mobile) return;
-  const CLAVE = 'bdb.grafica'; // la de GpuGuard: { n: escalón, t: cuándo }
+  const CLAVE = 'bdb.grafica'; // la de GpuGuard: { n: escalón, p: pérdidas, t: cuándo }
   try {
     const s = JSON.parse(sessionStorage.getItem(CLAVE));
     if (s?.sonda) sessionStorage.removeItem(CLAVE); // lo puso esta prueba en otra carga: se vuelve a mirar
-    else if (new GpuGuard(() => {}).nivel > 0) return; // viene de un fallo de verdad: manda ese escalón
+    else {
+      const g = new GpuGuard(() => {});
+      if (g.nivel > 0 || g.perdidas > 0) return; // viene de un fallo de verdad: manda ese escalón
+    }
   } catch (e) { return; }
   let device = null;
   try {
@@ -345,10 +348,11 @@ class Game {
   }
 
   /** La gráfica no puede seguir: se explica y se vuelve a arrancar con menos carga, en vez de dejar la pantalla en negro. */
-  _graficaCaida(engine, { causa, recarga, webgl }) {
-    console.warn(`[main] gráfica: ${causa}${recarga ? '; se reinicia con menos carga' : ''}`);
+  _graficaCaida(engine, { causa, recarga, webgl, igual }) {
+    console.warn(`[main] gráfica: ${causa}${recarga ? (igual ? '; se reinicia igual' : '; se reinicia con menos carga') : ''}${webgl ? ', con WebGL2' : ''}`);
     const que = causa === 'memoria' ? 'La tarjeta gráfica se ha quedado sin memoria' : 'Se ha perdido la conexión con la tarjeta gráfica';
-    showLoading(recarga ? `${que}. Reiniciando con texturas más ligeras${webgl ? ' y WebGL2' : ''}…`
+    const como = [igual ? '' : 'texturas más ligeras', webgl ? 'WebGL2' : ''].filter(Boolean).join(' y ');
+    showLoading(recarga ? `${que}. Reiniciando${como ? ` con ${como}` : ''}…`
       : `${que}. Cierra otros juegos, vídeos o pestañas y vuelve a probar.`);
     $('loading').classList.add('aviso');
     caida = true;
@@ -359,6 +363,17 @@ class Game {
     const b = $('loading-retry');
     b.style.display = 'block';
     b.onclick = () => { GpuGuard.olvida(); location.reload(); };
+  }
+
+  /** El mapa no ha cargado: se dice y se ofrece repetir. No vuelve; se sale recargando la página. */
+  _sinMapa(e) {
+    showLoading(`${e.corte ? 'Se ha cortado la descarga del mapa. Comprueba la conexión' : 'El mapa no se ha podido cargar'} y vuelve a probar.`);
+    $('loading').classList.add('aviso');
+    caida = true;
+    const b = $('loading-retry');
+    b.style.display = 'block';
+    b.onclick = () => { this.settings.map = this.mapId; saveSettings(this.settings); location.reload(); };
+    return new Promise(() => {});
   }
 
   /** Comprime los reflejos capturados que sigan como salieron de la captura. */
@@ -488,8 +503,9 @@ class Game {
       try {
         world = await this.mods.worldMod.createWorld(engine, { mapId: this.mapId, quality: engine.settings.quality });
       } catch (e) {
-        console.error('[main] createWorld falló, se usa la arena de pruebas', e);
+        console.error('[main] createWorld falló', e);
         showDevError('createWorld falló: ' + e.message);
+        if (!DEV) await this._sinMapa(e);
         engine.collision.clear();
         world = null;
       }

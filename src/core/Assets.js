@@ -8,6 +8,7 @@ import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { TextureCompressor } from './TextureCompressor.js';
+import { descarga } from './descarga.js';
 
 const BASE = import.meta.env.BASE_URL || '/';
 // Descodificar la imagen fuera del hilo principal (createImageBitmap). Con <img> se descodificaba al subirla, parando el juego.
@@ -97,7 +98,7 @@ export class Assets {
   /** Modelo cacheado. indice: función que recibe el JSON del .glb nada más bajarlo, antes de leerlo; ese modelo no hace cola. */
   gltf(url, { indice = null } = {}) {
     return this._cached('gltf:' + url, async () => {
-      const datos = await this._baja(url, 'arrayBuffer');
+      const datos = await descarga(url);
       if (indice) try { indice(JSON.parse(new TextDecoder().decode(new Uint8Array(datos, 20, new DataView(datos).getUint32(12, true))))); } catch (e) { /* no es un .glb: se queda sin índice */ }
       return (indice ? (f) => f() : this._turnoModelo)(async () => {
         const gltf = await this.gltfLoader.parseAsync(datos, THREE.LoaderUtils.extractUrlBase(url));
@@ -211,13 +212,13 @@ export class Assets {
         if (im?.close && tex.image !== im) im.close();
         return tex;
       };
-      if (url.endsWith('.ktx2')) return lista(await this.ktx2.loadAsync(url));
+      if (url.endsWith('.ktx2')) { const datos = await descarga(url); return lista(await new Promise((ok, mal) => this.ktx2.parse(datos, ok, mal))); }
       if (!BITMAP) {
         const tex = await this.textureLoader.loadAsync(url);
         tex.flipY = flipY;
         return lista(tex);
       }
-      const datos = await this._baja(url, 'blob');
+      const datos = await descarga(url, 'blob');
       return this._turnoImagen(async () => {
         const op = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
         if (flipY) op.imageOrientation = 'flipY'; // un mapa de bits se sube como está: se voltea al descodificarlo
@@ -226,13 +227,6 @@ export class Assets {
         return lista(tex);
       });
     });
-  }
-
-  async _baja(url, como) {
-    const res = await fetch(url);
-    // Vite devuelve index.html (200, text/html) para lo que no existe
-    if (!res.ok || /text\/html/.test(res.headers.get('content-type') || '')) throw new Error(`HTTP ${res.status} al cargar ${url}`);
-    return res[como]();
   }
 
   hdr(url) {
@@ -245,11 +239,7 @@ export class Assets {
   }
 
   json(url) {
-    return this._cached('json:' + url, async () => {
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`HTTP ${res.status} al cargar ${url}`);
-      return res.json();
-    });
+    return this._cached('json:' + url, () => descarga(url, 'json'));
   }
 
   async exists(url) {

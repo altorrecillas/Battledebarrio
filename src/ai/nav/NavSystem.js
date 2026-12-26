@@ -7,6 +7,7 @@
 import * as THREE from 'three/webgpu';
 import { NavMeshQuery } from '@recast-navigation/core';
 import { construye, difiere, firma, importa, initRecast } from './construye.js';
+import { descarga } from '../../core/descarga.js';
 
 export { initRecast };
 
@@ -103,9 +104,7 @@ async function calcula(e) {
 }
 
 async function descomprime(url) {
-  const r = await fetch(url);
-  if (!r.ok || /html/.test(r.headers.get('content-type') || '')) throw new Error(`no está ${url}`);
-  const flujo = r.body.pipeThrough(new DecompressionStream('deflate'));
+  const flujo = (await descarga(url, 'blob')).stream().pipeThrough(new DecompressionStream('deflate'));
   return new Uint8Array(await new Response(flujo).arrayBuffer());
 }
 

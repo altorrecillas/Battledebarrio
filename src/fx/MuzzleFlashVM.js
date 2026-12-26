@@ -21,7 +21,13 @@ function flashMaterial(tex, { glow = false } = {}) {
   mat.transparent = true;
   mat.depthWrite = false;
   mat.depthTest = true;
-  mat.blending = THREE.AdditiveBlending;
+  // Suma luz sin tapar lo de detrás. Con el aditivo normal también se suma el alfa, y como hay cuatro llamas una sobre otra pasaba de 1:
+  // al componer el arma se restaba el fondo y, sobre suelo al sol, el final del fogonazo salía en negativo (azul con borde rojo).
+  mat.blending = THREE.CustomBlending;
+  mat.blendSrc = THREE.SrcAlphaFactor;
+  mat.blendDst = THREE.OneFactor;
+  mat.blendSrcAlpha = THREE.ZeroFactor;
+  mat.blendDstAlpha = THREE.OneFactor;
   mat.side = THREE.DoubleSide;
   mat.fog = false;
   const uFrame = uniform(0);

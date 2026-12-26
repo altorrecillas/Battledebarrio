@@ -3,6 +3,7 @@
 import * as THREE from 'three/webgpu';
 import { MeshBVH } from 'three-mesh-bvh';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { Consultas } from './consultas.js';
 
 export const SURFACES = ['concrete', 'brick', 'plaster', 'metal', 'wood', 'glass', 'dirt', 'grass', 'tile', 'asphalt', 'fabric', 'water', 'plastic', 'flesh', 'cobble', 'gravel'];
 const SURFACE_INDEX = Object.fromEntries(SURFACES.map((s, i) => [s, i]));
@@ -40,6 +41,7 @@ export class CollisionWorld {
     this._solid = [];
     this._shoot = [];
     this.objects = []; // índice → Object3D de origen
+    this._quien = null; // de quién es la consulta en curso
     this.solidBVH = null;
     this.shootBVH = null;
     this.ready = false;
@@ -131,11 +133,18 @@ export class CollisionWorld {
     this.stats.shootTris = this.shootBVH ? this.shootBVH.geometry.index.count / 3 : 0;
     this._solid = [];
     this._shoot = [];
+    this._listo();
     this.ready = true;
     console.info(`[collision] BVH listo en ${(performance.now() - t0).toFixed(0)} ms (${this.stats.solidTris} tris sólidos, ${this.stats.shootTris} disparables)`);
   }
 
+  _listo() {
+    this._solidas = this.solidBVH && new Consultas(this.solidBVH);
+    this._tiros = this.shootBVH === this.solidBVH ? this._solidas : this.shootBVH && new Consultas(this.shootBVH);
+  }
+
   clear() {
+    this._solidas = this._tiros = null;
     this.solidBVH?.geometry?.dispose();
     if (this.shootBVH !== this.solidBVH) this.shootBVH?.geometry?.dispose();
     this.solidBVH = this.shootBVH = null;
@@ -152,15 +161,26 @@ export class CollisionWorld {
     return { surface: SURFACES[meta.getX(vi)] || 'concrete', object: this.objects[meta.getY(vi)] || null };
   }
 
+  /** _ray contra uno de los dos BVH: choque más cercano { distance, point, normal, faceIndex } (se reutiliza: copiar lo que se guarde) o null. */
+  _choque(bvh, rapidas, far) {
+    if (rapidas.vale) return rapidas.primero(_ray, far);
+    const hit = bvh.raycastFirst(_ray, THREE.DoubleSide, 0, far);
+    if (hit) hit.normal = hit.face.normal;
+    return hit;
+  }
+
+  /** Triángulos sólidos que tocan una caja, seguidos en un vector (ver Consultas.cercanos), o null si hay que preguntar al BVH. */
+  cercanos(caja) { return this._solidas?.vale ? this._solidas.cercanos(caja.min, caja.max) : null; }
+
   /** Rayo contra el mundo disparable. dir debe estar normalizado. */
   raycast(origin, dir, maxDist = 1000, { solid = false } = {}) {
     const bvh = solid ? this.solidBVH : this.shootBVH;
     if (!bvh) return null;
     _ray.origin.copy(origin);
     _ray.direction.copy(dir);
-    const hit = bvh.raycastFirst(_ray, THREE.DoubleSide, 0, maxDist);
+    const hit = this._choque(bvh, solid ? this._solidas : this._tiros, maxDist);
     if (!hit || hit.distance > maxDist) return null;
-    const normal = hit.face ? hit.face.normal.clone() : new THREE.Vector3(0, 1, 0);
+    const normal = hit.normal.clone();
     if (normal.dot(dir) > 0) normal.negate();
     const meta = this._metaOf(bvh, hit.faceIndex);
     return { point: hit.point.clone(), normal, distance: hit.distance, surface: meta.surface, object: meta.object };
@@ -174,6 +194,7 @@ export class CollisionWorld {
     _dir.divideScalar(dist);
     _ray.origin.copy(a);
     _ray.direction.copy(_dir);
+    if (this._tiros.vale) return !this._tiros.tapado(_ray, dist - 0.02);
     const hit = this.shootBVH.raycastFirst(_ray, THREE.DoubleSide, 0, dist);
     return !hit || hit.distance >= dist - 0.02;
   }
@@ -182,7 +203,7 @@ export class CollisionWorld {
     if (!this.solidBVH) return null;
     _ray.origin.set(x, fromY, z);
     _ray.direction.set(0, -1, 0);
-    const hit = this.solidBVH.raycastFirst(_ray, THREE.DoubleSide, 0, maxDist);
+    const hit = this._choque(this.solidBVH, this._solidas, maxDist);
     return hit ? hit.point.y : null;
   }
 
@@ -205,7 +226,8 @@ export class CollisionWorld {
     _normalAcc.set(0, 0, 0);
     _groundAcc.set(0, 0, 0);
     let contacts = 0;
-    this.solidBVH.shapecast({
+    if (this._solidas.vale) contacts = this._solidas.empuja(_seg, radius, walk, _normalAcc, _groundAcc, WALK_Y, this._quien);
+    else this.solidBVH.shapecast({
       intersectsBounds: (box) => box.intersectsBox(_box),
       intersectsTriangle: (tri) => {
         const distance = tri.closestPointToSegment(_seg, _triPoint, _capPoint);
@@ -242,6 +264,7 @@ export class CollisionWorld {
     const s = capsule.start.clone().add(delta);
     const e = capsule.end.clone().add(delta);
     const n = new THREE.Vector3();
+    this._quien = null;
     this.resolveCapsule(s, e, capsule.radius, n);
     const corrected = s.sub(capsule.start);
     return { delta: corrected, onGround: n.y > 0.55, groundNormal: n };
@@ -254,6 +277,7 @@ export class CollisionWorld {
    */
   moveCharacter(position, velocity, dt, { radius = 0.34, height = 1.78, substeps = 4, stickToGround = true, wasOnGround = false, stepHeight = 0.42 } = {}) {
     const res = { onGround: false, groundNormal: new THREE.Vector3(0, 1, 0), hitCeiling: false, hitWall: false, step: 0 };
+    this._quien = position; // las consultas de este personaje comparten los triángulos que tiene alrededor
     if (!this.solidBVH) {
       position.addScaledVector(velocity, dt);
       if (position.y < 0) { position.y = 0; velocity.y = Math.max(0, velocity.y); res.onGround = true; }
@@ -337,16 +361,16 @@ export class CollisionWorld {
     if (stickToGround && wasOnGround && !touching && velocity.y <= 0) {
       _ray.origin.set(position.x, position.y + 0.3, position.z);
       _ray.direction.set(0, -1, 0);
-      const hit = this.solidBVH.raycastFirst(_ray, THREE.DoubleSide, 0, 0.3 + 0.45);
-      if (hit && hit.face && Math.abs(hit.face.normal.y) > 0.6) {
+      const hit = this._choque(this.solidBVH, this._solidas, 0.3 + 0.45);
+      if (hit && Math.abs(hit.normal.y) > 0.6) {
         // altura de reposo: en una cuesta la cápsula apoya de lado y su punto más bajo queda algo por encima del suelo;
         // al bajar un escalón rueda por el canto en vez de hundirse en él (saldría despedida al fotograma siguiente)
-        const rest0 = hit.point.y + radius * (1 / Math.abs(hit.face.normal.y) - 1);
+        const rest0 = hit.point.y + radius * (1 / Math.abs(hit.normal.y) - 1);
         const rest = rest0 < position.y ? this._lowestFree(position, rest0, position.y - rest0, radius, height) ?? position.y : position.y;
         if (rest < position.y) position.y = rest;
         velocity.y = 0;
         res.onGround = true;
-        res.groundNormal.copy(hit.face.normal);
+        res.groundNormal.copy(hit.normal);
         if (res.groundNormal.y < 0) res.groundNormal.negate();
       }
     }
@@ -360,8 +384,8 @@ export class CollisionWorld {
     let best = 0;
     for (const f of LEDGE_SAMPLES) {
       _ray.origin.set(pos.x + ux * f * radius, pos.y + up + 0.02, pos.z + uz * f * radius);
-      const hit = this.solidBVH.raycastFirst(_ray, THREE.DoubleSide, 0, up + 0.017);
-      if (hit?.face && Math.abs(hit.face.normal.y) > WALK_Y) best = Math.max(best, hit.point.y - pos.y);
+      const hit = this._choque(this.solidBVH, this._solidas, up + 0.017);
+      if (hit && Math.abs(hit.normal.y) > WALK_Y) best = Math.max(best, hit.point.y - pos.y);
     }
     return best;
   }
@@ -395,6 +419,7 @@ export class CollisionWorld {
     const s = new THREE.Vector3(position.x, position.y + radius + 0.02, position.z);
     const e = new THREE.Vector3(position.x, position.y + height - radius, position.z);
     const s0 = s.clone();
+    this._quien = this._solidas.zonas?.has(position) ? position : null;
     this.resolveCapsule(s, e, radius * 0.95);
     return s.distanceToSquared(s0) < 1e-6;
   }
@@ -404,7 +429,7 @@ export class CollisionWorld {
     if (!this.solidBVH) return 'concrete';
     _ray.origin.set(position.x, position.y + 0.2, position.z);
     _ray.direction.set(0, -1, 0);
-    const hit = this.solidBVH.raycastFirst(_ray, THREE.DoubleSide, 0, maxDist + 0.2);
+    const hit = this._choque(this.solidBVH, this._solidas, maxDist + 0.2);
     if (!hit) return null;
     return this._metaOf(this.solidBVH, hit.faceIndex).surface;
   }

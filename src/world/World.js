@@ -70,6 +70,7 @@ export async function createWorld(engine, { mapId = 'calle_del_sol', quality } =
   try {
     data = await assets.json(MAPS + id + '.json');
   } catch (e) {
+    if (!e.noExiste) throw e; // es la conexión, no el mapa
     console.warn(`[world] mapa "${id}" desconocido (${e.message}); se carga calle_del_sol`);
     id = 'calle_del_sol';
     data = await assets.json(MAPS + id + '.json');

@@ -283,7 +283,7 @@
 .h-mini { position: absolute; left: clamp(18px, 2.4vw, 40px); top: 18px; width: 208px; height: 208px; }
 .h-mini canvas { width: 100%; height: 100%; display: block; }
 .h-mini .mm-frame { position: absolute; inset: 0; border: 1px solid rgba(236,231,220,.25); box-shadow: 0 0 0 1px rgba(0,0,0,.35), 0 8px 24px rgba(0,0,0,.3); }
-.h-mini .mm-n { position: absolute; left: 50%; top: -1px; transform: translateX(-50%); font: 600 11px/1 var(--bdb-font); padding: 2px 5px; background: var(--bdb-accent); color: #16130d; letter-spacing: .1em; }
+.h-mini .mm-n { position: absolute; left: 0; top: 0; font: 600 11px/1 var(--bdb-font); padding: 2px 5px; background: var(--bdb-accent); color: #16130d; letter-spacing: .1em; }
 .h-mini .mm-radar { position: absolute; right: 6px; top: 6px; font: 600 10px/1 var(--bdb-font); letter-spacing: .22em; color: #ff6b5c; padding: 3px 5px; background: rgba(0,0,0,.5); display: none; }
 .h-mini .mm-radar.on { display: block; animation: bdbPulse 1s ease-in-out infinite; }
 .h-mini .mm-loc { position: absolute; left: 1px; right: 1px; bottom: 1px; padding: 16px 8px 6px; background: linear-gradient(rgba(10,12,14,0), rgba(10,12,14,.72)); font: 600 10px/1 var(--bdb-font); letter-spacing: .26em; color: var(--bdb-ink-2); text-transform: uppercase; }
@@ -395,7 +395,7 @@
 @keyframes bdbBig { from { opacity: 0; transform: scale(1.12); letter-spacing: .2em; } to { opacity: 1; transform: scale(1); } }
 
 @media (max-width: 1100px) {
-  .bdb-panel { width: min(640px, 90vw); right: 50%; transform: translate(50%, -50%); }
+  .bdb-panel { width: min(640px, 90vw); right: max(5vw, calc(50vw - 320px)); } /* centrado sin transform: ese es de la animación de entrada */
   .bdb-menu .m-left { width: 90vw; }
   .bdb-modes, .bdb-maps { grid-template-columns: 1fr; }
   .bdb-wpn { grid-template-columns: 120px 1fr; }

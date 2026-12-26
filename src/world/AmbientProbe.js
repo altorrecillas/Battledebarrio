@@ -7,6 +7,7 @@
 // El cociente frente a la de una calle abierta escala el IBL de ese objeto (1 = exterior abierto).
 import * as THREE from 'three/webgpu';
 import { MeshBVH } from 'three-mesh-bvh';
+import { descarga } from '../core/descarga.js';
 
 const SIZE = 1024; // copia del lightmap en CPU (4096² → 1024², ~22 cm por texel)
 const LUMA = [0.2126, 0.7152, 0.0722];
@@ -23,7 +24,7 @@ function srgbToLinear(c) {
 async function lightmapPixels(tex, url) {
   let img = tex?.image;
   if (!img || !(img.width > 0)) {
-    const blob = await (await fetch(url)).blob();
+    const blob = await descarga(url, 'blob');
     img = await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
   }
   const cv = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(SIZE, SIZE) : Object.assign(document.createElement('canvas'), { width: SIZE, height: SIZE });

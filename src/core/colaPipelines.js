@@ -2,8 +2,8 @@
 //
 // Al cargar un mapa three pide de golpe más de cien `createRenderPipelineAsync`. El navegador los compila en paralelo y en
 // equipos con controlador de NVIDIA (visto en Linux, 580.178) eso tira a menudo el proceso de la gráfica: «device lost» en
-// plena carga y reinicio en modo ligero. Medido el 25-12-2026, 16 cargas alternas: a la vez fallan 2 de 8; en fila, 0 de 8, a
-// cambio de 2 o 3 segundos más de carga.
+// plena carga y reinicio en modo ligero. OJO: la fila NO lo resuelve. Medido el 25-12-2026: a la vez fallan 2 de 8 cargas; en
+// fila, 0 de 8 en una tanda y 2 de 6 en otra (una compilando y otra capturando las sondas). Cuesta 2 o 3 segundos de carga.
 // `?cola=N` cambia cuántos van a la vez; `?cola=0` quita la fila (para comparar).
 
 /** El descriptor de three se reutiliza en cuanto vuelve la llamada: para guardarlo en la fila hay que copiarlo. */

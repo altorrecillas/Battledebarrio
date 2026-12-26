@@ -15,12 +15,14 @@
 //   → gradación de color (contraste, saturación, split toning) → aberración cromática sutil
 //   → viñeta, borde de daño, destello, grano → FXAA (solo si no hay TRAA)
 import * as THREE from 'three/webgpu';
+import { ordena } from './ordenDibujo.js';
 import {
   pass, mrt, output, normalView, velocity, diffuseColor, packNormalToRGB, unpackRGBToNormal,
   sample, vec2, vec3, vec4, float, int, uniform, mix, screenUV, renderOutput, smoothstep, luminance,
   convertToTexture, rtt, log2, exp2, rand, time, max, clamp, step, Fn, Loop, texture, uv,
   roughness, metalness, clearcoat, clearcoatRoughness, builtinIndirectSpecularContext, builtinShadowContext, reference,
 } from 'three/tsl';
+import { AoLigera } from './AoLigera.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { ssgi } from 'three/addons/tsl/display/SSGINode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
@@ -31,9 +33,11 @@ import { sharpen } from 'three/addons/tsl/display/SharpenNode.js';
 import { lensflare } from 'three/addons/tsl/display/LensflareNode.js';
 import { chromaticAberration } from 'three/addons/tsl/display/ChromaticAberrationNode.js';
 import { motionBlur } from 'three/addons/tsl/display/MotionBlur.js';
-import { ssr } from 'three/addons/tsl/display/SSRNode.js';
 import { ContactShadowNode, SunDetailNode } from './ContactShadows.js';
 import { edgeBlur } from './edgeBlur.js';
+import { BloomAtlas } from './BloomAtlas.js';
+import { afila } from './afila.js';
+import { SSRCorto } from './SSRCorto.js';
 
 const RAY_SAMPLES = 36;
 // Autoexposición: la luminancia del mundo se mide en una textura pequeña (log2 codificado en RGBA8)
@@ -224,6 +228,7 @@ export class Pipeline {
 
     const rp = new THREE.RenderPipeline(renderer);
     this.rp = rp;
+    ordena(scene, vmScene, camera);
     // Nodos con render targets propios: se liberan en dispose() (si no, cada cambio de calidad los filtra)
     const own = (node) => { this._owned.push(node); return node; };
 
@@ -287,7 +292,7 @@ export class Pipeline {
         world = vec4(sceneColor.rgb.mul(aoTerm).add(diffuse.rgb.mul(gi.rgb).mul(u.giStrength)), sceneColor.a);
         this.nodes.ssgi = gi;
       } else {
-        const aoNode = own(ao(sceneDepth, sceneNormal, camera));
+        const aoNode = own((preset.aoScale ?? 1) < 1 ? ao(sceneDepth, sceneNormal, camera) : new AoLigera(sceneDepth, sceneNormal, camera));
         aoNode.resolutionScale = preset.aoScale ?? 1;
         aoNode.radius.value = 0.55;
         aoNode.thickness.value = 1.2;
@@ -315,7 +320,8 @@ export class Pipeline {
       // imagen dejaba dos búferes de pantalla completa sin soltar (~50 MB a 1080p). El TAA se lee de su propia textura, sin copia.
       const conTAA = own(traa(own(convertToTexture(world)), sceneDepth, vel, camera));
       // El TAA suaviza: devolvemos nitidez con un sharpen tipo CAS
-      world = own(sharpen(conTAA.getTextureNode(), u.sharpness));
+      // (dentro del pase que compone el arma; con desenfoque de movimiento, que lee la imagen varias veces, en un pase propio)
+      world = wantMotionBlur ? own(sharpen(conTAA.getTextureNode(), u.sharpness)) : afila(conTAA.getTextureNode(), screenUV, u.sharpness);
     }
 
     if (wantMotionBlur) {
@@ -327,12 +333,18 @@ export class Pipeline {
     const vmPass = own(pass(vmScene, vmCamera, { samples: 4 }));
     const vm = vmPass.getTextureNode('output');
     // Composición "over" premultiplicada (el fondo del pase es transparente)
-    const composite = vec4(world.rgb.mul(vm.a.oneMinus()).add(vm.rgb), float(1));
+    const composite = vec4(world.rgb.mul(vm.a.min(1).oneMinus()).add(vm.rgb), float(1));
     const compTex = own(convertToTexture(composite));
 
     // ---------------- HDR: bloom, lens flare, rayos de sol ----------------
     let hdr = compTex.rgb;
-    if (preset.bloom) {
+    // Brillo y luz media de la exposición local en tres pases. El destello de lente (Ultra) lee la textura del brillo de three: ahí se queda.
+    const atlas = preset.bloom && !preset.lensflare ? own(new BloomAtlas(compTex, 0.08, 0.4, 1.4)) : null;
+    if (atlas) {
+      const b = atlas.brillo();
+      hdr = hdr.add(preset.lensDirt ? b.mul(float(1).add(texture(lensDirtTexture(), screenUV).r.mul(u.lensDirt))) : b);
+      this.nodes.bloom = atlas;
+    } else if (preset.bloom) {
       const b = own(bloom(compTex, 0.08, 0.4, 1.4));
       if (preset.lensDirt) {
         // Suciedad de la lente: el bloom se ve más donde hay motas/manchas (solo Alta/Ultra)
@@ -394,14 +406,17 @@ export class Pipeline {
     if (preset.localExposure !== false) {
       const lum4 = (c) => log2(max(luminance(c), 1e-3));
       // 16 lecturas repartidas por la celda: con cuatro, un brillo pequeño entraba y salía de la medida al moverse
-      const taps = [];
-      for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
-        taps.push(lum4(compTex.sample(screenUV.add(vec2((x - 1.5) / 4 / LOCAL_W, (y - 1.5) / 4 / LOCAL_H))).rgb.min(64)));
+      let media = atlas?.luzMedia();
+      if (!media) {
+        const taps = [];
+        for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
+          taps.push(lum4(compTex.sample(screenUV.add(vec2((x - 1.5) / 4 / LOCAL_W, (y - 1.5) / 4 / LOCAL_H))).rgb.min(64)));
+        }
+        const small = own(rtt(vec4(vec3(taps.reduce((a, b) => a.add(b)).div(taps.length)), 1), LOCAL_W, LOCAL_H));
+        media = own(gaussianBlur(small, 1, 5)).r;
       }
-      const small = own(rtt(vec4(vec3(taps.reduce((a, b) => a.add(b)).div(taps.length)), 1), LOCAL_W, LOCAL_H));
-      const blurred = own(gaussianBlur(small, 1, 5));
       const own1 = log2(max(luminance(hdr), 1e-3));
-      const around = blurred.r.add(log2(u.exposure.mul(u.autoExposure)));
+      const around = media.add(log2(u.exposure.mul(u.autoExposure)));
       const base = clamp(around, own1.sub(1.2), own1.add(1.2));
       const over = max(base.sub(LOCAL_HI), 0).mul(u.localHi).min(1.6);
       const under = max(float(LOCAL_LO).sub(base), 0).mul(u.localLo).min(0.8);
@@ -474,7 +489,7 @@ export class Pipeline {
     // (la mayor parte de la ciudad es rugosa: el trazado solo corre en charcos, cristal, metal y coches).
     // binaryRefine (Ultra): afina cada impacto entre dos pasos; sin él los bordes reflejados salen algo en
     // escalera. Cuesta ~1,5 s más de compilación en frío en WebGL2, por eso no va en Alta.
-    const node = ssr(prevColor, depthTex, prevNormal, { camera, metalnessNode: surfTex.g, roughnessNode: surfTex.r, binaryRefine: !!preset.ssrRefine });
+    const node = new SSRCorto(prevColor, depthTex, prevNormal, { camera, metalnessNode: surfTex.g, roughnessNode: surfTex.r, binaryRefine: !!preset.ssrRefine, rMax: SSR_R1 });
     node.resolutionScale = preset.ssrScale ?? 0.5;
     node.maxDistance.value = 40; // m: una fachada entera reflejada en un charco
     node.thickness.value = 0.25; // m: farolas y bolardos sin agujeros ni estelas

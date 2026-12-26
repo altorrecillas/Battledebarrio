@@ -418,7 +418,7 @@ export class Player {
     const inset = this.radius + 0.12;
     _mo.set(wall.point.x + _md.x * inset, pos.y + MANTLE_MAX + 0.4, wall.point.z + _md.z * inset);
     const top = col.raycast(_mo, _DOWN, MANTLE_MAX + 0.4, { solid: true });
-    if (!top || top.normal.y < 0.7) return false;
+    if (!top || top.normal.y < 0.7 || top.object?.userData.planta) return false;
     const rise = top.point.y - pos.y;
     if (rise < MANTLE_MIN || rise > MANTLE_MAX) return false;
     // 3) ¿Se puede subir en vertical (sin techo encima) y cabe arriba, de pie o agachado?

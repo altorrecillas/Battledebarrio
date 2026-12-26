@@ -17,7 +17,7 @@
 // cascada la siguen): así no se compila ni una variante nueva de material y el coste es solo el de renderizar.
 import * as THREE from 'three/webgpu';
 import {
-  vec3, float, uniform, cubeTexture, texture, positionWorld, mix, max, min, smoothstep, normalize, length,
+  Fn, If, vec3, float, uniform, cubeTexture, texture, positionWorld, mix, max, min, smoothstep, normalize, length,
   pmremTexture, materialEnvIntensity, cameraPosition,
 } from 'three/tsl';
 import { figura } from './LightGrid.js';
@@ -119,10 +119,9 @@ class ProbeEnvNode extends THREE.Node {
     // sin zonas (calidad baja) o materiales que renuncian: el cielo de siempre
     if (!this.owner.local || mat?.userData?.envProbes === false) return sky;
     const R = normalize(ctx.getUV(this, builder));
-    const { w, wI, wE } = slotWeights(P);
     const r = float(level).clamp();
     const sample = (s, dir) => s.tex.sample(dir).level(s.maxLod.mul(r).mul(float(2.0).sub(r))).rgb;
-    const cols = U.slots.map((s, i) => {
+    const refleja = (s, i) => {
       const Pc = P.clamp(s.bmin, s.bmax);
       const t3 = exitT(Pc, R, s.bmin, s.bmax);
       if (i < 2) {
@@ -135,14 +134,24 @@ class ProbeEnvNode extends THREE.Node {
       const hit = normalize(Pc.add(R.mul(min(tWall, t3.y))).sub(s.pos));
       const k = R.y.greaterThan(0).select(smoothstep(0.55, 1.0, t3.y.div(tWall)), 1.0);
       return sample(s, mix(R, hit, k));
-    });
-    const cI = cols[0].mul(w[0]).add(cols[1].mul(w[1])).div(max(w[0].add(w[1]), 1e-4));
-    const cE = cols[2].mul(w[2]).add(cols[3].mul(w[3])).div(max(w[2].add(w[3]), 1e-4));
-    // las sondas ya están en unidades de escena; el cielo se multiplica después por la intensidad de entorno del
-    // material (EnvironmentNode), así que aquí se divide para que esa multiplicación no las toque
-    const probe = mix(cE.mul(wE), cI, wI).div(max(materialEnvIntensity, 1e-4));
-    const wSky = wI.oneMinus().mul(wE.oneMinus());
-    return mix(sky, sky.mul(wSky).add(probe), U.strength);
+    };
+    // Cada píxel lee solo lo que le toca: casi siempre es una sonda de calle, y las otras tres ranuras y el cielo pesan cero.
+    return Fn(() => {
+      const q = slotWeights(P);
+      const w = q.w.map((v) => v.toVar()), wI = q.wI.toVar(), wE = q.wE.toVar();
+      const suma = (i) => {
+        const c = vec3(0).toVar();
+        for (const k of [i, i + 1]) If(w[k].greaterThan(0), () => { c.addAssign(refleja(U.slots[k], k).mul(w[k])); });
+        return c.div(max(w[i].add(w[i + 1]), 1e-4));
+      };
+      const cI = suma(0), cE = suma(2);
+      // las sondas ya están en unidades de escena; el cielo se multiplica después por la intensidad de entorno del
+      // material (EnvironmentNode), así que aquí se divide para que esa multiplicación no las toque
+      const luz = mix(cE.mul(wE), cI, wI).div(max(materialEnvIntensity, 1e-4)).mul(U.strength).toVar();
+      const wSky = mix(1, wI.oneMinus().mul(wE.oneMinus()), U.strength).toVar();
+      If(wSky.greaterThan(0), () => { luz.addAssign(sky.rgb.mul(wSky)); });
+      return luz;
+    })();
   }
 }
 
@@ -374,8 +383,36 @@ export class ReflectionProbes {
     u.bmin.value.copy(zone.box.min);
     u.bmax.value.copy(zone.box.max);
     u.pos.value.copy(zone.probe);
-    u.tex.value = zone.pmrem.texture;
+    u.tex.value = this._enRanura(slot, zone.pmrem.texture);
     u.maxLod.value = (zone.pmrem.texture.mipmaps?.length || 1) - 1;
+  }
+
+  /**
+   * Copia la sonda a la textura propia de la ranura y devuelve esa. Si se cambiara la textura por otra, la gráfica tendría que volver
+   * a enlazar todos los materiales del nivel a la vez, y eso era un tirón cada vez que se cruzaba de una zona a otra.
+   */
+  _enRanura(slot, src) {
+    const r = this.engine.renderer, be = r.backend;
+    if (!be.isWebGPUBackend || be.compatibilityMode || !src.isCompressedCubeTexture) return src; // WebGL2 no copia texturas comprimidas
+    const niveles = src.mipmaps, clave = `${niveles[0].width}/${niveles.length}/${src.format}`;
+    if (slot.fija?.clave !== clave) {
+      slot.fija?.tex.dispose();
+      const caras = Array.from({ length: 6 }, () => ({ ...niveles[0], mipmaps: niveles.map((m) => ({ width: m.width, height: m.height, data: new Uint8Array(Math.ceil(m.width / 4) * Math.ceil(m.height / 4) * 16) })) }));
+      const t = new THREE.CompressedCubeTexture(caras, src.format, src.type);
+      Object.assign(t, { name: 'ranura de reflejos', mapping: src.mapping, minFilter: src.minFilter, magFilter: src.magFilter, colorSpace: src.colorSpace, generateMipmaps: false, isPMREMTexture: src.isPMREMTexture });
+      t.needsUpdate = true;
+      r.initTexture(t);
+      t.isRenderTargetTexture = true; // como las de comprimeCubo: mismo sentido de las caras
+      t.mipmaps = caras[0].mipmaps;
+      for (const k of caras) for (const m of k.mipmaps) m.data = null;
+      slot.fija = { clave, tex: t };
+    }
+    const de = be.get(src).texture, a = be.get(slot.fija.tex).texture;
+    if (!de || !a) return src;
+    const enc = be.device.createCommandEncoder({ label: 'ranura de reflejos' });
+    niveles.forEach((m, i) => enc.copyTextureToTexture({ texture: de, mipLevel: i }, { texture: a, mipLevel: i }, [Math.ceil(m.width / 4) * 4, Math.ceil(m.height / 4) * 4, 6]));
+    be.device.queue.submit([enc.finish()]);
+    return slot.fija.tex;
   }
 
   /** ¿Se ve la zona desde p? Rayo al punto de captura y, si lo tapan, al punto de la caja más cercano a la altura del ojo. */
@@ -458,7 +495,7 @@ export class ReflectionProbes {
     for (const z of this.zones) z.pmrem?.dispose();
     this.showDebug(false);
     this.zones = [];
-    for (const s of this._slots) { s.zone = null; s.want = null; s.u.w.value = 0; }
+    for (const s of this._slots) { s.zone = null; s.want = null; s.u.w.value = 0; s.fija?.tex.dispose(); s.fija = null; }
     this.active = this.local = false;
     this.grid = null;
     this.ready = false;

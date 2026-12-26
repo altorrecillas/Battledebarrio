@@ -2,6 +2,7 @@
 // bits listos para muestrear, reconstruye la trayectoria de la raíz y calcula las características de búsqueda.
 // No depende de three.js: sirve igual en el navegador y en Node (pruebas).
 import { qMul, qInvMul, qRot, qNorm } from './mate.js';
+import { descarga } from '../../../core/descarga.js';
 
 export const ET = {
   agachado: 1 << 4, quieto: 1 << 5, arranque: 1 << 6, frenada: 1 << 7, giro: 1 << 8, lateral: 1 << 9, atras: 1 << 10,
@@ -372,9 +373,7 @@ export function cargaBase(url) {
   if (!_bases.has(url)) {
     _bases.set(url, (async () => {
       try {
-        const r = await fetch(url);
-        if (!r.ok) return null;
-        return await BaseMovimiento.lee(await r.arrayBuffer());
+        return await BaseMovimiento.lee(await descarga(url));
       } catch (e) {
         console.warn('[movimiento] no se pudo leer la base', url, e);
         return null;

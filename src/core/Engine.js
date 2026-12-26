@@ -12,6 +12,9 @@ import { CollisionWorld } from '../physics/CollisionWorld.js';
 import { getPreset, URLP } from '../config.js';
 import { DynamicLighting } from 'three/addons/lighting/DynamicLighting.js';
 
+// Resolución dinámica: a partir de cuántos ms por fotograma va lento (54 fps), a cuántos se quiere volver y lo menos que baja
+const DYN_LENTO = 18.5, DYN_META = 15.5, DYN_MIN = 0.7;
+
 export class Engine {
   constructor({ container, settings }) {
     this.container = container;
@@ -31,7 +34,8 @@ export class Engine {
     // resolución dinámica (ver _updateDynamicRes): multiplica la escala de render del preset
     this.dynScale = 1;
     this.dynamicRes = !['0', 'off'].includes(URLP.get('dynres')) && !URLP.has('cam') && !URLP.has('bench') && !URLP.has('freecam');
-    this._dyn = { ema: 16.7, slowT: 0, okT: 0, cooldown: 0, check: null, probeWait: 45, settle: 0, fresh: false };
+    this._dyn = { t: 0, ms: 16.7, js: 0, grafica: 0, n: 0, espera: 0, mide: false, ultima: 0, subio: false, paciencia: 8, lento: 0, antes: 0 };
+    this._jsMs = 0;
     this._last = performance.now();
     this._tmpV = new THREE.Vector3();
     this._tmpV2 = new THREE.Vector3();
@@ -210,7 +214,7 @@ export class Engine {
     this.assets.maxAnisotropy = this.preset.anisotropy;
     this.assets.compressor.maxSize = this._texMax(); // vale para lo que se cargue desde ahora
     this.dynScale = 1; // preset nuevo: la resolución dinámica vuelve a empezar desde la escala completa
-    this._dyn.cooldown = 3;
+    Object.assign(this._dyn, { espera: 3, ultima: 0, subio: false, paciencia: 8, lento: 0, antes: 0 });
     this._applySize();
     this.vmSun.castShadow = this._vmShadow();
     this.world?.sky?.setQuality?.(this.preset);
@@ -351,74 +355,96 @@ export class Engine {
     this.pipeline.update(this.paused ? 0 : dt);
     if (!this._holdRender) {
       this.renderer.info.reset();
-      this.pipeline.render();
+      const mide = this.dynamicRes && this._dyn.mide && this.time.frame % 11 === 0;
+      if (mide) this._cronometra(() => this.pipeline.render()); else this.pipeline.render();
     }
     this.input.endFrame();
+    if (this.dynamicRes) this._jsMs = performance.now() - now;
   }
 
   /**
-   * Resolución dinámica: si la partida no sostiene ~49 fps (media de frame > 20,5 ms) durante 2 s, baja la escala
-   * de render un 15 % (mínimo 0,7 de la del preset). Cada cambio reasigna los render targets (un tirón puntual), así
-   * que los frames de los 0,6 s siguientes no cuentan y la media empieza de cero. A los 2 s comprueba que la bajada
-   * ha servido: si el frame no ha mejorado un 8 % el cuello de botella es la CPU, la deshace y no lo vuelve a
-   * intentar en 30 s. Sube con holgura medible (< 12,5 ms durante 4 s) o, con vsync (el frame no baja de 16,7 ms
-   * aunque sobre GPU), probando un escalón tras 45 s estable: si vuelve a ir lento, baja y espera el doble (≤ 5 min).
+   * Resolución dinámica: baja la escala de render (mínimo 0,7 de la del preset) solo cuando quien no llega es la gráfica. Si manda el
+   * procesador, bajarla no gana nada y cada cambio cuesta un tirón (se vuelven a reservar todas las imágenes), así que no se toca.
+   * Se sabe comparando `js`, lo que tarda el procesador en preparar el fotograma, con `grafica`, lo que suman los pases de la
+   * gráfica: solo se baja si va lento y ella trabaja claramente más que él.
    */
   _updateDynamicRes(dt) {
     const d = this._dyn;
     if (!this.world || this.paused || this._prewarming || this._holdRender || dt <= 0 || dt > 0.25 || document.hidden) {
-      d.slowT = d.okT = 0;
+      d.t = 0;
       return;
     }
-    const ms = dt * 1000;
-    if (d.settle > 0) { d.settle -= dt; d.fresh = true; return; }
-    if (d.fresh) { d.ema = ms; d.fresh = false; } else d.ema += (Math.min(ms, d.ema * 3) - d.ema) * Math.min(1, dt / 0.5);
-    if (d.cooldown > 0) { d.cooldown -= dt; return; }
-    const MIN = 0.7, STEP = 0.15, SLOW = 20.5, FAST = 12.5;
-    const set = (v) => {
-      v = Math.round(Math.min(1, Math.max(MIN, v)) * 100) / 100;
-      if (v === this.dynScale) return false;
-      this.dynScale = v;
-      this._applySize();
-      d.slowT = d.okT = 0;
-      d.settle = 0.6;
-      return true;
+    d.ultima += dt;
+    if (d.espera > 0) { d.espera -= dt; d.t = 0; return; }
+    const ms = dt * 1000, k = Math.min(1, dt / 0.5);
+    if (d.t === 0) { d.ms = ms; d.js = this._jsMs; d.grafica = d.n = 0; } else {
+      d.ms += (Math.min(ms, d.ms * 3) - d.ms) * k;
+      d.js += (Math.min(this._jsMs, d.js * 3) - d.js) * k;
+    }
+    d.t += dt;
+    const crono = this.renderer.backend.hasTimestamp, lento = d.ms > (crono ? DYN_LENTO : 20.5);
+    d.lento = lento ? d.lento + dt : 0;
+    const mide = lento || this.dynScale < 1;
+    if (mide && !d.mide) d.grafica = d.n = 0; // lo medido en otro momento no vale
+    d.mide = mide;
+    if (d.t < 2 || d.n < 6) return;
+    let v = this.dynScale;
+    // Cuánto más que el procesador ha de trabajar la gráfica para que bajar sirva. Si él solo ya no cabe en 60 por segundo, bajar apenas
+    // gana; y en WebGL2 el cronómetro cuenta también los ratos en que la gráfica espera
+    const manda = d.js * (this.isWebGPU && d.js < 16.5 ? 1.15 : 1.5);
+    if (d.lento > 2 && !crono && d.antes && d.ms > d.antes * 0.92) {
+      v = 1; d.antes = 0; d.espera = 60; // sin cronómetro: bajar no ha servido, no era la gráfica
+    } else if (d.lento > 2 && d.grafica > Math.max(manda, DYN_META * 0.95)) {
+      // manda la gráfica: lo justo para que quepa, entre 0,1 y 0,2 de una vez
+      v *= Math.min(0.9, Math.max(0.8, Math.sqrt(Math.max(DYN_META, d.js) / d.grafica)));
+      d.antes = d.ms;
+      // si se acababa de subir, esa subida sobraba: la próxima se piensa cuatro veces más, y así no va y viene
+      if (d.subio && d.ultima < 20) d.paciencia = Math.min(480, d.paciencia * 4);
+    } else if (v < 1 && d.ultima > d.paciencia) {
+      // sube si va a seguir cabiendo, o si aun así seguiría mandando el procesador: verlo menos nítido sin ganar nada no tiene sentido
+      const sube = Math.min(1, v + 0.1), g = d.grafica * (sube / v) ** 2;
+      if ((!crono && !lento) || g < DYN_META * 0.95 || (this.isWebGPU ? g : d.grafica) < manda * 0.85) v = sube; // las esperas no crecen con la escala
+      if (d.subio && d.ultima > 60) d.paciencia = 8;
+    }
+    v = Math.min(1, Math.max(DYN_MIN, Math.round(v * 20) / 20));
+    if (v === this.dynScale) return;
+    d.subio = v > this.dynScale;
+    d.ultima = 0;
+    console.info(`[engine] resolución dinámica: ${d.ms.toFixed(1)} ms por fotograma (procesador ${d.js.toFixed(1)}, gráfica ${d.grafica.toFixed(1)}): escala ${this.dynScale} → ${v}`);
+    this.dynScale = v;
+    this._applySize();
+    d.espera = Math.max(d.espera, 0.6); // los fotogramas del cambio no cuentan
+    d.t = d.lento = 0;
+    if (d.subio) d.antes = 0;
+  }
+
+  /**
+   * Pinta un fotograma cronometrando la gráfica (uno de cada diez, y solo si va lento o reducido). En WebGPU, pase a pase y sumando:
+   * de principio a fin contaría también los huecos en que la gráfica espera al procesador.
+   */
+  _cronometra(pinta) {
+    const d = this._dyn, be = this.renderer.backend;
+    // sin cronómetro en este navegador solo se da por seguro que manda la gráfica si al procesador le sobra más de medio fotograma
+    if (!be.hasTimestamp) { pinta(); d.grafica = d.js < d.ms * 0.8 ? d.ms : d.js; d.n++; return; }
+    let suma = 0, faltan = 1, vale = true;
+    const cuenta = (x) => {
+      if (x && x.delta >= 0 && x.delta < 250) suma += x.delta; else vale = false; // un reloj reiniciado da cifras absurdas
+      if (--faltan === 0 && vale && d.mide) d.grafica += (suma - d.grafica) / Math.min(++d.n, 10);
     };
-    if (d.check) {
-      d.check.t -= dt;
-      if (d.check.t > 0) return;
-      const c = d.check;
-      d.check = null;
-      if (c.kind === 'down' && d.ema > c.from * 0.92) {
-        set(c.prev); // no ha servido: limitado por CPU
-        d.cooldown = 30;
-        console.info(`[engine] resolución dinámica: bajar no mejora el frame (${c.from.toFixed(1)} → ${d.ema.toFixed(1)} ms), se mantiene ${this.dynScale}`);
-      } else if (c.kind === 'up' && d.ema > SLOW) {
-        set(c.prev);
-        d.probeWait = Math.min(300, d.probeWait * 2);
-        d.cooldown = 2;
-      } else if (c.kind === 'up') d.probeWait = 45;
+    const roto = () => cuenta(null);
+    if (!be.isWebGPUBackend) {
+      const t = be.beginTimer();
+      try { pinta(); } finally { be.endTimer(t).then(cuenta, roto); }
       return;
     }
-    if (d.ema > SLOW) {
-      d.okT = 0;
-      d.slowT += dt;
-      if (d.slowT > 2 && this.dynScale > MIN) {
-        const from = d.ema, prev = this.dynScale;
-        if (set(prev - STEP)) {
-          d.check = { kind: 'down', from, prev, t: 2 };
-          console.info(`[engine] resolución dinámica: ${from.toFixed(1)} ms/frame → escala ${this.dynScale}`);
-        }
-      }
-    } else {
-      d.slowT = 0;
-      if (this.dynScale >= 1) return;
-      d.okT += dt;
-      if ((d.ema < FAST && d.okT > 4) || d.okT > d.probeWait) {
-        const prev = this.dynScale;
-        if (set(prev + STEP)) d.check = { kind: 'up', prev, t: 2 };
-      }
-    }
+    const abre = be.beginRender;
+    be.beginRender = function (pase) {
+      const t = this.beginTimer();
+      faltan++;
+      try { return abre.call(this, pase); } finally { this.endTimer(t).then(cuenta, roto); }
+    };
+    try { pinta(); } finally { be.beginRender = abre; }
+    cuenta({ delta: 0 });
   }
 
   /** La cámara del viewmodel copia la del mundo; el sol del viewmodel copia al del mundo. */

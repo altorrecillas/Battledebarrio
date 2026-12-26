@@ -129,6 +129,9 @@ export class Minimap {
     this._acc = 0;
     this._fwd = new THREE.Vector3();
     this._sized = 0;
+    // el tamaño lo avisa el navegador: preguntarlo en cada dibujo le obliga a recolocar la página en mitad del fotograma
+    this._ancho = 0;
+    if (typeof ResizeObserver === 'function') new ResizeObserver(() => { this._ancho = 0; }).observe(this.el);
     this._loadMap();
   }
 
@@ -178,9 +181,14 @@ export class Minimap {
   }
 
   _size() {
+    if (!this._ancho) {
+      this._ancho = this.el.clientWidth;
+      this._medioN = this.nTag.offsetWidth / 2;
+    }
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const w = Math.round(this.el.clientWidth * dpr) || 416;
+    const w = Math.round(this._ancho * dpr) || 416;
     if (w !== this._sized) {
+      this._cono = null;
       this.canvas.width = w;
       this.canvas.height = w;
       this._sized = w;
@@ -284,10 +292,12 @@ export class Minimap {
     // cono de visión + jugador
     const cx = W / 2, cy = W / 2;
     const fovH = Math.atan(Math.tan((cam.fov * Math.PI) / 360) * cam.aspect);
-    const gr2 = ctx.createRadialGradient(cx, cy, 0, cx, cy, W * 0.42);
-    gr2.addColorStop(0, 'rgba(236,231,220,0.16)');
-    gr2.addColorStop(1, 'rgba(236,231,220,0)');
-    ctx.fillStyle = gr2;
+    if (!this._cono) {
+      this._cono = ctx.createRadialGradient(cx, cy, 0, cx, cy, W * 0.42);
+      this._cono.addColorStop(0, 'rgba(236,231,220,0.16)');
+      this._cono.addColorStop(1, 'rgba(236,231,220,0)');
+    }
+    ctx.fillStyle = this._cono;
     ctx.beginPath();
     ctx.moveTo(cx, cy);
     ctx.arc(cx, cy, W * 0.42, -Math.PI / 2 - fovH, -Math.PI / 2 + fovH);
@@ -308,10 +318,11 @@ export class Minimap {
 
     // marca del norte en el borde (el mapa gira)
     const nAng = ang - Math.PI / 2 + ((this.world?.look?.norte || 0) * Math.PI) / 180; // dirección del norte en pantalla (−Z si el mapa no dice otra)
-    const R = this.el.clientWidth / 2 - 2;
+    const C = this._ancho / 2, R = C - 2;
     const nx = Math.cos(nAng), ny = Math.sin(nAng);
     const k = 1 / Math.max(Math.abs(nx), Math.abs(ny));
-    this.nTag.style.left = `${(this.el.clientWidth / 2 + nx * R * k).toFixed(1)}px`;
-    this.nTag.style.top = `${(this.el.clientWidth / 2 + ny * R * k - 8).toFixed(1)}px`;
+    // con transform no hay que recolocar nada; con left y top, sí
+    const t = `translate(${Math.round(C + nx * R * k - this._medioN)}px, ${Math.round(C + ny * R * k - 8)}px)`;
+    if (t !== this._tN) this.nTag.style.transform = this._tN = t;
   }
 }

@@ -677,31 +677,40 @@ export class Ragdoll {
     }
     const bvh = this.col?.solidBVH;
     if (!bvh) return;
-    const T = this.T, tb = this.tb;
-    bvh.shapecast({
+    const Z = this.col.cercanos?.(_caja);
+    if (Z) { // triángulos ya seguidos: sin montar un objeto por cada uno
+      const d = Z.d;
+      for (let q = 0; q < Z.n;) {
+        const fin = q + 7 + d[q + 6] * 9;
+        for (q += 7; q < fin; q += 9) this._mete(d[q], d[q + 1], d[q + 2], d[q + 3], d[q + 4], d[q + 5], d[q + 6], d[q + 7], d[q + 8], nk);
+      }
+    } else bvh.shapecast({
       intersectsBounds: (c) => c.intersectsBox(_caja),
-      intersectsTriangle: (tri) => {
-        const { a, b, c } = tri;
-        const mx0 = Math.min(a.x, b.x, c.x), mx1 = Math.max(a.x, b.x, c.x), my0 = Math.min(a.y, b.y, c.y), my1 = Math.max(a.y, b.y, c.y), mz0 = Math.min(a.z, b.z, c.z), mz1 = Math.max(a.z, b.z, c.z);
-        if (mx1 < _caja.min.x || mx0 > _caja.max.x || my1 < _caja.min.y || my0 > _caja.max.y || mz1 < _caja.min.z || mz0 > _caja.max.z) return false;
-        const e1x = b.x - a.x, e1y = b.y - a.y, e1z = b.z - a.z, e2x = c.x - a.x, e2y = c.y - a.y, e2z = c.z - a.z;
-        let nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
-        const l = Math.hypot(nx, ny, nz);
-        if (l < 1e-9 || this.nt >= MAX_TRI) return false;
-        nx /= l; ny /= l; nz /= l;
-        const o = this.nt * PESO_TRI;
-        T[o] = a.x; T[o + 1] = a.y; T[o + 2] = a.z; T[o + 3] = e1x; T[o + 4] = e1y; T[o + 5] = e1z; T[o + 6] = e2x; T[o + 7] = e2y; T[o + 8] = e2z;
-        T[o + 9] = nx; T[o + 10] = ny; T[o + 11] = nz; T[o + 12] = nx * a.x + ny * a.y + nz * a.z;
-        const d00 = e1x * e1x + e1y * e1y + e1z * e1z, d01 = e1x * e2x + e1y * e2y + e1z * e2z, d11 = e2x * e2x + e2y * e2y + e2z * e2z;
-        T[o + 13] = d00; T[o + 14] = d01; T[o + 15] = d11; T[o + 16] = 1 / (d00 * d11 - d01 * d01);
-        for (let j = 0; j < nk; j++) { const c = j * PESO_TRI; if (NUEVO[j] === 65535 && T0[c] === T[o] && T0[c + 1] === T[o + 1] && T0[c + 2] === T[o + 2] && T0[c + 3] === e1x && T0[c + 5] === e1z && T0[c + 6] === e2x && T0[c + 8] === e2z) NUEVO[j] = this.nt; }
-        const q = this.nt * 6;
-        tb[q] = mx0; tb[q + 1] = my0; tb[q + 2] = mz0; tb[q + 3] = mx1; tb[q + 4] = my1; tb[q + 5] = mz1;
-        this.nt++;
-        return false;
-      },
+      intersectsTriangle: ({ a, b, c }) => { this._mete(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, nk); return false; },
     });
     if (n0) for (let e = 0; e < this.ne; e++) for (let k = 0; k < this.cn[e]; k++) { const i = e * MAX_CAND + k; this.ct[i] = this.ct[i] >= MARCA ? NUEVO[this.ct[i] - MARCA] : 65535; }
+  }
+
+  /** Guarda un triángulo si toca la zona, con lo que hará falta en cada paso ya calculado. */
+  _mete(ax, ay, az, bx, by, bz, cx, cy, cz, nk) {
+    const { T, tb, reg } = this;
+    const mx0 = Math.min(ax, bx, cx), mx1 = Math.max(ax, bx, cx), my0 = Math.min(ay, by, cy), my1 = Math.max(ay, by, cy), mz0 = Math.min(az, bz, cz), mz1 = Math.max(az, bz, cz);
+    if (mx1 < reg[0] || mx0 > reg[3] || my1 < reg[1] || my0 > reg[4] || mz1 < reg[2] || mz0 > reg[5]) return;
+    const e1x = bx - ax, e1y = by - ay, e1z = bz - az, e2x = cx - ax, e2y = cy - ay, e2z = cz - az;
+    let nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
+    const l = Math.sqrt(nx * nx + ny * ny + nz * nz);
+    if (l < 1e-9 || this.nt >= MAX_TRI) return;
+    nx /= l; ny /= l; nz /= l;
+    const o = this.nt * PESO_TRI;
+    T[o] = ax; T[o + 1] = ay; T[o + 2] = az; T[o + 3] = e1x; T[o + 4] = e1y; T[o + 5] = e1z; T[o + 6] = e2x; T[o + 7] = e2y; T[o + 8] = e2z;
+    T[o + 9] = nx; T[o + 10] = ny; T[o + 11] = nz; T[o + 12] = nx * ax + ny * ay + nz * az;
+    const d00 = e1x * e1x + e1y * e1y + e1z * e1z, d01 = e1x * e2x + e1y * e2y + e1z * e2z, d11 = e2x * e2x + e2y * e2y + e2z * e2z;
+    T[o + 13] = d00; T[o + 14] = d01; T[o + 15] = d11; T[o + 16] = 1 / (d00 * d11 - d01 * d01);
+    const T0 = this.T0;
+    for (let j = 0; j < nk; j++) { const c = j * PESO_TRI; if (NUEVO[j] === 65535 && T0[c] === ax && T0[c + 1] === ay && T0[c + 2] === az && T0[c + 3] === e1x && T0[c + 5] === e1z && T0[c + 6] === e2x && T0[c + 8] === e2z) NUEVO[j] = this.nt; }
+    const q = this.nt * 6;
+    tb[q] = mx0; tb[q + 1] = my0; tb[q + 2] = mz0; tb[q + 3] = mx1; tb[q + 4] = my1; tb[q + 5] = mz1;
+    this.nt++;
   }
 
   /** Triángulos con los que cada esfera puede tocarse en el próximo tramo, y por qué cara. */
@@ -1495,6 +1504,30 @@ export class GrupoMunecos {
     if (!r) { r = new Ragdoll(this.col); this.todos.push(r); }
     r.col = this.col;
     return r;
+  }
+
+  /**
+   * Caídas de ensayo durante la carga, sin que se vean: sacan las medidas del esqueleto y dan tiempo a que el navegador compile el cálculo. Sin
+   * ellas, la primera muerte de la partida se lleva de 5 a 12 ms de más en un solo fotograma. El soldado se queda como estaba.
+   */
+  ensaya(avatar, pasos = 40) {
+    const m = this.pide();
+    if (!m) return;
+    const arma = avatar.weapon?.root, donde = arma?.matrix.clone();
+    const v = { x: 0.5, y: 0, z: 0.5 }, p = avatar.root.position;
+    try {
+      for (const estilo of ['herida', 'suelo', 'lacio', null]) {
+        m.start(avatar, { impulso: _v2.set(20, 0, 20).clone(), velocidad: v, estilo, mochila: true, explosion: estilo ? null : { posicion: { x: p.x + 1.5, y: p.y, z: p.z }, fuerza: 650, radio: 7 } });
+        for (let i = 0; i < pasos; i++) m.update(1 / 60);
+        m.dispose();
+      }
+    } catch (e) { console.warn('[ai] ensayo de caída', e); m.dispose(); }
+    if (avatar.cara) {
+      avatar.cara.setExpresion('neutro');
+      for (const k in avatar.cara.peso) avatar.cara.peso[k] = 0; // y la cara de muerto, del todo fuera
+    }
+    avatar.model.updateMatrixWorld(true);
+    if (arma) { arma.matrix.copy(donde); arma.matrixWorld.copy(donde); }
   }
 
   dispose() { for (const m of this.todos) m.dispose(); this.todos.length = 0; }

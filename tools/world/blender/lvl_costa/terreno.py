@@ -16,8 +16,9 @@ from . import poli
 HIERRO = (.055, .050, .046, 1.0)
 BETUN = (.30, .30, .31, 1.0)
 FUERA_LM = 14.0                             # a más distancia de la caja, luz por vértice: no gasta mapa de luz
-CERCA = 9.0                                 # metros fuera de la caja que siguen llevando todo el detalle
-SUAVES = ({'acera', 'parcela'}, {'isla', 'paseo'}, {'calzada'}, {'arriate'}, {'alcorque'}, {'mediana'})
+CERCA = 9.0                                 # metros fuera de la caja de detalle que siguen llevando todo el despiece
+PASO_LEJOS = 3.0                            # largo de las piezas de bordillo fuera de la caja de detalle
+SUAVES = ({'acera', 'parcela', 'barranco', 'via'}, {'isla', 'paseo'}, {'calzada'}, {'arriate', 'arriate_acera'}, {'alcorque'}, {'mediana'}, {'terraza'})
 
 
 # ------------------------------------------------------------------------------------------------ utilidades
@@ -131,6 +132,8 @@ def arena(ctx, tipo, x, z):
             if c.any():
                 d[c] = np.minimum(d[c], D.a_linea(x[c], z[c], q['linea'], q['cerrado'])[0])
         a = .62 * np.exp(-d / (.10 + .30 * n1)) * (.35 + .65 * n2)
+        if ctx.ficha.detalle != ctx.ficha.caja:            # con vértices cada tres metros la cuneta de arena se comería la calle
+            a = np.where(_fuera_de(ctx.ficha.detalle, x, z) > CERCA, .05, a)
     elif tipo in ('acera', 'parcela'):
         for q in T['alcorques']:
             d = np.maximum(np.hypot(x - q['p'][0], z - q['p'][1]) - q['lado'] * .5, 0)
@@ -142,6 +145,9 @@ def arena(ctx, tipo, x, z):
 def _mancha(tipo, mat, x, z):
     """Variación de tono de cada vértice (multiplica al color de la capa)."""
     v = 1 + .055 * D.ruido(x, z, 5.5, 61) + .045 * D.ruido(x, z, 1.9, 62)
+    if tipo == 'barranco':
+        from . import pz_barranco
+        return v * pz_barranco.tono(x, z, D)
     if tipo == 'calzada':
         T = D.trazado()
         R = np.hypot(x - D.ANILLO[0], z - D.ANILLO[1])
@@ -154,17 +160,28 @@ def _mancha(tipo, mat, x, z):
 
 
 # ------------------------------------------------------------------------------------------------ la malla del suelo
-def _puntos(ctx, T, lineas):
+def _fuera_de(caja, x, z):
+    """Metros que le faltan a cada punto para entrar en la caja (negativo dentro)."""
+    x0, z0, x1, z1 = caja
+    return np.maximum.reduce([x0 - x, x - x1, z0 - z, z - z1])
+
+
+def _puntos(ctx, T, lineas, vistas=None):
     """Vértices sueltos: densos en la zona que se pisa, muy densos en los baches, ralos lejos; nunca pegados a una línea."""
-    x0, z0, x1, z1 = ctx.ficha.caja
-    ax0, az0, ax1, az1 = D.AMBITO[ctx.ficha.region]
+    ax0, az0, ax1, az1 = D.ambito()
     capas = []
-    for paso, (m0, m1) in ((.75, (-99, CERCA)), (2.6, (CERCA, 30)), (6.0, (30, 999))):
+    entera = ctx.ficha.detalle != ctx.ficha.caja            # mapa entero: el despiece fino solo en su caja de detalle
+    for paso, (m0, m1) in ((.75, (-99, CERCA)), (3.0 if entera else 2.6, (CERCA, 30)), (6.0, (30, 999))) + (((1.5, (0, 0)),) if entera else ()):
         X, Z = np.meshgrid(np.arange(ax0 + .3, ax1, paso), np.arange(az0 + .3, az1, paso))
         X[1::2] += paso / 2
         X, Z = X.ravel(), Z.ravel()
-        d = np.maximum.reduce([x0 - X, X - x1, z0 - Z, Z - z1])
-        k = (d > m0) & (d <= m1) & (X < ax1 - .2)
+        d = _fuera_de(ctx.ficha.detalle, X, Z)
+        if entera:
+            ladera = D._dentro(D.trazado()['capas'][T['orden']['barranco']]['anillo'], X, Z)
+            c = _fuera_de(ctx.ficha.caja, X, Z)
+            k = {.75: d <= CERCA, 3.0: (d > CERCA) & (c <= 10) & ~ladera, 6.0: (c > 10) & ~ladera, 1.5: ladera}[paso] & (X < ax1 - .2)
+        else:
+            k = (d > m0) & (d <= m1) & (X < ax1 - .2)
         capas.append((X[k], Z[k], paso * .38))
     for bx, bz, r, _ in T['baches']:
         q = np.arange(-r * 1.5, r * 1.5, .055)
@@ -177,9 +194,26 @@ def _puntos(ctx, T, lineas):
         X, Z = np.meshgrid(mx + q, mz + q)
         k = np.hypot(X - mx, Z - mz) < r * 1.2
         capas.append((X[k], Z[k], .06))
+    for fx, fz, r, paso in T.get('finos', ()):
+        q = np.arange(-r, r, paso)
+        X, Z = np.meshgrid(fx + q, fz + q)
+        X[1::2] += paso / 2
+        k = np.hypot(X - fx, Z - fz) < r
+        capas.append((X[k], Z[k], paso * .38))
     out = []
+    if vistas is not None:                                 # mapa entero: distancia a los bordes que se ven, por muestras cada 25 cm
+        from mathutils import Vector
+        from mathutils.kdtree import KDTree
+        M = np.concatenate([np.linspace(a, c, int(math.dist(a, c) / .25) + 2) for a, c in vistas])
+        arbol = KDTree(len(M))
+        for i, (x, z) in enumerate(M.tolist()):
+            arbol.insert(Vector((x, z, 0)), i)
+        arbol.balance()
     for X, Z, aire in capas:
         ok = np.ones(len(X), bool)
+        if vistas is not None and aire > .2:
+            out += [(x, z) for x, z in zip(X.tolist(), Z.tolist()) if arbol.find(Vector((x, z, 0)))[2] > aire]
+            continue
         for P, cerr in lineas:
             c = ok & D._cerca(X, Z, P, cerr, max(.5, aire))
             if c.any():
@@ -196,17 +230,35 @@ def _suelo(B, ctx, T, kerbs):
     de_capa = len(lineas)
     for k in kerbs:
         lineas += [(k['P'], k['cerrado']), (k['tras'], k['cerrado'])] + ([(k['rig'], k['cerrado']), (k['rig2'], k['cerrado'])] if k['rigola'] else [])
-    pts, ed = [], []
+    pts, ed, vistas = [], [], [] if ctx.ficha.detalle != ctx.ficha.caja else None
+    if vistas is not None:
+        lineas += [(g, False) for g in T.get('guias', ())]
     bordes = {tuple(np.round(p, 3)) for k in T['bordillos'] for p in k['linea']}
+    trozos = []
     for j, (P, cerr) in enumerate(lineas):
         P = [tuple(map(float, p[:2])) for p in P]
         for i in range(len(P) - (0 if cerr else 1)):
             a, c = P[i], P[(i + 1) % len(P)]
             if j < de_capa and tuple(np.round(a, 3)) in bordes and tuple(np.round(c, 3)) in bordes:
                 continue                                   # borde que ya entra remuestreado con su bordillo
+            if vistas is not None and j < len(T['capas']) and max(_fuera_de(ctx.ficha.detalle, np.array([a[0], c[0]]), np.array([a[1], c[1]]))) > 0:
+                n = max(1, int(math.dist(a, c) / 2.0 + .5))   # lejos del detalle: a trozos que siguen el relieve, y solo donde el borde se ve
+                q = np.linspace(a, c, n + 1)
+                u = np.array([c[1] - a[1], a[0] - c[0]]) / max(math.dist(a, c), 1e-9) * .02
+                trozos += [(*q[i_], *q[i_ + 1], *u) for i_ in range(n)]
+                continue
             ed.append((len(pts), len(pts) + 1))
             pts += [a, c]
-    pts += _puntos(ctx, T, lineas)
+            if vistas is not None:
+                vistas.append([a, c])
+    if trozos:
+        q = np.array(trozos)
+        m = (q[:, :2] + q[:, 2:4]) / 2
+        for a0, a1, c0, c1 in q[D.capa_en(*(m + q[:, 4:]).T) != D.capa_en(*(m - q[:, 4:]).T)][:, :4].tolist():
+            ed.append((len(pts), len(pts) + 1))
+            pts += [(a0, a1), (c0, c1)]
+            vistas.append(pts[-2:])
+    pts += _puntos(ctx, T, lineas, vistas)
     cx, cz = D.ANILLO[:2]
     V, _, F, _, _, _ = delaunay_2d_cdt([Vector((x - cx, z - cz)) for x, z in pts], ed, [], 0, 2e-4, False)
     P2 = np.array([(v.x + cx, v.y + cz) for v in V])
@@ -230,7 +282,7 @@ def _suelo(B, ctx, T, kerbs):
     x, z = P2[vid[:, 0]].T
     y, tipo_v = np.full(len(vid), np.nan), np.zeros(len(vid), int)
     ktri = np.repeat(k, 3)
-    for t in ('parcela', 'isla', 'acera', 'paseo', 'calzada', 'arriate', 'alcorque', 'mediana'):      # el último pisa al anterior
+    for t in ('via', 'barranco', 'parcela', 'isla', 'acera', 'paseo', 'calzada', 'arriate', 'arriate_acera', 'alcorque', 'mediana', 'terraza'):      # el último pisa al anterior
         m = np.zeros(len(vid), bool)
         m[inv[np.isin(ktri, [i for i, q in enumerate(capas) if q['tipo'] == t])]] = True
         if m.any():
@@ -255,7 +307,7 @@ def _suelo(B, ctx, T, kerbs):
         us, r = np.unique(Fv[m], return_inverse=True)
         X, Z = P3[us, 0], P3[us, 2]
         tin = np.array(q.get('tinte', (1, 1, 1)), float) * _mancha(q['tipo'], q['mat'], X, Z)[:, None]
-        al = arena(ctx, q['tipo'], X, Z) if q['mat'] not in ('mp_tierra', 'mp_cesped') else np.ones(len(us))
+        al = arena(ctx, q['tipo'], X, Z) if q['mat'] not in ('mp_tierra', 'mp_cesped', 'gravel') else np.ones(len(us))
         _pinta(B, q['mat'], P3[us], r.reshape(-1, 3), _uv(X, Z, q.get('rumbo', (1.0, 0.0))), np.column_stack([tin, al]), modo, True, N[us])
     _escalones(B, P3, Fv, vid, k, capas)
     ctx.cota = Cota(P3, Fv)
@@ -278,23 +330,46 @@ def _escalones(B, P3, Fv, vid, k, capas):
             (a, c, k1), (c2, a2, k2) = (c2, a2, k2), (a, c, k1)
         if max(P3[a, 1] - P3[a2, 1], P3[c, 1] - P3[c2, 1]) < .002:
             continue
-        m = capas[k1]['mat']
+        canto = capas[k1].get('canto') or capas[k2].get('canto')       # andén viejo de la vía: donde el salto es grande, murete de hormigón
+        canto = canto if max(P3[a, 1] - P3[a2, 1], P3[c, 1] - P3[c2, 1]) > .22 else None
+        muro = capas[k1]['tipo'] == 'terraza' or capas[k2]['tipo'] == 'terraza' or bool(canto)      # el frente de un suelo en alto es un muro de verdad
+        m = canto or (capas[k1].get('muro', 'mp_piedra') if muro else capas[k1]['mat'])
+        m = (m, muro)
         p, t, u = pts.setdefault(m, []), tris.setdefault(m, []), uv.setdefault(m, [])
         n = len(p)
         p += [P3[a], P3[c], P3[c2], P3[a2]]
         L_ = math.dist(P3[a], P3[c])
         s = P3[a, 0] * .97 + P3[a, 2] * .22
-        u += [(s, 0), (s + L_, 0), (s + L_, .05), (s, .05)]
+        u += [(s, P3[a, 1]), (s + L_, P3[c, 1]), (s + L_, P3[c2, 1]), (s, P3[a2, 1])] if muro else [(s, 0), (s + L_, 0), (s + L_, .05), (s, .05)]
         t.append((n, n + 3, n + 2, n + 1))
     for m in pts:
-        _pinta(B, m, pts[m], tris[m], uv[m], np.tile((.62, .60, .57, 1.0), (len(pts[m]), 1)), 'vc', False)
+        c = (1.0, 1.0, 1.0, 1.0) if m[1] else (.62, .60, .57, 1.0)
+        _pinta(B, m[0], pts[m], tris[m], uv[m], np.tile(c, (len(pts[m]), 1)), 'lm' if m[1] else 'vc', False)
+        if m[1] and m[0] not in b.SUELOS:
+            b.col_tris(B, [tuple(q) for q in np.asarray(pts[m], float)], [f for q in tris[m] for f in ((q[0], q[1], q[2]), (q[0], q[2], q[3]))], 'concrete')
 
 
 # ------------------------------------------------------------------------------------------------ bordillo y rigola
+def _aligera(P, caja, cerrado):
+    """Quita puntos de una polilínea a pasos de un metro: fuera de la caja (y sus 9 m) quedan los quiebros y uno cada tres metros."""
+    A = np.array(P)
+    n = len(A)
+    fuera = _fuera_de(caja, A[:, 0], A[:, 1]) > CERCA
+    out, ini = [0], 0
+    for i in range(1, n):
+        a, c, d = A[out[-1]], A[i], A[(i + 1) % n] if (i + 1 < n or cerrado) else A[i]
+        g = abs((math.atan2(d[1] - c[1], d[0] - c[0]) - math.atan2(c[1] - a[1], c[0] - a[0]) + math.pi) % (2 * math.pi) - math.pi) if i + 1 < n or cerrado else 9.0
+        if not fuera[i] or g > math.radians(7) or math.dist(c, a) + math.dist(d, c) > PASO_LEJOS + .5 or (i + 1 < n and not fuera[i + 1]):
+            out.append(i)
+    return [tuple(A[i].tolist()) for i in out]
+
+
 def _prepara_bordillos(ctx, T):
     out = []
     for q in T['bordillos']:
         P = _remuestrea(q['linea'], 1.0, q['cerrado'])
+        if ctx.ficha.detalle != ctx.ficha.caja:            # lejos de la zona de detalle, piezas largas
+            P = _aligera(P, ctx.ficha.detalle, q['cerrado'])
         lado = -1 if q['cerrado'] else 1                   # la acera queda a la izquierda del recorrido; la isla, a la derecha
         tras = b.desplaza(P, D.TIPO_ANCHO * lado, q['cerrado'])
         k = dict(q, P=P, tras=tras, lado=lado)
@@ -310,7 +385,8 @@ def _prepara_bordillos(ctx, T):
 
 def _bordillos(B, ctx, T, kerbs):
     """Piezas de un metro: cara con poca inclinación, canto romo, tapa, junta hundida entre piezas, asientos desiguales y desportillados."""
-    cx0, cz0, cx1, cz1 = ctx.ficha.caja
+    cx0, cz0, cx1, cz1 = ctx.ficha.detalle
+    entero = ctx.ficha.detalle != ctx.ficha.caja
     for q in kerbs:
         P, n, lado = q['P'], len(q['P']), q['lado']
         A = np.array(P)
@@ -362,6 +438,9 @@ def _bordillos(B, ctx, T, kerbs):
                 if fina:
                     sec = [(e, -.07, -.042), (e + .010, hd - ro, .15 - min(.145, ro)), (e + .010 + ro * .32, hd - ro * .30, .15 - ro * .3), (e + .010 + ro, hd - .004 * roto, .15 + ro * .4),
                            (D.TIPO_ANCHO + .004, h - asiento - .001, .32)]
+                elif entero:                               # a ras: canto tendido, para que no salga una raya de sombra donde no hay escalón
+                    k_ = min(1.0, max(0.0, (h - .02) / .06))
+                    sec = [(e, -.002 - .048 * k_, 0.0), (e + .060 - .048 * k_, hd - .001 - .007 * k_, .14), (D.TIPO_ANCHO + .003, h, .32)]
                 else:
                     sec = [(e, -.05, 0.0), (e + .012, hd - .008, .14), (D.TIPO_ANCHO + .003, h, .32)]
                 for k_, (w, v, tv) in enumerate(sec):
@@ -388,8 +467,10 @@ def _bordillos(B, ctx, T, kerbs):
 
 
 def _rigola(B, ctx, q, A, dentro_):
-    cx0, cz0, cx1, cz1 = ctx.ficha.caja
+    cx0, cz0, cx1, cz1 = ctx.ficha.detalle
     pts, tris, uv, col = [], [], [], []
+    if q['cerrado']:                                       # manzana entera: el último tramo cierra la vuelta
+        A, dentro_ = np.concatenate([A, A[:1]]), np.concatenate([dentro_, dentro_[:1]])
     n = len(A)
     W = q['rigola']
     u = 0.0
@@ -453,7 +534,7 @@ def _tira(ctx, P, ancho, alza, paso, cortes=(0.0, 1.0), azar_=None):
 
 def _juntas(B, ctx, T):
     """Cordón de betún que sella el corte entre los dos asfaltos y alrededor de las zanjas: irregular, a ratos levantado."""
-    x0, z0, x1, z1 = ctx.ficha.caja
+    x0, z0, x1, z1 = ctx.ficha.detalle
     dentro = lambda p, m=1.0: x0 - m < p[0] < x1 + m and z0 - m < p[1] < z1 + m  # noqa: E731
     lineas = []
     J = T['junta'] + T['junta'][:1]
@@ -485,7 +566,7 @@ def _juntas(B, ctx, T):
 
 def _raya(B, ctx, P, ancho, queda=.6, color=(1.0, 1.0, .98), paso=.35, semilla=0):
     n = 2 if ancho > .3 else 1
-    x0, z0, x1, z1 = ctx.ficha.caja
+    x0, z0, x1, z1 = ctx.ficha.detalle
     if not (x0 - 1 < P[0][0] < x1 + 1 and z0 - 1 < P[0][1] < z1 + 1):
         n, paso = 1, 1.1
     pts, tris, s, w = _tira(ctx, P, ancho, .0036, paso, [i / n for i in range(n + 1)])
@@ -591,6 +672,10 @@ def _registro(B, ctx, x, z, r, giro=0.0):
     P[:, 1] += y0 + gx * (P[:, 0] - x) + gz * (P[:, 2] - z)
     T_ = _hacia_fuera(P, tris, (x, y0 - .5, z))
     _pinta(B, 'mp_metal_pintado', P, T_, _uv(P[:, 0], P[:, 2]), col, 'vc', False)
+    if ctx.ficha.trazado:                                  # la tapa se pisa: sin esto queda un pozo de 76 cm por el que cabe un jugador
+        R = r + .10
+        C = [(x + R * math.cos(k * math.pi / 5), y0 + gx * R * math.cos(k * math.pi / 5) + gz * R * math.sin(k * math.pi / 5) - .004, z + R * math.sin(k * math.pi / 5)) for k in range(10)]
+        b.col_tris(B, C, [(0, k + 1, k) for k in range(1, 9)], 'metal')
 
 
 def _hacia_fuera(P, tris, c):
@@ -672,7 +757,7 @@ def _lengua(B, ctx, mat, P, dentro, fuera, alza, semilla, paso=.10, tinte=(1, 1,
     """Manto de `mat` que nace en la línea P (a su izquierda, ya en su terreno) y se mete en el suelo de al lado hasta un borde comido por
     el ruido. La malla se ajusta a ese borde: sube del terreno propio, hace lomo y muere a ras del pavimento."""
     P = np.array(_remuestrea(P, paso))
-    x0, z0, x1, z1 = ctx.ficha.caja
+    x0, z0, x1, z1 = ctx.ficha.detalle
     d = np.gradient(P, axis=0)
     d /= np.hypot(*d.T)[:, None]
     nn = np.stack([d[:, 1], -d[:, 0]], 1)
@@ -733,6 +818,7 @@ def _alcorques(B, ctx, T):
     """Marco del alcorque: cuatro piezas de bordillo a ras, una que otra levantada por las raíces."""
     for i, q in enumerate(T['alcorques']):
         g = b.azar('alcorque', i)
+        lejos = ctx.ficha.detalle != ctx.ficha.caja and _fuera_de(ctx.ficha.detalle, *q['p']) > CERCA
         ca, sa = math.cos(q['giro']), math.sin(q['giro'])
         h = q['lado'] / 2
         for j in range(4):
@@ -744,7 +830,10 @@ def _alcorques(B, ctx, T):
             sec = [(h - .035, -.09, .0), (h - .031, -.006, .13), (h - .025, .0, .15), (h + .050, .0, .28), (h + .055, -.006, .30), (h + .057, -.05, .32)]
             pts, uv, col = [], [], []
             ban, to = g.randrange(6) / 3, g.uniform(.85, 1.05)
-            for f in (0.0, .25, .5, .75, 1.0):
+            if lejos:
+                sec = [sec[0], sec[2], sec[3], sec[5]]
+            pasos = (0.0, 1.0) if lejos else (0.0, .25, .5, .75, 1.0)
+            for f in pasos:
                 s = L0 + (L1 - L0) * f
                 yy = y(s, h + .10) + ya + (yc - ya) * f
                 for d, v, tv in sec:
@@ -752,11 +841,11 @@ def _alcorques(B, ctx, T):
                     uv.append((s + i * 1.7, ban + tv))
                     col.append((to, to * .98, to * .95, 0.0))
             n = len(sec)
-            tris = [t for e in range(4) for k in range(e * n, e * n + n - 1) for t in ((k, k + n, k + n + 1), (k, k + n + 1, k + 1))]
+            tris = [t for e in range(len(pasos) - 1) for k in range(e * n, e * n + n - 1) for t in ((k, k + n, k + n + 1), (k, k + n + 1, k + 1))]
             P = np.array(pts)
             m = P.mean(0) - np.array([0, .3, 0])
             _pinta(B, 'mp_bordillo', P, _hacia_fuera(P, tris, m), uv, col, 'vc', False)
-        if q['arbol'][0].startswith('mp_pino'):
+        if q['arbol'][0].startswith('mp_pino') and not lejos:
             _losas(B, ctx, T, q, i)
 
 
@@ -842,6 +931,9 @@ def construir(B, ctx):
         T['huecos'].append([D.polar(a - da, R1), D.polar(a + da, R1), D.polar(a + da, R0), D.polar(a - da, R0)])
     T['redondos'] = [[(x + (r_ + .050) * math.cos(i * math.pi / 14), z + (r_ + .050) * math.sin(i * math.pi / 14)) for i in range(28)] for x, z, r_ in T['tapas']]
     T['huecos'] += T['redondos']
+    if ctx.ficha.trazado:
+        b.SUELOS.add('gravel')
+        T['huecos'] += _casas(ctx)
     ctx.redondos = T['redondos']
     kerbs = _prepara_bordillos(ctx, T)
     for q in kerbs:
@@ -868,7 +960,7 @@ def construir(B, ctx):
     # guijarros: por la tierra, en los baches y arrimados al bordillo de la isla
     g = b.azar('guijarros')
     s = []
-    x0, z0, x1, z1 = ctx.ficha.caja
+    x0, z0, x1, z1 = ctx.ficha.detalle
     tierra = T['orden']['isla_no']
     cand = np.array([(g.uniform(x0, x1), g.uniform(z0, z1)) for _ in range(4200)])
     cand = cand[D.capa_en(*cand.T) == tierra]
@@ -886,6 +978,22 @@ def construir(B, ctx):
     for (m, modo, _), q in B.buckets.items():
         n[m + '.' + modo] = n.get(m + '.' + modo, 0) + sum(len(p) - 2 for p in q.polys)
     print('[terreno] triángulos:', ', '.join(f'{k} {v}' for k, v in sorted(n.items(), key=lambda t: -t[1])))
+
+
+def _casas(ctx):
+    """Huellas del Catastro sin suelo debajo: nadie las pisa y gastarían mapa de luz. Las que ya tienen la zona de otro módulo encima no hacen
+    falta. Lejos de la caja se dejan: allí no se nota y las casas se dibujan a bulto."""
+    zonas = [z['anillo'] for z in ctx.zonas_suelo]
+    out = []
+    for p in D.catastro()['partes']:
+        r = b.limpia([tuple(q) for q in p['anillos'][0]], .05)
+        if len(r) < 3 or abs(b.area(r)) < 6 or not p['alto'] or p['alto'][1] < 1.8:
+            continue
+        c = np.mean(r, 0)
+        if _fuera_de(ctx.ficha.caja, *c) > 12 or any(D._dentro(z, np.array([c[0]]), np.array([c[1]]))[0] for z in zonas):
+            continue
+        out.append(r)
+    return out
 
 
 def _rejilla(B, ctx):
