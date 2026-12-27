@@ -1,5 +1,7 @@
 // Mira telescópica (HALCÓN-338): entorno desenfocado, anillo del ocular, interior del tubo, lente con viñeta, retícula original
 // con marcas de corrección, sombra de pupila con paralaje y aviso de respiración. DOM + CSS, fuera del pase de render.
+import { tecla } from './glifos.js';
+
 const CSS = `
 .bdb-scope { position: fixed; inset: 0; pointer-events: none !important; z-index: 3; opacity: 0; overflow: hidden; }
 /* alrededor: lo que ve el ojo fuera de la mira, muy desenfocado y oscuro */
@@ -36,6 +38,7 @@ const CSS = `
 .bdb-scope .sc-hint { position: absolute; left: 50%; bottom: 10vh; transform: translateX(-50%); padding: 7px 12px; border-radius: 4px; background: rgba(0,0,0,.42); font: 600 15px/1 'Barlow Condensed', 'Arial Narrow', sans-serif;
   letter-spacing: .18em; text-transform: uppercase; color: rgba(235,230,220,.78); text-shadow: 0 1px 2px #000; display: flex; align-items: center; gap: 12px; white-space: nowrap; }
 .bdb-scope .sc-hint kbd { font: 700 13px/1 'Barlow Condensed', sans-serif; padding: 4px 7px; border: 1px solid rgba(235,230,220,.6); border-radius: 3px; }
+.bdb-scope .sc-hint .con-mando { --gl: clamp(32px, 3.4vh, 42px); margin: -10px 0; }
 .bdb-scope .sc-breath { width: 120px; height: 3px; background: rgba(255,255,255,.14); }
 .bdb-scope .sc-breath i { display: block; height: 100%; width: 100%; background: #e9e3d6; transform-origin: left center; }
 .bdb-scope .sc-breath.low i { background: #ff5a3a; }
@@ -76,7 +79,7 @@ export class ScopeOverlay {
     const el = document.createElement('div');
     el.className = 'bdb-scope';
     el.innerHTML = `<div class="sc-out"></div><div class="sc-lens"></div>${reticleSVG()}<div class="sc-pupil"></div><div class="sc-tube"></div><div class="sc-body"></div>
-      <div class="sc-hint"><kbd>SHIFT</kbd><span>Aguantar la respiración</span><div class="sc-breath"><i></i></div></div>`;
+      <div class="sc-hint">${tecla('holdBreath', { texto: 'SHIFT' })}<span>Aguantar la respiración</span><div class="sc-breath"><i></i></div></div>`;
     this.parent.appendChild(el);
     this.el = el;
     this.out = el.querySelector('.sc-out');

@@ -1,7 +1,9 @@
 // Menú de pausa: Continuar · Ajustes · Controles · Salir al menú (con confirmación).
 //   const pm = new PauseMenu({ engine, bus, settings }); pm.onResume(cb); pm.onQuit(cb); pm.onSettingsChange(cb);
 import { el, uiRoot, uiSound } from './dom.js';
-import { SettingsPanel, CONTROL_LIST } from './SettingsPanel.js';
+import { SettingsPanel, listaDeControles } from './SettingsPanel.js';
+import { NavegaMando } from './NavegaMando.js';
+import { boton } from './glifos.js';
 
 export class PauseMenu {
   constructor({ engine, bus, settings }) {
@@ -13,7 +15,12 @@ export class PauseMenu {
     this._settingsCbs = [];
     this.panel = null;
     this._build();
+    this.nav = new NavegaMando({ mando: this.engine?.mando, bus: this.bus });
+    const alDia = () => { if (this.abierta) { this._info(); this._miraMando(); } };
+    this._offs = [this.bus?.on('mando:conectado', () => { this.nav.perdido = -1e9; alDia(); }), this.bus?.on('mando:desconectado', alDia)];
   }
+
+  get abierta() { return this.root.classList.contains('open'); }
 
   onResume(cb) { this._resume.push(cb); }
 
@@ -34,7 +41,7 @@ export class PauseMenu {
     ];
     this.navItems = {};
     for (const [id, label, primary] of items) {
-      const b = el('button.m-item', { type: 'button', class: `m-item${primary ? ' primary' : ''}` }, [el('i'), el('span', { text: label })]);
+      const b = el('button.m-item', { type: 'button', class: `m-item${primary ? ' primary' : ''}`, 'data-volver': id === 'resume' && 'Continuar' }, [el('i'), el('span', { text: label })]);
       b.addEventListener('mouseenter', () => uiSound(this.bus, 'hover'));
       b.addEventListener('click', () => {
         uiSound(this.bus, 'click');
@@ -66,7 +73,7 @@ export class PauseMenu {
   _panel(title, hint) {
     this._closePanel();
     const p = el('div.bdb-panel');
-    const close = el('button.p-close', { type: 'button', text: 'Cerrar ✕' });
+    const close = el('button.p-close', { type: 'button', text: 'Cerrar ✕', 'data-volver': 'Volver' });
     close.addEventListener('click', () => this._closePanel());
     p.append(close, el('h2', { text: title }));
     if (hint) p.append(el('div.p-hint', { text: hint }));
@@ -75,7 +82,7 @@ export class PauseMenu {
     return p;
   }
 
-  _open(id) {
+  _open(id, opciones = {}) {
     if (id === 'resume') {
       this.hide();
       for (const cb of this._resume) cb();
@@ -89,14 +96,13 @@ export class PauseMenu {
         bus: this.bus,
         engine: this.engine,
         inGame: true,
+        ...opciones,
         onChange: this._settingsCbs.length ? (partial) => { for (const cb of this._settingsCbs) cb(partial); } : null,
       });
       p.append(sp.el);
     } else if (id === 'controls') {
       const p = this._panel('Controles', '');
-      const keys = el('div.bdb-keys');
-      for (const [a, k] of CONTROL_LIST) keys.append(el('div', null, [el('span', { text: a }), el('kbd', { text: k })]));
-      p.append(keys);
+      p.append(listaDeControles());
     } else if (id === 'quit') {
       this._closePanel();
       const cf = el('div.bdb-confirm');
@@ -104,7 +110,7 @@ export class PauseMenu {
       box.append(el('h4', { text: '¿Abandonar la partida?' }), el('p', { text: 'Perderás el progreso de esta partida y volverás al menú principal.' }));
       const row = el('div.cf-b');
       const yes = el('button.bdb-btn.danger', { type: 'button', text: 'Abandonar' });
-      const no = el('button.bdb-btn', { type: 'button', text: 'Seguir jugando' });
+      const no = el('button.bdb-btn', { type: 'button', text: 'Seguir jugando', 'data-foco': 1, 'data-volver': 'Cancelar' });
       no.addEventListener('click', () => { cf.remove(); this._setSel(null); });
       yes.addEventListener('click', () => {
         cf.remove();
@@ -121,10 +127,26 @@ export class PauseMenu {
 
   show() {
     this._closePanel();
+    this.nav.olvida(this.root); // se empieza en Continuar
     this.root.classList.add('open');
+    this._info();
+    this._miraMando();
+  }
+
+  _info() {
     const name = { tdm: 'Duelo por equipos', ffa: 'Todos contra todos', practice: 'Práctica' };
     const modeId = this.engine?.__bdbMode || '';
-    this.info.innerHTML = `${this.engine?.world?.name || 'Calle del Sol'}${modeId ? ` · <b>${name[modeId] || modeId}</b>` : ''}<br>Haz clic en <b>Continuar</b> para volver al combate`;
+    const perdido = !this.engine?.mando?.conectado && performance.now() - this.nav.perdido < 60e3;
+    this.info.innerHTML = `${perdido ? '<div class="pz-perdido"><b>Se ha desconectado el mando</b><br>Enciéndelo y pulsa uno de sus botones, o sigue con teclado y ratón</div>' : ''
+      }${this.engine?.world?.name || 'Calle del Sol'}${modeId ? ` · <b>${name[modeId] || modeId}</b>` : ''}<br><span class="nm-raton">Haz clic en <b>Continuar</b> para volver al combate</span><span class="nm-mando">Pulsa <i data-boton="PadB">${boton('PadB')}</i> para volver al combate</span>`;
+  }
+
+  /** Si el mando no se reconoce, se ofrece asignar sus botones. */
+  async _miraMando() {
+    const { mando } = this.engine || {};
+    if (!mando?.conectado || mando.reconocido) return;
+    const { mandoSinReconocer } = await import('./Avisos.js');
+    if (this.abierta) mandoSinReconocer({ mando, bus: this.bus, alAsignar: () => this._open('settings', { tab: 'mando' }) });
   }
 
   hide() {
@@ -133,6 +155,7 @@ export class PauseMenu {
   }
 
   dispose() {
+    for (const off of this._offs) off?.();
     this.root.remove();
   }
 }

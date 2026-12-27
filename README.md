@@ -51,6 +51,7 @@ Luego abre `http://127.0.0.1:5173/` en Chrome o Chromium. Para obtener WebGPU re
 - **Armas y equipo**: 1 y 2 (o Q) cambian de arma, G lanza una granada, V acuchilla e I inspecciona el arma.
 - **Rachas de bajas**: 4 o N usa la racha conseguida: CHIVATO (3 bajas, radar 30 s), MORTERO (5 bajas) o BOMBARDEO (7 bajas).
 - **Interfaz**: Tab muestra el marcador y Esc pausa.
+- **Mando**: se juega entero con mando (Xbox, PlayStation y compatibles), por cable o Bluetooth, menús incluidos. Cómo conectarlo y qué hacer si no lo detecta: [`docs/MANDO.md`](docs/MANDO.md).
 
 ## Estructura
 - `docs/GAME_DESIGN.md`: diseño del juego (mapa, armas, modos, dirección de arte).

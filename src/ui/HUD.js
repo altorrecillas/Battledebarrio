@@ -3,10 +3,12 @@
 // Retícula dinámica (dispersión real), marcas de impacto (normal/cabeza/baja), munición, salud, indicadores de
 // daño direccionales, granadas cercanas, feed de bajas, +puntos, marcador con colores de equipo y reloj,
 // minimapa (aliados, disparos enemigos, radar CHIVATO), tabla (Tab), muerte con cuenta atrás, final de partida,
-// rachas de bajas (tarjetas + inventario junto a la munición), marca y nombre de los compañeros a la vista.
+// rachas de bajas (tarjetas + inventario junto a la munición), marca y nombre de los compañeros a la vista,
+// avisos del mando y guía de la primera partida con él. Las teclas y los botones que se enseñan los dibuja glifos.js.
 import * as THREE from 'three/webgpu';
 import { el, uiRoot, fmtTime, esc, TEAM_UI } from './dom.js';
 import { icon, weaponIcon } from './icons.js';
+import { tecla, boton, enlazaGlifos } from './glifos.js';
 import { Minimap } from './hud/Minimap.js';
 import { KillFeed } from './hud/KillFeed.js';
 import { Scoreboard } from './hud/Scoreboard.js';
@@ -16,6 +18,10 @@ import { KILLSTREAKS } from '../game/Killstreaks.js';
 
 const DEG = Math.PI / 180;
 const FIRE_MODE = { auto: 'AUTO', semi: 'SEMI', pump: 'CORREDERA', bolt: 'CERROJO', burst: 'RÁFAGA' };
+// Guía de la primera partida con mando
+const GUIA_VISTA = 'bdb.mando.guia';
+const GUIA = [['mover', 'Moverse'], ['mirar', 'Mirar'], ['fire', 'Disparar'], ['ads', 'Apuntar'], ['jump', 'Saltar'], ['crouch', 'Agacharse'],
+  ['sprint', 'Correr'], ['reload', 'Recargar'], ['swap', 'Cambiar arma'], ['grenade', 'Granada'], ['melee', 'Cuchillo'], ['pause', 'Pausa']];
 const _v = new THREE.Vector3();
 const _f = new THREE.Vector3();
 const _o = new THREE.Vector3();
@@ -36,6 +42,7 @@ export class HUD {
     this.time = 0;
     this._frame = 0;
     this._last = {};
+    enlazaGlifos({ mando: engine.mando, bus: this.bus });
     this._build();
     this._offs = [];
     this._subscribe();
@@ -144,7 +151,7 @@ export class HUD {
       <div class="w-name"><span class="w-n"></span><span class="w-mode"></span></div>
       <div class="w-row"><div class="w-ammo">0</div><div class="w-res">0</div></div>
       <div class="w-pips"></div>
-      <div class="w-eq"><div class="w-streakbar"></div><div class="eq nade">${icon('frag')}<span>2</span><kbd>G</kbd></div><div class="eq knife">${icon('knife')}<kbd>V</kbd></div></div>` });
+      <div class="w-eq"><div class="w-streakbar"></div><div class="eq nade">${icon('frag')}<span>2</span>${tecla('grenade')}</div><div class="eq knife">${icon('knife')}${tecla('melee')}</div></div>` });
     this.wStreaks = this.weap.querySelector('.w-streaks');
     this.wIco = this.weap.querySelector('.w-ico');
     this.wName = this.weap.querySelector('.w-n');
@@ -156,6 +163,15 @@ export class HUD {
     this.wNadeN = this.wNade.querySelector('span');
     this.wStreakBar = this.weap.querySelector('.w-streakbar');
     root.append(this.weap);
+
+    // avisos del mando: conectado o desconectado, sonido parado por el navegador y la guía de la primera partida
+    this.aviso = el('div.h-aviso');
+    this.mudo = el('div.h-mudo', { html: `${icon('mudo')}<span>Sin sonido: pulsa una tecla o haz clic</span>` });
+    root.append(this.aviso, this.mudo);
+    this.avisoT = 0;
+    this.guiaT = 0;
+    this.guia = null;
+    try { this._guiaVista = localStorage.getItem(GUIA_VISTA) === '1'; } catch { this._guiaVista = false; }
 
     // tabla
     this.board = new Scoreboard({ player: this.player, match: this.match });
@@ -187,6 +203,8 @@ export class HUD {
     on('player:death', (e) => this._onDeath(e));
     on('player:spawn', () => this._onSpawn());
     on('match:end', (e) => this._onEnd(e));
+    on('mando:conectado', (e) => this._avisa('Mando conectado', e?.reconocido === false ? 'Asigna sus botones en Ajustes' : (e?.nombre || '').replace(/^Mando( de |$)/, '')));
+    on('mando:desconectado', () => this._avisa('Mando desconectado', '', 'mal'));
     on('weapon:fire', (e) => {
       if (!e || e.isPlayer || !e.shooter || e.shooter === this.player) return;
       const teams = !!this.match?.mode?.teams;
@@ -196,7 +214,7 @@ export class HUD {
     on('killstreak:earned', (e) => {
       if (!e?.isPlayer) return;
       const d = e.def || KILLSTREAKS[e.kind];
-      this._card('ready', `RACHA DE ${d?.kills ?? ''} BAJAS`, `${d?.name || ''} LISTO`, `Pulsa <kbd>4</kbd> para usarlo`);
+      this._card('ready', `RACHA DE ${d?.kills ?? ''} BAJAS`, `${d?.name || ''} LISTO`, `Pulsa ${tecla('streak')} para usarlo`);
     });
     on('killstreak:activated', (e) => {
       if (!e) return;
@@ -223,6 +241,40 @@ export class HUD {
     this.cards.append(c);
     while (this.cards.children.length > 2) this.cards.firstChild.remove();
     setTimeout(() => c.remove(), 3700);
+  }
+
+  _avisa(texto, detalle = '', cls = '') {
+    this.avisoT = 0;
+    this.aviso.classList.remove('on');
+    if (this.engine.paused || this.ended) return; // en la pausa lo dice el menú (NavegaMando)
+    this.aviso.className = `h-aviso on ${cls}`;
+    this.aviso.innerHTML = `${icon('mando')}<b>${esc(texto)}</b>${detalle ? `<span>${esc(detalle)}</span>` : ''}`;
+    this.avisoT = 4;
+  }
+
+  /** Avisos del mando y guía; con la partida en pausa no corre su tiempo, que entonces no se ven. */
+  _updateMando(dt, jugando) {
+    const m = this.engine.mando;
+    this._setVis('mudo', this.mudo, !!m?.sonidoParado && !this.ended);
+    if (this.engine.paused) return;
+    if (this.avisoT > 0 && (this.avisoT -= dt) <= 0) this.aviso.classList.remove('on');
+    if (this._guiaVista) return;
+    const on = !!m?.activo && jugando;
+    if (on && !this.guia) {
+      this.guia = el('div.h-guia', { html: GUIA.map(([a, t]) => `<div>${tecla(a)}<span>${t}</span></div>`).join('') });
+      this.root.append(this.guia);
+    }
+    if (!this.guia) return;
+    this._setVis('guia', this.guia, on);
+    if (!on) return;
+    this.guiaT += dt;
+    if (Math.abs(m.mueve.x) + Math.abs(m.mueve.y) > 0.4) this._seMovio = true;
+    if (this.engine.input.action('fire')) this._disparo = true;
+    if (this.guiaT < 8 && !(this._seMovio && this._disparo && this.guiaT > 3)) return;
+    this._guiaVista = true;
+    try { localStorage.setItem(GUIA_VISTA, '1'); } catch { /* sin almacén: volverá a salir */ }
+    this.guia.classList.add('fuera');
+    setTimeout(() => this.guia.remove(), 500);
   }
 
   _pop(label, value, cls = '') {
@@ -301,6 +353,7 @@ export class HUD {
   _onEnd(e) {
     if (!e) return;
     this.ended = true;
+    this.aviso.classList.remove('on');
     this.death.classList.remove('on');
     const teams = !!e.mode?.teams;
     let title = 'DERROTA';
@@ -314,8 +367,9 @@ export class HUD {
     const list = (e.participants || []).slice(0, 8);
     const rows = list.map((p, i) => `<div class="row${p === this.player ? ' me' : ''}" style="animation-delay:${0.4 + i * 0.06}s"><span>${i + 1}</span><span>${esc(p === this.player ? (p.name || 'Tú') : p.name || 'Soldado')}</span><span>${p.kills || 0}</span><span>${p.deaths || 0}</span><span>${p.score || 0}</span></div>`).join('');
     this.end.innerHTML = `<div class="e1">FIN DE LA PARTIDA · ${esc(e.mode?.name || '')}</div><div class="e2 ${cls}">${title}</div><div class="e3">${scoreLine}</div>
-      <div class="e4"><div class="row hd"><span>#</span><span>JUGADOR</span><span>BAJAS</span><span>MUERTES</span><span>PUNTOS</span></div>${rows}</div><div class="e5">Volviendo al menú en <b class="cd">12</b> s</div>`;
+      <div class="e4"><div class="row hd"><span>#</span><span>JUGADOR</span><span>BAJAS</span><span>MUERTES</span><span>PUNTOS</span></div>${rows}</div><div class="e5"><button type="button" class="e6"><i data-boton="PadA">${boton('PadA')}</i><span>Continuar</span></button>Volviendo al menú en <b class="cd">12</b> s</div>`;
     this.endCd = this.end.querySelector('.cd');
+    this.end.querySelector('.e6').addEventListener('click', () => this.bus.emit('match:continuar', {}));
     this.endT = 12;
     this.end.classList.add('on');
     this.board.set(false);
@@ -347,6 +401,7 @@ export class HUD {
       this.hint.style.opacity = '0';
     }
     this._setVis('health', this.health, alive && !ended);
+    this._updateMando(dt, showCombat && !tab && !ws.scoped);
 
     // ---- marcas de los compañeros
     this.mates.update(dt, alive && !ended && !tab && !!this.match?.mode?.teams && this.engine.settings.teamNames !== false);
@@ -466,15 +521,16 @@ export class HUD {
     } else if (this.reloadRing.style.opacity !== '0') this.reloadRing.style.opacity = '0';
     let hint = '';
     let hcls = '';
+    let accion = '';
     if (!ws.reloading && !ws.switching) {
-      if (ws.noAmmo && ws.reserve <= 0) { hint = 'SIN MUNICIÓN · CAMBIA DE ARMA <span class="bdb-kbd">Q</span>'; hcls = 'bad'; }
-      else if (ws.lowAmmo && ws.reserve > 0) { hint = 'RECARGA <span class="bdb-kbd">R</span>'; hcls = 'warn'; }
+      if (ws.noAmmo && ws.reserve <= 0) { hint = 'SIN MUNICIÓN · CAMBIA DE ARMA '; accion = 'swap'; hcls = 'bad'; }
+      else if (ws.lowAmmo && ws.reserve > 0) { hint = 'RECARGA '; accion = 'reload'; hcls = 'warn'; }
       else if (ws.noAmmo && ws.reserve > 0) { hint = 'RECARGANDO'; hcls = 'warn'; }
     }
-    if (ws.cooking > 0) { hint = `GRANADA · ${Math.max(0, (1 - ws.cooking) * 3.5).toFixed(1)} s`; hcls = ws.cooking > 0.65 ? 'bad' : 'warn'; }
+    if (ws.cooking > 0) { accion = ''; hint = `GRANADA · ${Math.max(0, (1 - ws.cooking) * 3.5).toFixed(1)} s`; hcls = ws.cooking > 0.65 ? 'bad' : 'warn'; }
     if (hint !== this._last.hint) {
       this._last.hint = hint;
-      this.hint.innerHTML = hint;
+      this.hint.innerHTML = accion ? hint + tecla(accion, { clase: 'bdb-kbd' }) : hint;
       this.hint.className = `h-hint ${hcls}`;
       this.hint.style.opacity = hint ? '1' : '0';
     }
@@ -520,7 +576,7 @@ export class HUD {
     const key = inv.join(',');
     if (L.inv !== key) {
       L.inv = key;
-      this.wStreaks.innerHTML = inv.map((k, i) => `<div class="st">${icon(k === 'radar' ? 'radar' : k === 'mortar' ? 'mortar' : 'barrage')}<span>${esc(KILLSTREAKS[k]?.name || k)}</span>${i === inv.length - 1 ? '<kbd>4</kbd>' : ''}</div>`).join('');
+      this.wStreaks.innerHTML = inv.map((k, i) => `<div class="st">${icon(k === 'radar' ? 'radar' : k === 'mortar' ? 'mortar' : 'barrage')}<span>${esc(KILLSTREAKS[k]?.name || k)}</span>${i === inv.length - 1 ? tecla('streak') : ''}</div>`).join('');
     }
     const st = this.player.streak || 0;
     if (L.streak !== st) {

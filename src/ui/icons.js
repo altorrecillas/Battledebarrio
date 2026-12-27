@@ -29,6 +29,9 @@ const P = {
   // Disparo a la cabeza
   head: { sq: true, d: 'M9 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0zM4 31c0-7 5-11 12-11s12 4 12 11z' },
   skull: { sq: true, d: 'M16 2C9 2 4 7 4 13c0 4 2 7 5 8v5h14v-5c3-1 5-4 5-8 0-6-5-11-12-11zm-5 10a3 3 0 1 1 0 6 3 3 0 0 1 0-6zm10 0a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM12 27h2v3h-2zm6 0h2v3h-2z' },
+  // Mando de juego y altavoz sin sonido
+  mando: { sq: true, d: 'M9 8h14c4 0 6 3 7 9 .8 5-.4 8-2.8 8-2.6 0-4.2-4-6.2-4H11c-2 0-3.6 4-6.2 4C2.4 25 1.2 22 2 17c1-6 3-9 7-9z', s: '<path d="M10.5 11.5v6M7.5 14.5h6" stroke="#101315" stroke-width="2"/><circle cx="20" cy="16.4" r="1.5" fill="#101315"/><circle cx="23.4" cy="12.8" r="1.5" fill="#101315"/>' },
+  mudo: { sq: true, d: 'M3 12h6l8-7v22l-8-7H3z', s: '<path d="M21 12l8 8M29 12l-8 8" fill="none" stroke="currentColor" stroke-width="2.6"/>' },
   // Caída
   fall: { sq: true, d: 'M14 3h4v15h6l-8 11-8-11h6z' },
 };

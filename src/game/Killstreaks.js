@@ -144,7 +144,7 @@ export class Killstreaks {
 
   update() {
     const input = this.engine.input;
-    if (input.pressed('Digit4') || input.pressed('KeyN')) this.usePlayerStreak();
+    if (input.actionPressed('streak')) this.usePlayerStreak();
     const now = this.engine.time.elapsed;
     for (let i = this._scheduled.length - 1; i >= 0; i--) {
       const s = this._scheduled[i];

@@ -5,11 +5,15 @@ import { GpuGuard, pideAdaptador } from './core/GpuGuard.js';
 import { cuentaMapa, siHayOtraVersion, hayCortes, recuperaCortes, EDICION } from './core/descarga.js';
 import { Equipo } from './core/Equipo.js';
 import { Turno } from './core/Turno.js';
-import { loadSettings, saveSettings, getPreset, URLP, TEAMS } from './config.js';
+import { EventBus } from './core/EventBus.js';
+import { Mando } from './core/Mando.js';
+import { loadSettings, saveSettings, getPreset, completaMando, URLP, TEAMS } from './config.js';
 import { Combat } from './combat/Combat.js';
 import { Player } from './player/Player.js';
+import { AyudaPunteria } from './player/AyudaPunteria.js';
 import { Match, MODES } from './game/Match.js';
 import { Killstreaks } from './game/Killstreaks.js';
+import { WEAPONS } from './weapons/WeaponDefs.js';
 import { mapId, mapInfo, mapAvailable } from './world/maps.js';
 import { Pipeline } from './render/Pipeline.js';
 import SSRNode from 'three/addons/tsl/display/SSRNode.js';
@@ -23,6 +27,7 @@ const OPTIONAL = import.meta.glob([
   './ui/MainMenu.js',
   './ui/HUD.js',
   './ui/PauseMenu.js',
+  './ui/NavegaMando.js',
 ]);
 
 async function optional(path) {
@@ -269,6 +274,24 @@ async function eligeSegunMemoria(settings) { // → true si se ha bajado de esca
   }
 }
 
+// Lo que se nota en la mano al disparar: [motor grave, motor agudo, ms]
+const GOLPE = { pistol: [0.25, 0.5, 60], smg: [0.2, 0.45, 45], ar: [0.35, 0.5, 60], shotgun: [1, 0.7, 150], sniper: [1, 0.8, 170] };
+
+/** Vibración del mando en partida. Devuelve las funciones para quitarla. */
+function vibraciones(bus, mando, player) {
+  return [
+    bus.on('weapon:fire', (e) => { if (e.isPlayer) mando.vibra(...(GOLPE[WEAPONS[e.weaponId]?.class] || GOLPE.ar)); }),
+    bus.on('weapon:melee', (e) => { if (e.isPlayer && e.stage !== 'swing') mando.vibra(e.stage === 'hit' ? 0.75 : 0.45, 0.45, 90); }),
+    bus.on('player:damaged', (e) => mando.vibra(Math.min(1, 0.3 + e.amount / 70), 0.5, 140)),
+    bus.on('player:death', () => mando.vibra(1, 0.7, 450)),
+    bus.on('land', (e) => { if (e.isPlayer && e.impactSpeed > 6) mando.vibra(Math.min(1, e.impactSpeed / 18), 0.2, 110); }),
+    bus.on('explosion', (e) => {
+      const k = 1 - e.position.distanceTo(player.position) / ((e.radius || 6) * 4);
+      if (k > 0 && player.alive) mando.vibra(k, k * 0.6, 160 + 220 * k);
+    }),
+  ];
+}
+
 const BOT_NAMES = [
   'El Rubio', 'Paco', 'La Chari', 'Moha', 'El Niño', 'Kike', 'Yeray', 'Toñi', 'El Gallego', 'Fran',
   'Lucía', 'Iker', 'Dani', 'Vane', 'Rocky', 'Jonny', 'La Mari', 'Curro', 'Nacho', 'Sole', 'Tito', 'Brenda',
@@ -299,6 +322,7 @@ class Game {
   }
 
   async boot() {
+    this._preparaMando();
     try { sessionStorage.removeItem('bdb.programa'); } catch { /* datos bloqueados */ } // ha llegado: si otro día falta, se vuelve a recargar solo (index.html)
     siHayOtraVersion(() => this._otraVersion());
     window.addEventListener('vite:preloadError', () => this._otraVersion()); // falta un trozo del programa
@@ -311,7 +335,7 @@ class Game {
     await this.equipo.antesDeCargar(); // con qué calidad se empieza, y los avisos si este equipo no va a poder
     this.ligero = await eligeSegunMemoria(this.settings);
     if (this.ligero && await this.turno.pideSitio()) this.ligero = await eligeSegunMemoria(this.settings);
-    const engine = new Engine({ container: $('app'), settings: this.settings });
+    const engine = new Engine({ container: $('app'), settings: this.settings, bus: this.bus, mando: this.mando });
     engine.bus.on('engine:gpu', (f) => this._graficaCaida(engine, f));
     await engine.init();
     this.engine = engine;
@@ -391,6 +415,53 @@ class Game {
     window.__BDB_READY = true;
   }
 
+  // ------------------------------------------------------------------ mando
+  /** Lo primero de todo: hasta los avisos de antes de cargar se pueden pulsar con el mando. */
+  _preparaMando() {
+    const bus = (this.bus = new EventBus()), mando = (this.mando = new Mando({ bus, ajustes: this.settings.mando }));
+    mando.alGuardar = (m) => { this.settings.mando = m; saveSettings(this.settings); };
+    mando.alSondear(() => this._sondeado());
+    optional('./ui/NavegaMando.js').then((m) => { if (m?.NavegaMando) this.navega = new m.NavegaMando({ mando, bus }); }).catch((e) => console.error('[main] menús con mando', e));
+    bus.on('input:dispositivo', ({ tipo }) => {
+      if (this.state !== 'playing') return;
+      if (tipo === 'mando') $('click-to-play').style.display = 'none';
+      else setTimeout(() => { if (mando.jugando) this._pideCaptura(); }, 60); // vuelve al ratón a mitad de partida (si no era Esc, que pausa)
+    });
+    bus.on('mando:desconectado', ({ activo }) => { if (activo && mando.jugando) this.pause(); });
+    bus.on('input:lock', () => { if (this.state !== 'playing') this.engine.input.exitLock(); }); // ha llegado tarde, con la pausa ya puesta
+    bus.on('match:continuar', () => { if (this.state === 'ended') this.quitToMenu(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden && mando.jugando && !DEV) this.pause(); });
+  }
+
+  /** Los botones del mando son los del juego solo mientras se juega de verdad; si no, los de los menús. */
+  _contexto() {
+    const { engine } = this;
+    this.mando.enJuego(this.state === 'playing' && !!this.session && !engine.paused && !engine._holdRender && !caida && $('loading').classList.contains('hidden'));
+  }
+
+  /** Tras cada lectura del mando, antes que los menús. */
+  _sondeado() {
+    const { mando, engine, audio } = this;
+    this._contexto();
+    // Un botón del mando no siempre le vale al navegador para dejar sonar: se prueba con cada uno y, si no hay manera, el HUD lo dice
+    const parado = mando.activo && !this._callado && !!audio && audio.ctx?.state !== 'running';
+    if (parado && (mando.algo || !this._sonidoT)) { audio.unlock?.(); this._sonidoT ??= performance.now(); }
+    mando.sonidoParado = parado && performance.now() - (this._sonidoT ?? Infinity) > 800;
+    if (mando.jugando) {
+      const i = engine.input;
+      if (mando.pulsado('PadMenu') || (!DEV && !i.locked && (i.pressed('Escape') || i.pressed('KeyP')))) this.pause();
+    } else if (this.state === 'ended' && mando.pulsado('PadA') && performance.now() - this._finT > 1500) this.quitToMenu();
+  }
+
+  /** Pide la captura del ratón y, si el navegador no la concede, enseña el aviso para hacer clic. Con el mando no hace falta. */
+  _pideCaptura() {
+    if (DEV || this.mando.activo) return;
+    this.engine.input.requestLock();
+    setTimeout(() => {
+      if (this.state === 'playing' && !this.engine.input.locked && !this.mando.activo) $('click-to-play').style.display = 'flex';
+    }, 400);
+  }
+
   /** La gráfica no puede seguir: se explica y se vuelve a arrancar con menos carga, en vez de dejar la pantalla en negro. */
   _graficaCaida(engine, { causa, recarga, webgl, igual }) {
     console.warn(`[main] gráfica: ${causa}${recarga ? (igual ? '; se reinicia igual' : '; se reinicia con menos carga') : ''}${webgl ? ', con WebGL2' : ''}`);
@@ -416,8 +487,10 @@ class Game {
     engine.input.exitLock();
     this.pause();
     engine.stop();
+    this._callado = true;
     this.audio?.ctx?.suspend?.();
     try { await this.turno.vuelve(); } catch { location.reload(); return; }
+    this._callado = false;
     this.audio?.ctx?.resume?.();
     engine.start(); // y sigue en el menú de pausa
   }
@@ -721,7 +794,9 @@ class Game {
   applySettings(s) {
     const prevQuality = this.settings.quality;
     Object.assign(this.settings, s);
+    if (s.mando) this.settings.mando = completaMando(s.mando);
     saveSettings(this.settings);
+    if (s.mando) this.mando.ajusta(this.settings.mando);
     const e = this.engine;
     // Solo se reconstruye el pipeline si la calidad cambia de verdad (s.quality es un id: 'low'…'ultra')
     if (s.backend === 'webgpu') { GpuGuard.olvida(); GpuGuard.olvidaWebGPU(); } // el fallo de otras visitas y el de esta pestaña
@@ -825,6 +900,7 @@ class Game {
     if (MODES[mode] && !MODES[mode].teams) player.team = null;
     engine.addSystem(player);
     combat.register(player);
+    player.ayuda = new AyudaPunteria({ player, combat, collision: engine.collision, mando: this.mando });
     const playerLate = { priority: 90, update: () => player.lateUpdate() };
     engine.addSystem(playerLate);
 
@@ -918,6 +994,7 @@ class Game {
     session.offs = [
       bus.on('input:unlock', () => { if (this.state === 'playing' && !DEV) this.pause(); }),
       bus.on('match:end', () => this._onMatchEnd()),
+      ...vibraciones(bus, this.mando, player),
     ];
     this._setupClickToPlay();
     match.start();
@@ -933,7 +1010,7 @@ class Game {
     hideLoading();
     // Captura del ratón sin un clic extra: el clic en "Desplegar" sigue contando como gesto del usuario
     // durante unos segundos. Si el navegador no la concede, queda el aviso "Haz clic para jugar".
-    if (!DEV && !engine.input.locked) engine.input.requestLock();
+    if (!engine.input.locked) this._pideCaptura();
     window.__BDB_READY = true;
   }
 
@@ -949,7 +1026,7 @@ class Game {
       el.addEventListener('click', () => { el.style.display = 'none'; lock(); });
       this._clickBound = true;
     }
-    if (!DEV && !this.engine.input.locked) el.style.display = 'flex';
+    if (!DEV && !this.engine.input.locked && !this.mando.activo) el.style.display = 'flex';
     if (!this._lockHideBound) {
       this.engine.bus.on('input:lock', () => { el.style.display = 'none'; });
       this._lockHideBound = true;
@@ -961,6 +1038,8 @@ class Game {
     if (this.state !== 'playing') return;
     this.state = 'paused';
     engine.paused = true;
+    this._contexto();
+    if (engine.input.locked) engine.input.exitLock(); // se ha pausado con el mando: el ratón tiene que poder usar el menú
     $('click-to-play').style.display = 'none';
     if (this.mods.pauseMod?.PauseMenu) {
       if (!this.pauseMenu) {
@@ -984,19 +1063,21 @@ class Game {
     this.pauseMenu?.hide();
     this.state = 'playing';
     engine.paused = false;
-    engine.input.requestLock();
+    this._contexto();
+    for (const k of ['Escape', 'KeyP']) engine.input._pressed.delete(k); // la tecla con la que se sale de la pausa no vuelve a pausar
+    if (DEV && !this.mando.activo) engine.input.requestLock();
+    else this._pideCaptura();
     engine.bus.emit('ui:pause', { paused: false });
-    // Si el navegador no concede el bloqueo del ratón, se pide un clic
-    setTimeout(() => {
-      if (this.state === 'playing' && !engine.input.locked && !DEV) $('click-to-play').style.display = 'flex';
-    }, 400);
   }
 
   _onMatchEnd() {
     // El HUD muestra la pantalla final; tras unos segundos se vuelve al menú
     this.state = 'ended';
+    this._finT = performance.now();
+    this._contexto();
     this.engine.input.exitLock();
-    setTimeout(() => {
+    clearTimeout(this._finReloj);
+    this._finReloj = setTimeout(() => {
       if (this.state === 'ended') this.quitToMenu();
     }, 12000);
   }
@@ -1015,7 +1096,9 @@ class Game {
   }
 
   quitToMenu() {
+    clearTimeout(this._finReloj);
     this.endSession();
+    this.mando.quema(); // el botón con el que se sale no pulsa nada en el menú
     this.engine.paused = false;
     this.pauseMenu?.hide();
     this.engine.input.exitLock();

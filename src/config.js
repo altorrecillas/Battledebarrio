@@ -125,7 +125,62 @@ export const KEYMAP = {
   scoreboard: ['Tab'],
   pause: ['Escape', 'KeyP'],
   holdBreath: ['ShiftLeft'],
+  fireMode: ['KeyB'],
+  streak: ['Digit4', 'KeyN'],
 };
+
+// Mando: qué botón hace cada cosa. ponBotones() los deja en KEYMAP, así que ahí está siempre el botón de verdad, con el esquema ya aplicado.
+const BOTONES = {
+  fire: ['PadRT'], ads: ['PadLT'], jump: ['PadA'], crouch: ['PadB'], reload: ['PadX'], swap: ['PadY'], grenade: ['PadRB'], streak: ['PadLB', 'PadRight'], melee: ['PadRS'],
+  sprint: ['PadLS'], holdBreath: ['PadLS'], fireMode: ['PadUp'], inspect: ['PadDown'], secondary: ['PadLeft'], scoreboard: ['PadView'], pause: ['PadMenu'],
+};
+const CAMBIOS = {
+  tactico: { PadB: 'PadRS', PadRS: 'PadB' },
+  gatillos: { PadLB: 'PadLT', PadLT: 'PadLB', PadRB: 'PadRT', PadRT: 'PadRB' },
+};
+
+/** Pone en KEYMAP los botones del mando del esquema elegido. Zurdo: la palanca de andar es la derecha, y se corre pulsando esa. */
+export function ponBotones({ esquema, zurdo }) {
+  const c = CAMBIOS[esquema] || {};
+  for (const accion in KEYMAP) {
+    const teclas = KEYMAP[accion].filter((k) => !k.startsWith('Pad'));
+    for (const b of BOTONES[accion] || []) {
+      const d = c[b] || b;
+      teclas.push(!zurdo ? d : d === 'PadLS' ? 'PadRS' : d === 'PadRS' ? 'PadLS' : d);
+    }
+    KEYMAP[accion] = teclas;
+  }
+}
+
+export const MANDO_BASE = {
+  sensX: 1, sensY: 1, // vueltas al mirar: con 1, unos 200° por segundo a los lados y 130 arriba y abajo
+  adsSens: 0.8, // apuntando
+  zonaIzq: 0.12, zonaDer: 0.1, // zona muerta de cada palanca
+  curva: 'progresiva', // 'progresiva' | 'lineal'
+  invertirY: false,
+  vibracion: 1, // 0..1
+  ayuda: 'normal', // ayuda a la puntería: 'normal' | 'suave' | 'no'
+  esquema: 'normal', // 'normal' | 'tactico' | 'gatillos'
+  zurdo: false,
+  correr: 'pulsar', // 'pulsar' | 'mantener' | 'auto'
+  apuntar: 'mantener', // 'mantener' | 'alternar'
+  asignaciones: {}, // identificador del mando → botones puestos a mano
+};
+const OPCIONES = { curva: ['progresiva', 'lineal'], ayuda: ['normal', 'suave', 'no'], esquema: ['normal', 'tactico', 'gatillos'], correr: ['pulsar', 'mantener', 'auto'], apuntar: ['mantener', 'alternar'] };
+const LIMITES = { sensX: [0.1, 5], sensY: [0.1, 5], adsSens: [0.1, 3], zonaIzq: [0, 0.6], zonaDer: [0, 0.6], vibracion: [0, 1] };
+
+/** Ajustes del mando completos y con sentido, vengan como vengan (guardados antiguos, a medias o estropeados). */
+export function completaMando(s) {
+  const m = { ...MANDO_BASE, asignaciones: {} };
+  if (!s || typeof s !== 'object') return m;
+  for (const k in MANDO_BASE) {
+    const v = s[k];
+    if (OPCIONES[k]) { if (OPCIONES[k].includes(v)) m[k] = v; }
+    else if (LIMITES[k]) { if (Number.isFinite(v)) m[k] = Math.min(LIMITES[k][1], Math.max(LIMITES[k][0], v)); }
+    else if (typeof v === typeof m[k] && v !== null && !Array.isArray(v)) m[k] = v;
+  }
+  return m;
+}
 
 export const DEFAULT_SETTINGS = {
   quality: 'high', // la que se usa; en automática la pone Equipo.js al arrancar
@@ -142,6 +197,7 @@ export const DEFAULT_SETTINGS = {
   motionBlur: false,
   difficulty: 'regular', // 'recluta' | 'regular' | 'veterano'
   volumes: { master: 0.9, sfx: 1.0, music: 0.45, ui: 0.8, ambience: 0.7 },
+  mando: MANDO_BASE,
   playerName: 'Tú',
   teamNames: true, // marca y nombre sobre los compañeros a la vista
   map: null, // último mapa elegido en el menú; null = el principal (DEFAULT_MAP en src/world/maps.js)
@@ -164,7 +220,7 @@ export function loadSettings() {
   let s = structuredClone(DEFAULT_SETTINGS);
   try {
     const saved = guardados();
-    s = { ...s, ...saved, volumes: { ...s.volumes, ...(saved.volumes || {}) } };
+    s = { ...s, ...saved, volumes: { ...s.volumes, ...(saved.volumes || {}) }, mando: completaMando(saved.mando) };
   } catch (e) {
     console.warn('[config] ajustes corruptos, se usan los de por defecto', e);
   }

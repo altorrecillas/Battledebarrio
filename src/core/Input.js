@@ -15,6 +15,7 @@ export class Input {
     this.locked = false;
     this.enabled = true;
     this.keymap = KEYMAP;
+    this.alReiniciar = null; // la pone el mando (Mando.js): lo que siga pulsado en él no puede volver a entrar solo
     this._onKeyDown = this._onKeyDown.bind(this);
     this._onKeyUp = this._onKeyUp.bind(this);
     this._onMouseDown = this._onMouseDown.bind(this);
@@ -109,6 +110,7 @@ export class Input {
     this.down.clear();
     this.mouse.left = this.mouse.right = this.mouse.middle = false;
     this.mouse.dx = this.mouse.dy = 0;
+    this.alReiniciar?.();
   }
 
   // --- Manejadores ---

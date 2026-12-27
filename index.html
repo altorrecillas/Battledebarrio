@@ -19,6 +19,14 @@
         $('loading-msg').textContent = 'El juego no se ha podido descargar. Comprueba la conexión y vuelve a probar.';
         $('loading-retry').style.display = 'block';
         $('loading-retry').onclick = () => location.reload();
+        // con un mando también vale su primer botón (la A): el programa que los atiende es justo lo que falta
+        let baja = true;
+        setInterval(() => {
+          let b = false;
+          try { for (const g of navigator.getGamepads()) b = b || !!(g && g.buttons[0] && g.buttons[0].pressed); } catch { return; }
+          if (b && !baja) location.reload();
+          baja = b;
+        }, 100);
       }, true);
     </script>
     <style>
@@ -53,7 +61,7 @@
   <body>
     <div id="app"></div>
     <div id="ui-root"></div>
-    <div id="click-to-play">Haz clic para jugar</div>
+    <div id="click-to-play"><span class="nm-raton">Haz clic para jugar</span><span class="nm-mando">Pulsa <i data-boton="PadA"></i> para jugar</span></div>
     <div id="loading">
       <div class="title">Battle de <span>Barrio</span></div>
       <div class="bar"><i id="loading-bar"></i></div>

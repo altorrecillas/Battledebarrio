@@ -1,0 +1,129 @@
+/* Mando en los menús: foco, barra de ayuda, avisos y la pestaña Mando de Ajustes (NavegaMando.js y SettingsPanel.js) */
+
+/* ---------------------------------------------------------------- foco */
+.nm-foco { --nm: #fff3d6; outline: 2px solid var(--nm) !important; outline-offset: 2px; }
+.bdb-ui .m-item.nm-foco { outline: none !important; color: #fff; transform: translateX(6px); background: linear-gradient(90deg, rgba(242, 179, 61, .26), rgba(242, 179, 61, 0) 80%); box-shadow: inset 3px 0 0 var(--bdb-accent); }
+.bdb-ui .m-item.nm-foco i { width: 28px; }
+.bdb-ui .m-item.nm-foco small { opacity: 1; }
+.bdb-card.nm-foco, .bdb-mapcard.nm-foco, .bdb-wpn.nm-foco { border-color: var(--nm); background: rgba(255, 243, 214, .1); box-shadow: 0 0 0 5px rgba(242, 179, 61, .25), 0 10px 30px rgba(0, 0, 0, .5); }
+.bdb-mapcard.nm-foco .mp-pic img { transform: scale(1.04); }
+.bdb-go.nm-foco { outline: none !important; background: #ffe2a0; box-shadow: inset 0 0 0 3px #16130d, inset 0 0 0 5px #ffe2a0; } /* el recorte de la esquina se comería el borde */
+.bdb-tab.nm-foco { color: #fff; outline-offset: -3px; }
+.bdb-seg button.nm-foco { outline-offset: -4px; color: #fff; background: rgba(255, 255, 255, .12); }
+.bdb-seg button.sel.nm-foco { outline-color: #16130d !important; background: #ffe2a0; color: #16130d; box-shadow: 0 0 0 3px #fff3d6; position: relative; z-index: 1; }
+.bdb-btn.nm-foco { background: rgba(255, 243, 214, .2); color: #fff; }
+.bdb-btn.danger.nm-foco { background: #ff5b4c; }
+.bdb-slider input.nm-foco { outline: none !important; }
+.bdb-slider input.nm-foco::-webkit-slider-thumb { background: var(--bdb-accent-2); transform: scale(1.35); }
+.bdb-slider input.nm-foco::-moz-range-thumb { background: var(--bdb-accent-2); transform: scale(1.35); }
+.bdb-slider:has(.nm-foco) output { color: var(--bdb-accent-2); }
+.bdb-row:has(.nm-foco) { background: linear-gradient(90deg, rgba(242, 179, 61, .2), rgba(242, 179, 61, .05)); box-shadow: -10px 0 0 rgba(242, 179, 61, .2), inset 0 0 0 0 transparent; }
+#loading-retry.nm-foco { background: #ff8a3d2e; }
+/* el puntero no se ve con el mando: que no deje otra cosa resaltada debajo */
+:root[data-entrada="mando"] :is(.bdb-menu, .bdb-pause, .av-tarjeta) { pointer-events: none !important; }
+
+/* textos que cambian con lo que se tenga en la mano */
+.nm-mando { display: none; }
+:root[data-entrada="mando"] .nm-raton { display: none; }
+:root[data-entrada="mando"] .nm-mando { display: inline; }
+#click-to-play { --gl: 38px; }
+#click-to-play [data-boton] { margin: 0 .25em; }
+.pz-info { --gl: 22px; }
+.pz-perdido { margin-bottom: 16px; padding-left: 12px; border-left: 2px solid var(--bdb-accent); line-height: 1.5; }
+
+/* ---------------------------------------------------------------- barra de ayuda y aviso */
+.nm-barra { position: fixed; right: max(68px, 5vw); bottom: 9px; z-index: 80; display: none; align-items: center; gap: 20px; padding: 5px 14px; pointer-events: none; background: rgba(8, 10, 12, .74); --gl: 24px; }
+.nm-barra.on { display: flex; }
+.nm-barra span { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+.nm-barra i { display: inline-flex; }
+.nm-barra b { margin-left: 3px; font: 600 14px/1 var(--bdb-font); letter-spacing: .12em; text-transform: uppercase; color: var(--bdb-ink); }
+.nm-cartel { position: fixed; left: 50%; top: 18px; z-index: 40; transform: translateX(-50%); padding: 10px 20px; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  background: rgba(10, 12, 14, .92); border: 1px solid var(--bdb-line); border-bottom: 2px solid var(--bdb-accent); animation: nmCartel 4.2s ease both; }
+.nm-cartel b { font: 600 18px/1.1 var(--bdb-font); letter-spacing: .06em; }
+.nm-cartel span { font: 500 14px/1.2 var(--bdb-font); color: var(--bdb-ink-2); }
+@keyframes nmCartel { 0% { opacity: 0; transform: translate(-50%, -14px); } 7%, 90% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; } }
+
+/* ---------------------------------------------------------------- Ajustes → Mando */
+.ma-estado { display: grid; grid-template-columns: 250px 1fr; gap: 22px; align-items: center; padding: 10px 2px 12px; }
+.ma-estado.ma-estado.sin { grid-template-columns: 1fr; }
+.ma-que { font: 400 16px/1.4 var(--bdb-font); color: var(--bdb-ink-2); }
+.ma-que h4 { margin: 0 0 6px; font: 600 21px/1.15 var(--bdb-font); letter-spacing: .03em; color: var(--bdb-ink); display: flex; align-items: center; gap: 10px; }
+.ma-que h4::before { content: ''; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--bdb-ink-3); }
+.ma-que[data-es="listo"] h4::before { background: var(--bdb-ok); }
+.ma-que[data-es="duda"] h4::before { background: var(--bdb-accent); }
+.ma-que p { margin: 0 0 6px; }
+.ma-que ol { margin: 0; padding-left: 20px; }
+.ma-que li { margin-bottom: 7px; }
+.ma-que li::marker { color: var(--bdb-accent); font-weight: 600; }
+.ma-que b { color: var(--bdb-ink); font-weight: 600; }
+.ma-que code { font: 13px/1.3 ui-monospace, monospace; color: var(--bdb-ink); background: rgba(255, 255, 255, .07); padding: 1px 5px; user-select: text; }
+.ma-que .ma-orden { display: block; margin-top: 6px; padding: 8px 14px; font-size: 13px; letter-spacing: .14em; }
+.ma-que code { display: inline-block; margin-top: 4px; overflow-wrap: anywhere; }
+.ag-botones .bdb-btn[hidden] { display: none; }
+.ma-crudo { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 3px; align-items: center; font: 500 13px/1 var(--bdb-font); color: var(--bdb-ink-3); }
+.ma-crudo i { position: relative; width: 17px; height: 15px; background: rgba(255, 255, 255, .07); font: 500 11px/15px var(--bdb-font); text-align: center; color: var(--bdb-ink-3); }
+.ma-crudo i.on { background: var(--bdb-accent); color: #16130d; }
+.ma-crudo u { position: relative; width: 26px; height: 15px; background: rgba(255, 255, 255, .07); }
+.ma-crudo u::after { content: ''; position: absolute; top: 2px; bottom: 2px; width: 3px; left: calc(11.5px + var(--v, 0) * 11.5px); background: var(--bdb-ink-2); }
+.ma-crudo span { width: 100%; margin-bottom: 2px; }
+.bdb-rows:has(> .ma-estado) .bdb-row { padding: 8px 2px; }
+.bdb-row.ma-ancha { grid-template-columns: 1fr 380px; }
+.ma-ancha .bdb-seg button { letter-spacing: .08em; padding: 9px 4px; }
+.bdb-rows > h3 { margin: 16px 0 4px; }
+.ma-vibra { display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: center; }
+.ma-vibra .bdb-btn { flex: none; padding: 8px 12px; font-size: 13px; letter-spacing: .14em; }
+
+/* dibujo del mando */
+.ma-dibujo { display: block; width: 100%; height: auto; }
+.ma-dibujo .cuerpo { fill: #1b1f23; stroke: rgba(236, 231, 220, .5); stroke-width: 2; }
+.ma-dibujo .pieza { fill: #0d1012; stroke: rgba(236, 231, 220, .55); stroke-width: 1.6; }
+.ma-dibujo .hueco { fill: #101316; stroke: rgba(236, 231, 220, .3); stroke-width: 1.5; }
+.ma-dibujo .nivel { fill: var(--bdb-accent); }
+.ma-dibujo text { font: 600 12px var(--bdb-font); fill: rgba(236, 231, 220, .8); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.ma-dibujo .on > .pieza { fill: var(--bdb-accent); stroke: #ffe2a0; }
+.ma-dibujo .on > text { fill: #16130d; }
+.ma-dibujo .pide > .pieza { fill: rgba(242, 179, 61, .35); stroke: var(--bdb-accent-2); stroke-width: 3; animation: bdbPulse 1s ease-in-out infinite; }
+.ma-dibujo .hecho > .pieza { stroke: var(--bdb-ok); }
+.ma-dibujo .flecha { fill: none; stroke: var(--bdb-accent-2); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; animation: bdbPulse 1s ease-in-out infinite; }
+
+/* el aviso de un mando sin reconocer también sale en la pausa, y no tapa los ajustes */
+.bdb-pause.open ~ .av-tarjeta { z-index: 31; }
+body:has(.ma-estado) .av-tarjeta { bottom: auto; top: clamp(16px, 3vh, 44px); }
+.bdb-equip kbd.tecla { font: inherit; letter-spacing: inherit; color: var(--bdb-ink); --gl: 20px; }
+
+/* asignar y probar botones */
+.ma-asigna > div { background: rgba(15, 18, 21, .98); width: min(560px, 94vw); max-height: 94vh; overflow: auto; border-top-color: var(--bdb-accent); }
+.ma-asigna .ma-dibujo { width: min(340px, 48vh); margin: 0 auto 10px; }
+.ma-asigna .ma-paso { font: 600 13px/1 var(--bdb-font); letter-spacing: .24em; color: var(--bdb-accent); text-transform: uppercase; margin-bottom: 8px; }
+.ma-asigna h4 { font-size: 34px; }
+.ma-asigna p { min-height: 2.8em; margin-bottom: 14px; }
+.ma-asigna .bdb-btn { padding: 12px 6px; font-size: 14px; letter-spacing: .12em; }
+.ma-asigna .bdb-btn.va { background: var(--bdb-accent); border-color: var(--bdb-accent); color: #16130d; }
+.ma-asigna .bdb-btn.va.nm-foco { background: #ffe2a0; }
+
+/* Controles: con mando, dos columnas (teclado y mando) */
+.bdb-keys span + kbd { margin-left: auto; white-space: nowrap; }
+.bdb-keys .k-mando { display: inline-flex; align-items: center; justify-content: flex-end; gap: 3px; width: 62px; flex: none; --gl: 24px; }
+.bdb-keys .k-mando i { display: inline-flex; }
+
+/* ---------------------------------------------------------------- ventanas estrechas o bajitas */
+@media (max-width: 1100px) {
+  .bdb-row.ma-ancha { grid-template-columns: 1fr; gap: 8px; }
+  .ma-estado { grid-template-columns: 190px 1fr; }
+  .nm-barra { right: 60px; gap: 14px; }
+  :root[data-navega="mando"] .bdb-menu .m-foot { display: none; } /* van en el mismo sitio */
+}
+@media (max-height: 640px) {
+  .bdb-menu .m-title { font-size: clamp(38px, 13vh, 92px); }
+  .bdb-menu .m-sub { margin: 1.6vh 0 2.6vh; font-size: 14px; }
+  .bdb-ui .m-item { font-size: clamp(20px, 5vh, 30px); padding: 4px 0; }
+  .bdb-pause .pz-t { font-size: clamp(44px, 14vh, 90px); margin: 4px 0 2.4vh; }
+  .bdb-pause .pz-info { margin-top: 2.4vh; }
+  .bdb-menu .m-foot { bottom: 14px; }
+  .nm-barra { bottom: 4px; padding: 3px 12px; --gl: 20px; }
+  .ma-asigna > div { padding: 14px 20px; }
+  .ma-asigna .ma-dibujo { width: min(240px, 38vh); }
+  .ma-asigna h4 { font-size: 26px; }
+}
+@media (max-height: 560px) { .bdb-mapcard .mp-t { display: none; } .bdb-mapcard .mp-body { padding-bottom: 8px; } }
+@media (max-width: 1100px) and (max-height: 560px) { .bdb-mapcard .mp-pic { aspect-ratio: auto; height: 84px; } }

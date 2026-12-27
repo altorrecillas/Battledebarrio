@@ -4,6 +4,8 @@
 import { el, uiRoot, uiSound, esc } from './dom.js';
 import { icon, weaponIcon } from './icons.js';
 import { SettingsPanel } from './SettingsPanel.js';
+import { NavegaMando } from './NavegaMando.js';
+import { tecla } from './glifos.js';
 import { buildFootprint } from './hud/Minimap.js';
 import { WEAPONS, PRIMARY_IDS, SECONDARY_IDS, DEFAULT_LOADOUT, FRAG, KNIFE, weaponStats } from '../weapons/WeaponDefs.js';
 import { MAPS, DEFAULT_MAP, mapInfo, mapAvailable } from '../world/maps.js';
@@ -43,14 +45,8 @@ export class MainMenu {
     this.loadout = loadLoadout();
     this.panel = null;
     this._build();
-    this._onKey = (e) => {
-      if (!this.root.classList.contains('open')) return;
-      if (e.code === 'Escape' && this.panel) {
-        e.preventDefault();
-        this._closePanel();
-      }
-    };
-    window.addEventListener('keydown', this._onKey);
+    this.nav = new NavegaMando({ mando: this.engine?.mando, bus: this.bus }); // mando, flechas, Intro y Esc
+    this._offs = [this.bus?.on('mando:conectado', () => this._miraMando())];
   }
 
   onPlay(cb) { this._play.push(cb); }
@@ -124,10 +120,18 @@ export class MainMenu {
     this._setSel(null);
   }
 
+  /** Si el mando no se reconoce, se ofrece asignar sus botones. */
+  async _miraMando() {
+    const { mando } = this.engine || {}, abierto = () => this.root.classList.contains('open');
+    if (!abierto() || !mando?.conectado || mando.reconocido) return;
+    const { mandoSinReconocer } = await import('./Avisos.js');
+    if (abierto()) mandoSinReconocer({ mando, bus: this.bus, alAsignar: () => { this._setSel('settings'); this._openSettings('mando'); } });
+  }
+
   _panel(title, hint) {
     this._closePanel();
     const p = el('div.bdb-panel');
-    const close = el('button.p-close', { type: 'button', text: 'Cerrar ✕' });
+    const close = el('button.p-close', { type: 'button', text: 'Cerrar ✕', 'data-volver': 'Volver' });
     close.addEventListener('click', () => this._closePanel());
     p.append(close, el('h2', { text: title }));
     if (hint) p.append(el('div.p-hint', { text: hint }));
@@ -150,7 +154,7 @@ export class MainMenu {
     p.append(el('h3', { text: 'Modo de juego' }));
     const grid = el('div.bdb-modes');
     for (const m of MODES) {
-      const c = el('button.bdb-card', { type: 'button', class: `bdb-card${m.id === this.mode ? ' sel' : ''}` }, [
+      const c = el('button.bdb-card', { type: 'button', 'data-luego': '.bdb-mapcard.sel', class: `bdb-card${m.id === this.mode ? ' sel' : ''}` }, [
         el('div.c-k', { text: m.k }), el('div.c-t', { text: m.t }), el('div.c-d', { text: m.d }), el('div.c-m', { text: m.m }),
       ]);
       c.addEventListener('click', () => {
@@ -174,9 +178,11 @@ export class MainMenu {
       el('div', null, [el('div', { html: weaponIcon(this.loadout.secondary) }), el('div', null, [el('b', { text: WEAPONS[this.loadout.secondary].name }), el('span', { text: 'Secundaria' })])]),
     );
     p.append(lo);
-    const go = el('button.bdb-go', { type: 'button', html: 'Desplegar <span>Entrar en combate ▸</span>' });
+    const go = el('button.bdb-go', { type: 'button', 'data-foco': 2, 'data-ayuda': 'Desplegar', html: 'Desplegar <span>Entrar en combate ▸</span>' });
     go.addEventListener('click', () => this._go());
     p.append(go);
+    // con mando se llega a la partida con A, A, A: Jugar, el mapa (que ya está marcado) y Desplegar. Las armas, a un botón
+    p.atajos = { PadX: ['Armamento', () => { uiSound(this.bus, 'click'); this._setSel('loadout'); this._openLoadout(() => this._open('play')); }] };
   }
 
   /** Tarjetas de mapa: foto del mapa en el juego (public/assets/ui/maps/<id>.jpg), nombre, lugar y rasgos. */
@@ -187,7 +193,7 @@ export class MainMenu {
       const img = el('img', { src: `${BASE}assets/ui/maps/${m.id}.jpg`, alt: '', loading: 'lazy' });
       img.addEventListener('error', () => { img.remove(); if (m.id === this.engine?.world?.id) pic.append(this._mapThumb()); });
       pic.append(img);
-      const c = el('button.bdb-mapcard', { type: 'button', class: `bdb-mapcard${m.id === this.map ? ' sel' : ''}` }, [
+      const c = el('button.bdb-mapcard', { type: 'button', 'data-foco': m.id === this.map && 1, 'data-luego': '.bdb-go', class: `bdb-mapcard${m.id === this.map ? ' sel' : ''}` }, [
         pic,
         el('div.mp-body', null, [
           el('div.mp-k', { text: m.place }), el('div.mp-n', { text: m.name }), el('div.mp-d', { text: m.desc }),
@@ -258,14 +264,21 @@ export class MainMenu {
     return box;
   }
 
-  _openLoadout() {
+  /** alVolver: adónde se vuelve con B, si no es al menú. */
+  _openLoadout(alVolver = null) {
     const p = this._panel('Armamento', 'Se guarda automáticamente para las próximas partidas');
+    if (alVolver) {
+      p.querySelector('.p-close').removeAttribute('data-volver');
+      const b = el('button', { type: 'button', hidden: true, 'data-volver': 'Volver a Jugar' });
+      b.addEventListener('click', alVolver);
+      p.append(b);
+    }
     const list = (ids, slot, title) => {
       p.append(el('h3', { text: title }));
       const box = el('div.bdb-loadout');
       for (const id of ids) {
         const d = WEAPONS[id];
-        const row = el('button.bdb-wpn', { type: 'button', class: `bdb-wpn${this.loadout[slot] === id ? ' sel' : ''}` }, [
+        const row = el('button.bdb-wpn', { type: 'button', 'data-ayuda': 'Equipar', 'data-foco': slot === 'primary' && this.loadout[slot] === id && 1, class: `bdb-wpn${this.loadout[slot] === id ? ' sel' : ''}` }, [
           el('div.w-ico', { html: weaponIcon(id) }),
           el('div', null, [el('div.w-t', { text: d.type }), el('div.w-n', { text: d.name }), el('div.w-d', { text: d.description })]),
           this._statBars(d),
@@ -287,17 +300,18 @@ export class MainMenu {
     list(SECONDARY_IDS, 'secondary', 'Secundaria');
     p.append(el('h3', { text: 'Equipo' }));
     p.append(el('div.bdb-equip', null, [
-      el('div', null, [el('div', { html: icon('frag') }), el('div', null, [el('b', { text: `${FRAG.count} × ${FRAG.name}` }), el('span', { text: 'G · mantén para cocinar' })])]),
-      el('div', null, [el('div', { html: icon('knife') }), el('div', null, [el('b', { text: KNIFE.name }), el('span', { text: 'V · ataque rápido' })])]),
+      el('div', null, [el('div', { html: icon('frag') }), el('div', null, [el('b', { text: `${FRAG.count} × ${FRAG.name}` }), el('span', { html: `${tecla('grenade')} · mantén para cocinar` })])]),
+      el('div', null, [el('div', { html: icon('knife') }), el('div', null, [el('b', { text: KNIFE.name }), el('span', { html: `${tecla('melee')} · ataque rápido` })])]),
     ]));
   }
 
-  _openSettings() {
+  _openSettings(tab = 'juego') {
     const p = this._panel('Ajustes', 'Los cambios se guardan al instante');
     const sp = new SettingsPanel({
       settings: this.settings,
       bus: this.bus,
       engine: this.engine,
+      tab,
       onChange: this._settingsCbs.length ? (partial) => { for (const cb of this._settingsCbs) cb(partial); } : null,
     });
     p.append(sp.el);
@@ -349,7 +363,7 @@ export class MainMenu {
     p.append(el('p', { class: 'bdb-credits', html: '<p>¿Seguro que quieres salir del juego?</p>' }));
     const row = el('div.cf-b', { style: { display: 'flex', gap: '10px' } });
     const yes = el('button.bdb-btn.danger', { type: 'button', text: 'Salir' });
-    const no = el('button.bdb-btn', { type: 'button', text: 'Cancelar' });
+    const no = el('button.bdb-btn', { type: 'button', text: 'Cancelar', 'data-foco': 1 });
     no.addEventListener('click', () => this._closePanel());
     yes.addEventListener('click', () => {
       this.bus?.emit?.('ui:quit', {});
@@ -366,7 +380,9 @@ export class MainMenu {
   }
 
   show() {
+    this.nav.olvida(this.root); // se empieza en Jugar
     this.root.classList.add('open');
+    this._miraMando();
     this.engine?.input?.exitLock?.();
     const f = this.foot;
     if (f) f.innerHTML = this._footHTML();
@@ -380,7 +396,7 @@ export class MainMenu {
   }
 
   dispose() {
-    window.removeEventListener('keydown', this._onKey);
+    for (const off of this._offs) off?.();
     this.root.remove();
   }
 }

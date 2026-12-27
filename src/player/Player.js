@@ -5,6 +5,10 @@ import { PLAYER_CONST as P, URLP } from '../config.js';
 import { slopeFactor } from '../physics/CollisionWorld.js';
 
 const BASE_SENS = 0.0022; // rad por píxel con sensibilidad 1.0
+// Mirar con la palanca del mando a tope, en rad/s con sensibilidad 1; manteniéndola, los giros largos ganan TOPE_MAS
+const PAD_YAW = THREE.MathUtils.degToRad(200);
+const PAD_PITCH = THREE.MathUtils.degToRad(130);
+const TOPE_MAS = 0.45;
 const _fwd = new THREE.Vector3();
 const _right = new THREE.Vector3();
 const _wish = new THREE.Vector3();
@@ -27,6 +31,10 @@ export class Player {
     this.collision = collision;
     this.bus = bus;
     this.input = engine.input;
+    this.mando = engine.mando || null;
+    this.ayuda = null; // ayuda a la puntería con mando (AyudaPunteria.js); la pone main.js
+    this._tope = 0; // s con la palanca de mirar a tope
+    this._corre = false; // corriendo con el mando sin tener que mantener el botón
     this.camera = engine.camera;
     this.priority = 10;
 
@@ -134,6 +142,9 @@ export class Player {
     this.invulnerableUntil = this.engine.time.elapsed + 1.5;
     this.lastKiller = null;
     this.mantling = null;
+    this._corre = false;
+    this.mando?.sueltaAlternado();
+    this.ayuda?.olvida();
     this._deathFov = null;
     this._deathLosT = 0;
     this._killerVisible = false;
@@ -223,8 +234,13 @@ export class Player {
     const sens = BASE_SENS * s.sensitivity * (1 - this.adsFactor * (1 - s.adsSensitivity));
     const zoomScale = this.engine.camera.fov / this.engine.baseFov; // la sensibilidad escala con el zoom
     const k = sens * (this.adsFactor > 0.01 ? Math.max(0.25, zoomScale) : 1);
-    const dyaw = -d.x * k;
-    const dpitch = -d.y * k * (s.invertY ? -1 : 1);
+    let dyaw = -d.x * k;
+    let dpitch = -d.y * k * (s.invertY ? -1 : 1);
+    if (this.mando?.conectado) {
+      const g = this._lookPad(dt, zoomScale);
+      dyaw += g.yaw;
+      dpitch += g.pitch;
+    }
     this.yaw += dyaw;
     this.pitch += dpitch;
     // Si el jugador compensa el retroceso hacia abajo, se reduce lo que hay que recuperar
@@ -252,12 +268,39 @@ export class Player {
     this.pitch = THREE.MathUtils.clamp(this.pitch, -lim, lim);
   }
 
+  /** Giro de este fotograma con la palanca del mando: velocidad por tiempo, así que no depende de las imágenes por segundo. */
+  _lookPad(dt, zoomScale) {
+    const m = this.mando, { x, y } = m.mira, s = m.ajustes, f = Math.hypot(x, y), g = (this._giro ??= { yaw: 0, pitch: 0 });
+    const sens = (1 - this.adsFactor * (1 - s.adsSens)) * (this.adsFactor > 0.01 ? Math.max(0.25, zoomScale) : 1);
+    // a tope un rato, gira más: para darse la vuelta. Apuntando, no
+    this._tope = f > 0.95 && Math.abs(x) > 0.8 ? this._tope + dt : 0;
+    const mas = 1 + TOPE_MAS * Math.min(1, Math.max(0, (this._tope - 0.12) / 0.3)) * (1 - this.adsFactor);
+    g.yaw = -x * PAD_YAW * s.sensX * sens * mas * dt;
+    g.pitch = y * PAD_PITCH * s.sensY * sens * (s.invertirY ? -1 : 1) * dt;
+    const a = this.ayuda;
+    if (a) {
+      const o = (this._pide ??= { mirando: 0, andando: 0, apunta: false, telescopica: false });
+      o.mirando = f;
+      o.andando = Math.hypot(m.mueve.x, m.mueve.y);
+      o.apunta = this.input.action('ads');
+      o.telescopica = this.engine.camera.fov < this.engine.baseFov * 0.5;
+      a.update(dt, o);
+      g.yaw = g.yaw * a.freno + a.yaw;
+      g.pitch = g.pitch * a.freno + a.pitch;
+    }
+    return g;
+  }
+
   _move(dt) {
     const input = this.input;
     const ctl = this.controlsEnabled;
     if (this.mantling) { this._updateMantle(dt); return; }
-    const fwdIn = ctl ? (input.action('forward') ? 1 : 0) - (input.action('back') ? 1 : 0) : 0;
-    const rightIn = ctl ? (input.action('right') ? 1 : 0) - (input.action('left') ? 1 : 0) : 0;
+    let fwdIn = ctl ? (input.action('forward') ? 1 : 0) - (input.action('back') ? 1 : 0) : 0;
+    let rightIn = ctl ? (input.action('right') ? 1 : 0) - (input.action('left') ? 1 : 0) : 0;
+    // Palanca del mando: dirección libre y velocidad según cuánto se empuje. Si se pulsa alguna tecla de andar, mandan las teclas
+    const pad = ctl && !fwdIn && !rightIn ? this.mando?.mueve : null;
+    const empuje = pad ? Math.min(1, Math.hypot(pad.x, pad.y) * 1.03) : 0;
+    if (empuje > 0) { fwdIn = pad.y; rightIn = pad.x; }
     _fwd.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     _right.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     _wish.set(0, 0, 0).addScaledVector(_fwd, fwdIn).addScaledVector(_right, rightIn);
@@ -282,7 +325,7 @@ export class Player {
     }
 
     // Esprint
-    const wantSprint = ctl && input.action('sprint') && fwdIn > 0 && !this.crouched && !this.sliding && !this.sprintBlocked && this.adsFactor < 0.35;
+    const wantSprint = ctl && (empuje > 0 ? this._correPad(pad, empuje) : input.action('sprint') && fwdIn > 0) && !this.crouched && !this.sliding && !this.sprintBlocked && this.adsFactor < 0.35;
     this.sprinting = wantSprint && this.onGround ? true : (this.sprinting && wantSprint);
 
     // Saltar obstáculos: con salto delante de un borde (en el suelo o en el aire subiendo hacia él)
@@ -312,7 +355,8 @@ export class Player {
     else if (this.crouched) speed = P.crouchSpeed;
     speed = THREE.MathUtils.lerp(speed, Math.min(speed, P.adsSpeed), this.adsFactor);
     speed *= this.speedMultiplier;
-    if (fwdIn < 0) speed *= 0.85;
+    if (empuje > 0) speed *= (this.sprinting ? 1 : empuje) * (1 - 0.15 * Math.min(1, Math.max(0, (-fwdIn / empuje) * 1.4142)));
+    else if (fwdIn < 0) speed *= 0.85;
 
     const hv = _v.set(this.velocity.x, 0, this.velocity.z);
     if (this.sliding) {
@@ -398,6 +442,17 @@ export class Player {
         this.bus.emit('footstep', { entity: this, position: this.position.clone(), surface, speed: hspeed, isPlayer: true, sprint: this.sprinting, crouch: this.crouched });
       }
     }
+  }
+
+  /** ¿Se quiere correr con el mando? Hacia delante y con la palanca casi a tope; «pulsar» se queda corriendo hasta soltarla, apuntar o disparar. */
+  _correPad(pad, empuje) {
+    const { input } = this, { correr } = this.mando.ajustes, adelante = pad.y > 0.35 && pad.y > Math.abs(pad.x) * 0.6 && empuje > 0.6;
+    const pulsa = input.actionPressed('sprint') && this.adsFactor < 0.35;
+    if (pulsa && this.crouched && !this.sliding && this.collision.capsuleFits(this.position, this.radius, P.height)) this.crouched = false; // y si está agachado, se levanta
+    if (!adelante || this.crouched || this.sliding || this.sprintBlocked || this.adsFactor >= 0.35) this._corre = false;
+    else if (pulsa && correr !== 'mantener') this._corre = true;
+    if (!adelante) return false;
+    return this._corre || input.action('sprint') || (correr === 'auto' && empuje > 0.92 && pad.y > 0.7);
   }
 
   /** Busca un borde delante (muro bajo, jardinera, coche...) y, si cabe encima, empieza a encaramarse. */
@@ -526,7 +581,7 @@ export class Player {
     this.landDip += this.landDipVel * dt;
 
     // Roll al moverse lateralmente y al deslizar
-    const rightIn = (this.input.action('right') ? 1 : 0) - (this.input.action('left') ? 1 : 0);
+    const rightIn = (this.input.action('right') ? 1 : 0) - (this.input.action('left') ? 1 : 0) || this.mando?.mueve.x || 0;
     const targetRoll = (this.sliding ? 0.07 : 0) + (this.controlsEnabled ? -rightIn * 0.008 * (1 - this.adsFactor) : 0);
     this.roll = damp(this.roll, targetRoll, 6, dt);
 
@@ -594,14 +649,15 @@ export class Player {
   _updateFreecam(dt) {
     const input = this.input;
     const d = input.consumeMouseDelta();
-    this.yaw -= d.x * BASE_SENS;
-    this.pitch = THREE.MathUtils.clamp(this.pitch - d.y * BASE_SENS, -1.5, 1.5);
+    const { mueve, mira } = this.mando || {};
+    this.yaw -= d.x * BASE_SENS + (mira ? mira.x * PAD_YAW * dt : 0);
+    this.pitch = THREE.MathUtils.clamp(this.pitch - d.y * BASE_SENS + (mira ? mira.y * PAD_PITCH * dt : 0), -1.5, 1.5);
     const sp = (input.action('sprint') ? 30 : 8) * dt;
     _fwd.set(-Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch));
     _right.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
-    const f = (input.action('forward') ? 1 : 0) - (input.action('back') ? 1 : 0);
-    const r = (input.action('right') ? 1 : 0) - (input.action('left') ? 1 : 0);
-    const u = (input.isDown('KeyE') ? 1 : 0) - (input.isDown('KeyQ') ? 1 : 0);
+    const f = (input.action('forward') ? 1 : 0) - (input.action('back') ? 1 : 0) || mueve?.y || 0;
+    const r = (input.action('right') ? 1 : 0) - (input.action('left') ? 1 : 0) || mueve?.x || 0;
+    const u = (input.isDown('KeyE') || input.isDown('PadRT') ? 1 : 0) - (input.isDown('KeyQ') || input.isDown('PadLT') ? 1 : 0);
     this.position.addScaledVector(_fwd, f * sp).addScaledVector(_right, r * sp);
     this.position.y += u * sp;
     this.eyePosition.copy(this.position);

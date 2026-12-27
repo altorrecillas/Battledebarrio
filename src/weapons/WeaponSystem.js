@@ -318,6 +318,8 @@ export class WeaponSystem {
     // ---------------- entrada ----------------
     const firePressed = ctl && input.actionPressed('fire');
     const fireDown = ctl && input.action('fire');
+    // mando con «pulsar para apuntar»: echar a correr deja de apuntar (con mira telescópica ese botón aguanta la respiración)
+    if (ctl && engine.mando?.alternado && input.actionPressed('sprint') && !def.ads.scope) engine.mando.sueltaAlternado();
     const adsDown = ctl && input.action('ads');
     if (firePressed) this.buffered = this.time;
 
@@ -341,7 +343,7 @@ export class WeaponSystem {
       this._emit('weapon:inspect', { shooter: player, weaponId: def.id, isPlayer: true });
     }
     // modo de fuego
-    if (ctl && input.pressed('KeyB') && def.fireModes.length > 1 && !this._busy()) {
+    if (ctl && input.actionPressed('fireMode') && def.fireModes.length > 1 && !this._busy()) {
       const i = def.fireModes.indexOf(slot.fireMode);
       slot.fireMode = def.fireModes[(i + 1) % def.fireModes.length];
       this.vm.rc.roll.kick(2 * DEG);

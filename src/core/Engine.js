@@ -6,6 +6,7 @@ import { ponCola, carreraEnControlador } from './colaPipelines.js';
 import '../render/materialPatches.js';
 import { EventBus } from './EventBus.js';
 import { Input } from './Input.js';
+import { Mando } from './Mando.js';
 import { Assets } from './Assets.js';
 import { Pipeline, LOCAL_EXPOSURE } from '../render/Pipeline.js';
 import { ReflectionProbes } from '../render/ReflectionProbes.js';
@@ -15,12 +16,13 @@ import { DynamicLighting } from 'three/addons/lighting/DynamicLighting.js';
 import { Gobernador } from './Gobernador.js';
 
 export class Engine {
-  constructor({ container, settings }) {
+  constructor({ container, settings, bus = null, mando = null }) {
     this.container = container;
     this.settings = settings;
     this.preset = getPreset(settings);
     this.params = URLP;
-    this.bus = new EventBus();
+    this.bus = bus || new EventBus();
+    this.mando = mando || new Mando({ bus: this.bus, ajustes: settings.mando }); // el juego lo crea antes que el motor: hay avisos previos que se pulsan con él
     this.guard = new GpuGuard((f) => this.bus.emit('engine:gpu', f));
     this.systems = [];
     this.time = { dt: 0, elapsed: 0, frame: 0, scale: 1 };
@@ -114,6 +116,7 @@ export class Engine {
     this.scene.onBeforeRender = (renderer, _s, camara) => { for (const f of this.antesDeDibujar.values()) f(renderer, camara); };
 
     this.input = new Input(r.domElement, this.bus);
+    this.mando.conecta(this.input);
     this.assets = new Assets(r);
     this.assets.maxAnisotropy = this.preset.anisotropy;
     this.assets.compressor.maxSize = this._texMax();
@@ -387,6 +390,7 @@ export class Engine {
     this.time.realDt = dt;
     this.time.elapsed += sdt;
     this.time.frame++;
+    this.mando.sondea(dt);
 
     for (let i = 0; i < this.systems.length; i++) {
       const s = this.systems[i];
@@ -573,6 +577,7 @@ export class Engine {
     this.gobernador.dispose();
     window.removeEventListener('resize', this._onResize);
     this.input.dispose();
+    this.mando.dispose();
     this.pipeline.dispose();
     this.renderer.dispose();
   }
