@@ -7,6 +7,8 @@
 //   oneshots: [{ name, w (weight), dist [m], h [m], v (m/s, moving), calm (needs calm), vol }]
 //   flee:     one-shot played above an explosion (birds taking off)
 //   every:    [min, max] seconds between one-shots in game
+//   emitters: positional loops the map file does not bring yet [{ sound, position, volume, radius }]
+//   soloPartida: emitter sounds that stay silent in the menu
 // }
 import { mapIdOf } from './Acoustics.js';
 
@@ -57,7 +59,35 @@ const ALBANCHEZ = {
   every: [3, 9],
 };
 
-export const MAPS = { calle_del_sol: CALLE_DEL_SOL, albanchez: ALBANCHEZ };
+// Plaza de Tarragona, la noche de San Juan: grillos, el mar detrás de la vía y la fiesta siempre en otra parte. Los petardos y los cohetes no
+// pueden parecer disparos (tools/audio/gen/verbena.py): graves, sin chasquido, de fuera del mapa y sueltos.
+const MP_PLAZA = {
+  beds: [
+    ['amb.mp.grillos', 0.45, true],
+    ['amb.alb.wind', 0.22],
+  ],
+  oneshots: [
+    { name: 'amb.mp.petardo', w: 3, dist: [170, 380], h: [0, 15], vol: 0.4 },
+    { name: 'amb.mp.cohete', w: 1.6, dist: [170, 380], h: [30, 80], vol: 0.4 },
+    { name: 'amb.mp.autillo', w: 1.1, dist: [35, 95], h: [5, 14], calm: true, vol: 0.55 },
+    { name: 'amb.dog', w: 1.3, dist: [80, 240], h: [0, 5], vol: 0.8 },
+    { name: 'amb.car_pass', w: 0.9, dist: [120, 260], h: [0, 1], v: 11, vol: 0.8 },
+    { name: 'amb.moped', w: 0.6, dist: [120, 260], h: [0, 1], v: 10, vol: 0.7 },
+    { name: 'amb.door', w: 0.3, dist: [40, 110], h: [0, 3], vol: 0.5 },
+  ],
+  flee: null,
+  every: [6, 15],
+  // los que el mapa no traiga ya en su .json (data.audio.emitters)
+  emitters: [
+    { sound: 'amb.mp.mar', position: { x: 25, y: 4, z: 330 }, volume: 0.9, radius: 620 },
+    { sound: 'amb.mp.gente', position: { x: 70, y: 6, z: 285 }, volume: 0.8, radius: 480 },
+    { sound: 'amb.mp.orquesta', position: { x: 19.5, y: 26.5, z: -28.5 }, volume: 0.3, radius: 170 },
+    ...[[6.1, 23.6, -31.5], [44.8, 24.2, -86.8], [-40, 19.5, 128], [30.5, 24.4, -94]].map(([x, y, z]) => ({ sound: 'amb.mp.generador', position: { x, y, z }, volume: 0.5, radius: 26 })),
+  ],
+  soloPartida: ['amb.mp.orquesta'], // en el menú pisaría a su música
+};
+
+export const MAPS = { calle_del_sol: CALLE_DEL_SOL, albanchez: ALBANCHEZ, mp_plaza: MP_PLAZA };
 export const DEFAULT_MAP = 'calle_del_sol';
 
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -116,7 +146,7 @@ export class AmbienceDirector {
     const cfg = this.cfg;
     if (lvl > 0 && !this._preloaded.has(this.mapId)) {
       this._preloaded.add(this.mapId);
-      const names = new Set([...cfg.beds.map((b) => b[0]), ...cfg.oneshots.map((o) => o.name), cfg.flee]);
+      const names = new Set([...cfg.beds.map((b) => b[0]), ...cfg.oneshots.map((o) => o.name), ...(cfg.emitters || []).map((e) => e.sound), cfg.flee]);
       a.bank.preload((n) => names.has(n), 6);
     }
     const want = new Set(lvl > 0 ? cfg.beds.map((b) => b[0]) : []);
@@ -154,17 +184,28 @@ export class AmbienceDirector {
     this.emitters.clear();
   }
 
+  /** The map's own emitters plus the configured ones whose sound the map does not place. */
+  _emitterList(world) {
+    if (world !== this._emWorld) {
+      this._emWorld = world;
+      const own = Array.isArray(world?.audioEmitters) ? world.audioEmitters : null;
+      const extra = (this.cfg.emitters || []).filter((e) => !own?.some((o) => o.sound === e.sound));
+      this._emList = own || extra.length ? [...(own || []), ...extra] : null;
+    }
+    return this._emList;
+  }
+
   _updateEmitters() {
     const a = this.a;
-    const list = a.engine?.world?.audioEmitters;
-    if (!Array.isArray(list)) {
+    const list = this._emitterList(a.engine?.world);
+    if (!list) {
       if (this.emitters.size) this._stopEmitters();
       return;
     }
     const L = a.listenerPos;
     const active = new Set();
     for (const em of list) {
-      if (!em || !em.position || !em.sound) continue;
+      if (!em || !em.position || !em.sound || (this.mode !== 'game' && this.cfg.soloPartida?.includes(em.sound))) continue;
       const name = a.bank.resolve(em.sound);
       if (!name) continue;
       const max = em.radius ?? a.def(name).max ?? 40;

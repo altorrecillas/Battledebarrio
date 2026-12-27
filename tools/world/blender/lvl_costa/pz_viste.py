@@ -198,9 +198,9 @@ def reja(B, fr, h, col='#2a2a2c', sep=.15, vuelo=.05):
             B.quad_uv('flat', [fr.p(x0, v0, w0), fr.p(x1, v0, w1), fr.p(x1, v1, w1), fr.p(x0, v1, w0)], [(0, v0), (.01, v0), (.01, v1), (0, v1)], c, 'vc')
 
 
-def faja(B, o, alto, col, mat='mp_azulejo', w=.032, u=None, v=None, remate=None, trozo=.9):
+def faja(B, o, alto, col, mat='mp_azulejo', w=.032, u=None, v=None, remate=None, trozo=.9, hondo=.05):
     """Franja de la pared desde el suelo hasta `alto` (a nivel: cota v, o `alto` sobre el punto más alto del suelo), cortada en puertas y ventanas: zócalo de
-    azulejo, de piedra o de tabla. remate: color de la tira de arriba."""
+    azulejo, de piedra o de tabla. remate: color de la tira de arriba. hondo: lo que se entierra (más, donde el suelo dibujado queda por debajo del calculado)."""
     fr = o.fr
     for u0, u1, base in o.tr:
         if base is not None:
@@ -214,7 +214,7 @@ def faja(B, o, alto, col, mat='mp_azulejo', w=.032, u=None, v=None, remate=None,
             m = (a + e) / 2
             H = [h for h in o.H if h.u0 < m < h.u1]
             tope = min([t] + [h.v0 - .055 for h in H])
-            piso = min(o.suelo(a), o.suelo(e)) - .05
+            piso = min(o.suelo(a), o.suelo(e)) - hondo
             if tope - piso < .12 or e - a < .03:
                 continue
             n = max(1, int(math.ceil((e - a) / trozo - .2)))

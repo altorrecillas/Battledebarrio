@@ -435,7 +435,7 @@ def _tapias(B, ctx, partes):
     solar = (75.0, -92.0)
     for an in C['parcelas']:
         ring = b.limpia([tuple(q) for q in an[0]], .1)
-        if len(ring) < 3:
+        if len(ring) < 3 or plaza and any(b.dentro(p, ring) for p in ((0, 172), (36, 180))):      # las dos parcelas del paseo las cierra pz_v_avenida
             continue
         if b.area(ring) < 0:
             ring = ring[::-1]
@@ -470,8 +470,8 @@ def _tapias(B, ctx, partes):
                 tramos = [(0.0, g - 1.6), (g + 1.6, L)]
                 P = [(a[0] + d[0] * s - n[0] * .05, a[1] + d[1] * s - n[1] * .05) for s in (g - 1.6, g + 1.6)]
                 fr, W = b.marco(*P, float(ctx.suelo(*P[0])))
-                _q(B, 'corrugated', fr, .03, .06, W - .03, 1.85, 0.0, r.choice(((.10, .16, .13, 1), (.35, .34, .32, 1), (.20, .10, .07, 1))), 'lm')
-                _q(B, 'corrugated', Frame(fr.p(W, 0, 0), tuple(-v for v in fr.U)), .03, .06, W - .03, 1.85, 0.0, (.25, .24, .23, 1), 'lm')
+                _q(B, 'corrugated', fr, .03, .06, W - .03, 1.85, 0.0, r.choice(((.42, .58, .50, 1), (.78, .76, .72, 1), (.62, .40, .30, 1)) if plaza else ((.10, .16, .13, 1), (.35, .34, .32, 1), (.20, .10, .07, 1))), 'lm')
+                _q(B, 'corrugated', Frame(fr.p(W, 0, 0), tuple(-v for v in fr.U)), .03, .06, W - .03, 1.85, 0.0, (.60, .58, .55, 1) if plaza else (.25, .24, .23, 1), 'lm')
             dentro = -.12
             for s0, s1 in tramos:
                 if s1 - s0 < .4:

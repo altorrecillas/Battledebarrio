@@ -36,6 +36,28 @@ def _rampa(B, p, d, ancho, y0, y1, L, canto=.18):
         B.quad_uv('mp_metal_pintado', R if s > 0 else R[::-1], [(0, 0), (S, 0), (S, canto), (0, canto)][:: 1 if s > 0 else -1], K.pint(BLANCO), 'vc')
 
 
+def _bajos(B, ctx, p, d, ancho, y0, y1, L, canto):
+    """Murete que cierra el hueco de debajo de un tramo hasta donde se cabe de pie. Sin él, quien se mete ahí queda acuñado entre el suelo y el techo
+    inclinado, y el propio choque puede empujarlo a través del terreno."""
+    f, a, m = marco_xz(p, d, y0), ancho / 2 - .02, (y1 - y0) / L
+    bajo = lambda u: float(ctx.suelo(*f.p(u, 0, 0)[::2])) - y0  # noqa: E731
+    techo = lambda u: m * u - canto  # noqa: E731
+    fin = next((u / 20 for u in range(1, int(L * 20)) if techo(u / 20) - bajo(u / 20) >= 2.0), L)
+    n = max(2, int(fin / 1.6 + .5))
+    U = [canto / m + (fin - canto / m) * i / n for i in range(n + 1)]
+    col = gris(SUELO, .92)
+    for p_, q in zip(U, U[1:]):
+        for s in (a, -a):
+            uv = [(p_, bajo(p_) - .25), (q, bajo(q) - .25), (q, techo(q) + .01), (p_, techo(p_) + .01)]
+            P = [f.p(u, v, s) for u, v in uv]
+            B.quad_uv('mp_hormigon', P if s > 0 else P[::-1], uv if s > 0 else uv[::-1], col, 'lm')
+            col_quad(B, P)
+    v0, v1 = bajo(fin) - .25, techo(fin) + .01
+    P = [f.p(fin, v0, a), f.p(fin, v0, -a), f.p(fin, v1, -a), f.p(fin, v1, a)]
+    B.quad_uv('mp_hormigon', P, [(0, v0), (2 * a, v0), (2 * a, v1), (0, v1)], col, 'lm')
+    col_quad(B, P)
+
+
 def _pie(B, ctx, x, z, y, r=.11):
     """Pilar de tubo con su zapata: placa de anclaje, cartelas, pernos y el pie comido por el óxido; arriba, placa de cabeza."""
     g = float(ctx.suelo(x, z))
@@ -253,6 +275,7 @@ def _orilla(B, ctx, z, s):
     escalera(B, (xa, zc), (1, 0), an, ym, COTA, hu, 'mp_hormigon', SUELO, n=n)
     losa(B, [[(xm, zc - an / 2), (xa, zc - an / 2), (xa, zc + an / 2), (xm, zc + an / 2)]], ym, .18, col=SUELO)
     escalera(B, (xm - L, zc), (1, 0), an, g, ym, hu, 'mp_hormigon', SUELO, n=n)
+    _bajos(B, ctx, (xm - L, zc), (1, 0), an, g, ym, L, .16)
     for w in (-an / 2, an / 2):
         baranda(B, [(xm - L, g, zc + w), (xm, ym, zc + w), (xa, ym, zc + w), (x_, COTA, zc + w)], 1.0, BLANCO, .17)
     for w in (-an / 2 + .2, an / 2 - .2):
@@ -264,6 +287,7 @@ def _orilla(B, ctx, z, s):
     gr = float(ctx.suelo(xp, zb))
     yr = gr + (COTA - gr) * .5
     _rampa(B, (xp, zb), (1, 0), ra, gr, yr, LR)
+    _bajos(B, ctx, (xp, zb), (1, 0), ra, gr, yr, LR, .18)
     _rampa(B, (xp + LR, za), (-1, 0), ra, yr, COTA, LR + xp - X1)
     xe = xp + LR
     zz = sorted((za - s * ra / 2, zb + s * ra / 2))

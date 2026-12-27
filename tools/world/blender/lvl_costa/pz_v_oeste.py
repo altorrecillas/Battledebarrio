@@ -626,7 +626,16 @@ def azotea(O, P_, y):
         V.antena(B, x, y, z, 2.4, (u, w))
     a, e = E.U_AZOTEA
     osc = (.075, .072, .075, .85)
-    raya = lambda p, q, an, col, h=.009: (lambda d: B.quad_uv('flat', [(p[0] - d[0], y + h, p[1] - d[1]), (q[0] - d[0], y + h, q[1] - d[1]), (q[0] + d[0], y + h, q[1] + d[1]), (p[0] + d[0], y + h, p[1] + d[1])], [(0, 0), (1, 0), (1, 1), (0, 1)], col, 'vc'))((-(q[1] - p[1]) / math.dist(p, q) * an / 2, (q[0] - p[0]) / math.dist(p, q) * an / 2))  # noqa: E731
+
+    def raya(p, q, an, col, h=.009):
+        """Banda tumbada de p a q, siempre mirando hacia arriba."""
+        L = math.dist(p, q)
+        d = (-(q[1] - p[1]) / L * an / 2, (q[0] - p[0]) / L * an / 2)
+        P1 = [(p[0] - d[0], p[1] - d[1]), (q[0] - d[0], q[1] - d[1]), (q[0] + d[0], q[1] + d[1]), (p[0] + d[0], p[1] + d[1])]
+        if sum(P1[i][0] * P1[(i + 1) % 4][1] - P1[(i + 1) % 4][0] * P1[i][1] for i in range(4)) > 0:
+            P1 = P1[::-1]
+        B.quad_uv('flat', [(x, y + h, z) for x, z in P1], [(0, 0), (1, 0), (1, 1), (0, 1)], col, 'vc')
+
     cas = (E.U_PAS[0] - .1, E.U_FIN + .25)                                          # el casetón y su ojo de escalera
     u = a + .6
     while u < e - .3:                                                               # rollos de un metro, con su solape

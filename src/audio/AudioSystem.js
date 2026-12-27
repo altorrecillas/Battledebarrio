@@ -51,7 +51,9 @@ export class AudioSystem {
     this.indoor = 0; // = acoustics.w.interior (kept for older callers)
     this.acoustics = new Acoustics(this);
     this.acoustics.onMapChange = (id, preset) => this._onMapChange(id, preset);
+    this.acoustics.onOpen = (kind) => this._setIR('plaza', kind, this.revPlaza);
     this._irKind = {};
+    this._irs = new Map(); // impulses already made
     this._perf = { ms: 0, max: 0, n: 0 };
     this._ducks = { sfx: [1, 0], music: [1, 0], ambience: [1, 0] };
     this._mix = {};
@@ -158,6 +160,7 @@ export class AudioSystem {
     this._setIR('street', P.street, this.revStreet);
     this._setIR('plaza', P.plaza, this.revPlaza);
     this._setIR('room', P.room, this.revRoom);
+    this._irBarranco(P);
     this.revStreet.connect(this.buses.sfx.input);
     this.revPlaza.connect(this.buses.sfx.input);
     this.revRoom.connect(this.buses.sfx.input);
@@ -198,7 +201,8 @@ export class AudioSystem {
     try {
       conv = ctx.createConvolver();
       conv.normalize = false;
-      conv.buffer = makeImpulse(ctx, kind);
+      if (!this._irs.has(kind)) this._irs.set(kind, makeImpulse(ctx, kind));
+      conv.buffer = this._irs.get(kind);
     } catch (e) {
       console.warn('[audio] reverb IR', kind, e);
       return;
@@ -216,11 +220,17 @@ export class AudioSystem {
     this._irKind[slot] = kind;
   }
 
+  /** The ravine's impulse is made beforehand, not in the middle of a match. */
+  _irBarranco({ barranco }) {
+    if (barranco && !this._irs.has(barranco)) this._irs.set(barranco, makeImpulse(this.ctx, barranco));
+  }
+
   _onMapChange(id, preset) {
     if (this.ctx) {
       this._setIR('street', preset.street, this.revStreet);
       this._setIR('plaza', preset.plaza, this.revPlaza);
       this._setIR('room', preset.room, this.revRoom);
+      this._irBarranco(preset);
     }
     this.ambience.onMapChange?.(id);
   }

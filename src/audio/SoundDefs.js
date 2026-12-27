@@ -86,6 +86,16 @@ const RULES = [
   ['amb.pigeons', { ref: 2.5, roll: 1.3, max: 32, pr: 0, vr: 0, sr: 24000 }],
   [/^amb\.(sparrow|pigeon_coo|pigeon_flap|swallows|sparrows_flee)$/, { ref: 4, roll: 1, max: 70 }],
   [/^amb\.(dog|horn|bell|car_pass|moped|shutter|door|rooster)$/, FAR_AMB],
+  // the plaza on Saint John's night (tools/audio/gen/verbena.py). Sea and crowd are far outside the map: houses do not muffle them
+  ['amb.mp.', { pr: 0, vr: 0, send: 0, sr: 24000 }],
+  ['amb.mp.grillos', { group: 'bed', pri: 20, spatial: false }],
+  ['amb.mp.mar', { ref: 60, roll: 0.9, max: 620, air: 0.2, occl: false, pri: 20 }],
+  ['amb.mp.gente', { ref: 45, roll: 0.9, max: 480, air: 0.25, occl: false, pri: 18 }],
+  ['amb.mp.orquesta', { ref: 10, roll: 1, max: 170, air: 0.5, pri: 20 }],
+  ['amb.mp.generador', { ref: 2.5, roll: 1.3, max: 26 }],
+  ['amb.mp.petardo', { ref: 45, roll: 0.8, max: 450, air: 1, occl: false, pr: 1.5, vr: 2.5 }],
+  ['amb.mp.cohete', { ref: 45, roll: 0.8, max: 450, air: 0.6, occl: false, pr: 1, vr: 2.5 }],
+  ['amb.mp.autillo', { ref: 8, roll: 0.9, max: 130, air: 0.6 }],
   ['amb.swifts', { ref: 18, roll: 0.7, max: 250, air: 0.3 }],
 ];
 

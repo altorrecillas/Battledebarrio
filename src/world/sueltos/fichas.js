@@ -30,6 +30,10 @@ export const FICHAS = {
   barrel_wine_01: { que: 'mueve', son: 'madera', cede: 0.8 },
   pallet_wood_01: { que: 'mueve', son: 'madera', cede: 0.15 },
   tv_old_01: { que: 'mueve', son: 'plastico', cede: 0.6 },
+  mp_mesa_verbena: { que: 'mueve', son: 'madera', cede: 0.3 },
+  mp_banco_verbena: { que: 'mueve', son: 'madera', cede: 0.3 },
+  mp_palet: { que: 'mueve', son: 'madera', cede: 0.15 },
+  mp_caixo: { que: 'mueve', son: 'madera', cede: 0.3 },
   // --- fijas, pero el agua sale ------------------------------------------------------------------------------------------------
   water_tank_roof_01: { ...F('concrete', 'mil litros de agua'), chorro: { alto: [0.15, 1.15], fuerza: 1 } },
   solar_heater_01: { ...F('metal', 'anclado al tejado'), chorro: { alto: [1.35, 1.85], fuerza: 0.6 } },

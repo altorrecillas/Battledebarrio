@@ -25,6 +25,7 @@ export function creaLuces(engine, root, data, { S = 1, luz = {} } = {}) {
   figura.activa = (luz.contraluz ?? 0) > 0 || (luz.minimo ?? 0) > 0; // se mira al compilar el material
   figura.contraluz.value = luz.contraluz ?? 0;
   figura.minimo.value = (luz.minimo ?? 0) * S;
+  for (const t of ['A', 'B']) figura.traje[t].value.setRGB(...(luz.trajes?.[t] ?? [1, 1, 1]));
   const relleno = engine.vmFillK;
   if (luz.rellenoArma !== undefined) engine.vmFillK = relleno * luz.rellenoArma;
   soltar.push(() => {
@@ -33,7 +34,10 @@ export function creaLuces(engine, root, data, { S = 1, luz = {} } = {}) {
   });
 
   // ---------------- humo y polvo: FXSystem los ilumina con el sol; sin él quedaban encendidos en mitad de la noche
-  const humo = luz.humo ? new THREE.Color(...luz.humo).multiplyScalar(S) : null;
+  fxLighting.onda = luz.onda ?? 1;
+  fxLighting.destello = luz.destello ?? 1; // con el ojo hecho a la noche, un disparo alumbra más
+  fxLighting.humo = luz.humo ? new THREE.Color(...luz.humo).multiplyScalar(S) : null; // lo aplica FXSystem.syncLighting
+  soltar.push(() => { fxLighting.onda = fxLighting.destello = 1; fxLighting.humo = null; });
 
   // ---------------- halos
   const n = lista.length;
@@ -139,13 +143,7 @@ export function creaLuces(engine, root, data, { S = 1, luz = {} } = {}) {
 
   return {
     halos: n,
-    update(dt) {
-      if (humo) { // FXSystem.syncLighting vuelve a poner lo suyo al cambiar de mapa o de calidad
-        fxLighting.shadow.value.copy(humo).multiplyScalar(0.8);
-        fxLighting.lit.value.copy(humo).multiplyScalar(1.4);
-      }
-      actualiza?.(dt);
-    },
+    update(dt) { actualiza?.(dt); },
     dispose() { for (const f of soltar) f(); },
   };
 }

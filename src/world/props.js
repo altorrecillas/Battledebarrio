@@ -28,7 +28,7 @@ const _xz = new THREE.Vector2();
 // a 70 m ocupan ~6 px de alto a 1080p y su LOD1 (~300 triángulos de tarjetas) es puro coste de micro-triángulos
 const TINY_CULL = 70;
 // piezas pequeñas de pared (contador, buzón, mazo de cable): a 55 m ocupan menos de 10 px. El farol y la cortina, algo más lejos
-const PARED_CULL = [[/^(meter_box|mailbox_wall|cable_bundle)_/, 55], [/^(wall_lantern_forja|door_curtain)_/, 80]];
+const PARED_CULL = [[/^(meter_box|mailbox_wall|cable_bundle)_/, 55], [/^(wall_lantern_forja|door_curtain)_/, 80], [/^mp_hierba_/, 40]]; // y las matas de un palmo, a miles por la plaza
 // `?vegrow=1` (o `?vegrow=x,z,y,eje,regex,yaw;...`, ver vegrowPlacements): filas con TODA la vegetación del kit
 // (category 'vegetation' del manifest) para juzgarla de cerca; por defecto en el eje de la avenida (x 35) desde
 // z −30 hacia +Z.
@@ -472,7 +472,7 @@ export async function loadKitProps(engine, root, list, { envDiffuse, arboles = n
       const sets = [set0, makeSet(lod1, 1)];
       const dist = [lodDist];
       if (lod2 && ex.lod2_dist > lodDist) { sets.push(makeSet(lod2, 2)); dist.push(ex.lod2_dist); }
-      dist.push(tinyVeg ? TINY_CULL : PARED_CULL.find(([r]) => r.test(id))?.[1] ?? Infinity);
+      dist.push(PARED_CULL.find(([r]) => r.test(id))?.[1] ?? (tinyVeg ? TINY_CULL : Infinity));
       // con impostor: la planta de verdad deja de dibujarse en cuanto está entera al otro lado del cambio, y hasta entonces no baja de
       // detalle: el impostor está hecho del modelo fino y pasar por el simplificado eran dos cambios de copa seguidos. (A través de la
       // mira el cambio cae más lejos, y en ese trecho sí se ve el simplificado.)

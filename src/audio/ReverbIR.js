@@ -5,6 +5,7 @@
 //  - room:       small interior (bar, flat) — dense early reflections, short tail
 //  - street_cal / plaza_cal: mountain village with lime-washed walls (Albanchez) — hard bright walls, very narrow
 //                streets: shorter, brighter, denser early part
+//  - street_mp / plaza_mp / barranco: Plaza de Tarragona — wide avenue, 90 m square and dry ravine (soft, dark, slow to build up)
 
 function rng(seed) {
   let s = seed >>> 0;
@@ -42,6 +43,25 @@ const PRESETS = {
     dur: 2.0, rt60: 1.25, pre: 0.02, rise: 0.05, lpStart: 8000, lpEnd: 2000, diffuse: 0.45,
     taps: [[0.05, 0.35, -0.6], [0.072, 0.3, 0.65], [0.1, 0.26, -0.3], [0.135, 0.22, 0.5], [0.18, 0.17, -0.6], [0.24, 0.12, 0.4]],
   },
+  // the coast plaza: a wide avenue of low houses and garden walls, a 90 m round square, and a dry ravine of earth banks and trees
+  street_mp: {
+    dur: 1.9, rt60: 1.1, pre: 0.02, rise: 0.05, lpStart: 7000, lpEnd: 1500, diffuse: 0.45,
+    taps: [
+      [0.041, 0.5, -0.65], [0.058, 0.42, 0.6], [0.088, 0.34, -0.4], [0.121, 0.27, 0.7], [0.164, 0.2, -0.6], [0.215, 0.15, 0.3],
+      [0.29, 0.11, -0.3], [0.38, 0.08, 0.5],
+    ],
+  },
+  plaza_mp: {
+    dur: 2.8, rt60: 1.75, pre: 0.05, rise: 0.12, lpStart: 5200, lpEnd: 1000, diffuse: 0.38,
+    taps: [
+      [0.15, 0.3, -0.7], [0.195, 0.26, 0.65], [0.24, 0.24, -0.25], [0.262, 0.2, 0.4], [0.33, 0.15, -0.55], [0.41, 0.12, 0.7],
+      [0.52, 0.09, -0.35], [0.68, 0.06, 0.2],
+    ],
+  },
+  barranco: {
+    dur: 2.4, rt60: 1.5, pre: 0.03, rise: 0.16, lpStart: 2600, lpEnd: 650, diffuse: 0.6,
+    taps: [[0.095, 0.2, -0.8], [0.118, 0.18, 0.8], [0.21, 0.14, -0.6], [0.236, 0.12, 0.65], [0.36, 0.09, 0], [0.55, 0.06, -0.3]],
+  },
   room: {
     dur: 1.0, rt60: 0.55, pre: 0.003, rise: 0.012, lpStart: 9000, lpEnd: 2500, diffuse: 0.8,
     taps: [
@@ -51,7 +71,7 @@ const PRESETS = {
   },
 };
 
-const SEED = { street: 0, room: 99, plaza: 31, street_cal: 57, plaza_cal: 73 };
+const SEED = { street: 0, room: 99, plaza: 31, street_cal: 57, plaza_cal: 73, street_mp: 17, plaza_mp: 41, barranco: 89 };
 
 export function makeImpulse(ctx, kind = 'street') {
   if (!PRESETS[kind]) kind = 'street';

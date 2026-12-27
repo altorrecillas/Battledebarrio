@@ -19,6 +19,8 @@ import {
 export const fxLighting = {
   lit: uniform(new THREE.Color(1.15, 1.02, 0.86)),
   shadow: uniform(new THREE.Color(0.36, 0.42, 0.5)),
+  onda: 1, destello: 1, // brillo de la onda expansiva y de la luz de los disparos; de noche los cambia luces.js
+  humo: null, // color de la luz del humo en los mapas de noche (luces.js); null = la del sol
 };
 
 function fireRamp(t) {

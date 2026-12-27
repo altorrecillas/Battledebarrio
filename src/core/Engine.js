@@ -238,6 +238,7 @@ export class Engine {
     this.pipeline.build(this.preset);
     // las sondas cambian la forma de los materiales: si el preset las activa, desactiva o cambia de tamaño, se rehacen
     const size = this._probeSize();
+    if (this.world?.look?.mojado) this.world.materials.u.mojado.value = size > 0 ? this.world.look.mojado : 0; // como al crear el mundo (World.js)
     if (this.world && (size > 0) !== this.probes.local) {
       this.probes.setWorld(this.world, { size });
       for (const sc of [this.scene, this.vmScene]) sc.traverse((o) => { for (const m of [].concat(o.material || [])) m.needsUpdate = true; });

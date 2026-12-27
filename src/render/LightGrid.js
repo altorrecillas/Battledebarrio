@@ -8,14 +8,19 @@
 // Por canal, E(n) = H·(1 − ny²) + V·ny² + A·n: H es la media de las cuatro direcciones horizontales, V la de arriba y abajo. La textura se lee en el sombreador de VÉRTICES (la luz indirecta
 // cambia despacio y así no gasta ninguna de las 16 texturas por píxel) y la normal se aplica por píxel.
 import * as THREE from 'three/webgpu';
-import { vec2, vec3, float, texture, texture3D, vertexStage, dot, log, pow, max, clamp, smoothstep, mix, length } from 'three/tsl';
+import { vec2, vec3, float, texture, texture3D, vertexStage, dot, log, pow, max, clamp, smoothstep, mix, length, cameraPosition } from 'three/tsl';
 import { comun } from './comun.js';
 import { descarga } from '../core/descarga.js';
 
 const LUMA = vec3(0.2126, 0.7152, 0.0722);
 
 /** Mapas de noche (src/world/luces.js): contraluz y mínimo de luz de las mallas con esqueleto. Apagado, los sombreadores no cambian. */
-export const figura = { activa: false, contraluz: comun(0), minimo: comun(0) };
+export const figura = {
+  activa: false, contraluz: comun(0), minimo: comun(0),
+  // Con poca luz el ojo casi no ve el color, y a 40 m los dos trajes se quedaban en el tono de la pared de detrás: la luz que reciben va teñida por bando.
+  // Solo esta, la horneada: un fogonazo o una explosión enseñan el traje tal como es. De cerca se ve la ropa de verdad; el tinte entra de 8 a 30 m.
+  traje: { A: comun(new THREE.Color(1, 1, 1)), B: comun(new THREE.Color(1, 1, 1)) },
+};
 
 export class LightGrid {
   /** @param entry `bake.grid` del JSON del mapa · @param curve uniformes de la luz horneada (MaterialLibrary.u) */
@@ -63,8 +68,8 @@ export class LightGrid {
   }
 
   /** Irradiancia (con la curva de la luz horneada) en P para la normal N. `sky`: la del cielo, para lo que queda fuera del mapa.
-   *  `leaf` (vec3, hojas): fracción de la luz que llega por la otra cara y atraviesa la hoja. `V` (hacia la cámara): solo soldados, con `figura`. */
-  irradiance(P, N, sky, leaf = null, V = null) {
+   *  `leaf` (vec3, hojas): fracción de la luz que llega por la otra cara y atraviesa la hoja. `V` (hacia la cámara) y `traje` (su bando): solo soldados, con `figura`. */
+  irradiance(P, N, sky, leaf = null, V = null, traje = null) {
     const { x0, z0, cell, nx, ny, nz, hC, hD, hR } = this.e;
     const g = P.xz.sub(vec2(x0, z0)).div(cell);
     const uv = g.clamp(vec2(0), vec2(nx - 1, nz - 1)).add(0.5).div(vec2(nx, nz));
@@ -84,8 +89,10 @@ export class LightGrid {
       const lado = vec3(r.x, g3.x, b.x);
       const canto = pow(float(1).sub(dot(N, V).clamp(0, 1)), 2.5);
       const tono = mix(lado.div(max(dot(lado, LUMA), 1e-4)), vec3(1), 0.35);
-      E = E.add(tono.mul(max(dot(lado, LUMA).mul(curva), figura.minimo)).mul(canto).mul(figura.contraluz));
-      E = E.add(tono.mul(max(figura.minimo.sub(dot(E, LUMA)), 0)));
+      const contra = tono.mul(max(dot(lado, LUMA).mul(curva), figura.minimo)).mul(canto).mul(figura.contraluz);
+      const tinte = figura.traje[traje] && mix(vec3(1), figura.traje[traje], smoothstep(8, 30, length(cameraPosition.sub(P))).mul(0.75).add(0.25));
+      if (tinte) E = E.mul(tinte);
+      E = E.add(tono.mul(max(figura.minimo.sub(dot(E, LUMA)), 0)).mul(tinte ? tinte.div(max(dot(tinte, LUMA), 1e-3)) : 1)).add(contra);
     }
     const c = vec2(nx - 1, nz - 1).mul(0.5);
     const out = length(max(g.sub(c).abs().sub(c), 0)).mul(cell); // m fuera de la rejilla

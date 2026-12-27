@@ -35,6 +35,7 @@ const KIND = {
   patio: 'street', pasaje: 'street', arco: 'street',
   plaza: 'plaza', square: 'plaza', plazuela: 'plaza', solar: 'plaza', aparcamiento: 'plaza', parking: 'plaza', open: 'plaza',
   exterior: 'plaza',
+  barranco: 'barranco', // open like a square, with its own reverb if the preset brings one
 };
 
 /** Acoustic presets per map: reverb IR names (ReverbIR.js) and early-reflection colour. */
@@ -43,6 +44,8 @@ export const MAP_ACOUSTICS = {
   // pueblo de montaña: calles muy estrechas encaladas (paredes de cal duras y lisas) → reflexiones brillantes,
   // aleteo marcado y cola corta (también en la cola grabada del disparo: <arma>.tail_cal)
   albanchez: { street: 'street_cal', plaza: 'plaza_cal', room: 'room', tail: 'tail_cal', erLp: 8500, erFb: 0.56, erGain: 1.15 },
+  // casas bajas, tapias y mucho hueco: poco aleteo. `barrancos`: zonas del mapa que lo son aunque vengan como plaza
+  mp_plaza: { street: 'street_mp', plaza: 'plaza_mp', barranco: 'barranco', barrancos: ['barranco'], room: 'room', tail: 'tail', erLp: 5600, erFb: 0.4, erGain: 0.9 },
 };
 export const DEFAULT_ACOUSTICS = MAP_ACOUSTICS.calle_del_sol;
 
@@ -109,7 +112,7 @@ export function parseZones(world) {
     if (!kind || !b) continue;
     out.push({ id: z.id ?? `z${out.length}`, kind, min: b.min, max: b.max, openings: openingsOf(z) });
   }
-  return out;
+  return out.sort((a, b) => (b.kind === 'interior') - (a.kind === 'interior')); // rooms first: a square's box may cover the room inside it
 }
 
 export class Acoustics {
@@ -133,6 +136,7 @@ export class Acoustics {
     this._o = { x: 0, y: 0, z: 0 };
     this.er = null;
     this.onMapChange = null;
+    this.onOpen = null; // (impulse name): the listener goes in or out of a ravine
   }
 
   // ------------------------------------------------------------------ map / zones
@@ -223,7 +227,8 @@ export class Acoustics {
       if (this.up < 12 && near >= 6) kind = 'interior';
       this.source = 'rays';
     }
-    const T = this.target;
+    const T = this.target, P = this.preset;
+    if (P.barranco && kind !== 'interior') this.onOpen?.(kind === 'barranco' || P.barrancos?.includes(z?.id) ? P.barranco : P.plaza);
     if (kind === 'interior') {
       T.interior = 1;
       T.street = 0;
@@ -234,7 +239,7 @@ export class Acoustics {
     const geo = Number.isFinite(best) ? clamp((26 - best) / 12, 0, 1) : 0;
     let st = geo;
     if (kind === 'street') st = Math.max(0.7, geo);
-    else if (kind === 'plaza') st = Math.min(0.3, geo);
+    else if (kind === 'plaza' || kind === 'barranco') st = Math.min(0.3, geo);
     T.interior = 0;
     T.street = st;
     T.plaza = 1 - st;

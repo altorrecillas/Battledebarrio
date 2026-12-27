@@ -302,7 +302,7 @@ def patios(O):
             cima = lambda u, N=N, W=W, lado=lado: float(np.interp(1 - u / W if lado == 0 else u / W, np.linspace(0, 1, len(N)), N))  # noqa: E731
             suelo = lambda u, f=fr: O.suelo(*[f.p(u, 0, .12)[j] for j in (0, 2)])  # noqa: E731
             r = b.azar('tapia patio', round(x, 1), round(z, 1), lado)
-            n = max(1, int(W / 4.4 + .5))
+            n = max(1, int(W / 5.4 + .5))
             for i in range(n):
                 u, L = W * (i + .5) / n, W / n
                 g0, g1 = suelo(u - L * .45), suelo(u + L * .45)

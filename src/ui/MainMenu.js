@@ -7,7 +7,7 @@ import { SettingsPanel } from './SettingsPanel.js';
 import { buildFootprint } from './hud/Minimap.js';
 import { WEAPONS, PRIMARY_IDS, SECONDARY_IDS, DEFAULT_LOADOUT, FRAG, KNIFE, weaponStats } from '../weapons/WeaponDefs.js';
 import { MAPS, DEFAULT_MAP, mapInfo, mapAvailable } from '../world/maps.js';
-import { adelanta } from '../core/descarga.js';
+import { adelanta, publicado } from '../core/descarga.js';
 
 const BASE = import.meta.env.BASE_URL || '/';
 
@@ -164,7 +164,9 @@ export class MainMenu {
     }
     p.append(grid);
     p.append(el('h3', { text: 'Mapa' }));
-    p.append(this._mapCards());
+    const mapas = el('div.bdb-maps');
+    this._mapCards(mapas);
+    p.append(mapas);
     p.append(el('h3', { text: 'Tu equipo' }));
     const lo = el('div.bdb-equip');
     lo.append(
@@ -178,9 +180,9 @@ export class MainMenu {
   }
 
   /** Tarjetas de mapa: foto del mapa en el juego (public/assets/ui/maps/<id>.jpg), nombre, lugar y rasgos. */
-  _mapCards() {
-    const grid = el('div.bdb-maps');
+  async _mapCards(grid) {
     for (const m of Object.values(MAPS)) {
+      if (!publicado(`${BASE}assets/env/maps/${m.id}.json`) && !(await mapAvailable(m.id))) continue; // los que no están publicados no salen
       const pic = el('div.mp-pic');
       const img = el('img', { src: `${BASE}assets/ui/maps/${m.id}.jpg`, alt: '', loading: 'lazy' });
       img.addEventListener('error', () => { img.remove(); if (m.id === this.engine?.world?.id) pic.append(this._mapThumb()); });
@@ -199,15 +201,9 @@ export class MainMenu {
         adelanta(m.id === this.engine?.world?.id ? null : m.id); // lo que falte de ese mapa se va bajando mientras elige lo demás
       });
       c.addEventListener('dblclick', () => this._go());
-      mapAvailable(m.id).then((ok) => {
-        if (ok) return;
-        c.disabled = true;
-        c.classList.add('soon');
-        pic.append(el('div.mp-soon', { text: 'Próximamente' }));
-      });
       grid.append(c);
+      grid.classList.toggle('tres', grid.children.length > 2);
     }
-    return grid;
   }
 
   /** Planta del mapa cargado (respaldo si no hay foto). */
@@ -307,14 +303,16 @@ export class MainMenu {
     p.append(sp.el);
   }
 
-  _openCredits() {
+  async _openCredits() {
     const p = this._panel('Créditos', 'Un juego original');
+    const plaza = await mapAvailable('mp_plaza'); // sus datos solo se citan si el mapa está publicado
     p.append(el('div.bdb-credits', { html: `
       <p><b>Battle de Barrio</b> es un juego de disparos en primera persona original: armas, mapas, personajes, interfaz y efectos se han creado para este proyecto.</p>
       <h3>Hecho para el juego</h3>
       <p>Armas, brazos y kit de entorno modelados en Blender para el juego.<br>
       Mapa <b>Calle del Sol</b> generado y horneado en Blender, con rótulos propios.<br>
-      Mapa <b>Albanchez</b>: reconstrucción propia del pueblo (Almería) en Blender a partir de datos abiertos.<br>
+      Mapa <b>Albanchez</b>: reconstrucción propia del pueblo (Almería) en Blender a partir de datos abiertos.<br>${plaza ? `
+      Mapa <b>Plaza de Tarragona</b>: reconstrucción propia de la plaza (Miami Platja) en Blender a partir de datos abiertos; comercios, rótulos y fiesta, inventados.<br>` : ''}
       Música y parte de los sonidos: síntesis propia.<br>
       Efectos visuales (humo, fogonazos, chispas, impactos y casquillos) generados por código.</p>
       <h3>Recursos CC0 (dominio público)</h3>
@@ -331,7 +329,12 @@ export class MainMenu {
       Terreno y arbolado: derivado del LiDAR PNOA 2020-21, <b>REDIAM, Junta de Andalucía</b> (CC BY 4.0).<br>
       Relieve lejano: derivado de MDT05 y MDT25 <b>CC-BY 4.0 scne.es</b>.<br>
       Color de la sierra: <b>Obra derivada de PNOA 2022 CC-BY 4.0 scne.es</b>.<br>
-      Calles: © colaboradores de <b>OpenStreetMap</b> (ODbL).</p>
+      Calles: © colaboradores de <b>OpenStreetMap</b> (ODbL).</p>${plaza ? `
+      <h3>Datos abiertos (mapa Plaza de Tarragona)</h3>
+      <p>Edificios: <b>Dirección General del Catastro</b>.<br>
+      Terreno, arbolado y color del entorno: derivado de datos del <b>Institut Cartogràfic i Geològic de Catalunya (ICGC)</b>, CC BY 4.0.<br>
+      Relieve lejano: derivado de MDT25 <b>CC-BY 4.0 scne.es</b>.<br>
+      Calles: © colaboradores de <b>OpenStreetMap</b> (ODbL).</p>` : ''}
       <h3>Tecnología</h3>
       <p><b>three.js</b> (MIT) con WebGPU y WebGL2 · <b>Vite</b> (MIT) · <b>three-mesh-bvh</b> (MIT) · <b>recast-navigation</b> (MIT)</p>
       <h3>Tipografías</h3>

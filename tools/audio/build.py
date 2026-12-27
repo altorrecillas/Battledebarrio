@@ -40,7 +40,7 @@ MODULES = ["gen.weapons", "gen.mechanics", "gen.footsteps", "gen.impacts", "gen.
            "gen.ambience", "gen.music",
            # recorded CC0 sources (tools/audio/sources.py): re-register names over the synthetic versions when
            # the source is downloaded; otherwise the synthetic generator above stays in place
-           "gen.rec_weapons", "gen.rec_mechanics", "gen.rec_foley", "gen.rec_impacts", "gen.rec_ambience"]
+           "gen.rec_weapons", "gen.rec_mechanics", "gen.rec_foley", "gen.rec_impacts", "gen.rec_ambience", "gen.verbena"]
 
 
 def load_modules(only_modules=None):

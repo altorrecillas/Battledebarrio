@@ -41,7 +41,7 @@ def linea(clase, x0, z0, x1, z1):
 
 PIEZAS = [
     ('telon', 19.5, -28.5, 180.0), ('torre', 9.6, -31.0, 180.0), ('torre', 29.4, -31.0, 180.0), ('hoguera', 18.7, 39.2, 0.0), ('bus', -23.8, -28.2, -50.9),
-    ('camion', -60.6, -100.4, 75.4), ('camion', 47.51, -99.99, -40.0), ('camion', -39.8, -98.2, 75.4), ('camion', -79.0, -97.4, 75.4), ('camion', -82.0, -87.6, 75.4),
+    ('camion', -60.6, -100.4, 75.4), ('camion', 47.51, -99.99, -40.0), ('camion', -40.4, -95.88, 75.4), ('camion', -79.0, -97.4, 75.4), ('camion', -82.0, -87.6, 75.4),
     ('camion', -39.6, -83.6, 75.4), ('camion', 61.28, -80.61, -72.0), ('camion', -17.29, -76.84, 77.0), ('camion', -11.0, -76.2, 167.0), ('camion', -24.01, -70.38, 77.0),
     ('camion', 72.6, -63.4, 77.0), ('camion', 58.42, -62.02, 77.0), ('camion', -16.71, -55.27, -176.0), ('camion', 83.4, -50.6, 77.0), ('camion', -79.6, -38.4, 0.0),
     ('camion', 46.68, -34.25, -141.0), ('camion', 1.15, -28.55, -206.0), ('camion', -66.6, -24.4, 90.0), ('camion', -75.4, -9.6, 0.0), ('camion', 25.0, 4.2, 0.0),
@@ -464,7 +464,7 @@ def _portada(B, ctx, fr, d, L, h, f, a, i):
             t = (k % 2) * .5 if k < n * 2 else 1.0
             o = [p[j] + (q[j] - p[j]) * t for j in range(3)]
             for s in (.2, -.2):
-                FE.bola(B, fr.p(o[0], o[1], s), .062, cols[k % 2] if ctx.noche else (.9, .85, .7, .4), 'emit' if ctx.noche else 'flat', 'nb' if ctx.noche else 'vc')
+                FE.bola(B, fr.p(o[0], o[1], s), .062, cols[k % 2] if ctx.noche else (.9, .85, .7, .4), 'emit' if ctx.noche else 'flat', 'nb' if ctx.noche else 'vc', fr.W)
     if ctx.noche:
         ctx.luz(*fr.p(0, d + 4.4, 0), color=(1.0, .68, .36), intensidad=42, radio=12)
 
@@ -722,6 +722,9 @@ HACE = dict(panel=_panel, wc=_wc, noria=_noria, portada=_portada, marquesina=_ma
             torre=_torre, traviesas=_traviesas, cobertizo=_cobertizo, hoguera=_hoguera, barra=_barra, pales=_pales, generador=_generador)
 
 
+# huecos de menos de 80 cm entre un camión y una barandilla a la que se puede subir: quien caía dentro quedaba metido en el camión. Cerrados
+# con un choque que no para balas: (clase, x, z) → de qué extremo (−1 o +1 a lo largo), centro y ancho a lo ancho, y fondo
+TAPONES = {('camion', -58.4, 42.0): (-1, 0.0, 2.6, .80), ('camion', 65.5, -104.5): (-1, .95, .70, .75)}
 QUIETAS = ('telon', 'bus', 'chapa', 'malla', 'obra', 'traviesas', 'hoguera')
 
 
@@ -743,6 +746,9 @@ def coloca(B, ctx, piezas):
             HACE[clase](B, ctx, fr, d, L, h, f, a, i)
             if h >= 2.3 and clase not in ('telon', 'torre', 'noria', 'portada', 'hoguera', 'canas', 'panel'):
                 _choca(B, fr, L, 2.6, f, a, 'metal', v=d + h - .35)                 # a los techos no se sube: desde un camión se dominaba media avenida
+            t = TAPONES.get((clase, round(x, 1), round(z, 1)))
+            if t:
+                _choca(B, fr, t[3], h + 3.2, t[2], a, 'metal', u=t[0] * (L + t[3]) / 2, v=-.9, w=t[1])
 
 
 def farolas(ctx):

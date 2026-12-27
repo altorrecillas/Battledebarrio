@@ -196,6 +196,7 @@ export function buildGameplay(engine, root, data) {
     ponNav(m);
   }
 
+  const v3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
   // spawns
   const sp = (s) => ({ position: new THREE.Vector3(s.p[0], s.p[1] + 0.05, s.p[2]), yaw: s.yaw });
   const S = data.spawns || { A: [], B: [], FFA: [] };
@@ -203,10 +204,13 @@ export function buildGameplay(engine, root, data) {
 
   // coberturas
   const coverPoints = (data.cover || []).map((c) => ({
-    position: new THREE.Vector3(c.p[0], c.p[1], c.p[2]),
+    position: v3(c.p),
     normal: new THREE.Vector3(c.n[0], 0, c.n[2]).normalize(),
     height: c.h ?? 1.0,
   }));
+
+  // sitios por los que tiene que pasar la partida: "hotspots": [{ "p": [x, y, z], "w": 2 }]; w, cuánto tiran de los soldados (una salida, 1)
+  const hotspots = (data.hotspots || []).map((h) => ({ position: v3(h.p || h), w: h.w ?? 2 }));
 
   const bbox = new THREE.Box3(new THREE.Vector3(P.x0, Math.min(-2, g0 - 2), P.z0 - padN), new THREE.Vector3(P.x1, Math.max(30, g1 + 30), P.z1));
   // minimapa: <id>_minimap.png y sus límites [x0, z0, x1, z1] (tools/world/make_minimap.py); valores de
@@ -220,7 +224,7 @@ export function buildGameplay(engine, root, data) {
   const _o = new THREE.Vector3();
   const _d = new THREE.Vector3(0, -1, 0);
   return {
-    spawnPoints, coverPoints, navMeshSources, bounds: bbox, minimap, poly,
+    spawnPoints, coverPoints, hotspots, navMeshSources, bounds: bbox, minimap, poly,
     /** Añade una malla a las fuentes de la navegación (con contorno, solo lo que cae en la zona de juego). */
     ponNav,
     /** ¿Cae el punto dentro de la zona de juego (caja y, si lo hay, polígono)? */

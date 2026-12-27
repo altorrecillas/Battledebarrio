@@ -337,7 +337,17 @@ export class CollisionWorld {
   moveCharacter(position, velocity, dt, op = {}) {
     const S = this.sueltos, { radius = 0.34, height = 1.78 } = op;
     if (S) S.pasa(position, velocity, radius, height);
+    const x0 = position.x, y0 = position.y, z0 = position.z;
     const res = this._mueve(position, velocity, dt, op);
+    // En una rendija más estrecha que la persona (un camión contra una barandilla), lo que empuja por un lado puede meterla en lo del
+    // otro, y se queda encerrada dentro. Su eje no cruza nunca una cara maciza: si la ha cruzado, no avanza.
+    const dx = position.x - x0, dy = position.y - y0, dz = position.z - z0, l = Math.hypot(dx, dy, dz);
+    if (l > 1e-4 && Math.abs(dx) + Math.abs(dz) > 1e-5 && this.rayoMapa(_s.set(x0, y0 + height / 2, z0), _e.set(dx / l, dy / l, dz / l), l, true)) {
+      position.x = x0;
+      position.z = z0;
+      velocity.x = velocity.z = 0;
+      res.hitWall = true;
+    }
     if (S?.nm && S.choca(position, radius, height, 30, dt)) {
       res.hitWall = true;
       _s.set(position.x, position.y + radius, position.z); // y que al apartarlo no acabe dentro de una pared

@@ -104,7 +104,7 @@ function showLoading(msg) {
 const pinta = () => new Promise((r) => { const t = setTimeout(r, 60); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r); }); });
 
 // Cuántos archivos lleva cargar cada mapa: se apunta al acabar, y la siguiente vez la barra avanza con la cuenta exacta
-const ARCHIVOS = { albanchez: 190, calle_del_sol: 150 };
+const ARCHIVOS = { albanchez: 190, calle_del_sol: 150, mp_plaza: 187 };
 const CLAVE_ARCHIVOS = 'bdb.archivos.v1';
 const archivosDe = (id) => { try { return JSON.parse(localStorage.getItem(CLAVE_ARCHIVOS))?.[id] || ARCHIVOS[id] || 180; } catch (e) { return ARCHIVOS[id] || 180; } };
 function apuntaArchivos(id, n) {

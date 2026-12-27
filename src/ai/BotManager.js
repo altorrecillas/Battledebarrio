@@ -134,7 +134,7 @@ export class BotManager {
     const sp = this.world?.spawnPoints || {};
     for (const k of ['A', 'B', 'FFA']) for (const s of sp[k] || []) hs.push({ pos: s.position.clone(), kind: k, w: 1 });
     for (const c of this.world?.coverPoints || []) hs.push({ pos: (c.position || c).clone(), kind: 'cover', w: 0.5 });
-    if (this.world?.hotspots) for (const h of this.world.hotspots) hs.push({ pos: (h.position || h).clone(), kind: 'hot', w: 2 });
+    for (const h of this.world?.hotspots || []) hs.push({ pos: (h.position || h).clone(), kind: 'hot', w: h.w ?? 2 });
     if (this.nav.ready) {
       for (let i = 0; i < 40; i++) {
         const p = this.nav.randomPoint(new THREE.Vector3());

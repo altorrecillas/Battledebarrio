@@ -1,14 +1,14 @@
 # Audio — Battle de Barrio
 
-El banco es **híbrido**: 123 de los 183 sonidos parten de **grabaciones reales con licencia CC0** (disparos de las
+El banco es **híbrido**: 125 de los 191 sonidos parten de **grabaciones reales con licencia CC0** (disparos de las
 cinco armas, mecánica, casquillos, pasos, impactos, balas, granada, cuchillo, explosiones y ambiente), cortadas,
 procesadas y mezcladas con capas sintéticas propias; el resto (interfaz, música, rachas, respiraciones, algunas
 capas de jugador y de ambiente) es síntesis propia hecha con los scripts de `tools/audio/`. Si una grabación no
 está en la caché, el build vuelve al generador sintético de antes: el banco siempre está completo.
 Nada del banco nombra armas o marcas reales (los archivos de la librería de armas se citan por su código neutro).
 
-- **Banco**: `public/assets/audio/<categoría>/*.ogg` — OGG Vorbis 48 kHz (calidad 3–6), 565 archivos,
-  **13,0 MB** (presupuesto 30 MB), 2–7 variantes *round-robin* en los sonidos frecuentes. Índice:
+- **Banco**: `public/assets/audio/<categoría>/*.ogg` — OGG Vorbis 48 kHz (calidad 3–6), 586 archivos,
+  **15,5 MB** (presupuesto 30 MB), 2–7 variantes *round-robin* en los sonidos frecuentes. Índice:
   `public/assets/audio/manifest.json` y `src/audio/soundManifest.js` (generados).
 - **Runtime**: `src/audio/` (WebAudio puro, sin dependencias, sin importar three.js).
 - **Fuentes y licencias**: sección [Fuentes grabadas](#fuentes-grabadas-cc0) (autor, licencia, URL y uso de cada
@@ -283,13 +283,13 @@ otro mapa y la música); con todos los archivos cargados (ambos mapas + música)
   verdadero ≤ −0,1 dBTP tras Vorbis, 0 recortes).
 - Espectrogramas revisados: `docs/renders/audio/sheet_<categoría>[_n].png`.
 - Navegadores (`tools/audio/browser_check.mjs --browser both`): **Chromium 156 y Firefox 162 decodifican los 565
-  archivos** con la duración y canales esperados; el AudioSystem reproduce los 183 sonidos del banco sin errores
+  archivos** con la duración y canales esperados; el AudioSystem reproduce los 191 sonidos del banco sin errores
   de consola (22–23 voces simultáneas en el pico, 0 rechazos; 177 MB decodificados con todo cargado). Las pruebas
   dan al cliente de Vite un socket de HMR inerte (`tools/audio/no_hmr.mjs`).
 - Partida: `tools/test/playtest.mjs` 40 s con 11 bots (tres pasadas) → 0 errores; los tirones que marca la
   herramienta se atribuyen al render (`RENDER`, `be.draw`) y a `BotManager` con la máquina saturada por otros
   procesos (carga ≈ 51, GPU al 91 %); el sistema de audio no aparece en ningún fotograma lento.
-- Licencias: `sources.lock.json` → 173 fuentes, todas «license_ok»; `used_sources.py` → 112 usadas por 123 sonidos
+- Licencias: `sources.lock.json` → 173 fuentes, todas «license_ok»; `used_sources.py` → 114 usadas por 125 sonidos
   (tabla de abajo).
 
 ## Regenerar
@@ -341,7 +341,7 @@ derivada de su nombre: la regeneración es determinista.
 
 ## Fuentes grabadas (CC0)
 <!-- SOURCES:BEGIN -->
-173 fuentes descargadas (500 MB, solo en `tools/audio/_cache/`, no se distribuyen); **112 usadas** en el banco. Licencia comprobada archivo por archivo al descargar (2026-12-22): todas CC0 1.0. Huella sha256, tamaño y prueba de licencia de cada una: `tools/audio/sources.lock.json`.
+173 fuentes descargadas (500 MB, solo en `tools/audio/_cache/`, no se distribuyen); **114 usadas** en el banco. Licencia comprobada archivo por archivo al descargar (2026-12-22): todas CC0 1.0. Huella sha256, tamaño y prueba de licencia de cada una: `tools/audio/sources.lock.json`.
 
 #### Paquetes y archivos sueltos
 
@@ -387,14 +387,16 @@ Licencia CC0 1.0 (https://bigsoundbank.com/licenses.html; el JSON-LD de cada pá
 | [0913](https://bigsoundbank.com/fountain-of-a-japanese-temple-s0913.html) | Fountain of a Japanese Temple | `amb.alb.fountain` |
 | [1015](https://bigsoundbank.com/swallows-1-s1015.html) | Swallows #1 | `amb.swallows` |
 | [1022](https://bigsoundbank.com/fall-of-stone-s1022.html) | Fall of Stone | `explosion.big`, `explosion.close`, `explosion.debris` |
+| [1020](https://bigsoundbank.com/field-cricket-s1020.html) | Field Cricket | `amb.mp.grillos` |
 | [1023](https://bigsoundbank.com/explosion-far-away-s1023.html) | Explosion far Away #1 | `explosion.big_far`, `explosion.far` |
 | [1061](https://bigsoundbank.com/small-dogs-bark-growl-2-s1061.html) | 2 small dogs bark and growl #2 | `amb.dog` |
 | [1067](https://bigsoundbank.com/50-birds-fly-away-s1067.html) | 50 Birds Fly Away | `amb.sparrows_flee` |
 | [1068](https://bigsoundbank.com/50-birds-are-sleeping-s1068.html) | 50 birds are sleeping | `amb.sparrow` |
 | [1117](https://bigsoundbank.com/footsteps-on-gravels-2-s1117.html) | Footsteps on gravels #2 | `foot.gravel.sprint`, `foot.gravel.walk` |
-| [1137](https://bigsoundbank.com/firecracker-with-wick-1-s1137.html) | Firecracker with wick #1 | `explosion.big`, `explosion.close` |
-| [1138](https://bigsoundbank.com/firecracker-with-wick-2-s1138.html) | Firecracker with wick #2 | `explosion.big`, `explosion.close` |
-| [1139](https://bigsoundbank.com/firecracker-with-wick-3-s1139.html) | Firecracker with wick #3 | `explosion.close` |
+| [1137](https://bigsoundbank.com/firecracker-with-wick-1-s1137.html) | Firecracker with wick #1 | `explosion.big`, `explosion.close`, `amb.mp.petardo` |
+| [1138](https://bigsoundbank.com/firecracker-with-wick-2-s1138.html) | Firecracker with wick #2 | `explosion.big`, `explosion.close`, `amb.mp.petardo` |
+| [1139](https://bigsoundbank.com/firecracker-with-wick-3-s1139.html) | Firecracker with wick #3 | `explosion.close`, `amb.mp.petardo` |
+| [1140](https://bigsoundbank.com/firecracker-with-wick-4-s1140.html) | Firecracker with wick #4 | `amb.mp.petardo` |
 | [1237](https://bigsoundbank.com/climbing-carabiner-1-s1237.html) | Climbing carabiner #1 | `grenade.pin` |
 | [1238](https://bigsoundbank.com/climbing-carabiner-2-s1238.html) | Climbing carabiner #2 | `grenade.pin` |
 | [1254](https://bigsoundbank.com/steps-in-the-grass-quick-s1254.html) | Steps in the grass, quick | `foot.grass.sprint`, `impact.grass` |
@@ -472,13 +474,13 @@ Licencia CC0 1.0 (https://bigsoundbank.com/licenses.html; el JSON-LD de cada pá
 | [3446](https://bigsoundbank.com/bell-1-o-clock-s3446.html) | Bell 1 O'clock | `amb.bell` |
 | [3572](https://bigsoundbank.com/barn-swallows-in-the-city-1-s3572.html) | Barn Swallows in the City #1 | `amb.alb.swallows` |
 
-Descargados y no usados (BigSoundBank): 0147, 0148, 0246, 0247, 0248, 0249, 0387, 0532, 0575, 0576, 0625, 0705, 1020, 1104, 1140, 1239, 1240, 1241, 1370, 1371, 1519, 1529, 1531, 1532, 1534, 1773, 1777, 1795, 1796, 1799, 1802, 1838, 1839, 1841, 2045, 2397, 2461, 2464, 2467, 2468, 2556, 2557, 2558, 2559, 2560, 2574, 2575, 2576, 2577, 2578, 2579, 2580, 2581, 2853, 2854, 3445.
+Descargados y no usados (BigSoundBank): 0147, 0148, 0246, 0247, 0248, 0249, 0387, 0532, 0575, 0576, 0625, 0705, 1104, 1239, 1240, 1241, 1370, 1371, 1519, 1529, 1531, 1532, 1534, 1773, 1777, 1795, 1796, 1799, 1802, 1838, 1839, 1841, 2045, 2397, 2461, 2464, 2467, 2468, 2556, 2557, 2558, 2559, 2560, 2574, 2575, 2576, 2577, 2578, 2579, 2580, 2581, 2853, 2854, 3445.
 
 <!-- SOURCES:END -->
 
 ## Lista de sonidos
 <!-- SOUNDS:BEGIN -->
-183 sonidos, 565 archivos OGG Vorbis (48 kHz), 12.44 MiB en total; 123 hechos a partir de grabaciones CC0 (origen **grab.**), el resto síntesis propia (**sint.**).
+191 sonidos, 586 archivos OGG Vorbis (48 kHz), 14.79 MiB en total; 125 hechos a partir de grabaciones CC0 (origen **grab.**), el resto síntesis propia (**sint.**).
 
 ### Disparos (`public/assets/audio/weapons/`)
 
@@ -696,6 +698,14 @@ Descargados y no usados (BigSoundBank): 0147, 0148, 0246, 0247, 0248, 0249, 0387
 | `amb.fountain` | sint. | 1 | 16.00 s (bucle) | mono | plaza fountain water (positional, 16 s loop) |
 | `amb.horn` | sint. | 2 | 0.66–0.96 s | mono | distant car horn |
 | `amb.moped` | sint. | 2 | 5.30–6.90 s | mono | two-stroke moped passing |
+| `amb.mp.autillo` | sint. | 2 | 7.00–9.88 s | mono | scops owl |
+| `amb.mp.cohete` | sint. | 6 | 3.88–4.43 s | mono | distant rocket: whistle and thump |
+| `amb.mp.generador` | sint. | 1 | 12.00 s (bucle) | mono | Plaza: petrol generator (12 s loop) |
+| `amb.mp.gente` | sint. | 1 | 44.00 s (bucle) | mono | Plaza: distant crowd murmur, synthetic (44 s loop) |
+| `amb.mp.grillos` | grab. | 1 | 48.00 s (bucle) | estéreo | Plaza: crickets at night (48 s loop) |
+| `amb.mp.mar` | sint. | 1 | 54.00 s (bucle) | mono | Plaza: distant surf (54 s loop) |
+| `amb.mp.orquesta` | sint. | 1 | 162.71 s (bucle) | mono | Plaza: fair PA playing an original pasodoble and cumbia (loop) |
+| `amb.mp.petardo` | grab. | 8 | 2.54–2.62 s | mono | distant firecracker, no crack |
 | `amb.pigeon_coo` | sint. | 3 | 1.04–1.27 s | mono | pigeon coo |
 | `amb.pigeon_flap` | sint. | 2 | 1.93–1.94 s | mono | pigeon flock taking off |
 | `amb.pigeons` | sint. | 1 | 24.00 s (bucle) | mono | pigeons cooing on a ledge (positional, 24 s loop) |

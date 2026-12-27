@@ -32,7 +32,7 @@ _POLI_PLAZA = [(9.3, -127.4), (34.0, -127.4), (38.0, -126.0), (58.0, -122.0), (6
                (-92.3, -72.0), (-100.0, -78.0), (-100.0, -113.5), (-79.3, -109.4), (-56.0, -104.3), (-56.0, -142.0), (-1.0, -142.0), (3.4, -136.2)]
 
 # texturas grandes de otros mapas → las ligeras de la plaza (10,2 MB → 0,9; level._cambia corrige el tinte)
-_LIGEROS = {'plaster': ('mp_enfoscado', 'color'), 'terrace': ('mp_rasilla', 'color'), 'gravel': ('mp_grava', 'color'), 'shutter_metal': ('mp_persiana', 'color'),
+_LIGEROS = {'plaster': ('mp_revoco', 'color'), 'mp_enfoscado': ('mp_revoco', 'color'), 'terrace': ('mp_rasilla', 'color'), 'gravel': ('mp_grava', 'color'), 'shutter_metal': ('mp_persiana', 'color'),
             'corrugated': ('mp_ondulada', 'color'), 'roof_tiles': ('mp_teja', .65)}
 
 FICHAS = {

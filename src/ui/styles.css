@@ -82,6 +82,7 @@
 .bdb-map .mp-n { font: 500 28px/1 var(--bdb-num); letter-spacing: .03em; text-transform: uppercase; }
 .bdb-map .mp-d { font: 400 14px/1.3 var(--bdb-font); color: var(--bdb-ink-2); }
 .bdb-maps { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.bdb-maps.tres { grid-template-columns: repeat(3, 1fr); }
 .bdb-mapcard { position: relative; padding: 0; border: 1px solid var(--bdb-line); background: rgba(255,255,255,.03); cursor: pointer; text-align: left; color: inherit;
   font-family: var(--bdb-font); display: flex; flex-direction: column; overflow: hidden; transition: border-color .15s, background .15s, transform .15s; }
 .bdb-mapcard:hover:not(:disabled) { border-color: rgba(242, 179, 61, .6); transform: translateY(-2px); }
@@ -97,9 +98,8 @@
 .bdb-mapcard .mp-d { font: 400 14px/1.3 var(--bdb-font); color: var(--bdb-ink-2); margin-top: 4px; }
 .bdb-mapcard .mp-t { margin-top: auto; padding-top: 9px; display: flex; flex-wrap: wrap; gap: 5px; }
 .bdb-mapcard .mp-t span { font: 500 11px/1 var(--bdb-font); letter-spacing: .1em; color: var(--bdb-ink-2); border: 1px solid var(--bdb-line); padding: 4px 7px; text-transform: uppercase; }
-.bdb-mapcard.soon { cursor: default; opacity: .62; }
-.bdb-mapcard .mp-soon { position: absolute; left: 12px; bottom: 9px; z-index: 1; font: 600 12px/1 var(--bdb-font); letter-spacing: .24em; color: var(--bdb-accent-2); text-transform: uppercase; }
-.bdb-go { margin-top: 22px; width: 100%; border: 0; cursor: pointer; padding: 16px 20px; background: var(--bdb-accent); color: #16130d;
+.bdb-go { position: sticky; bottom: -29px; z-index: 2; /* a la vista aunque el panel no quepa: pegado a su borde (los 28 px de relleno y uno más, que tape el filo) */
+  margin-top: 22px; width: 100%; border: 0; cursor: pointer; padding: 16px 20px; background: var(--bdb-accent); color: #16130d;
   font: 600 22px/1 var(--bdb-font); letter-spacing: .32em; text-transform: uppercase; display: flex; align-items: center; justify-content: space-between;
   clip-path: polygon(0 0, 100% 0, 100% 70%, 97% 100%, 0 100%); transition: background .15s, transform .15s; }
 .bdb-go:hover { background: var(--bdb-accent-2); transform: translateY(-1px); }
@@ -404,7 +404,7 @@
 @media (max-width: 1100px) {
   .bdb-panel { width: min(640px, 90vw); right: max(5vw, calc(50vw - 320px)); } /* centrado sin transform: ese es de la animación de entrada */
   .bdb-menu .m-left { width: 90vw; }
-  .bdb-modes, .bdb-maps { grid-template-columns: 1fr; }
+  .bdb-modes, .bdb-maps, .bdb-maps.tres { grid-template-columns: 1fr; }
   .bdb-wpn { grid-template-columns: 120px 1fr; }
   .bdb-wpn .bdb-stats { display: none; }
   .h-mini { width: 160px; height: 160px; }

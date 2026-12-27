@@ -158,7 +158,7 @@ export class NavSystem {
     const t0 = performance.now();
     const { navMesh, stats } = await preparaNav(this.world, seeds);
     this.navMesh = navMesh;
-    this.query = new NavMeshQuery(navMesh);
+    this.query = new NavMeshQuery(navMesh, { maxNodes: 8192 }); // con los 2.048 de serie, en un mapa de 200 × 300 m los caminos largos salían a medias
     this.ready = true;
     this.buildMs = performance.now() - t0; // lo que ha habido que esperar
     this.stats = stats;

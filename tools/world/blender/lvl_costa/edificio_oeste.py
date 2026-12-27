@@ -1332,11 +1332,15 @@ def _detalles(B, ctx):
     for i, (u, w, a, h) in enumerate(((6.7, 1.85, 0.1, 3), (8.6, 3.25, -0.2, 4), (10.3, 1.75, 0.25, 0), (12.2, 3.2, 0.05, 3), (13.7, 1.7, -0.12, 4), (15.6, 3.15, 0.3, 3), (17.0, 1.75, -0.1, 2), (18.9, 3.1, 0.15, 4))):
         x, z = xz(u, w)
         q = K.sub(FR, u, Y_POD, w, yaw=a)
-        if not ctx.prop('mp_mesa_terraza', x, z, ang_w + a, y=Y_POD):
+        suelta = ctx.prop('mp_mesa_terraza', x, z, ang_w + a, y=Y_POD)
+        if not suelta:
             K.mesa(B, q, 0.70)
-        B.collider_obox(q.p(0, 0, 0), (0.70, 0.74, 0.70), ang_w + a, 'metal')
+        suelta = suelta and ctx.ficha.trazado                                        # en la plaza la mesa vuela: ni caja de choque del mapa ni vasos en el aire
+        if not suelta:
+            B.collider_obox(q.p(0, 0, 0), (0.70, 0.74, 0.70), ang_w + a, 'metal')
         if h:                                                                        # con sillas puestas; las otras, recogidas
-            _sobremesa(B, q, r)
+            if not suelta:
+                _sobremesa(B, q, r)
             for s in range(h):
                 g = a + PI / 2 * s + r.uniform(-0.25, 0.25)
                 d = r.uniform(0.58, 0.72)

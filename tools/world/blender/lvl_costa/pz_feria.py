@@ -62,6 +62,21 @@ def bola(B, c, r, col, mat='flat', modo='vc', eje=(0.0, 0.0, 1.0)):
     B.tri_count += 8
 
 
+_FI = (1 + 5 ** .5) / 2
+_ICO = np.array([(s * a, t * b_, 0) for a, b_ in ((1, _FI),) for s in (-1, 1) for t in (-1, 1)] + [(0, s, t * _FI) for s in (-1, 1) for t in (-1, 1)] + [(t * _FI, 0, s) for s in (-1, 1) for t in (-1, 1)]) / math.hypot(1, _FI)
+_ICO_T = [(i, j, k) if np.dot(np.cross(_ICO[j] - _ICO[i], _ICO[k] - _ICO[i]), _ICO[i]) > 0 else (i, k, j) for i in range(12) for j in range(i + 1, 12) for k in range(j + 1, 12)
+          if all(abs(np.linalg.norm(_ICO[p] - _ICO[q]) - 1.0515) < .01 for p, q in ((i, j), (j, k), (i, k)))]
+
+
+def colgante(B, o, r, luz):
+    """Bombilla de guirnalda colgada del punto `o` del cable: bola que se ve redonda desde cualquier lado y casquillo negro. `luz`: color de noche; None, apagada."""
+    c = (o[0], o[1] - r - .052, o[2])
+    B.bucket('emit' if luz else 'flat', 'nb' if luz else 'vc', b.geo.cell_of(c[0], c[2])).add_shared([tuple(c[i] + r * float(p[i]) for i in range(3)) for p in _ICO], _ICO_T, [[(0, 0)] * 3] * 20, luz or (.9, .85, .7, .4), True)
+    P = [(o[0] + .021 * math.cos(t), y, o[2] + .021 * math.sin(t)) for y in (o[1] - .062, o[1] + .004) for t in (0, 2 * PI / 3, 4 * PI / 3)]
+    B.bucket('flat', 'vc', b.geo.cell_of(c[0], c[2])).add_shared(P, [t for i in range(3) for t in ((i, i + 3, (i + 1) % 3), ((i + 1) % 3, i + 3, (i + 1) % 3 + 3))], [[(0, 0)] * 3] * 6, (.012, .012, .013, .6), True)
+    B.tri_count += 26
+
+
 def bombillas(B, ctx, fr, u0, u1, v, w, n, luz=.5, r=.045, color=(1.0, .74, .36)):
     for i in range(n):
         q = fr.p(u0 + (u1 - u0) * (i + .5) / n, v, w)
@@ -170,9 +185,9 @@ def rueda(B, f, u, v, w, r=.33, g=.19, llanta='#a9adae', n=11):
         A.append([f.p(u + s * q * math.sin(2 * PI * i / n), v + q * math.cos(2 * PI * i / n), w + s * y) for i in range(n + 1)])
         C.append([GOMA if not m else (.05, .05, .05, .7)] * (n + 1))
     K.rejilla(B, 'flat', A, C, lambda j, i: (i, j), True)
-    c = K.liso(llanta, .38)
-    A = [[f.p(u + s * q * math.sin(2 * PI * i / n), v + q * math.cos(2 * PI * i / n), w + s * y) for i in range(n + 1)] for q, y in ((r * .62, -.012), (r * .55, -.055), (r * .28, -.030), (r * .20, .004), (0.0, .006))]
-    K.rejilla(B, 'flat', A[::-1], [[K.oscuro(c, k)] * (n + 1) for k in (1.0, 1.0, .85, .55, .9)][::-1], lambda j, i: (i, j), False)
+    c = K.liso(llanta, .55)
+    A = [[f.p(u + s * q * math.sin(2 * PI * i / n), v + q * math.cos(2 * PI * i / n), w + s * y) for i in range(n + 1)] for q, y in ((r * .62, -.012), (r * .55, -.055), (r * .28, -.030), (r * .20, .004), (0.0, .006))]       # sombreado suave: a caras parecía una bola de espejos
+    K.rejilla(B, 'flat', A[::-1], [[K.oscuro(c, k)] * (n + 1) for k in (1.0, .55, .85, .55, .9)][::-1], lambda j, i: (i, j), True)
     B.tri_count += 2 * n * 9
 
 

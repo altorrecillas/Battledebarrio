@@ -158,6 +158,12 @@ def _salidas_provisionales(ctx):
                 FFA=[sp(v, 0.0) for k, v in s.items() if k[0] == 'F'])
 
 
+def altura(x, z):
+    """Cota del suelo terminado: la usa lightgrid.py. Sin ella las capas se cuentan desde la cota 0 y en lo alto del pueblo quedan todas bajo tierra."""
+    d = _datos()
+    return float((d.altura if d else _suelo_mdt)(x, z))
+
+
 def build(only=None):
     t0 = time.time()
     datos = _datos()

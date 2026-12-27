@@ -2,7 +2,7 @@
  "version": 1,
  "base": "assets/audio/",
  "sampleRate": 48000,
- "totalBytes": 13048010,
+ "totalBytes": 15510843,
  "sounds": {
   "amb.ac_unit": {
    "files": [
@@ -219,6 +219,136 @@
    "loop": false,
    "ch": 1,
    "desc": "two-stroke moped passing",
+   "aliases": []
+  },
+  "amb.mp.autillo": {
+   "files": [
+    "ambience/amb_mp_autillo_1.ogg",
+    "ambience/amb_mp_autillo_2.ogg"
+   ],
+   "dur": [
+    7.0,
+    9.883
+   ],
+   "cat": "ambience",
+   "loop": false,
+   "ch": 1,
+   "desc": "scops owl",
+   "aliases": []
+  },
+  "amb.mp.cohete": {
+   "files": [
+    "ambience/amb_mp_cohete_1.ogg",
+    "ambience/amb_mp_cohete_2.ogg",
+    "ambience/amb_mp_cohete_3.ogg",
+    "ambience/amb_mp_cohete_4.ogg",
+    "ambience/amb_mp_cohete_5.ogg",
+    "ambience/amb_mp_cohete_6.ogg"
+   ],
+   "dur": [
+    4.431,
+    3.882,
+    4.426,
+    4.245,
+    4.168,
+    4.059
+   ],
+   "cat": "ambience",
+   "loop": false,
+   "ch": 1,
+   "desc": "distant rocket: whistle and thump",
+   "aliases": []
+  },
+  "amb.mp.generador": {
+   "files": [
+    "ambience/amb_mp_generador.ogg"
+   ],
+   "dur": [
+    12.0
+   ],
+   "cat": "ambience",
+   "loop": true,
+   "ch": 1,
+   "desc": "Plaza: petrol generator (12 s loop)",
+   "aliases": []
+  },
+  "amb.mp.gente": {
+   "files": [
+    "ambience/amb_mp_gente.ogg"
+   ],
+   "dur": [
+    44.0
+   ],
+   "cat": "ambience",
+   "loop": true,
+   "ch": 1,
+   "desc": "Plaza: distant crowd murmur, synthetic (44 s loop)",
+   "aliases": []
+  },
+  "amb.mp.grillos": {
+   "files": [
+    "ambience/amb_mp_grillos.ogg"
+   ],
+   "dur": [
+    48.0
+   ],
+   "cat": "ambience",
+   "loop": true,
+   "ch": 2,
+   "desc": "Plaza: crickets at night (48 s loop)",
+   "aliases": []
+  },
+  "amb.mp.mar": {
+   "files": [
+    "ambience/amb_mp_mar.ogg"
+   ],
+   "dur": [
+    54.0
+   ],
+   "cat": "ambience",
+   "loop": true,
+   "ch": 1,
+   "desc": "Plaza: distant surf (54 s loop)",
+   "aliases": []
+  },
+  "amb.mp.orquesta": {
+   "files": [
+    "ambience/amb_mp_orquesta.ogg"
+   ],
+   "dur": [
+    162.712
+   ],
+   "cat": "ambience",
+   "loop": true,
+   "ch": 1,
+   "desc": "Plaza: fair PA playing an original pasodoble and cumbia (loop)",
+   "aliases": []
+  },
+  "amb.mp.petardo": {
+   "files": [
+    "ambience/amb_mp_petardo_1.ogg",
+    "ambience/amb_mp_petardo_2.ogg",
+    "ambience/amb_mp_petardo_3.ogg",
+    "ambience/amb_mp_petardo_4.ogg",
+    "ambience/amb_mp_petardo_5.ogg",
+    "ambience/amb_mp_petardo_6.ogg",
+    "ambience/amb_mp_petardo_7.ogg",
+    "ambience/amb_mp_petardo_8.ogg"
+   ],
+   "dur": [
+    2.537,
+    2.595,
+    2.549,
+    2.592,
+    2.575,
+    2.555,
+    2.578,
+    2.619
+   ],
+   "cat": "ambience",
+   "loop": false,
+   "ch": 1,
+   "desc": "distant firecracker, no crack",
    "aliases": []
   },
   "amb.pigeon_coo": {

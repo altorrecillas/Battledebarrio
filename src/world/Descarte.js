@@ -1,12 +1,14 @@
 // Qué hay que dibujar del mapa en cada fotograma: ni lo que cae fuera del encuadre ni lo que tapan las casas.
 //
 // three descarta por la esfera que rodea a cada malla, y aquí las mallas son «todo lo de este material en 30 m» o «todas las sillas del
-// mapa»: esferas enormes que casi siempre asoman. En la Calle del Sol pasaban 196 mallas del nivel de 209. Dos cribas más:
+// mapa»: esferas enormes que casi siempre asoman. En la Calle del Sol pasaban 196 mallas del nivel de 209. Tres cribas más:
 //
 //  1. Encuadre justo. Las casas, por su caja; las piezas del kit, instancia a instancia: si no asoma ninguna, la malla no se dibuja.
 //  2. Celdas (opcional: <mapa>_vistas.bin, de tools/world/hornea_vistas.mjs). La planta por la que se anda está partida en celdas de 2 m,
 //     por pisos, y para cada una está hecha la lista de lo que se llega a ver desde ella o desde sus vecinas. Donde no hay celda (un
 //     tejado, la cámara libre) solo vale la primera criba.
+//  3. Distancia (opcional: `hasta`, en metros, en los extras de la malla). Las tripas de una casa que desde lejos solo asoman por una puerta no se
+//     dibujan más allá. Con el visor se cuentan los aumentos: lo que se acerca, se ve.
 //
 // Lo que sobra no se oculta: se pasa a la capa CAPA_TAPADO, que ven todas las cámaras menos la del jugador. Así las sombras y las
 // sondas de reflejos siguen contando con ello.
@@ -15,6 +17,8 @@ import { descarga } from '../core/descarga.js';
 
 export const CAPA_TAPADO = 4;
 const CERCA = 0.85, LEJOS = 2.85; // m sobre el suelo de la celda entre los que vale lo horneado (agachado… saltando)
+
+const SIN_VISOR = 1 / Math.tan((40 * Math.PI) / 180); // proyección con el campo de visión de serie, 80°
 
 const _pv = new THREE.Matrix4(), _fr = new THREE.Frustum();
 const P = new Float64Array(24); // los seis planos del encuadre
@@ -31,6 +35,7 @@ export class Descarte {
     this.engine = engine;
     this.unidades = []; // mallas quietas del nivel, en el orden en que las lista el horneador
     this.cajas = null; // Float32Array: mínimos y máximos
+    this.hasta = null; // Float32Array: a cuántos metros de su caja se deja de dibujar cada una; null si en el mapa no hay ninguna
     this.siempre = null; // las que las celdas no quitan nunca: suelos, paños lisos y luz horneada. Si falta uno tras una rendija queda un agujero claro
     this.grupos = []; // piezas del kit (props.js: tandas)
     this.celdas = null;
@@ -42,7 +47,8 @@ export class Descarte {
   /** Mallas del nivel ya colocadas (coordenadas del mundo). */
   ponNivel(mallas) {
     this.unidades = mallas;
-    this.siempre = Uint8Array.from(mallas, (m) => (m.userData.ground || m.userData.mode === 'lm' || /^flat/.test(m.name) ? 1 : 0));
+    this.siempre = Uint8Array.from(mallas, (m) => (!m.userData.hasta && (m.userData.ground || m.userData.mode === 'lm' || /^flat/.test(m.name)) ? 1 : 0));
+    this.hasta = mallas.some((m) => m.userData.hasta > 0) ? Float32Array.from(mallas, (m) => m.userData.hasta || Infinity) : null;
     this.cajas = new Float32Array(mallas.length * 6);
     const b = new THREE.Box3();
     mallas.forEach((m, i) => {
@@ -103,10 +109,15 @@ export class Descarte {
       if (k >= 0) { S = this.celdas.bits; base = this.celdas.cual[k] * this.celdas.bytes; }
     } else if (this.celda !== -1) { this.celda = -1; for (const g of this.grupos) g.cand = null; }
 
-    const { unidades: U, cajas: B, siempre: F } = this;
+    const { unidades: U, cajas: B, siempre: F, hasta: H } = this, m = camara.matrixWorld.elements;
+    const cerca = H === null ? 0 : (SIN_VISOR / camara.projectionMatrix.elements[5]) ** 2; // al cuadrado, cuánto acorta las distancias el visor
     let nu = 0, np = 0;
     for (let i = 0; i < U.length; i++) {
       let ve = S === null || F[i] === 1 || ((S[base + (i >> 3)] >> (i & 7)) & 1) === 1;
+      if (H !== null && ve && H[i] < Infinity) {
+        const o = i * 6, x = Math.max(B[o] - m[12], 0, m[12] - B[o + 3]), y = Math.max(B[o + 1] - m[13], 0, m[13] - B[o + 4]), z = Math.max(B[o + 2] - m[14], 0, m[14] - B[o + 5]);
+        ve = (x * x + y * y + z * z) * cerca <= H[i] * H[i];
+      }
       for (let q = 0, o = i * 6; ve && q < 24; q += 4) {
         const a = P[q], b = P[q + 1], c = P[q + 2];
         ve = a * B[a > 0 ? o + 3 : o] + b * B[b > 0 ? o + 4 : o + 1] + c * B[c > 0 ? o + 5 : o + 2] + P[q + 3] >= 0;

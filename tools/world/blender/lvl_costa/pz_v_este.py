@@ -100,7 +100,7 @@ def caixa(B, q, u0, u1, v0, v1, w0, w1, r, caras='frlkt'):
     S = _super()
     for c, f, a, e, w in (('f', q, u0, u1, w1), ('k', C.reves(q, 0), -u1, -u0, -w0)):
         if c in caras:
-            S(B, 'caixa_gregal', f, a, e, v0, v1, w, .62 * k, .85, parte=(0, 0, 1, 1) if r.random() < .6 else (0, .45, 1, .56))
+            S(B, 'caixa_gregal', f, a, e, v0, v1, w, .62 * k, .85, parte=(0, 0, 1, .44) if r.random() < .6 else (0, .45, 1, .56))       # sin la marca del súper: es la farmacia
 
 
 def almacen(B, q, L, d, h, r, niveles=4):
@@ -252,6 +252,11 @@ def turquesa(O):
     for k, caras in ((18, [(93.3, -24), (92.8, -31.6), (99, -32.5)]), (20, [(90.5, -8), (92.5, -16)]), (21, [(86.0, 9.5), (87.9, 1.8), (88, 15.9)]), (23, [(88.4, 27.0), (98.2, 7.3), (91, 31.6)]), (6, [(93.5, 34.1), (91.3, 32.5)])):
         V.fachada(O, T(k), cornisa=1, cornisa_col='#f2f1ea', imposta='#f2f1ea' if k in (21,) else None, aires=.10, toldos=.10, toldo_col=cla if k % 2 else ('#4a8a96', '#4a8a96'), reja='#dcdcd6', rejas=.9, bajante_col='#dcdcd6', macetas=.05, tendederos=.10,
                   solo=caras, clave=('turq', k), antenas=1, puertas=False, contador=k in (20, 21))
+    for k in (18, 20, 21, 23):                                 # el mismo zócalo del callejón alrededor de todo el bloque
+        c = T(k)
+        for o in V.panos(O, c):
+            if o.W > .3 and min(o.fr.p(0, 0, 0)[0], o.fr.p(o.W, 0, 0)[0]) < 97.5:
+                V.faja(B, o, 0, K.enf('#4f97a2'), 'mp_enfoscado', .03, v=c.y + .94, remate='#efe9da', trozo=1.8)
     for q, p, us in ((18, (93.2, -24), [(.45, 6.0), (6.5, -.45)]), (20, (90.5, -8), [(.45, 6.0), (6.5, -.45)]), (21, (86.0, 9.5), [(.5, -.4)]), (21, (87.9, 1.8), [(.4, -.4)]), (23, (88.4, 27.0), [(.4, -.4)])):
         c = T(q)
         o = V.pano(O, c, p)
@@ -515,7 +520,7 @@ def _horno_dentro(O, c, r):
     for u in (-1.59, -.36, .86):
         B.box_frame('mp_madera', f, u, u + .03, 0, 1.94, 0, .30, NOGAL, 'vc', 'frl')
     B.box_frame('mp_madera', f, -1.58, .88, .06, .74, 0, .28, (.8, .55, .4, 1), 'vc', 'ft')
-    V.letras(B, 'PA DE PAGÈS · BARRES · COQUES', f.sub(-1.45, 2.06, .02), .13, .006, '#54321f', 'libro', 0, ancho=2.2)
+    V.letras(B, 'PA DE PAGÈS · BARRES · COQUES', f.sub(-1.45, 2.06, .02), .13, .006, '#54321f', 'libro', 0, ancho=2.2, res=2)
     # paredes: azulejo a media altura y encima carteles (menos donde hay hueco)
     from .pz_v_sur import _azulejos, _pared, lampara
     oeste, L = _pared((83.46 + .275, 36.3), (83.96 + .275, 23.9))

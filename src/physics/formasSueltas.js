@@ -29,6 +29,11 @@ export const FORMAS = {
   agave_pot_01: { masa: 28.9, roce: 0.6, bote: 0.05, chapa: 1, macizo: 1, rueda: 0.12, piezas: [['tronco', 0, 0.3, 0.136, 0.198], ['bola', 0, 0.42, 0, 0.2]] },
   palm_pot_01: { masa: 41, roce: 0.6, bote: 0.05, chapa: 1, macizo: 1, rueda: 0.12, piezas: [['tronco', 0, 0.4, 0.15, 0.219], ['bola', 0, 0.85, 0, 0.3]] },
   tv_old_01: { masa: 22, roce: 0.5, bote: 0.05, chapa: 1, macizo: 1, piezas: [['caja', -0.3, 0, -0.235, 0.3, 0.456, 0.235]] },
+  // la verbena: el centro de masas de la mesa, en el tablero; las patas, dos caballetes a 80 cm del centro
+  mp_mesa_verbena: { masa: 14, cdm: [0, 0.58, 0], giro: [0.31, 0.68, 0.7], roce: 0.5, bote: 0.1, chapa: 0.8, piezas: [['caja', -1.1, 0.7, -0.36, 1.1, 0.74, 0.36], ['caja', -0.86, 0, -0.3, -0.8, 0.7, 0.3], ['caja', 0.8, 0, -0.3, 0.86, 0.7, 0.3]] },
+  mp_banco_verbena: { masa: 6, cdm: [0, 0.37, 0], giro: [0.17, 0.66, 0.68], roce: 0.5, bote: 0.12, chapa: 0.8, piezas: [['caja', -1.1, 0.42, -0.125, 1.1, 0.46, 0.125], ['caja', -0.86, 0, -0.11, -0.8, 0.42, 0.11], ['caja', 0.8, 0, -0.11, 0.86, 0.42, 0.11]] },
+  mp_palet: { masa: 20, roce: 0.55, bote: 0.1, chapa: 0.7, macizo: 1, piezas: [['caja', -0.604, 0, -0.4, 0.604, 0.144, 0.4]] },
+  mp_caixo: { masa: 5, roce: 0.5, bote: 0.12, chapa: 0.8, macizo: 1, piezas: [['caja', -0.3, 0, -0.2, 0.3, 0.32, 0.2]] },
   // cuelga de la pared: aquí solo está para que las balas sepan a qué dan (no se mueve entera)
   pot_geraniums_wall_01: { masa: 6.2, roce: 0.6, bote: 0.06, chapa: 1, macizo: 1, piezas: [['tronco', -0.172, 0.028, 0.08, 0.12, 0, 0.155], ['bola', 0, 0.12, 0.155, 0.13]] },
 };

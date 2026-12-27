@@ -117,7 +117,7 @@ class ProbeEnvNode extends THREE.Node {
       if (!grid || mat?.userData?.baked) return sky;
       const k = max(materialEnvIntensity, 1e-4).mul(Math.PI);
       return grid.irradiance(P, normalize(ctx.getUV(this, builder)), sky.rgb.mul(k), mat?.leafBack ?? null,
-        figura.activa && builder.object?.isSkinnedMesh ? normalize(cameraPosition.sub(P)) : null).div(k);
+        ...(figura.activa && builder.object?.isSkinnedMesh ? [normalize(cameraPosition.sub(P)), mat?.name.slice(-1)] : [])).div(k);
     }
     // sin zonas (calidad baja) o materiales que renuncian: el cielo de siempre
     if (!this.owner.local || mat?.userData?.envProbes === false) return sky;

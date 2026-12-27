@@ -275,7 +275,7 @@ def build(only=None):
     global _ctx
     _ctx = ctx
     _cambia(B)
-    _agrupa(B)
+    _agrupa(B, 3200 if F.trazado else 2500)
     _baja_oclusor(B)
     print(f'[costa] {F.id}: {B.tri_count} triángulos en total, {len(ctx.props)} objetos del kit, {time.time() - t0:.1f} s')
     return B, ctx, []

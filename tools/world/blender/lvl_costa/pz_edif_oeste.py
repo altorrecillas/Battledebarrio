@@ -319,7 +319,9 @@ def _azotea(O):
             k = max(1, math.ceil(L / 5.5))
             cor = [0.0] + [min((x for x in (L * i / k, L * i / k + .8, L * i / k - .8) if all(not h[0] - .1 < x < h[2] + .1 for h in m)), key=lambda x: abs(x - L * i / k)) for i in range(1, k)] + [L]
             for u, v in zip(cor, cor[1:]):
-                b.muro(B, 'mp_enfoscado', g, L, -.02, ALTO_PRETIL, [h for h in m if h[0] >= u and h[2] <= v], col, 'lm', None, u=(u, v))
+                b.muro(B, 'mp_enfoscado', g, L, -.02, ALTO_PRETIL, [h for h in m if h[0] >= u and h[2] <= v], col, 'lm', None, u=(u + (.012 if u else 0), v))        # la rendija de un centímetro impide que el horneado junte los paños
+                if u:                                                              # y se ve como una junta de dilatación
+                    B.poly('mp_enfoscado', [g.p(*x) for x in ((u - .02, -.02, -.005), (u + .03, -.02, -.005), (u + .03, ALTO_PRETIL, -.005), (u - .02, ALTO_PRETIL, -.005))], gris(col, .45), 'vc')
         for u in asp:                                                              # y el grueso del muro en cada una
             for q in ([(u, .82, .12), (u + .6, .82, .12), (u + .6, .82, -.12), (u, .82, -.12)], [(u, 1.22, -.12), (u + .6, 1.22, -.12), (u + .6, 1.22, .12), (u, 1.22, .12)],
                       [(u, .82, .12), (u, .82, -.12), (u, 1.22, -.12), (u, 1.22, .12)], [(u + .6, .82, -.12), (u + .6, .82, .12), (u + .6, 1.22, .12), (u + .6, 1.22, -.12)]):

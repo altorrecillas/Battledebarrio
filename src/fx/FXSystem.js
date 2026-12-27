@@ -63,6 +63,9 @@ const SHELL_TYPES = {
   sniper: { len: 0.07, dia: 0.0135, geo: 'brass' },
 };
 
+/** Una luz el doble de fuerte se nota 1,4 veces más lejos. */
+const alcance = () => Math.sqrt(fxLighting.destello);
+
 export class FXSystem {
   /**
    * @param {object} o
@@ -228,6 +231,11 @@ export class FXSystem {
 
   /** Lee el sol del mundo para iluminar el humo de forma coherente. */
   syncLighting() {
+    if (fxLighting.humo) { // de noche no manda el sol, sino lo que diga el mapa
+      fxLighting.shadow.value.copy(fxLighting.humo).multiplyScalar(0.8);
+      fxLighting.lit.value.copy(fxLighting.humo).multiplyScalar(1.4);
+      return;
+    }
     const w = this.engine.world;
     const sun = w?.sun;
     const env = this.engine.scene?.environmentIntensity ?? 1;
@@ -313,13 +321,13 @@ export class FXSystem {
     this.add.emit(G);
     // humo
     this.smokePuff(origin, dir, 0.6 * big, 0.25);
-    if (withLight) this.lights.flash(origin.x, origin.y, origin.z, 1, 0.62, 0.3, 14 * big, 0.06, 7);
+    if (withLight) this.lights.flash(origin.x, origin.y, origin.z, 1, 0.62, 0.3, 14 * big * fxLighting.destello, 0.06, 7 * alcance());
   }
 
   /** Luz + humo del arma del jugador (el fogonazo visible lo hace el viewmodel). */
   playerMuzzle(worldPos, dir, preset = 'rifle', smokeMul = 0.6) {
     const big = preset === 'shotgun' || preset === 'sniper' ? 1.7 : preset === 'pistol' || preset === 'smg' ? 0.85 : 1;
-    this.lights.flash(worldPos.x + dir.x * 0.3, worldPos.y + dir.y * 0.3, worldPos.z + dir.z * 0.3, 1, 0.6, 0.28, 22 * big, 0.055, 8);
+    this.lights.flash(worldPos.x + dir.x * 0.3, worldPos.y + dir.y * 0.3, worldPos.z + dir.z * 0.3, 1, 0.6, 0.28, 22 * big * fxLighting.destello, 0.055, 8 * alcance());
     if (smokeMul > 0) this.smokePuff(worldPos, dir, smokeMul, 0.16);
     this._barrelHeat = Math.min(3, this._barrelHeat + 0.12 * big);
     this._heatPos = this._heatPos || new THREE.Vector3();
@@ -695,7 +703,8 @@ export class FXSystem {
     // onda expansiva
     T = this._t();
     T.x = p.x; T.y = gy + 0.5; T.z = p.z; T.mode = 5; T.life = 0.3; T.size0 = 0.6; T.size1 = R * 2.2; T.sizePow = 0.5;
-    T.r = 2.2; T.g = 2.0; T.b = 1.8; T.alpha = 0.55; T.fadeIn = 0; T.fadePow = 1.4;
+    const onda = fxLighting.onda; // es aire que se comprime, no luz: de noche casi no se ve
+    T.r = 2.2 * onda; T.g = 2.0 * onda; T.b = 1.8 * onda; T.alpha = 0.55; T.fadeIn = 0; T.fadePow = 1.4;
     this.add.emit(T);
 
     // brasas que quedan en el suelo

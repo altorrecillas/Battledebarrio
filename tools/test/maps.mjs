@@ -75,7 +75,7 @@ check(first.state === 'menu', `en el menú con ${first.name}`);
 
 const names = await page.evaluate(() => [...document.querySelectorAll('.bdb-mapcard .mp-n')].map((e) => e.textContent));
 console.log('mapas ofrecidos:', names.join(', '));
-const nameOf = (id) => ({ calle_del_sol: 'Calle del Sol', albanchez: 'Albanchez' }[id] || id);
+const nameOf = (id) => ({ calle_del_sol: 'Calle del Sol', albanchez: 'Albanchez', mp_plaza: 'Plaza de Tarragona' }[id] || id);
 const travel = async (id) => {
   const s0 = Date.now();
   await click('.bdb-mapcard', nameOf(id));

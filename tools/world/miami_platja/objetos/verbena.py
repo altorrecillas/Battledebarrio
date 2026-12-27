@@ -18,7 +18,8 @@ RAIZ = os.path.abspath(os.path.join(AQUI, '..', '..', '..', '..'))
 VPACK = os.path.join(RAIZ, 'tools', 'blender', 'env', 'props', '_vpack.mjs')
 MOB = ['mp_mobiliario_color.webp', 'mp_mobiliario_normal.webp', 'mp_mobiliario_orm.webp']
 # trozos del atlas (x0, y0, x1, y1 en píxeles de 2048, y hacia abajo) y metros que cubren; la veta va por la y
-R = dict(pino=(1040, 1530, 1148, 2036, .16, .75), roble=(100, 1350, 300, 1938, .33, 1.0), blanco=(1380, 390, 1640, 660, .60, .62), galva=(926, 1560, 1018, 2000, .30, .85), negro=(100, 440, 270, 720, .4, .7))
+R = dict(pino=(1040, 1530, 1148, 2036, .16, .75), roble=(100, 1350, 300, 1938, .33, 1.0), blanco=(1380, 390, 1640, 660, .60, .62), galva=(926, 1560, 1018, 2000, .30, .85), negro=(100, 440, 270, 720, .4, .7),
+         vidrio=(170, 650, 250, 712, .1, .1), rojo=(1542, 1956, 1564, 1980, .1, .1), gris=(1510, 1540, 1562, 1562, .1, .1), pan=(196, 1380, 220, 1404, .1, .1))
 
 
 def ejes(P):
@@ -67,7 +68,7 @@ class Malla:
         return self
 
     def torno(self, c, perfil, col, m=8, que='blanco', giro=0.0):
-        """Pieza de revolución menuda (vaso, botella, plato): perfil de (radio, altura) de abajo arriba y de fuera adentro. col: un color lineal, o uno por tramo."""
+        """Pieza de revolución menuda (vaso, botella, plato): perfil de (radio, altura) de abajo arriba y de fuera adentro. col: tono de 0 a 1 (el juego solo lee la sombra del color de vértice: el color sale del trozo del atlas), o uno por tramo."""
         x0, y0, x1, y1 = R[que][:4]
         for k, ((r0, z0), (r1, z1)) in enumerate(zip(perfil, perfil[1:])):
             q = col[k] if isinstance(col, list) else col
@@ -81,7 +82,7 @@ class Malla:
                 if np.dot(np.cross(P[1] - P[0], P[2] - P[0]), n) < 0:
                     P = P[::-1]
                 e = .75 + .25 * (z0 > .03)
-                self.cara(P, n, [((x0 + (x1 - x0) * (.3 + .2 * (i % 2))) / 2048, (y0 + (y1 - y0) * (.3 + .2 * (i // 2))) / 2048) for i in range(len(P))], [tuple(v * e for v in q)] * len(P))
+                self.cara(P, n, [((x0 + (x1 - x0) * (.3 + .2 * (i % 2))) / 2048, (y0 + (y1 - y0) * (.3 + .2 * (i // 2))) / 2048) for i in range(len(P))], [q * e] * len(P))
         return self
 
     def une(self):
@@ -153,15 +154,14 @@ def mesa(n):
                 M.cara(q, (0, o * .995, 0), T, [.95, .95, .82, .82] if o == s else [.5] * 4)
     if n < 2:                                                                  # lo que ha quedado encima: vasos de papel, botellas, platos con migas de coca y servilletas
         g, z, m = np.random.default_rng(12), .7455, 9 if n == 0 else 5
-        vidrio = [(.05, .16, .07), (.05, .16, .07), (.06, .18, .08), (.70, .62, .40)]
-        for x, y, q in ((-.62, .10, (.90, .88, .82)), (-.40, -.20, (.78, .16, .12)), (.18, .22, (.90, .88, .82)), (.30, .15, (.16, .34, .62)), (.80, -.12, (.78, .16, .12))):
-            M.torno((x, y, z), [(.026, 0), (.037, .092), (.033, .092), (.026, .05), (0, .05)] if n == 0 else [(.026, 0), (.037, .092), (0, .09)], q, m)
+        for x, y, q in ((-.62, .10, 'blanco'), (-.40, -.20, 'rojo'), (.18, .22, 'blanco'), (.30, .15, 'rojo'), (.80, -.12, 'blanco')):
+            M.torno((x, y, z), [(.026, 0), (.037, .092), (.033, .092), (.026, .05), (0, .05)] if n == 0 else [(.026, 0), (.037, .092), (0, .09)], .97, m, q)
         for x, y in ((-.50, .06), (.24, -.02), (.33, -.06)):
-            M.torno((x, y, z), [(.031, 0), (.031, .135), (.012, .185), (.012, .235), (0, .238)], vidrio, m)
+            M.torno((x, y, z), [(.031, 0), (.031, .135), (.012, .185), (.012, .235), (0, .238)], [.9, 1.0, 1.0, .6], m, 'vidrio')
         for x, y in ((-.80, -.17), (.05, -.20), (.60, .17)):
-            M.torno((x, y, z), [(.075, .001), (.108, .012), (.078, .006), (0, .005)] if n == 0 else [(.075, .001), (.108, .012), (0, .006)], (.92, .90, .84), m)
+            M.torno((x, y, z), [(.075, .001), (.108, .012), (.078, .006), (0, .005)] if n == 0 else [(.075, .001), (.108, .012), (0, .006)], 1.0, m)
             if n == 0:
-                M.caja((x + g.uniform(-.02, .02), y + g.uniform(-.02, .02), z + .017), (.07, .045, .020), 'pino', 0, gz(g.uniform(0, 3)), sin='-z', ao=(.7, 1.0))
+                M.caja((x + g.uniform(-.02, .02), y + g.uniform(-.02, .02), z + .017), (.07, .045, .020), 'pan', 0, gz(g.uniform(0, 3)), sin='-z', ao=(.7, 1.0))
         for x, y in ((-.20, .12), (.46, -.22), (.93, .20)) if n == 0 else ():
             M.caja((x, y, z + .003), (.12, .11, .004), 'blanco', 0, gz(g.uniform(0, 3)), sin='-z', ao=(.8, 1.0))
     for x in (-.86, .86):                                                      # patas plegables de tubo

@@ -89,7 +89,8 @@ PUERTAS_H, TECHO_H = [((85.3, 36.57), 1.50, 2.25), ((83.85, 26.2), 1.50, 2.25)],
 def turquesa(O):
     com = dict(n=5, pb=T_PB, piso=T_PISO, peto=.55, color=HUESO, zoc=OCRE, carp='#d8dcdc', an=1.4, hv=(1.0, 1.25), luces=.26, tinte_cub=(.62, .26, .22, 1), caras='nseo', balcon='o', puerta_col='#3b4a50')
     T = lambda k, alto=None, **q: O.parte(f'{TURQUESA}_part{k}', alto or O.cat[f'{TURQUESA}_part{k}']['alto'][1], **{**com, 'zoc_h': ZOC - O.cat[f'{TURQUESA}_part{k}']['suelo'], **q})  # noqa: E731
-    a, c, d, e = T(18, puerta='e'), T(20, puerta='e'), T(21, puerta=[(94.2, 5.5)]), T(23, puerta='e')
+    # el zócalo de estos cuatro lo pone pz_v_este (faja turquesa hasta los alféizares, de un solo tono)
+    a, c, d, e = T(18, puerta='e', zoc=None), T(20, puerta='e', zoc=None), T(21, puerta=[(94.2, 5.5)], zoc=None), T(23, puerta='e', zoc=None)
     T(22, balcon='e'), T(19, balcon='e')
     T(4, caras='', balcon='', color='#dfe3e2'), T(2, caras='', balcon='', color='#dfe3e2')
     for k in range(9, 18):                                    # castilletes metidos en el cuerpo

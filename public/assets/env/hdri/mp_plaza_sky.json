@@ -1,0 +1,52 @@
+{
+ "source": "calculado: tools/world/miami_platja/cielos/hace_cielo.py (relieve: IGN e ICGC, CC BY 4.0)",
+ "sunAzimuthDeg": 2.406,
+ "sunElevationDeg": -2.827,
+ "sunDirection": [
+  0.04193,
+  -0.04931,
+  -0.9979
+ ],
+ "sunColorHdri": [
+  1.0,
+  0.6,
+  0.3
+ ],
+ "sunIrradiance": [
+  0.0,
+  0.0,
+  0.0
+ ],
+ "skyIrradianceHorizontal": [
+  0.2082,
+  0.2536,
+  0.6622
+ ],
+ "sunToSkyRatio": 0.0,
+ "horizon": [
+  0.0721,
+  0.0623,
+  0.0872
+ ],
+ "zenith": [
+  0.0263,
+  0.0423,
+  0.1403
+ ],
+ "luxPorUnidad": 25.0,
+ "halo": 0.0,
+ "fondo": {
+  "source": "el mismo c\u00e1lculo, a 8K",
+  "file": "mp_plaza_fondo_8k.jpg",
+  "log2": [
+   -9.0,
+   2.5
+  ],
+  "bajo": 2.0,
+  "corte": [
+   -0.0345,
+   -0.0325
+  ],
+  "ganancia": 1.0
+ }
+}

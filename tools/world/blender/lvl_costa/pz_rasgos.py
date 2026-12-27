@@ -14,6 +14,7 @@ import numpy as np
 
 from . import base as b
 from . import carpinteria as K
+from . import pz_feria
 
 HORMIGON, HIERRO = (1.25, 1.2, 1.1, 1), (.40, .41, .42, .5)
 # líneas de postes (x, z); el tendido va de uno al siguiente
@@ -31,7 +32,7 @@ BRAZOS = [(9.0, -23.4, .35), (31.4, -24.6, -.35), (-23.9, -42.8, 1.1), (-28.6, -
 CORAZON = (-22.6, -50.4, 1.25)
 PINOS = [(-46.4, 139.8, 1, .95), (-8.6, 142.4, 2, .9), (27.0, 142.6, 1, .85), (66.4, 141.8, 2, 1.0), (84.8, 142.6, 1, .9), (-55.8, 139.4, 2, 1.0)]
 TOPES = [(14.0, 25.75, -90.0, 9.0, 5.0, 7.0, 0.0, 'cúpula de la Esfera')]
-TORRES = [(1.0, 262.0, 9, .06, '#ece8df'), (37.5, 258.0, 8, -.05, '#e3cfa6')]                       # (x, z, plantas, giro, color)
+TORRES = []       # (x, z, plantas, giro, color): vacío, tapaban el mar justo al final del paseo
 PARCHES = [(20.0, -126.5), (21.1, -126.0), (21.1, -124.0), (36.0, 60.4), (36.7, 69.6), (-12.7, -22.6)]
 
 
@@ -77,7 +78,7 @@ def guirnaldas(B, ctx, hilos):
             t = (j + .5) / n * m
             i, f = min(int(t), m - 1), t - min(int(t), m - 1)
             o = [P[i][c] + (P[i + 1][c] - P[i][c]) * f for c in range(3)]
-            B.obox('emit' if ctx.noche else 'flat', (o[0], o[1] - .11, o[2]), (.08, .10, .08), 0, (1.0, .74, .36, .55) if ctx.noche else (.9, .85, .7, .4), 'nb' if ctx.noche else 'vc', 'frlkb')
+            pz_feria.colgante(B, o, .05, (1.0, .74, .36, .55) if ctx.noche else None)
         if ctx.noche and k % 2 == 0:
             o = P[m // 2]
             ctx.luz(o[0], o[1] - .3, o[2], color=(1.0, .70, .38), intensidad=14 if n < 10 else 24, radio=9 if n < 10 else 13)
@@ -190,7 +191,7 @@ def luces(B, ctx):
     for (x0, z0, h0), (x1, z1, h1) in zip(H, H[1:]):
         P = _hilo(B, (x0, S(x0, z0) + h0, z0), (x1, S(x1, z1) + h1, z1), .5, .008, 6)
         for k in (1, 3, 5):
-            B.obox('emit', (P[k][0], P[k][1] - .12, P[k][2]), (.09, .11, .09), 0, (1.0, .74, .36, .8), 'nb', 'frlkb')
+            pz_feria.colgante(B, P[k], .055, (1.0, .74, .36, .8))
         F.bombilla(ctx, (P[3][0], P[3][1] - .15, P[3][2]), 620.0, 2400)
     # relleno azul: el claro de luna que se cuela entre las copas; una luz ancha y alta en vez de subir la noche entera
     for x, z, k in ((-73.0, 62.0, 1.0), (-76.0, 84.0, 1.15), (-75.0, 106.0, 1.15), (-70.0, 124.0, 1.0)):

@@ -156,7 +156,7 @@ def bar(O):
     V.balcon(O, este.fr, .4, este.W - .4, y + 3.54, .92, 1.0, 'barb', 2.9, divide=False, toldos=0, vida=1.4)
     # terraza
     # la tapia de la avenida tiene su cara de dentro en x = 9,45: mesas arrimadas a ella, sillas en las cabeceras y 2,3 m libres hasta la fachada
-    mesas = [(8.50, -17.95, .06, (0, 3)), (8.60, -15.7, .0, (0, 2, 3)), (8.55, -8.5, .05, (0, 2)), (8.50, -6.1, -.06, (0, 2, 3)), (8.50, -3.5, .08, (0, 2)), (5.6, -19.75, .31, (1, 3, 0)), (-2.9, -23.2, .5, (0, 1, 3)), (-4.9, -21.9, .45, (0, 2))]
+    mesas = [(8.50, -17.95, .06, (2, 3)), (8.60, -15.7, .0, (0, 2, 3)), (8.55, -8.5, .05, (0, 2)), (8.50, -6.1, -.06, (0, 2, 3)), (8.50, -3.5, .08, (0, 2)), (5.6, -19.75, .31, (1, 3, 0)), (-2.9, -23.2, .5, (0, 1, 3)), (-4.9, -21.9, .45, (0, 2))]
     r = b.azar('terraza', 1)
     for x, z, a, lados in mesas:
         ctx.prop('mp_mesa_terraza', x, z, a)
@@ -329,7 +329,7 @@ def _bar_dentro(O, c):
         B.tube('plastic', [p, (p[0], p[1] - .14, p[2])], .004, seg=3, color=(.6, .55, .4, .8))
         B.cylinder('flat', (p[0], p[1] - .30, p[2]), .035, .17, 7, K.liso('#6d4a38', .6), 'vc', (False, True), radius_top=.022)
         B.cylinder('flat', (p[0], p[1] - .62, p[2]), .045, .32, 8, K.liso('#8a4a30', .55), 'vc', (True, False), radius_top=.035 + .05, smooth=True)
-    for x, z, a in ((1.35, -13.3, 1.2), (2.5, -14.1, -2.0), (3.75, -8.3, 2.2), (4.6, -9.25, -.5), (3.9, -14.4, .6)):
+    for x, z, a in ((1.13, -13.14, 1.2), (2.69, -14.23, -2.0), (3.75, -8.3, 2.2), (4.6, -9.25, -.5), (3.9, -14.4, .6)):
         ctx.prop('mp_silla_terraza', x, z, a, y=y + .005)
     for x, z in ((.0, -10.2), (.7, -8.4), (2.4, -11.6), (1.2, -12.4)):
         K.calca_suelo(B, 'papers', x, y + .004, z, x * 7, trozo=0, fuerza=.9)
@@ -394,6 +394,14 @@ def apartamentos(O):
     for y in (D.y + S.AP_PB, D.y + S.AP_PB + S.AP_PISO):
         for k, (a, e) in enumerate(((.4, 6.2), (6.7, d.W - .4))):
             V.balcon(O, d.fr, a, e, y, 1.4, 1.0, ('apd', round(y), k), 2.95, vida=1.3, toldos=.6, colores=('#4a6a85', '#e6dcc2'))
+    # zócalo a nivel, bien enterrado: en las dos caras de los lados el suelo dibujado queda hasta 65 cm por debajo del calculado y se veía la calle por debajo del muro
+    for p, v in (((-28.0, -5.6), None), ((-13.0, -21.7), None), ((-34.5, -8.2), 22.57), ((-26.0, -18.5), 22.57)):
+        o = V.pano(O, A, p)
+        t = v or max(o.suelo(o.W * i / 12) for i in range(13)) + .55
+        V.faja(B, o, 0, K.enf('#4f8f9a'), 'mp_enfoscado', .032, v=t, remate='#e6ebe8', trozo=1.8, hondo=.9)
+    o = V.pano(O, A, (-28.0, -5.6))
+    V.aplique(O, o.fr, 3.1, 24.35, 0, 620, 2700, 'tortuga', .6)
+    K.calca(B, 'revetlla', o.fr, 4.35, 23.95, .005, trozo=0, giro=.02)
     # portal: puerta de vidrio, marquesina con el nombre, buzones y luz
     o = V.pano(O, A, (-34.5, -8.2))
     for h in o.H:

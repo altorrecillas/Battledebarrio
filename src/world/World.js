@@ -116,7 +116,7 @@ export async function createWorld(engine, { mapId = 'calle_del_sol', quality } =
   const lib = new MaterialLibrary(engine, defs, { bake: bakeInfo });
   lib.flatGround = look.flatGround ?? true;
   lib.u.noche.value = look.noche ?? 1;
-  lib.u.mojado.value = look.mojado ?? 0;
+  lib.u.mojado.value = engine._probeSize() > 0 ? look.mojado ?? 0 : 0; // sin sondas el agua reflejaría el cielo entero, y el suelo sale a manchas blancas
   lib.conAgua = lib.u.mojado.value > 0;
 
   // lightmaps
@@ -302,7 +302,7 @@ export async function createWorld(engine, { mapId = 'calle_del_sol', quality } =
     volume: e.volume ?? 1,
     ...(e.radius ? { radius: e.radius } : {}),
   }));
-  const indoorVolumes = (audio.indoor || []).map((b) => new THREE.Box3(new THREE.Vector3(b[0], b[1], b[2]), new THREE.Vector3(b[3], b[4], b[5])));
+  const indoorVolumes = (audio.indoor || []).map((b) => new THREE.Box3(v(b.min || b), v(b.max || b.slice(3)))); // [x0, y0, z0, x1, y1, z1] o { min, max }
   // zonas de reflexión (docs/requests/world.md): salas interiores + tramos de calle / plazas, con punto de captura
   const rooms = (data.rooms || []).map((r) => ({
     id: r.id,
@@ -336,6 +336,7 @@ export async function createWorld(engine, { mapId = 'calle_del_sol', quality } =
     spawnPoints: gp.spawnPoints,
     navMeshSources: gp.navMeshSources,
     coverPoints: gp.coverPoints,
+    hotspots: gp.hotspots, // sitios por los que pasa la partida: [{ position, w }] (BotManager.js)
     bounds: gp.bounds,
     poly: gp.poly, // contorno de la zona de juego [[x, z], …] o null
     dentro: gp.dentro,

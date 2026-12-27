@@ -136,11 +136,12 @@ def cantos(B, ctx, S, pon):
         P = c['anillo']
         for p, q in zip(P, P[1:] + P[:1]):
             L = math.dist(p, q)
-            m = L / .40
+            paseo = c['tipo'] == 'paseo'                     # los dos paseos de la feria, que es donde más se mira
+            m = L / (.27 if paseo else .40)
             for _ in range(int(m) + (r.random() < m % 1)):
                 t = r.random()
                 x, z = p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t
-                if not (x0 < x < x1 and z0 < z < z1) or r.random() > .52 + .40 * float(D.ruido(x, z, 2.4, 78)):
+                if not (x0 < x < x1 and z0 < z < z1) or r.random() > (.80 if paseo else .52) + .40 * float(D.ruido(x, z, 2.4, 78)):
                     continue
                 n = (-(q[1] - p[1]) / max(L, 1e-6), (q[0] - p[0]) / max(L, 1e-6))
                 lado = [verde(S.capa(x + n[0] * w, z + n[1] * w)) for w in (.12, -.12)]
@@ -148,11 +149,11 @@ def cantos(B, ctx, S, pon):
                     continue
                 w = r.uniform(.0, .16) * (1 if lado[0] else -1)
                 x, z = x + n[0] * w, z + n[1] * w
-                k = (round(x / .3), round(z / .3))
+                k = (round(x / .2), round(z / .2))
                 if k in puestos or not S.libre(x, z, .0):
                     continue
                 puestos[k] = 1
-                pon('mp_hierba_01' if r.random() < .7 else 'mp_hierba_02', x, z, r.uniform(0, 6.28), r.uniform(.42, .78), apoyo=(.4, .4))
+                pon('mp_hierba_01' if r.random() < .7 else 'mp_hierba_02', x, z, r.uniform(0, 6.28), r.uniform(.55, 1.0) if paseo else r.uniform(.42, .78), dy=-.004, apoyo=(.4, .4))
 
 
 def calvas(B, ctx, S, pon):

@@ -195,7 +195,7 @@ def _remate(B, a, e, n, cima, L, tipo, tin, paso=3.0):
     en = lambda t, w, dv: (a[0] + (e[0] - a[0]) * t + n[0] * w, cima(min(t, .99999)) + dv, a[1] + (e[1] - a[1]) * t + n[1] * w)  # noqa: E731
     g = GROSOR / 2
     if tipo == 'teja':
-        o, mat, col = g + .075, 'roof_tiles', (.95, .88, .82, 1)
+        o, mat, col = g + .075, 'roof_tiles', (.80, .80, .79, 1)
         perfil = [(o, -.045), (0, .085), (-o, -.045), (-g, -.045), (-g, -.02)]
         caras = [((o, -.045), (0, .085), mat, col), ((0, .085), (-o, -.045), mat, col), ((g, -.05), (o, -.05), 'mp_hormigon', (1.0, .95, .88, 1)), ((-o, -.05), (-g, -.05), 'mp_hormigon', (1.0, .95, .88, 1))]
         tapa = [(o, -.05), (0, .085), (-o, -.05)]
@@ -221,11 +221,13 @@ def _remate(B, a, e, n, cima, L, tipo, tin, paso=3.0):
     for t, q in ((0.0, tapa[::-1]), (1.0, tapa)):
         B.poly(caras[0][2] if tipo != 'teja' else 'mp_hormigon', [en(t, w, v) for w, v in q], gris(col, .9), 'vc')
 
+ASTILLAS = [(33.1, -19.3)]                                   # trozo de tapia de medio metro que asomaba suelto por encima de su pilar
+
 
 def _linde(B, ctx, a, e, alto, color, estilo, calle, r, ac=None):
     """Un tramo ya cortado, de a hasta e."""
     L = math.dist(a, e)
-    if L < .35:
+    if L < .35 or L < 1.1 and any(math.dist(((a[0] + e[0]) / 2, (a[1] + e[1]) / 2), p) < 1.2 for p in ASTILLAS):
         return
     n = ((e[1] - a[1]) / L, -(e[0] - a[0]) / L)
     zoc = MURETE if estilo == 'celosia' and calle else alto
@@ -379,7 +381,7 @@ def construir(B, ctx):
                 calles += fu in CALLE
                 fuera = not ctx.en_caja(x, z, .5) or -22.4 < x < 22.4 and -125 < z < -81
                 casa = en_casa(x + n[0] * .28, z + n[1] * .28) or en_casa(x - n[0] * .28, z - n[1] * .28)
-                ya = any(abs((x - p[0]) * q[1] - (z - p[1]) * q[0]) < .30 and -.1 < (x - p[0]) * q[0] + (z - p[1]) * q[1] < w + .1 for p, q, w in vistos)
+                ya = any(abs(d[0] * q[1] - d[1] * q[0]) < .35 and abs((x - p[0]) * q[1] - (z - p[1]) * q[0]) < .30 and -.1 < (x - p[0]) * q[0] + (z - p[1]) * q[1] < w + .1 for p, q, w in vistos)
                 no = any(_junto(x, z, p, q) for p, q in QUITA)
                 if fuera or casa or ya or no or fu == 'barranco' and z < 60 or tipo(x, z) in ('barranco', 'via'):
                     quita.append((j * L / m, (j + 1) * L / m))
