@@ -66,6 +66,7 @@ export class PauseMenu {
 
   _closePanel() {
     if (this.panel) this.panel.remove();
+    this.root.querySelector('.ma-asigna')?.remove();
     this.panel = null;
     this._setSel(null);
   }
@@ -88,7 +89,6 @@ export class PauseMenu {
       for (const cb of this._resume) cb();
       return;
     }
-    this._setSel(id);
     if (id === 'settings') {
       const p = this._panel('Ajustes', 'Los cambios se guardan al instante');
       const sp = new SettingsPanel({
@@ -96,6 +96,7 @@ export class PauseMenu {
         bus: this.bus,
         engine: this.engine,
         inGame: true,
+        tab: this.engine?.mando?.activo ? 'mando' : 'juego', // lo suyo, para quien lo tiene en la mano
         ...opciones,
         onChange: this._settingsCbs.length ? (partial) => { for (const cb of this._settingsCbs) cb(partial); } : null,
       });
@@ -123,6 +124,7 @@ export class PauseMenu {
       this.root.append(cf);
       this.panel = cf;
     }
+    this._setSel(id); // al abrir un panel se cierra el de antes, que lo borra
   }
 
   show() {

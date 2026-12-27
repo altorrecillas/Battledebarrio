@@ -279,8 +279,9 @@ export class Player {
     g.pitch = y * PAD_PITCH * s.sensY * sens * (s.invertirY ? -1 : 1) * dt;
     const a = this.ayuda;
     if (a) {
-      const o = (this._pide ??= { mirando: 0, andando: 0, apunta: false, telescopica: false });
+      const o = (this._pide ??= { mirando: 0, andando: 0, gira: 0, apunta: false, telescopica: false });
       o.mirando = f;
+      o.gira = -x;
       o.andando = Math.hypot(m.mueve.x, m.mueve.y);
       o.apunta = this.input.action('ads');
       o.telescopica = this.engine.camera.fov < this.engine.baseFov * 0.5;
@@ -300,7 +301,7 @@ export class Player {
     // Palanca del mando: dirección libre y velocidad según cuánto se empuje. Si se pulsa alguna tecla de andar, mandan las teclas
     const pad = ctl && !fwdIn && !rightIn ? this.mando?.mueve : null;
     const empuje = pad ? Math.min(1, Math.hypot(pad.x, pad.y) * 1.03) : 0;
-    if (empuje > 0) { fwdIn = pad.y; rightIn = pad.x; }
+    if (empuje > 0) { fwdIn = pad.y; rightIn = pad.x; } else if (pad) this._corre = false; // ha soltado la palanca
     _fwd.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     _right.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     _wish.set(0, 0, 0).addScaledVector(_fwd, fwdIn).addScaledVector(_right, rightIn);

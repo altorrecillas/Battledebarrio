@@ -41,7 +41,7 @@ Un mando emparejado con la consola o con otro ordenador se va con ese al encende
 
 **En los menús:** cruceta o palanca izquierda para moverse, A elige, B vuelve, LB y RB cambian de pestaña.
 
-En **Ajustes → Mando** se cambian la sensibilidad, la ayuda de puntería, la respuesta de las palancas, sus zonas muertas y la vibración. También el reparto de los botones: «Normal» (el de la tabla), «Táctico» (agacharse y cuchillo cambiados) o «Arriba» (se dispara con RB y se apunta con LB), y las palancas para zurdos.
+En **Ajustes → Mando** (con el mando, Ajustes se abre ahí) se cambian la sensibilidad, la ayuda de puntería, la respuesta de las palancas, sus zonas muertas y la vibración. También el reparto de los botones: «Normal» (el de la tabla), «Táctico» (agacharse y cuchillo cambiados) o «Arriba» (se dispara con RB y se apunta con LB), y las palancas para zurdos.
 
 ## Si no lo detecta
 
@@ -72,7 +72,7 @@ No hace falta instalar controladores: Linux ya trae los de Xbox y PlayStation.
 
 ## Si los botones salen cambiados
 
-En **Ajustes → Mando**, «Probar botones» enciende en un dibujo lo que se pulsa. Si no coincide, usa «Asignar botones»: el juego los va pidiendo uno a uno y se acuerda de ese mando. Pasa sobre todo con mandos poco corrientes. En Linux, los navegadores más fiables para esto son Brave, Chrome, Chromium y Edge.
+En **Ajustes → Mando**, «Probar botones» enciende en un dibujo lo que se pulsa. Si no coincide, usa «Asignar botones»: el juego los va pidiendo uno a uno, deja probarlos al acabar y se acuerda de ese mando. Para dejarlo a medias, mantén un botón pulsado. Pasa sobre todo con mandos poco corrientes. En Linux, los navegadores más fiables para esto son Brave, Chrome, Chromium y Edge.
 
 Si aun así no va, «Copiar informe» da un texto con lo que ve el navegador (mando, botones y ejes), útil para avisar del fallo. No lleva datos personales.
 

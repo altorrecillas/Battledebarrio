@@ -2,7 +2,7 @@
 //
 //   import { ponMandoFalso } from './mando_falso.mjs';
 //   await ponMandoFalso(page);                          // antes de page.goto()
-//   await page.evaluate(() => __MANDO.conecta('xbox')); // perfiles: xbox, xbox-bt, xbox-firefox, ps5, raro
+//   await page.evaluate(() => __MANDO.conecta('xbox')); // perfiles: xbox, xbox-bt, xbox-firefox, ps5, raro, raro-ejes
 //   await page.evaluate(() => __MANDO.pulsa('A', 80));  // pulsa y suelta (promesa)
 //   await page.evaluate(() => __MANDO.baja('RT', 1));   // mantiene (valor 0–1); sube('RT') lo suelta
 //   await page.evaluate(() => __MANDO.palanca('L', x, y)); // −1..1, con «y» hacia abajo positiva, como el navegador; palanca('R', …)
@@ -28,6 +28,9 @@ const guion = () => {
     // Un mando que no conoce nadie: solo se puede usar asignando los botones a mano
     raro: { id: 'Generic USB Joystick (Vendor: 0079 Product: 0006)', mapping: '', vibra: false,
       f: (e) => ({ b: [e.Y, e.B, e.A, e.X, e.LB, e.RB, e.LT, e.RT, e.VIEW, e.MENU, e.LS, e.RS].map((v) => v || 0), a: [e.lx, e.ly, 0, e.rx, e.ry, ...hat(e)] }) },
+    // Otro desconocido, con los gatillos en ejes: descansan en −1, pero el navegador da 0 hasta que se tocan por primera vez
+    'raro-ejes': { id: 'Generic USB Gamepad (Vendor: 0079 Product: 0011)', mapping: '', vibra: false,
+      f: (e) => ({ b: [e.A, e.B, e.X, e.Y, e.LB, e.RB, e.VIEW, e.MENU, e.LS, e.RS].map((v) => v || 0), a: [e.lx, e.ly, e.LT === undefined ? 0 : t(e.LT), e.rx, e.ry, e.RT === undefined ? 0 : t(e.RT), ...hat(e)] }) },
   };
   let est = null, perfil = null, visto = false, hora = 0; const vibraciones = [];
   const nuevo = () => ({ lx: 0, ly: 0, rx: 0, ry: 0 });

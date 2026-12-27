@@ -67,6 +67,24 @@ if (que === 'numeros') {
     const base = traduce({ id: 'Generic USB Joystick (Vendor: 0079 Product: 0006)', mapping: '', nb: 12, ejes: cero(7) }).mapa, m = conAsignacion(base, { PadA: { b: 2 }, PadB: null });
     ok(m.PadA.b === 2 && !m.PadX && m.PadB.b === 1, 'lo asignado a mano le quita el botón a quien lo tuviera');
   }
+  { // un receptor de teclado y ratón de Microsoft no es un mando
+    const tr = traduce({ id: 'Microsoft 2.4GHz Transceiver v9.0 (Vendor: 045e Product: 0745)', mapping: '', nb: 0, ejes: cero(16) }); ok(tr.tipo === 'supuesta', 'un receptor de ratón de Microsoft no se da por mando de Xbox', tr.tabla);
+  }
+  { // ayuda de puntería con un enemigo que cruza a 3 m/s: cuánto hay que girar con la palanca para no perderlo, en °/s
+    const { AyudaPunteria } = await import('../../src/player/AyudaPunteria.js'), { Vector3: V } = await import('three/webgpu'), g = 57.2958, dt = 1 / 60;
+    const monta = (ayuda, ads) => {
+      const p = { eyePosition: new V(0, 1.65, 0), yaw: 0, pitch: 0, alive: true, adsFactor: ads, team: 'A', sprinting: false }, e = { alive: true, team: 'B', boundsCenter: new V(), eyePosition: new V() };
+      return { p, pon: (x, d) => { e.boundsCenter.set(x, 0.95, -d); e.eyePosition.set(x, 1.65, -d); }, a: new AyudaPunteria({ player: p, combat: { entities: [p, e] }, collision: { lineOfSight: () => true }, mando: { activo: true, ajustes: { ayuda } } }) };
+    };
+    const pide = (ayuda, d) => {
+      const { p, pon, a } = monta(ayuda, 1); let s = 0; pon(-1.5, d); p.yaw = Math.atan2(1.5, d);
+      for (let i = 0; i < 60; i++) { const x = -1.5 + 3 * dt * i; pon(x, d); a.update(dt, { mirando: 0.2, andando: 0, gira: -1, apunta: true, telescopica: false }); const falta = Math.atan2(-x, d) - p.yaw - a.yaw; if (i > 20) s += Math.abs(falta / a.freno) * g / dt / 39; p.yaw += falta + a.yaw; }
+      return +s.toFixed(1);
+    };
+    const r = [10, 20, 40].map((d) => ['no', 'suave', 'normal'].map((k) => pide(k, d))); ok(r.every(([no, suave, normal]) => normal < suave && suave < no && normal > no * 0.35), 'ayuda: seguir a uno que cruza cuesta menos que sin ella, y hay que seguir empujando [sin, suave, normal]', r);
+    const arrastra = (d, corre) => { const { p, pon, a } = monta('normal', 0); let t = 0; p.sprinting = corre; for (let i = 0; i < 240; i++) { pon(-d + 5 * dt * i, d); a.update(dt, { mirando: 0, andando: 1, gira: 0, apunta: false, telescopica: false }); p.yaw += a.yaw; t += a.yaw; } return +(Math.abs(t) * g).toFixed(1); };
+    const q = [5, 10, 20].map((d) => [arrastra(d, false), arrastra(d, true)]); ok(q.every(([anda, corre]) => anda < 4 && corre === 0), 'ayuda: sin mirar, quien cruza apenas arrastra la vista andando, y nada corriendo (grados)', q);
+  }
   ok(identifica('045e-02ea-Microsoft X-Box One S pad').prod === '02ea' && identifica('Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)').nombre === 'Xbox Wireless Controller', 'identificadores');
   ok(familiaDe('DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)') === 'ps' && nombreCorto('Xbox Wireless Controller (Vendor: 045e Product: 0b13)') === 'Mando de Xbox' && familiaDe('Generic USB Joystick (Vendor: 0079 Product: 0006)') === 'otro', 'familias y nombres');
   await acaba();
@@ -128,6 +146,7 @@ if (que === 'jugar') {
   let v = await anda(-0.35); ok(v.v > 0.4 && v.v < 2, 'poco empuje, paso lento', v.v);
   v = await anda(-1); const paso = v.v; ok(v.v > 3.4 && !v.corre, 'a tope anda', v.v);
   await M('pulsa', 'LS', 60); await S(500); v = (await estado()).p; ok(v.corre && v.v > paso * 1.3, 'LS: corre y sigue corriendo sin mantenerlo', v.v);
+  await M('palanca', 'L', 0, 0); await S(600); v = await anda(-1, 500); ok(v.v > 2 && !v.corre, 'soltar la palanca de golpe apaga la carrera', v.v); await M('pulsa', 'LS', 60); await S(400);
   await M('pulsa', 'B', 60); v = (await estado()).p; ok(v.desliza, 'B corriendo: se desliza');
   await S(1100); await M('palanca', 'L', 0, 0); await S(300);
   await E(() => { const p = window.__BDB.session.player; p.crouched = false; });
@@ -140,6 +159,10 @@ if (que === 'jugar') {
   let antes = (await estado()).balas; await M('baja', 'RT', 1); await S(500); await M('sube', 'RT'); await S(150); e = await estado();
   ok(e.balas < antes - 2, 'RT: dispara', `${antes} → ${e.balas}`); ok(!e.down.length, 'y al soltarlo no queda nada pulsado', e.down);
   const vib = await E(() => window.__MANDO.vibraciones.length); ok(['xbox', 'ps5'].includes(perfil) ? vib > 0 : vib === 0, 'vibración al disparar', vib);
+  if (vib) { // una ráfaga entera no puede ser un zumbido seguido
+    await M('pulsa', 'X', 60); await S(3400); const t = await E(async () => { const { vibraciones: l } = window.__MANDO, n = l.length; window.__MANDO.baja('RT', 1); await new Promise((q) => { setTimeout(q, 1500); }); window.__MANDO.sube('RT'); return l.slice(n).map((x) => [x.duration, x.strongMagnitude]); });
+    const suma = t.reduce((a, [ms]) => a + ms, 0); ok(t.length > 10 && suma < 700, 'ráfaga de 1,5 s: vibra menos de la mitad del tiempo', { impulsos: t.length, ms: suma }); e = await estado();
+  }
   antes = e.balas; await M('baja', 'RT', 0.15); await S(250); ok((await estado()).balas === antes, 'un roce del gatillo no dispara'); await M('sube', 'RT');
   await M('baja', 'LT', 1); await S(600); ok((await estado()).p.ads > 0.95, 'LT: apunta');
   await M('palanca', 'R', 0.5, 0); await S(60); const ga = await gira(300); await M('palanca', 'R', 0, 0); await M('sube', 'LT'); await S(500);
@@ -294,14 +317,14 @@ if (que === 'ayuda') {
   // Delante de un enemigo que se vea (o que no), con la mira a `desvio` grados. La posición se le pone al jugador en cada intento
   const r = await E(async () => {
     const espera = (ms) => new Promise((q) => { setTimeout(q, ms); }), p = window.__BDB.session.player, c = window.__BDB.session.combat, col = window.__BDB_ENGINE.collision, F = window.__MANDO, V = p.position.constructor, g = 57.2958, sal = { freno: [], tiron: [], tapado: [], comp: [] };
-    p.takeDamage = () => ({});
+    p.takeDamage = () => ({}); window.__BDB.session.bots.update = () => {}; await espera(100); // quietos: a quien se sigue no se le frena (eso se mide en «numeros»)
     const coloca = (e, visto) => { for (let k = 0; k < 60; k++) { const a = Math.random() * 6.283, d = 7 + Math.random() * 14, q = new V(e.position.x + Math.cos(a) * d, 0, e.position.z + Math.sin(a) * d); q.y = col.groundHeight(q.x, q.z, e.position.y + 2.5) ?? 99; if (Math.abs(q.y - e.position.y) > 1.5 || !col.capsuleFits(new V(q.x, q.y + 0.05, q.z), 0.36, 1.78)) continue;
       const ojo = new V(q.x, q.y + 1.65, q.z); if ((col.lineOfSight(ojo, e.boundsCenter) && col.lineOfSight(ojo, e.eyePosition)) !== visto) continue; if (!visto && (col.lineOfSight(ojo, e.eyePosition) || col.lineOfSight(ojo, e.boundsCenter))) continue; p.position.copy(q); p.velocity.set(0, 0, 0); p.eyePosition.copy(ojo); return true; } return false; };
     const hacia = (e, desvio) => { const o = p.eyePosition, t = e.boundsCenter; p.yaw = Math.atan2(-(t.x - o.x), -(t.z - o.z)) + desvio / g; p.pitch = Math.atan2(t.y + 0.2 - o.y, Math.hypot(t.x - o.x, t.z - o.z)); };
     const error = (e) => { const o = p.eyePosition, t = e.boundsCenter; let a = Math.atan2(-(t.x - o.x), -(t.z - o.z)) - p.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); return a * g; };
     const vivos = (eq) => c.entities.filter((e) => e !== p && e.alive && (e.team === p.team) === (eq === 'A'));
     for (let n = 0; n < 30 && sal.freno.length < 6; n++) { const e = vivos('B')[n % 6]; if (!e || !coloca(e, true)) continue; hacia(e, 0); F.palanca('R', 0.35, 0); let m = 1; for (let i = 0; i < 14; i++) { await espera(16); hacia(e, 0); m = Math.min(m, p.ayuda.freno); } sal.freno.push(+m.toFixed(2)); F.palanca('R', 0, 0); }
-    for (let n = 0; n < 40 && sal.tiron.length < 6; n++) { const e = vivos('B')[n % 6]; if (!e || !coloca(e, true)) continue; await espera(60); hacia(e, 4); const a = Math.abs(error(e)); F.baja('LT', 1); await espera(230); sal.tiron.push([+a.toFixed(1), +Math.abs(error(e)).toFixed(1)]); F.sube('LT'); await espera(400); }
+    for (let n = 0; n < 40 && sal.tiron.length < 6; n++) { const e = vivos('B')[n % 6]; if (!e || !coloca(e, true)) continue; const todos = c.entities.splice(0); c.entities.push(p, e); p.ayuda.olvida(); await espera(60); hacia(e, 4); const a = Math.abs(error(e)); F.baja('LT', 1); await espera(230); sal.tiron.push([+a.toFixed(1), +Math.abs(error(e)).toFixed(1)]); F.sube('LT'); await espera(400); c.entities.splice(0, 2, ...todos); } // él solo: si hay otro más cerca de la mira, tira hacia ese
     for (let n = 0; n < 60 && sal.tapado.length < 6; n++) { const e = vivos('B')[n % 6]; if (!e || !coloca(e, false)) continue; hacia(e, 0); p.ayuda.olvida(); F.palanca('R', 0.35, 0); let m = 1; for (let i = 0; i < 10; i++) { await espera(16); hacia(e, 0); if (p.ayuda.blanco === e || !p.ayuda.blanco) m = Math.min(m, p.ayuda.blanco === e && !col.lineOfSight(p.eyePosition, e.boundsCenter) && !col.lineOfSight(p.eyePosition, e.eyePosition) ? p.ayuda.freno : 1); } sal.tapado.push(+m.toFixed(2)); F.palanca('R', 0, 0); }
     for (let n = 0; n < 40 && sal.comp.length < 5; n++) { const e = vivos('A')[n % 5]; if (!e || !coloca(e, true)) continue; hacia(e, 0); p.ayuda.olvida(); F.palanca('R', 0.35, 0); let m = false; for (let i = 0; i < 10; i++) { await espera(16); hacia(e, 0); m ||= p.ayuda.blanco?.team === 'A'; } sal.comp.push(m); F.palanca('R', 0, 0); }
     return sal;

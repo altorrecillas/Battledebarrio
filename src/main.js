@@ -279,8 +279,16 @@ const GOLPE = { pistol: [0.25, 0.5, 60], smg: [0.2, 0.45, 45], ar: [0.35, 0.5, 6
 
 /** Vibración del mando en partida. Devuelve las funciones para quitarla. */
 function vibraciones(bus, mando, player) {
+  let seguidos = 0, ultimo = 0;
   return [
-    bus.on('weapon:fire', (e) => { if (e.isPlayer) mando.vibra(...(GOLPE[WEAPONS[e.weaponId]?.class] || GOLPE.ar)); }),
+    bus.on('weapon:fire', (e) => {
+      if (!e.isPlayer) return;
+      const [grave, agudo, ms] = GOLPE[WEAPONS[e.weaponId]?.class] || GOLPE.ar, t = performance.now();
+      seguidos = t - ultimo < 200 ? seguidos + 1 : 1;
+      ultimo = t;
+      if (seguidos > 3) mando.vibra(grave * 0.1, agudo * 0.42, 26); // el motor no llega a parar entre dos tiros: una ráfaga entera sería un zumbido seguido
+      else mando.vibra(grave, agudo, ms);
+    }),
     bus.on('weapon:melee', (e) => { if (e.isPlayer && e.stage !== 'swing') mando.vibra(e.stage === 'hit' ? 0.75 : 0.45, 0.45, 90); }),
     bus.on('player:damaged', (e) => mando.vibra(Math.min(1, 0.3 + e.amount / 70), 0.5, 140)),
     bus.on('player:death', () => mando.vibra(1, 0.7, 450)),

@@ -13,6 +13,7 @@ const RELOJ = 33, PARADO = 90; // ms entre lecturas con el bucle del juego parad
 const PERDIDO = 0.3; // s sin verlo para darlo por desconectado
 const RELEVO = 0.5; // s callado el mando en uso para que otro lo releve (hay programas que duplican el mismo mando)
 const DE_FABRICA = 0.08; // lo que se descuenta a la zona muerta cuando el sistema ya pone la suya (los Xbox por Bluetooth en Linux: un 12,5 % por eje)
+const reparto = ({ esquema, zurdo, apuntar, asignaciones }) => JSON.stringify([esquema, zurdo, apuntar, asignaciones]); // lo que cambia qué hace cada botón
 const RATON = 80; // píxeles casi seguidos para volver al ratón: un golpe en la mesa no cuenta
 
 /** Lo que se sabe de un mando mientras está enchufado. */
@@ -30,6 +31,7 @@ class Ficha {
     this.quieto = new Float32Array(4); // dónde descansa cada palanca: una que derive no cuenta como usarla
     this.viva = [false, false]; // la palanca se ha movido de verdad desde la última vez que estuvo en el centro
     this.dudoso = new Uint8Array(N); // gatillos que aún no han dicho dónde están
+    this.libre = new Uint8Array(this.nb); // botones que se han visto sueltos al asignar: los hay que siempre dicen estar apretados
     this.movido = new Uint8Array(g.axes.length); // ejes que ya han marcado algo: los demás dan 0 aunque descansen en otro sitio
     this.mudo = new Uint8Array(4); // palancas que llegan como botón y aún no han dicho nada
     this.enCero = new Float32Array(2); // s que cada palanca ha estado en el 0 exacto…
@@ -51,7 +53,7 @@ class Ficha {
     this.quieto.set(this.eje);
   }
 
-  get nota() { return this.asignado || this.tipo !== 'supuesta' ? 3 : this.nb >= 4 && this.a.length >= 2 ? 1 : 0; }
+  get nota() { return this.asignado ? 3 : this.nb < 4 ? 0 : this.tipo !== 'supuesta' ? 3 : this.a.length >= 2 ? 1 : 0; }
 
   get reconocido() { return this.asignado || this.tipo !== 'supuesta'; }
 
@@ -76,8 +78,8 @@ class Ficha {
     }
   }
 
-  /** Zona muerta de la palanca p: la pedida, menos lo que ya haya quitado el sistema. */
-  zona(p, z) { return this.enCero[p] > 1 && this.suelta[p] < (this.nucleo ? 2 : 0.6) ? Math.min(z, Math.max(0.02, z - DE_FABRICA)) : z; }
+  /** Zona muerta de la palanca p: la pedida. Para mirar (que pide finura), menos lo que ya haya quitado el sistema, salvo que derive. */
+  zona(p, z, mira) { return mira && this.nucleo && this.enCero[p] > 1 && this.suelta[p] < 2 ? Math.min(z, Math.max(0.02, z - DE_FABRICA)) : z; }
 
   /** Traduce la última lectura y mira si lo están tocando. */
   calcula(dt, t) {
@@ -140,6 +142,7 @@ export class Mando {
     this._ausente = 0;
     this._perdido = false;
     this._captura = null;
+    this._previo = null; // lo último capturado: hasta que se suelte no se mira nada más
     this._vibra = { hasta: 0, fuerza: 0, desde: 0 };
     this.fallo = '';
     this.ajusta(ajustes);
@@ -256,7 +259,9 @@ export class Mando {
     if (this.ajustes.apuntar !== 'alternar') this.sueltaAlternado();
     this._botonApuntar = this.ajustes.esquema === 'gatillos' ? 'PadLB' : 'PadLT';
     for (const f of this._fichas.values()) f.traduce(this.ajustes);
-    if (antes) { this._quema(); this._suelta(); this.bus?.emit('mando:ajustes', {}); }
+    if (!antes) return;
+    if (reparto(antes) !== reparto(this.ajustes)) { this._quema(); this._suelta(); } // con los demás no: en un deslizador se mantiene la cruceta
+    this.bus?.emit('mando:ajustes', {});
   }
 
   guardaAsignacion(mapa) { this._ponAsignacion(mapa); }
@@ -373,7 +378,7 @@ export class Mando {
 
   _palancas() {
     const f = this._f, s = this.ajustes, { izq, der, mueve, mira } = this, vale = f && !document.hidden && !this._captura;
-    const mi = vale ? zonaMuerta(f.eje[0], f.eje[1], f.zona(0, s.zonaIzq), izq) : (izq.x = izq.y = 0), md = vale ? zonaMuerta(f.eje[2], f.eje[3], f.zona(1, s.zonaDer), der) : (der.x = der.y = 0);
+    const mi = vale ? zonaMuerta(f.eje[0], f.eje[1], f.zona(0, s.zonaIzq, s.zurdo), izq) : (izq.x = izq.y = 0), md = vale ? zonaMuerta(f.eje[2], f.eje[3], f.zona(1, s.zonaDer, !s.zurdo), der) : (der.x = der.y = 0);
     if (f) { if (!mi) f.viva[0] = false; if (!md) f.viva[1] = false; }
     if (this._palancaQuemada[0]) { if (mi) izq.x = izq.y = 0; else this._palancaQuemada[0] = false; }
     if (this._palancaQuemada[1]) { if (md) der.x = der.y = 0; else this._palancaQuemada[1] = false; }
@@ -427,12 +432,15 @@ export class Mando {
   /**
    * Espera al siguiente control que se mueva y lo da como { b } o { a, s, reposo }. null: se ha cancelado (cancelaCaptura(), otra captura, 12 s sin
    * tocar nada o el mando desconectado); entonces además se llama a alCancelar. Mientras tanto los botones no hacen nada más.
+   * sujeto: s con un botón apretado para dejarlo; da { sujeto: true }. Es la única salida con el mando, que aquí no hace otra cosa.
    */
-  captura({ alCancelar = null } = {}) {
+  captura({ alCancelar = null, sujeto = Infinity } = {}) {
     this.cancelaCaptura();
     return new Promise((ok) => {
-      const f = this._f;
-      this._captura = { ok, alCancelar, f, t: 0, cerca: 0, b: f ? Float32Array.from(f.b) : null, a: f ? Float32Array.from(f.a) : null, antes: f ? Uint8Array.from(f.movido) : null, cand: null };
+      const f = this._f, q = this._previo;
+      if (q && (q.f !== f || performance.now() - q.hora > 1000)) this._previo = null; // aquello ya acabó
+      this._captura = { ok, alCancelar, sujeto, f, t: 0, apretado: 0, espera: 0, suelto: 0, b: f ? Float32Array.from(f.b) : null, a: f ? Float32Array.from(f.a) : null, antes: f ? Uint8Array.from(f.movido) : null, cand: null };
+      if (this._previo) for (let i = 0; i < f.a.length; i++) if (!q.van.includes(i)) this._captura.a[i] = q.a[i]; // dónde descansan los demás ya se sabe: puede que ya se esté moviendo el siguiente
       this._suelta();
       this._quema();
     });
@@ -441,7 +449,7 @@ export class Mando {
   cancelaCaptura() {
     const c = this._captura;
     if (!c) return;
-    this._captura = null;
+    this._captura = this._previo = null;
     c.ok(null);
     c.alCancelar?.();
   }
@@ -450,7 +458,12 @@ export class Mando {
     const c = this._captura, f = this._f;
     c.t += dt;
     if (c.t > 12 || !f) { this.cancelaCaptura(); return; }
-    if (c.f !== f || c.b.length !== f.nb || c.a.length !== f.a.length) { c.f = f; c.b = new Float32Array(f.nb); c.a = Float32Array.from(f.a); c.antes = Uint8Array.from(f.movido); c.cand = null; } // han cogido otro mando
+    if (c.f !== f || c.b.length !== f.nb || c.a.length !== f.a.length) { c.f = f; c.b = new Float32Array(f.nb); c.a = Float32Array.from(f.a); c.antes = Uint8Array.from(f.movido); c.cand = this._previo = null; } // han cogido otro mando
+    let alguno = false;
+    for (let i = 0; i < f.nb; i++) { if (f.b[i] < 0.2) f.libre[i] = 1; else if (f.b[i] > 0.6 && f.libre[i]) alguno = true; }
+    c.apretado = alguno ? c.apretado + dt : 0;
+    if (c.apretado > c.sujeto) { this._captura = this._previo = null; this._quema(); c.ok({ sujeto: true }); return; }
+    if (this._previo && !this._yaSuelto(c, f, dt)) return;
     if (!c.cand) {
       let b, a;
       for (let i = 0; i < f.nb; i++) {
@@ -464,8 +477,23 @@ export class Mando {
     const r = this._decideCaptura(c, f, dt);
     if (!r) return;
     this._captura = null;
+    const { b, a: eje, v0 } = c.cand, suyo = r.a !== undefined, van = []; // un gatillo puede ser botón y eje a la vez: se espera a los dos
+    for (let i = 0; i < f.a.length; i++) if (i === eje || Math.abs(f.a[i] - c.a[i]) > 0.3) van.push(i);
+    this._previo = { f, b, eje, van, reposo: suyo ? r.reposo : c.a[eje], s: suyo ? r.s : Math.sign(v0 - c.a[eje]), a: c.a, hora: performance.now() };
     this._quema();
     c.ok(r);
+  }
+
+  /** ¿Se ha soltado ya el último control capturado? Si no, al soltarlo se tomaría por otro y quedaría apretado para siempre. */
+  _yaSuelto(c, f, dt) {
+    const { b, eje, van, reposo, s } = this._previo, v = f.a[eje];
+    const sigue = f.b[b] > 0.3 || (eje !== undefined && (Math.abs(reposo) > 1.05 ? Math.abs(v) <= 1.05 : (v - reposo) * s > 0.3));
+    if (sigue) { c.suelto = 0; c.espera += dt; } else c.suelto += dt;
+    for (const i of van) c.a[i] = f.a[i];
+    if (sigue ? c.espera < 4 : c.suelto < 0.05) return false; // el muelle tarda un poco en parar; y si no se mueve de ahí, es que ahí descansa
+    this._previo = null;
+    c.antes.set(f.movido);
+    return true;
   }
 
   /** Qué control es el candidato, o null si aún no está claro. */

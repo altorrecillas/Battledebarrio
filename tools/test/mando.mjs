@@ -2,10 +2,11 @@
 // (dónde está el jugador, balas, arma, ajustes guardados), no con que no haya errores.
 //   node tools/test/mando.mjs vuelta [perfil]     menú → Ajustes → Mando → Armamento → otro mapa → partida → pausa → morir → fin → menú → otra partida
 //   node tools/test/mando.mjs esencial [perfil]   menú → partida → todos los botones → pausa → fin → menú   (perfiles de mando_falso.mjs)
-//   node tools/test/mando.mjs raro                mando desconocido: se asignan los botones desde los menús, sin ratón, y se juega
+//   node tools/test/mando.mjs raro [perfil]       mando desconocido (raro o raro-ejes): se asignan los botones desde los menús, sin ratón, y se juega
 //   node tools/test/mando.mjs casos [perfil]      ya encendido al cargar, A mantenida, gatillo al pausar, deriva, desconexión, teclado y vuelta
 //   node tools/test/mando.mjs coste [perfil]      lo que cuesta cada lectura del mando
 // Opciones: --out carpeta (capturas) · --map id (mapa con el que se carga) · --otro id (el que se elige en el menú) · --base http://… (servidor ya abierto)
+//           --toque ms (en «raro», cuánto se mantiene cada botón al asignarlo: 230, como una persona)
 // El navegador de verdad da el sonido y la captura del ratón con un botón del mando; con uno simulado no se puede comprobar.
 import puppeteer from 'puppeteer-core';
 import fs from 'node:fs';
@@ -15,8 +16,8 @@ import { ponMandoFalso } from './mando_falso.mjs';
 
 const args = process.argv.slice(2), sueltos = args.filter((a, i) => !a.startsWith('--') && !args[i - 1]?.startsWith('--'));
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; };
-const [que = 'vuelta', pedido] = sueltos, perfil = que === 'raro' ? 'raro' : pedido || 'xbox';
-const out = opt('out', null), mapa = opt('map', 'calle_del_sol'), otro = opt('otro', 'albanchez');
+const [que = 'vuelta', pedido] = sueltos, perfil = pedido || (que === 'raro' ? 'raro' : 'xbox');
+const toque = Number(opt('toque', 230)), out = opt('out', null), mapa = opt('map', 'calle_del_sol'), otro = opt('otro', 'albanchez');
 const conVibracion = ['xbox', 'ps5'].includes(perfil);
 const { base } = await servir(opt('base', null));
 
@@ -42,7 +43,15 @@ const S = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const E = (f, ...a) => page.evaluate(f, ...a);
 const M = (k, ...a) => E((q, z) => window.__MANDO[q](...z), k, a);
 let cambio = {}; // mando sin asignar: qué botón de verdad hace de cada uno
-const P = async (k, ms = 80) => { await M('pulsa', cambio[k] || k, ms); await S(40); };
+/** Pulsa y suelta: ms como poco, y lo bastante para que el juego lo lea aunque vaya a tirones (cargando por detrás, un toque corto se puede perder). */
+const P = async (k, ms = 80) => {
+  await E(async (b, t) => {
+    const F = window.__MANDO, m = window.__BDB?.mando, espera = (q) => new Promise((ok) => { setTimeout(ok, q); });
+    const lecturas = async (min) => { let l = 0; const quita = m?.alSondear(() => { l++; }), t0 = performance.now(); await espera(min); while (m && l < 3 && performance.now() - t0 < 3000) await espera(5); quita?.(); };
+    F.baja(b); await lecturas(t); F.sube(b); await lecturas(50);
+  }, cambio[k] || k, ms);
+  await S(40);
+};
 const hasta = (f, ms = 3000, ...a) => page.waitForFunction(f, { timeout: ms, polling: 30 }, ...a).then(() => true, () => false);
 const foto = async (nombre) => {
   if (!out) return;
@@ -184,6 +193,8 @@ async function pausa() {
   await P('MENU'); await S(250); let e = await est(); ok(e.state === 'paused' && e.pausa && !e.juega, 'Menu: pausa', e.state); ok(/Continuar/.test(e.foco), 'con el foco en Continuar', e.foco);
   const t = e.t; await S(400); ok((await est()).t === t, 'la partida está parada'); await foto('pausa');
   await elige({ sel: '.bdb-pause .m-item', texto: 'Ajustes' }, 'Ajustes'); e = await est(); ok(e.panel === 'Ajustes', 'Ajustes desde la pausa', e.panel);
+  ok(await E(() => document.querySelector('.bdb-tab.sel')?.textContent === 'Mando' && document.querySelector('.bdb-pause .m-item.sel')?.textContent === 'Ajustes'), 'se abre en Mando, y el menú marca Ajustes');
+  for (let i = 0; i < 5 && !(await E(() => document.querySelector('.bdb-tab.sel')?.textContent === 'Juego')); i++) { await P('LB'); await S(100); }
   const fov = await E(() => window.__BDB.settings.fov); ok((await ve({ fila: 'Campo de visión' })) >= 0, 'llega al campo de visión'); await P('RIGHT'); await S(100);
   const f = await E(() => [window.__BDB.settings.fov, window.__BDB_ENGINE.baseFov, JSON.parse(localStorage.getItem('bdb.settings.v1')).fov]); ok(f.every((x) => x === fov + 1), 'el ajuste se aplica en la partida y se guarda', [fov, ...f]); await P('LEFT');
   await P('B'); await S(200); e = await est(); ok(!e.panel && e.state === 'paused', 'B cierra los ajustes y sigue en pausa', [e.panel, e.foco]);
@@ -217,21 +228,27 @@ if (que === 'vuelta') {
   parte('menú'); await M('conecta', perfil); await S(150); ok(!(await est()).con, 'sin pulsar nada, el navegador no enseña el mando'); await P('A'); await S(250);
   let e = await est(); ok(e.con && e.activo && e.rec && /Jugar/.test(e.foco) && !e.panel, 'el primer toque lo despierta y enseña el foco, sin elegir nada', [e.foco, e.panel]); await foto('menu');
 
-  parte('Ajustes → Mando'); await elige({ sel: '.bdb-menu .m-item', texto: 'Ajustes' }, 'Ajustes');
+  parte('Ajustes → Mando'); await elige({ sel: '.bdb-menu .m-item', texto: 'Ajustes' }, 'Ajustes'); ok(await E(() => document.querySelector('.bdb-tab.sel')?.textContent === 'Mando'), 'con el mando, Ajustes se abre en Mando');
+  for (let i = 0; i < 5 && !(await E(() => document.querySelector('.bdb-tab.sel')?.textContent === 'Gráficos')); i++) { await P('RB'); await S(100); }
+  ok(await E(() => document.querySelector('.nm-foco')?.matches('.bdb-seg .sel')), 'en Gráficos, el foco va a la calidad que está puesta', (await est()).foco);
   for (let i = 0; i < 5 && !(await E(() => document.querySelector('.bdb-tab.sel')?.textContent === 'Mando')); i++) { await P('RB'); await S(100); }
   ok(await E(() => document.querySelector('.bdb-tab.sel')?.textContent === 'Mando'), 'RB lleva a la pestaña Mando'); ok(await E(() => /listo para jugar/.test(document.querySelector('.ma-que')?.textContent || '')), 'dice que está listo para jugar', await E(() => document.querySelector('.ma-que h4')?.textContent)); await foto('ajustes_mando');
+  ok(/Sensibilidad horizontal/.test(await E(() => document.querySelector('.nm-foco')?.closest('.bdb-row')?.textContent || '')), 'y el foco va a la sensibilidad, no a «Asignar botones»');
   const sens = () => E(() => [window.__BDB.settings.mando.sensX, window.__BDB.mando.ajustes.sensX, JSON.parse(localStorage.getItem('bdb.settings.v1'))?.mando?.sensX]);
   ok((await ve({ fila: 'Sensibilidad horizontal' })) >= 0, 'llega a la sensibilidad'); await P('RIGHT'); await P('RIGHT'); let v = await sens(); ok(v.every((x) => Math.abs(x - 1.1) < 1e-6), 'cruceta → la sube, se aplica y se guarda', v); await P('LEFT'); await P('LEFT');
+  await M('baja', 'RIGHT'); await S(1500); await M('sube', 'RIGHT'); v = await sens(); ok(v[0] > 1.3, 'mantener la cruceta sigue subiendo', v[0]); await M('palanca', 'L', -1, 0); await hasta('window.__BDB.settings.mando.sensX < 1.02', 4000); await M('palanca', 'L', 0, 0); await S(100); while ((await sens())[0] < 0.99) await P('RIGHT');
   ok((await ve({ fila: 'Invertir eje vertical' })) >= 0, 'llega a invertir el eje'); await P('A'); ok(await E(() => window.__BDB.mando.ajustes.invertirY === true), 'A lo enciende'); await P('A'); ok(await E(() => window.__BDB.mando.ajustes.invertirY === false), 'y lo apaga');
   ok((await ve({ fila: 'Esquema' })) >= 0, 'llega al esquema'); await P('RIGHT'); await P('A'); v = await E(async () => { const { KEYMAP } = await import('/src/config.js'); return [window.__BDB.mando.ajustes.esquema, KEYMAP.crouch.at(-1), KEYMAP.melee.at(-1)]; }); ok(v.join() === 'tactico,PadRS,PadB', 'esquema táctico: agacharse y cuchillo cambiados', v); await P('LEFT'); await P('A'); ok(await E(() => window.__BDB.mando.ajustes.esquema === 'normal'), 'y de vuelta al normal');
   ok((await ve({ sel: '.bdb-panel .bdb-btn', texto: 'Probar botones' })) >= 0, 'llega a Probar botones'); await P('A'); await S(150); await M('baja', 'DOWN'); await M('baja', 'Y'); await S(200);
   v = await E(() => [...document.querySelectorAll('.ma-dibujo [data-p].on')].map((x) => x.dataset.p).sort().join()); ok(v === 'PadDown,PadY', 'se encienden en el dibujo y el menú no se mueve', [v, (await est()).foco]); await foto('probar_botones'); await M('suelta'); await S(80); await M('baja', 'B'); await S(1250); await M('sube', 'B'); await S(150); e = await est(); ok(e.panel === 'Ajustes' && await E(() => !document.querySelector('[data-captura]')), 'mantener B termina la prueba sin cerrar los ajustes', e.panel);
+  await elige({ sel: '.bdb-panel .bdb-btn', texto: 'Asignar botones' }, 'Asignar botones'); await P('A'); await S(300); ok(await E(() => /1 de 20/.test(document.querySelector('.ma-paso')?.textContent) && !document.querySelector('.nm-foco')), 'asignando, ningún botón de la tarjeta parece enfocado');
+  await M('baja', 'B'); await S(1900); ok(await E(() => !document.querySelector('.ma-asigna')), 'mantener un botón sale de asignar'); await M('sube', 'B'); await S(200); e = await est(); ok(e.panel === 'Ajustes' && await E(() => !Object.keys(window.__BDB.mando.ajustes.asignaciones).length), 'sin cambiar nada ni cerrar los ajustes', e.panel);
   await P('B'); await S(200); e = await est(); ok(!e.panel && /Ajustes/.test(e.foco), 'B vuelve al menú, con el foco en Ajustes', e.foco);
 
   parte('Armamento'); await elige({ sel: '.bdb-menu .m-item', texto: 'Armamento' }, 'Armamento'); ok((await est()).panel === 'Armamento', 'abre Armamento'); await elige({ sel: '.bdb-wpn', texto: 'Subfusil' }, 'el subfusil');
   v = await E(() => [document.querySelector('.bdb-wpn.sel .w-n')?.textContent, JSON.parse(localStorage.getItem('bdb.loadout.v1'))?.primary]); ok(v[1] === 'chispa_smg', 'arma cambiada y guardada', v); await foto('armamento'); await P('B'); await S(200);
 
-  parte('Jugar en otro mapa'); await elige({ sel: '.bdb-menu .m-item', texto: 'Jugar' }, 'Jugar'); await S(400); const nombre = await E((id) => window.__BDB.menu.constructor && [...document.querySelectorAll('.bdb-mapcard')].map((c) => [c.querySelector('img')?.src || '', c.querySelector('.mp-n').textContent]).find(([s]) => s.includes(id))?.[1], otro);
+  parte('Jugar en otro mapa'); await elige({ sel: '.bdb-menu .m-item', texto: 'Jugar' }, 'Jugar'); await S(400); const nombre = await E((id) => [...document.querySelectorAll('.bdb-mapcard')].map((c) => [c.querySelector('img')?.src || '', c.querySelector('.mp-n').textContent]).find(([s]) => s.includes(id))?.[1], otro);
   await elige({ sel: '.bdb-mapcard', texto: nombre || otro }, nombre || otro); e = await est(); ok(/Desplegar/.test(e.foco) && await E((id) => window.__BDB.menu.map === id, otro), 'mapa marcado y foco en Desplegar', e.foco); await foto('otro_mapa'); await P('A'); await S(600); await foto('cargando');
   await enPartida(); e = await est(); ok(e.mapa === otro && e.modo === 'tdm' && e.w.id === 'chispa_smg', 'partida en el mapa elegido y con el arma elegida', [e.mapa, e.modo, e.w.id]); await foto('partida');
   parte('la partida'); await acciones(); parte('pausa'); await pausa();
@@ -255,34 +272,41 @@ if (que === 'esencial') {
   // cada botón, el suyo
   await E(() => { window.__BDB.navega.raiz.dataset.captura = ''; }); const malos = [];
   for (const [k, c] of Object.entries({ A: 'PadA', B: 'PadB', X: 'PadX', Y: 'PadY', LB: 'PadLB', RB: 'PadRB', LT: 'PadLT', RT: 'PadRT', VIEW: 'PadView', MENU: 'PadMenu', LS: 'PadLS', RS: 'PadRS', UP: 'PadUp', DOWN: 'PadDown', LEFT: 'PadLeft', RIGHT: 'PadRight' })) {
-    await M('baja', k); await S(70); const r = await E(() => ['PadA', 'PadB', 'PadX', 'PadY', 'PadLB', 'PadRB', 'PadLT', 'PadRT', 'PadView', 'PadMenu', 'PadLS', 'PadRS', 'PadUp', 'PadDown', 'PadLeft', 'PadRight'].filter((x) => window.__BDB.mando.mantiene(x)).join()); if (r !== c) malos.push([k, r]); await M('sube', k); await S(50);
+    await M('baja', k); await hasta((x) => window.__BDB.mando.mantiene(x), 600, c); const r = await E(() => ['PadA', 'PadB', 'PadX', 'PadY', 'PadLB', 'PadRB', 'PadLT', 'PadRT', 'PadView', 'PadMenu', 'PadLS', 'PadRS', 'PadUp', 'PadDown', 'PadLeft', 'PadRight'].filter((x) => window.__BDB.mando.mantiene(x)).join()); if (r !== c) malos.push([k, r]); await M('sube', k); await S(50);
   }
   ok(!malos.length, 'los 16 botones, cada uno el suyo', malos); await E(() => { delete window.__BDB.navega.raiz.dataset.captura; }); await S(150);
   await despliega(); await acciones(); await pausa(); await fin(); await nadieHaTocado(); await acaba();
 }
 
 if (que === 'raro') {
-  await page.goto(`${base}/?quality=low&map=${mapa}`, { waitUntil: 'domcontentloaded' }); await cargado(); await S(1000); await M('conecta', 'raro'); await P('A'); await S(700);
+  await page.goto(`${base}/?quality=low&map=${mapa}`, { waitUntil: 'domcontentloaded' }); await cargado(); await S(1000); await M('conecta', perfil); await P('A'); await S(700);
   let e = await est(); ok(e.con && !e.rec, 'conectado, sin reconocer', e.foco); ok(await E(() => /sin reconocer/i.test(document.querySelector('.av-tarjeta')?.textContent || '')), 'sale el aviso para asignar los botones'); await foto('aviso');
   // Sin asignar, el juego toma por A el primer botón, que en este mando es el de arriba (Y), y por X e Y los otros dos
-  cambio = { A: 'Y', X: 'A', Y: 'X' };
+  if (perfil === 'raro') cambio = { A: 'Y', X: 'A', Y: 'X' };
   const antes = (await est()).foco; await P('DOWN'); ok((await est()).foco !== antes, 'la cruceta ya mueve el foco', [antes, (await est()).foco]);
   await elige({ sel: '.av-tarjeta button', texto: 'Asignar' }, 'Asignar botones, en el aviso'); await S(200); e = await est(); ok(e.panel === 'Ajustes' && await E(() => document.querySelector('.bdb-tab.sel')?.textContent === 'Mando'), 'abre Ajustes → Mando', e.panel);
   await elige({ sel: '.bdb-panel .bdb-btn', texto: 'Asignar botones' }, 'Asignar botones'); await S(200); ok(/Empezar/.test((await est()).foco), 'foco en Empezar', (await est()).foco); await foto('asignar'); await P('A', 120); await S(300);
   const pasos = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'VIEW', 'MENU', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'LS', 'RS', ['L', 1, 0], ['L', 0, -1], ['R', 1, 0], ['R', 0, -1]];
-  let i = 0;
+  let i = 0, dejado = false;
   for (; i < pasos.length; i++) {
+    if (i === 4 && !dejado) { // a medias, se mantiene un botón para dejarlo, y se sigue
+      dejado = true; const lleva = cambio; await M('baja', 'LB'); await S(1900); await M('sube', 'LB'); await S(200); ok(/Lo dejas/.test(await E(() => document.querySelector('.ma-asigna h4')?.textContent)) && /Seguir/.test((await est()).foco), 'manteniendo un botón pregunta si se deja', (await est()).foco); await foto('lo_dejas'); await P('A', 100); cambio = lleva; await S(200);
+      ok(/· 5 de/.test(await E(() => document.querySelector('.ma-paso')?.textContent)), 'y al seguir, vuelve a pedir ese mismo', await E(() => document.querySelector('.ma-paso')?.textContent));
+    }
     const k = pasos[i], hay = await E(() => document.querySelector('.ma-paso')?.textContent); if (!new RegExp(`· ${i + 1} de`).test(hay || '')) break;
     if (Array.isArray(k)) await M('palanca', ...k); else await M('baja', k);
-    await S(230); if (Array.isArray(k)) await M('palanca', k[0], 0, 0); else await M('sube', k); if (i === 9) await foto('asignando');
+    await S(toque); if (Array.isArray(k)) await M('palanca', k[0], 0, 0); else await M('sube', k); if (i === 9) await foto('asignando');
     await hasta((t) => document.querySelector('.ma-paso')?.textContent !== t, 1500, hay); await S(60);
   }
   ok(i === pasos.length, 'los 20 pasos, uno detrás de otro', [i, await E(() => document.querySelector('.ma-asigna p')?.textContent)]); cambio = {}; await foto('asignado');
-  await S(300); e = await est(); ok(e.rec, 'ya se reconoce'); ok(/Está bien/.test(e.foco), 'foco en Está bien', e.foco); await P('A'); await S(250); ok(await E(() => !document.querySelector('.ma-asigna')), 'y la A nueva lo cierra');
+  await S(300); e = await est(); ok(e.rec, 'ya se reconoce'); await P('A'); await P('DOWN'); await S(150); ok(await E(() => /Pruébalo/.test(document.querySelector('.ma-asigna h4')?.textContent || '')), 'probando, la A no lo cierra');
+  await M('baja', 'X'); await S(150); ok(await E(() => [...document.querySelectorAll('.ma-asigna [data-p].on')].map((x) => x.dataset.p).join() === 'PadX'), 'se enciende el que toca'); await M('sube', 'X'); await S(80); await M('baja', 'B'); await S(1250); await M('sube', 'B'); await S(200);
+  e = await est(); ok(/Está bien/.test(e.foco), 'mantener B acaba la prueba: foco en Está bien', e.foco); await P('A'); await S(250);
+  if (!ok(await E(() => !document.querySelector('.ma-asigna')), 'y la A nueva lo cierra')) { console.log('        sin tocar nada se lee:', corto(await E(() => ['PadUp', 'PadDown', 'PadLeft', 'PadRight', 'PadLT', 'PadRT'].filter((c) => window.__BDB.mando.mantiene(c)))), corto(await E(() => window.__BDB.mando.ajustes.asignaciones))); await acaba(); }
   ok(await E(() => Object.keys(JSON.parse(localStorage.getItem('bdb.settings.v1')).mando.asignaciones).length === 1), 'guardado para ese mando'); await P('B'); await S(250); ok(!(await est()).panel, 'la B nueva vuelve al menú', (await est()).panel);
   await despliega(); await acciones(); await pausa(); await fin();
   // Al volver otro día se acuerda
-  await page.reload({ waitUntil: 'domcontentloaded' }); await cargado(); await S(800); await M('conecta', 'raro'); await P('A'); await S(600); e = await est(); ok(e.rec && await E(() => !document.querySelector('.av-tarjeta')), 'al volver a cargar, sigue asignado y no avisa', e.foco); await P('A'); await S(300); ok((await est()).panel === 'Jugar', 'y la A es la A', (await est()).panel);
+  await page.reload({ waitUntil: 'domcontentloaded' }); await cargado(); await S(800); await M('conecta', perfil); await P('A'); await S(600); e = await est(); ok(e.rec && await E(() => !document.querySelector('.av-tarjeta')), 'al volver a cargar, sigue asignado y no avisa', e.foco); await P('A'); await S(300); ok((await est()).panel === 'Jugar', 'y la A es la A', (await est()).panel);
   await nadieHaTocado(); await acaba();
 }
 
@@ -298,7 +322,8 @@ if (que === 'casos') {
 
   parte('deriva de 0,08 jugando'); await S(1500);
   const deriva = async (l, x, y) => { const a = await est(); await M('palanca', l, x, y); await S(1000); const b = await est(); await S(2500); const c = await est(); await S(2000); const d = await est(); await M('palanca', l, 0, 0); await S(700); return { giro1s: Math.abs(b.p.yaw - a.p.yaw) * 57.3, giro3s: Math.abs(c.p.yaw - a.p.yaw) * 57.3, giroLuego: Math.abs(d.p.yaw - c.p.yaw) * 57.3, anda1s: lejos(a.p, b.p), anda3s: lejos(a.p, c.p), andaLuego: lejos(c.p, d.p), inclina: Math.abs(d.p.pitch - a.p.pitch) * 57.3 }; };
-  v = await deriva('R', 0.08, 0); ok(v.giro3s < 0.2 && v.giroLuego < 0.05, 'palanca derecha: la vista no se mueve sola (grados)', v);
+  // En los Xbox por Bluetooth en Linux el sistema ya quita un 12,5 %: ahí 0,08 es casi un 20 % de deriva, y para no perder finura al apuntar se tarda 2 s en darla por tal
+  const quitado = await E(() => window.__BDB.mando._f.nucleo); v = await deriva('R', 0.08, 0); ok(quitado ? v.giro3s < 6 && v.giroLuego < 0.05 : v.giro3s < 0.2 && v.giroLuego < 0.05, quitado ? 'palanca derecha: la vista se para sola a los 2 s (grados)' : 'palanca derecha: la vista no se mueve sola (grados)', v);
   v = await deriva('L', 0.08, 0); ok(v.anda3s < 0.05 && v.andaLuego < 0.02, 'palanca izquierda: no anda solo (metros)', v);
   v = await deriva('L', 0.06, 0.06); ok(v.anda3s < 0.05 && v.andaLuego < 0.02, 'lo mismo en diagonal', v);
 

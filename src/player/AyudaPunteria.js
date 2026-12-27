@@ -1,6 +1,6 @@
 // Ayuda a la puntería con mando, como en los juegos de consola. Con ratón no hace nada.
-//   Freno     la mirada va más despacio al pasar por encima de un enemigo
-//   Compañía  si el enemigo (o el jugador) se mueve, la mirada le sigue en parte, y solo mientras se toque alguna palanca
+//   Freno     la mirada va más despacio al pasar por encima de un enemigo. No al seguir a uno que se mueve: ahí costaría más que sin ayuda
+//   Compañía  si el enemigo (o el jugador) se mueve, la mirada le sigue en parte mientras se toque la palanca de mirar; solo andando, apenas; corriendo, nada
 //   Tirón     al empezar a apuntar cerca de uno, un empujón corto hacia él
 // Nunca con compañeros ni con quien no se ve: la línea de visión se comprueba unas pocas veces por segundo.
 import * as THREE from 'three/webgpu';
@@ -25,6 +25,7 @@ export class AyudaPunteria {
     this._otra = 0;
     this._t = 0;
     this._dy = this._dp = 0; // dirección al blanco en el fotograma anterior
+    this._w = 0; // rad/s a los que se va de lado, suavizado
     this._apuntaba = false;
     this._tiron = 0;
     this._ty = this._tp = 0;
@@ -70,11 +71,11 @@ export class AyudaPunteria {
     return mejor && this._seVe(mejor) ? mejor : segundo && this._seVe(segundo) ? segundo : null;
   }
 
-  /** mirando, andando: fuerza de las palancas (0..1) · apunta: se está pidiendo apuntar · mira: con mira telescópica */
-  update(dt, { mirando, andando, apunta, telescopica }) {
+  /** mirando, andando: fuerza de las palancas (0..1) · gira: hacia dónde (el signo, como yaw) · apunta: se está pidiendo apuntar · telescopica: con esa mira */
+  update(dt, { mirando, andando, gira, apunta, telescopica }) {
     this.yaw = this.pitch = 0;
     const n = this.mando.activo ? NIVEL[this.mando.ajustes.ayuda] : null, p = this.player;
-    if (!n || !p.alive || dt <= 0) { this.olvida(); this._apuntaba = apunta; return; }
+    if (!n || !p.alive || dt <= 0 || (p.sprinting && !apunta)) { this.olvida(); this._apuntaba = apunta; return; }
     this._t += dt;
     const ads = p.adsFactor, empieza = apunta && !this._apuntaba && ads < 0.5;
     this._apuntaba = apunta;
@@ -82,7 +83,7 @@ export class AyudaPunteria {
       this._otra = MIRA;
       const e = this._busca(empieza ? 5 * G : 4 * G);
       if (e) {
-        if (e !== this.blanco) { this.blanco = e; const d = this._mide(e, this.d); this._dy = d.yaw; this._dp = d.centro; }
+        if (e !== this.blanco) { this.blanco = e; const d = this._mide(e, this.d); this._dy = d.yaw; this._dp = d.centro; this._w = 0; }
         this._visto = this._t;
       }
     }
@@ -92,10 +93,13 @@ export class AyudaPunteria {
       const d = this._mide(this.blanco, this.d), cerca = d.radio + (ads > 0.5 ? 0.9 : 1.6) * G;
       const dentro = Math.min(1, Math.max(0, 1.6 - d.err / cerca) / 0.6); // 1 encima del cuerpo, 0 a poco más de medio cuerpo de él
       const lejania = telescopica && ads > 0.5 ? 0.5 : 1; // con la mira telescópica se ayuda la mitad
-      freno = 1 - n.freno * dentro * lejania;
-      if (mirando > 0.02 || andando > 0.05) {
-        const k = n.sigue * dentro * lejania * Math.min(1, 0.35 + Math.max(mirando, andando)), tope = 70 * G * dt;
-        this.yaw = Math.min(tope, Math.max(-tope, giro(d.yaw - this._dy))) * k;
+      const va = giro(d.yaw - this._dy), con = mirando > 0.02 ? 1 : andando > 0.05 ? 0.35 * andando : 0;
+      this._w += (va / dt - this._w) * (1 - Math.exp(-dt * 15));
+      const siguiendo = this._w * gira > 0 ? Math.min(1, Math.abs(this._w) / (6 * G)) : 0; // la palanca va con él
+      freno = 1 - n.freno * dentro * lejania * (1 - siguiendo);
+      if (con) {
+        const k = n.sigue * dentro * lejania * con, tope = 70 * G * dt;
+        this.yaw = Math.min(tope, Math.max(-tope, va)) * k;
         this.pitch = Math.min(tope, Math.max(-tope, d.centro - this._dp)) * k * 0.6;
       }
       if (empieza && d.err > d.radio * 0.5 && d.err < 5 * G + d.radio) {

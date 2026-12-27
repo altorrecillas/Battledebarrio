@@ -94,7 +94,7 @@ export function traduce({ id, mapping, nb, ejes, botones = [] }) {
     return { tipo: 'conocida', tabla: 'firefoxBt', mapa: T.firefoxBt };
   }
   if (mapping === 'standard') return { tipo: 'estandar', tabla: 'estándar', mapa: ESTANDAR };
-  const na = ejes.length, fam = familiaDe(id), g = gatillosEn(ejes);
+  const na = ejes.length, fam = nb < 10 ? '' : familiaDe(id), g = gatillosEn(ejes); // con menos botones no es un mando: hay receptores de teclado y ratón del mismo fabricante
   let t = null;
   if (fam === 'xbox') {
     // los ejes que descansan en −1 no engañan; si aún no se sabe (el navegador da 0 hasta que se tocan), por el modelo y el número de botones

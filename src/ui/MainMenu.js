@@ -46,7 +46,8 @@ export class MainMenu {
     this.panel = null;
     this._build();
     this.nav = new NavegaMando({ mando: this.engine?.mando, bus: this.bus }); // mando, flechas, Intro y Esc
-    this._offs = [this.bus?.on('mando:conectado', () => this._miraMando())];
+    const pie = () => { this.foot.innerHTML = this._footHTML(); };
+    this._offs = [this.bus?.on('mando:conectado', () => { pie(); this._miraMando(); }), this.bus?.on('mando:desconectado', pie)];
   }
 
   onPlay(cb) { this._play.push(cb); }
@@ -94,7 +95,8 @@ export class MainMenu {
   _worldName() { return this.engine?.world?.name || mapInfo(this.map).name; }
 
   _footHTML() {
-    return `<span><b>${esc(this._worldName())}</b> · Mapa</span><span>Motor <b>${esc(this._backendName())}</b>${this.engine?.guard?.nivel ? ' · texturas ligeras (faltó memoria gráfica)' : ''}</span>`;
+    return `<span><b>${esc(this._worldName())}</b> · Mapa</span><span>Motor <b>${esc(this._backendName())}</b>${this.engine?.guard?.nivel ? ' · texturas ligeras (faltó memoria gráfica)' : ''}</span>${
+      this.engine?.mando && !this.engine.mando.conectado ? '<span class="m-pad">¿Tienes mando? Pulsa A · Si no responde, Ajustes → Mando</span>' : ''}`;
   }
 
   _backendName() {
@@ -116,6 +118,7 @@ export class MainMenu {
 
   _closePanel() {
     if (this.panel) this.panel.remove();
+    this.root.querySelector('.ma-asigna')?.remove();
     this.panel = null;
     this._setSel(null);
   }
@@ -125,7 +128,7 @@ export class MainMenu {
     const { mando } = this.engine || {}, abierto = () => this.root.classList.contains('open');
     if (!abierto() || !mando?.conectado || mando.reconocido) return;
     const { mandoSinReconocer } = await import('./Avisos.js');
-    if (abierto()) mandoSinReconocer({ mando, bus: this.bus, alAsignar: () => { this._setSel('settings'); this._openSettings('mando'); } });
+    if (abierto()) mandoSinReconocer({ mando, bus: this.bus, alAsignar: () => { this._openSettings('mando'); this._setSel('settings'); } });
   }
 
   _panel(title, hint) {
@@ -141,12 +144,12 @@ export class MainMenu {
   }
 
   _open(id) {
-    this._setSel(id);
     if (id === 'play') this._openPlay();
     else if (id === 'loadout') this._openLoadout();
     else if (id === 'settings') this._openSettings();
     else if (id === 'credits') this._openCredits();
     else if (id === 'quit') this._openQuit();
+    this._setSel(id); // al abrir un panel se cierra el de antes, que lo borra
   }
 
   _openPlay() {
@@ -182,7 +185,7 @@ export class MainMenu {
     go.addEventListener('click', () => this._go());
     p.append(go);
     // con mando se llega a la partida con A, A, A: Jugar, el mapa (que ya está marcado) y Desplegar. Las armas, a un botón
-    p.atajos = { PadX: ['Armamento', () => { uiSound(this.bus, 'click'); this._setSel('loadout'); this._openLoadout(() => this._open('play')); }] };
+    p.atajos = { PadX: ['Armamento', () => { uiSound(this.bus, 'click'); this._openLoadout(() => this._open('play')); this._setSel('loadout'); }] };
   }
 
   /** Tarjetas de mapa: foto del mapa en el juego (public/assets/ui/maps/<id>.jpg), nombre, lugar y rasgos. */
@@ -305,7 +308,7 @@ export class MainMenu {
     ]));
   }
 
-  _openSettings(tab = 'juego') {
+  _openSettings(tab = this.engine?.mando?.activo ? 'mando' : 'juego') {
     const p = this._panel('Ajustes', 'Los cambios se guardan al instante');
     const sp = new SettingsPanel({
       settings: this.settings,

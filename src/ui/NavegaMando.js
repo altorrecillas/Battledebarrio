@@ -174,7 +174,13 @@ export class NavegaMando {
     const l = this._lista().filter((e) => this.raiz.contains(e));
     let mejor = null, n = Infinity;
     for (const e of l) if (e.dataset.foco && Number(e.dataset.foco) < n) { n = Number(e.dataset.foco); mejor = e; }
-    return mejor || l.find((e) => !e.closest('.bdb-tabs')) || l[0] || null;
+    return this._elegida(mejor || l.find((e) => !e.closest('.bdb-tabs')) || l[0] || null);
+  }
+
+  /** A un grupo de opciones se entra por la elegida: con la primera, una A de más la cambiaría. */
+  _elegida(e) {
+    const g = e?.closest('.bdb-seg, .bdb-tabs');
+    return (g && [...g.children].find((x) => x.classList.contains('sel') && this._sirve(x))) || e;
   }
 
   // ------------------------------------------------------------------ foco
@@ -281,10 +287,7 @@ export class NavegaMando {
       const n = largo + hueco * 2.5 + 0.15 * Math.abs(vertical ? b.x - a.x : b.y - a.y);
       if (n < nota) { nota = n; mejor = e; }
     }
-    // a un grupo de opciones se entra por la elegida
-    const g = mejor?.closest('.bdb-seg, .bdb-tabs');
-    if (g && !g.contains(f)) mejor = [...g.children].find((e) => e.classList.contains('sel') && this._sirve(e)) || mejor;
-    return mejor;
+    return mejor?.closest('.bdb-seg, .bdb-tabs')?.contains(f) ? mejor : this._elegida(mejor);
   }
 
   /** veces: cuántas repeticiones lleva al mantener (0, la primera). */
@@ -346,8 +349,8 @@ export class NavegaMando {
     this._suelta();
     const p = this._panel();
     if (p) this._rueda(p, 0, false);
-    const l = this._lista().filter((e) => this.raiz.contains(e)), sel = l.find((e) => e.matches('.bdb-tab.sel'));
-    const e = (!enPestanas && l.find((x) => !x.closest('.bdb-tabs'))) || sel;
+    const e = enPestanas ? this._lista().find((x) => x.matches('.bdb-tab.sel') && this.raiz.contains(x)) : this._inicial();
+    this._soloPestanas = !enPestanas && !!e?.matches('.bdb-tab'); // en esta no hay nada más (Controles): en la siguiente se vuelve a los ajustes
     if (e) this._pon(e, { suave: false });
   }
 
@@ -355,7 +358,7 @@ export class NavegaMando {
     const sel = this.raiz.querySelector('.bdb-tabs .sel');
     if (!sel) return;
     const l = [...sel.parentElement.children], b = l[(l.indexOf(sel) + lado + l.length) % l.length];
-    if (b !== sel) this._pestana(b, !!this.foco?.closest('.bdb-tabs'));
+    if (b !== sel) this._pestana(b, !this._soloPestanas && !!this.foco?.closest('.bdb-tabs'));
   }
 
   // ------------------------------------------------------------------ elegir y volver
@@ -394,7 +397,12 @@ export class NavegaMando {
     if (this.raiz !== antes) this._traga = true; // la pantalla ha cambiado por su cuenta: lo que esté pulsado era para la anterior
     if (!this.raiz || this.modo !== 'mando') return;
     const t = performance.now(), ocupado = this.raiz.dataset.captura != null || !!this.raiz.querySelector('[data-captura]');
-    if (ocupado) { this._traga = true; return; }
+    if (ocupado) {
+      this._traga = true;
+      if (this.raiz.dataset.captura != null) this.foco?.classList.remove('nm-foco'); // la A no lo pulsaría
+      return;
+    }
+    this.foco?.classList.add('nm-foco');
     const dir = this._direccion(m);
     if (this._traga) { // lo que ya estaba pulsado al aparecer el foco, hasta que se suelte
       let algo = !!dir;
@@ -501,7 +509,7 @@ export class NavegaMando {
       else if (this.tipo === 'clic') l.push(['PadA', 'Jugar']);
       else {
         if (esValor(f)) { l.push(['PadLeft PadRight', 'Cambiar']); const b = f.closest('.bdb-row')?.querySelector('button'); if (b) l.push(['PadA', b.textContent]); }
-        else if (f) l.push(['PadA', f.dataset.ayuda || (f.getAttribute('role') === 'switch' ? 'Cambiar' : esTexto(f) ? 'Escribir' : f.matches('.bdb-btn, #loading-retry') ? f.textContent : 'Elegir')]);
+        else if (f && !f.matches('.bdb-tab.sel')) l.push(['PadA', f.dataset.ayuda || (f.getAttribute('role') === 'switch' ? 'Cambiar' : esTexto(f) ? 'Escribir' : f.matches('.bdb-btn, #loading-retry') ? f.textContent : 'Elegir')]);
         else { const p = this._panel(); if (p && p.scrollHeight > p.clientHeight + 4) l.push(['PadR', 'Desplazar']); }
         const v = r.querySelector('[data-volver]'), card = f?.closest('.av-tarjeta');
         if (card) l.push(['PadB', card.querySelector('button:last-of-type').textContent]);

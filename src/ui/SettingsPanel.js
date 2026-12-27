@@ -31,7 +31,8 @@ const CONTROLES = [
   ['Disparar', KEY_LABEL(KEYMAP.fire?.[0]), 'fire'],
   ['Apuntar', KEY_LABEL(KEYMAP.ads?.[0]), 'ads'],
   ['Recargar', KEY_LABEL(KEYMAP.reload?.[0]), 'reload'],
-  ['Arma principal / secundaria', `${KEY_LABEL(KEYMAP.primary?.[0])} · ${KEY_LABEL(KEYMAP.secondary?.[0])}`, 'secondary'],
+  ['Arma principal', KEY_LABEL(KEYMAP.primary?.[0]), 'primary'],
+  ['Arma secundaria', KEY_LABEL(KEYMAP.secondary?.[0]), 'secondary'],
   ['Cambiar de arma', `${KEY_LABEL(KEYMAP.swap?.[0])} · RUEDA`, 'swap'],
   ['Granada (mantener = cocinar)', KEY_LABEL(KEYMAP.grenade?.[0]), 'grenade'],
   ['Cuchillo', KEY_LABEL(KEYMAP.melee?.[0]), 'melee'],
@@ -143,8 +144,8 @@ export class SettingsPanel {
     if (this.tab === 'juego') {
       rows.append(
         this._slider({ label: 'Sensibilidad del ratón', min: 0.2, max: 3, step: 0.05, value: s.sensitivity ?? 1, fmt: (v) => v.toFixed(2), onInput: (v) => this._emit({ sensitivity: v }) }),
-        this._slider({ label: 'Sensibilidad apuntando', hint: 'Multiplicador al apuntar con la mira', min: 0.3, max: 1.3, step: 0.05, value: s.adsSensitivity ?? 0.85, fmt: (v) => v.toFixed(2), onInput: (v) => this._emit({ adsSensitivity: v }) }),
-        this._toggle({ label: 'Invertir eje vertical', value: !!s.invertY, onToggle: (v) => this._emit({ invertY: v }) }),
+        this._slider({ label: 'Sensibilidad del ratón apuntando', hint: 'Multiplicador al apuntar con la mira', min: 0.3, max: 1.3, step: 0.05, value: s.adsSensitivity ?? 0.85, fmt: (v) => v.toFixed(2), onInput: (v) => this._emit({ adsSensitivity: v }) }),
+        this._toggle({ label: 'Invertir eje vertical del ratón', value: !!s.invertY, onToggle: (v) => this._emit({ invertY: v }) }),
         this._slider({ label: 'Campo de visión', hint: 'Horizontal equivalente en 16:9', min: 70, max: 100, step: 1, value: s.fov ?? 80, fmt: (v) => `${Math.round(v)}°`, onInput: (v) => this._emit({ fov: v }) }),
         this._toggle({ label: 'Nombres de los compañeros', hint: 'Marca y nombre sobre los de tu equipo a la vista', value: s.teamNames !== false, onToggle: (v) => this._emit({ teamNames: v }) }),
         this._seg({ label: 'Dificultad de los bots', hint: this.inGame ? 'Se aplica en la próxima partida' : null, options: DIFF, value: s.difficulty ?? 'regular', onPick: (v) => this._emit({ difficulty: v }) }),
@@ -209,9 +210,11 @@ export class SettingsPanel {
       onPick: (v) => { pon('esquema', v); esquema.querySelector('small').textContent = esquemas[v]; } });
     esquema.classList.add('ma-ancha');
 
+    const sensX = desliza('sensX', 'Sensibilidad horizontal', 0.2, 3, 0.05);
+    sensX.querySelector('input').dataset.foco = 1;
     rows.append(
       el('h3', { text: 'Mirar y apuntar' }),
-      desliza('sensX', 'Sensibilidad horizontal', 0.2, 3, 0.05),
+      sensX,
       desliza('sensY', 'Sensibilidad vertical', 0.2, 3, 0.05),
       desliza('adsSens', 'Sensibilidad apuntando', 0.2, 1.5, 0.05, 'Multiplicador al apuntar con la mira'),
       elige('ayuda', 'Ayuda de puntería', [['normal', 'Normal'], ['suave', 'Suave'], ['no', 'Sin ayuda']], 'Frena la mira al pasar sobre un enemigo'),
@@ -272,6 +275,7 @@ export class SettingsPanel {
         estado.classList.toggle('sin', !mando.conectado); // sin mando, el sitio es para los pasos
         crudo = mando.conectado ? tiraCruda(mando.crudo()) : null;
         this._queMando(que, mando);
+        if (mando.conectado && !mando.reconocido) asignar.dataset.foco = 0; else delete asignar.dataset.foco; // es lo primero que le hace falta
         if (crudo) que.append(crudo.el);
         estado.replaceChildren(...(mando.conectado ? [d.svg, que] : [que]));
         quitar.hidden = !this.settings.mando?.asignaciones?.[mando.id] && !mando.ajustes?.asignaciones?.[mando.id];
@@ -288,7 +292,7 @@ export class SettingsPanel {
     };
     const quita = mando.alSondear(pinta);
     pinta();
-    return [estado, el('div.ag-botones', null, [asignar, probar, copiar, quitar]), nota, informe];
+    return [estado, el('div.ag-botones', null, [probar, asignar, copiar, quitar]), nota, informe];
   }
 
   _queMando(que, mando) {
@@ -397,18 +401,25 @@ const PASOS = [
 const esPalanca = (cod) => cod.length === 2;
 const mismo = (a, b, ejeEntero) => !!a && !!b && (a.b !== undefined ? a.b === b.b : a.a !== undefined && a.a === b.a && (ejeEntero || (a.v !== undefined ? Math.abs(a.v - (b.v ?? 9)) < 0.1 : a.s === b.s)));
 
-/** Pide uno a uno los botones y las palancas, los guarda para ese mando y deja probarlos. Se maneja con el ratón o el teclado: el mando está ocupado. */
+/** Pide uno a uno los botones y las palancas, los guarda para ese mando y deja probarlos. Mientras pide, el mando está ocupado: se sale manteniendo un botón. */
 function asignaBotones({ mando, raiz, bus, alTerminar }) {
   const cf = el('div.bdb-confirm.ma-asigna', { role: 'dialog' }), caja = el('div'), d = dibujoDeMando(mando.familia);
-  const paso = el('div.ma-paso'), titulo = el('h4'), dice = el('p', { role: 'status' }), fila = el('div.cf-b');
-  caja.append(d.svg, paso, titulo, dice, fila);
+  const paso = el('div.ma-paso'), titulo = el('h4'), dice = el('p', { role: 'status' }), fila = el('div.cf-b'), salir = el('div.ma-salir');
+  caja.append(d.svg, paso, titulo, dice, fila, salir);
   cf.append(caja);
   raiz.append(cf);
   const antes = mando.ajustes?.asignaciones?.[mando.id];
-  let mapa = {}, i = 0, orden = null, fin = false;
+  let mapa = {}, i = 0, orden = null, fin = false, prueba = null, conB = 0, quieto = 0;
 
   const cierra = () => { fin = true; mando.cancelaCaptura(); quita(); cf.remove(); alTerminar?.(); };
-  const quita = mando.alSondear(() => { if (!cf.isConnected) { fin = true; quita(); mando.cancelaCaptura(); } else if (cf.dataset.captura == null) d.pinta(mando); });
+  const quita = mando.alSondear((dt) => {
+    if (!cf.isConnected) { fin = true; quita(); mando.cancelaCaptura(); return; }
+    if (cf.dataset.captura == null || prueba) d.pinta(mando);
+    if (!prueba) return;
+    conB = mando.mantiene('PadB') ? conB + dt : 0;
+    quieto = mando.crudo()?.botones.some((v) => v > 0.3) ? 0 : quieto + dt;
+    if (conB > 1 || quieto > 12) prueba(); // sin tocar nada también: puede que la B sea justo la que falta
+  });
   const pon = (botones) => {
     fila.replaceChildren(...botones.map(([texto, hace, mas = {}]) => {
       const b = el('button.bdb-btn', { type: 'button', text: texto, ...mas });
@@ -416,31 +427,39 @@ function asignaBotones({ mando, raiz, bus, alTerminar }) {
       b.addEventListener('click', () => { uiSound(bus, 'click'); hace(); });
       return b;
     }));
+    salir.textContent = '';
     NavegaMando.actual?.olvida(cf); // botones nuevos: el foco, en el que toca
   };
   const di = (p, t, x) => { paso.textContent = p; titulo.textContent = t; dice.textContent = x; };
   const manda = (o) => { orden = o; mando.cancelaCaptura(); };
 
-  const empieza = () => { mapa = {}; i = 0; for (const c in d.piezas) d.piezas[c].classList.remove('hecho', 'on'); pide(); };
+  const empieza = () => { prueba = null; mapa = {}; i = 0; for (const c in d.piezas) d.piezas[c].classList.remove('hecho', 'on'); pide(); };
 
   const pide = async () => {
     cf.dataset.captura = '';
     pon([['Saltar', () => manda('salta')], ['Anterior', () => manda('atras')], ['Cancelar', cierra, { 'data-volver': 'Cancelar' }]]);
-    let aviso = '';
+    salir.textContent = 'Mantén un botón para salir · Espera 12 s para saltar';
+    let aviso = '', puesto = -1; // el último paso puesto en esta tanda
     while (i < PASOS.length) {
       const [cod, nombre, donde] = PASOS[i];
       d.pide(cod);
       di(`${esPalanca(cod) ? 'Mueve' : 'Pulsa'} · ${i + 1} de ${PASOS.length}`, nombre, aviso || donde);
       aviso = '';
-      const c = await mando.captura(), o = orden;
+      const c = await mando.captura({ sujeto: 1.5 }), o = orden;
       orden = null;
       if (fin) return;
-      if (o === 'salta') { delete mapa[cod]; i++; continue; }
-      if (o === 'atras') { i = Math.max(0, i - 1); d.piezas[PASOS[i][0]]?.classList.remove('hecho'); continue; }
+      if (o === 'salta') { delete mapa[cod]; i++; puesto = -1; continue; }
+      if (o === 'atras') { puesto = -1; i = Math.max(0, i - 1); d.piezas[PASOS[i][0]]?.classList.remove('hecho'); continue; }
       if (!c) { para(); return; }
+      if (c.sujeto) { // ese botón se había apuntado al apretarlo: no cuenta
+        if (puesto >= 0) { i = puesto; delete mapa[PASOS[i][0]]; d.piezas[PASOS[i][0]]?.classList.remove('hecho'); }
+        if (Object.keys(mapa).length) para(true); else cierra();
+        return;
+      }
       const ya = PASOS.slice(0, i).find(([k]) => mismo(mapa[k], c, esPalanca(k) && esPalanca(cod)));
-      if (ya) { aviso = `Ese ya lo has puesto en «${ya[1]}». Prueba otra vez, o salta este si tu mando no lo tiene`; uiSound(bus, 'hover'); continue; }
+      if (ya) { aviso = `Ese ya lo has puesto en «${ya[1]}». Prueba otra vez, o salta este si tu mando no lo tiene`; uiSound(bus, 'hover'); puesto = -1; continue; }
       mapa[cod] = c;
+      puesto = i;
       d.piezas[cod]?.classList.add('hecho');
       uiSound(bus, 'click');
       i++;
@@ -448,25 +467,32 @@ function asignaBotones({ mando, raiz, bus, alTerminar }) {
     acaba();
   };
 
-  const para = () => { // doce segundos sin tocar nada, o se ha ido el mando
+  const para = (sujeto = false) => { // doce segundos sin tocar nada, se ha ido el mando o han mantenido un botón para salir
     delete cf.dataset.captura;
     d.pide(null);
     if (!mando.conectado) { di('En espera', 'Se ha desconectado', 'Vuelve a conectar el mando, pulsa cualquiera de sus botones y sigue donde estabas.'); }
+    else if (sujeto) di('En espera', '¿Lo dejas?', `Ibas por «${PASOS[i][1]}». Si lo dejas ahora, no se guarda nada.`);
     else di('En espera', '¿Sigues ahí?', `Ha pasado un rato sin pulsar nada. Ibas por «${PASOS[i][1]}»; si tu mando no lo tiene, sáltalo.`);
     pon([['Seguir', pide, { 'data-foco': 1 }], ['Saltar', () => { i++; if (i < PASOS.length) pide(); else acaba(); }], ['Cancelar', cierra, { 'data-volver': 'Cancelar' }]]);
   };
 
   const acaba = () => {
-    delete cf.dataset.captura;
     d.pide(null);
     const faltan = PASOS.filter(([c]) => !mapa[c]).map(([, n]) => n);
     if (faltan.length === PASOS.length) { cierra(); return; }
     mando.guardaAsignacion(mapa);
-    di('Guardado', 'Pruébalo', `Pulsa los botones y mira si se enciende el que toca.${faltan.length ? ` Sin asignar: ${faltan.join(', ')}.` : ''} Se recuerda para este mando.`);
+    cf.dataset.captura = 'Mantener para terminar'; // probando, los botones no mueven el menú
+    conB = quieto = 0;
+    di('Guardado', 'Pruébalo', `Pulsa los botones y mira si se enciende el que toca.${faltan.length ? ` Sin asignar: ${faltan.join(', ')}.` : ''} Para terminar, mantén B un segundo.`);
+    prueba = () => {
+      prueba = null;
+      delete cf.dataset.captura;
+      di('Guardado', '¿Está bien?', 'Se recuerda para este mando. Si algo ha salido cambiado, repítelo.');
+    };
     pon([['Está bien', cierra, { 'data-foco': 1, 'data-volver': 'Cerrar' }], ['Repetir', empieza],
       ['Deshacer', () => { if (antes) mando.guardaAsignacion(antes); else mando.borraAsignacion(); cierra(); }]]);
   };
 
-  di('Asignar botones', 'Dile al juego qué es cada botón', `Se te pedirán ${PASOS.length} cosas, una a una: los 16 botones y las dos palancas. Lo que tu mando no tenga, se salta con el ratón o el teclado.`);
+  di('Asignar botones', 'Dile al juego qué es cada botón', `Se te pedirán ${PASOS.length} cosas, una a una: los 16 botones y las dos palancas. Lo que tu mando no tenga, se salta con el ratón o esperando 12 segundos.`);
   pon([['Empezar', empieza, { 'data-foco': 1 }], ['Cancelar', cierra, { 'data-volver': 'Cancelar' }]]);
 }

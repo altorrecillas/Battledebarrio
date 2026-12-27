@@ -7,7 +7,8 @@
 .bdb-ui .m-item.nm-foco small { opacity: 1; }
 .bdb-card.nm-foco, .bdb-mapcard.nm-foco, .bdb-wpn.nm-foco { border-color: var(--nm); background: rgba(255, 243, 214, .1); box-shadow: 0 0 0 5px rgba(242, 179, 61, .25), 0 10px 30px rgba(0, 0, 0, .5); }
 .bdb-mapcard.nm-foco .mp-pic img { transform: scale(1.04); }
-.bdb-go.nm-foco { outline: none !important; background: #ffe2a0; box-shadow: inset 0 0 0 3px #16130d, inset 0 0 0 5px #ffe2a0; } /* el recorte de la esquina se comería el borde */
+.bdb-go.nm-foco { clip-path: none; outline-width: 3px !important; outline-offset: 3px; bottom: -21px; box-shadow: 0 0 0 9px rgba(242, 179, 61, .25); } /* el recorte de la esquina se comería el marco */
+:root[data-navega="mando"] .bdb-go:not(.nm-foco) { background: #a97d2b; } /* tan vivo parecería enfocado */
 .bdb-tab.nm-foco { color: #fff; outline-offset: -3px; }
 .bdb-seg button.nm-foco { outline-offset: -4px; color: #fff; background: rgba(255, 255, 255, .12); }
 .bdb-seg button.sel.nm-foco { outline-color: #16130d !important; background: #ffe2a0; color: #16130d; box-shadow: 0 0 0 3px #fff3d6; position: relative; z-index: 1; }
@@ -29,14 +30,16 @@
 #click-to-play { --gl: 38px; }
 #click-to-play [data-boton] { margin: 0 .25em; }
 .pz-info { --gl: 22px; }
+.bdb-pause:has(.bdb-panel, .bdb-confirm) .pz-info .nm-mando { display: none !important; } /* ahí la B cierra el panel */
+.m-nav:has(.sel) .m-item.primary:not(.sel, .nm-foco, :hover) { color: var(--bdb-ink-2); }
 .pz-perdido { margin-bottom: 16px; padding-left: 12px; border-left: 2px solid var(--bdb-accent); line-height: 1.5; }
 
 /* ---------------------------------------------------------------- barra de ayuda y aviso */
-.nm-barra { position: fixed; right: max(68px, 5vw); bottom: 9px; z-index: 80; display: none; align-items: center; gap: 20px; padding: 5px 14px; pointer-events: none; background: rgba(8, 10, 12, .74); --gl: 24px; }
+.nm-barra { position: fixed; right: max(68px, 5vw); bottom: 9px; z-index: 80; display: none; align-items: center; gap: 20px; padding: 5px 14px; pointer-events: none; background: rgba(8, 10, 12, .74); --gl: clamp(24px, min(3.2vh, 2vw), 60px); }
 .nm-barra.on { display: flex; }
 .nm-barra span { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
 .nm-barra i { display: inline-flex; }
-.nm-barra b { margin-left: 3px; font: 600 14px/1 var(--bdb-font); letter-spacing: .12em; text-transform: uppercase; color: var(--bdb-ink); }
+.nm-barra b { margin-left: 3px; font: 600 clamp(14px, min(1.8vh, 1.15vw), 34px)/1 var(--bdb-font); letter-spacing: .12em; text-transform: uppercase; color: var(--bdb-ink); }
 .nm-cartel { position: fixed; left: 50%; top: 18px; z-index: 40; transform: translateX(-50%); padding: 10px 20px; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 4px;
   background: rgba(10, 12, 14, .92); border: 1px solid var(--bdb-line); border-bottom: 2px solid var(--bdb-accent); animation: nmCartel 4.2s ease both; }
 .nm-cartel b { font: 600 18px/1.1 var(--bdb-font); letter-spacing: .06em; }
@@ -97,6 +100,8 @@ body:has(.ma-estado) .av-tarjeta { bottom: auto; top: clamp(16px, 3vh, 44px); }
 .ma-asigna .ma-paso { font: 600 13px/1 var(--bdb-font); letter-spacing: .24em; color: var(--bdb-accent); text-transform: uppercase; margin-bottom: 8px; }
 .ma-asigna h4 { font-size: 34px; }
 .ma-asigna p { min-height: 2.8em; margin-bottom: 14px; }
+.ma-asigna .ma-salir { margin-top: 12px; font: 500 14px/1.3 var(--bdb-font); letter-spacing: .06em; color: var(--bdb-ink-2); text-align: center; }
+.ma-asigna .ma-salir:empty { display: none; }
 .ma-asigna .bdb-btn { padding: 12px 6px; font-size: 14px; letter-spacing: .12em; }
 .ma-asigna .bdb-btn.va { background: var(--bdb-accent); border-color: var(--bdb-accent); color: #16130d; }
 .ma-asigna .bdb-btn.va.nm-foco { background: #ffe2a0; }
@@ -112,6 +117,9 @@ body:has(.ma-estado) .av-tarjeta { bottom: auto; top: clamp(16px, 3vh, 44px); }
   .ma-estado { grid-template-columns: 190px 1fr; }
   .nm-barra { right: 60px; gap: 14px; }
   :root[data-navega="mando"] .bdb-menu .m-foot { display: none; } /* van en el mismo sitio */
+}
+@media (max-height: 800px) { /* modos y mapas a la vez: si no, el foco en el mapa deja los nombres de los modos por encima del borde */
+  :root[data-navega="mando"] :is(.bdb-mapcard .mp-d, .bdb-mapcard .mp-t, .bdb-card .c-d) { display: none; }
 }
 @media (max-height: 640px) {
   .bdb-menu .m-title { font-size: clamp(38px, 13vh, 92px); }
