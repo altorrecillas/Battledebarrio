@@ -1470,7 +1470,7 @@ function velocidadDe(O, i, r) {
 
 const cajas = new WeakMap();
 /** Caja, masa y esferas de un arma, desde su malla de 3ª persona (−Z = cañón). */
-function cajaArma(tpl) {
+export function cajaArma(tpl) {
   let c = tpl && cajas.get(tpl);
   if (c) return c;
   const bb = new THREE.Box3();

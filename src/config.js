@@ -132,7 +132,7 @@ export const KEYMAP = {
 // Mando: qué botón hace cada cosa. ponBotones() los deja en KEYMAP, así que ahí está siempre el botón de verdad, con el esquema ya aplicado.
 const BOTONES = {
   fire: ['PadRT'], ads: ['PadLT'], jump: ['PadA'], crouch: ['PadB'], reload: ['PadX'], swap: ['PadY'], grenade: ['PadRB'], streak: ['PadLB', 'PadRight'], melee: ['PadRS'],
-  sprint: ['PadLS'], holdBreath: ['PadLS'], fireMode: ['PadUp'], inspect: ['PadDown'], secondary: ['PadLeft'], scoreboard: ['PadView'], pause: ['PadMenu'],
+  sprint: ['PadLS'], holdBreath: ['PadLS'], interact: ['PadX'], fireMode: ['PadUp'], inspect: ['PadDown'], secondary: ['PadLeft'], scoreboard: ['PadView'], pause: ['PadMenu'],
 };
 const CAMBIOS = {
   tactico: { PadB: 'PadRS', PadRS: 'PadB' },

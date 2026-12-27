@@ -54,6 +54,7 @@ export class EventRouter {
     on('weapon:firemode', (e) => this._mech(e, 'wpn.firemode', 0.9));
     on('weapon:inspect', (e) => this._mech(e, this.a.has('wpn.inspect') ? 'wpn.inspect' : 'wpn.draw_rifle', 0.6));
     on('weapon:melee', this.onMelee);
+    on('weapon:municion', (e) => this._mech(e, 'wpn.holster', 0.55)); // recoge munición del suelo
     on('fx:shell', this.onShell);
     // grenades & explosions
     on('grenade:pin', (e) => this._mech(e, 'grenade.pin', 0.9));

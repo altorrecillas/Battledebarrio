@@ -5,6 +5,7 @@
 //   suelto:rompe  { son, position, masa }                        se parte
 //   suelto:rueda  { clave, son, position, vel, arrastra }        cada fotograma que ruede o se arrastre tocando el suelo
 //   suelto:tiro   { son, position, masa }                        le da una bala y no se rompe (encima del impacto de siempre)
+//   arma:cae      { arma | entity, position, fuerza, surface }   el arma de un soldado que cae, o la que suelta el jugador
 // El volumen sale de la velocidad y el tono, del peso. La variante no se repite dos veces seguidas (lo hace AudioSystem) y cada golpe
 // lleva además algo de tono y volumen al azar. Una caja que tiembla en el suelo no puede sonar a ametralladora: por objeto, un golpe
 // cada 90 ms como mucho, salvo que venga uno bastante más fuerte, y entre todos, 5 por fotograma.
@@ -25,6 +26,7 @@ const SON = {
   bombona: ['suelto.bombona.golpe', null, 'suelto.rueda.metal', 'suelto.arrastra.aluminio', 3.5, 19],
   bidon: ['suelto.bidon.golpe', null, 'suelto.rueda.metal', 'suelto.arrastra.aluminio', 4, 18],
   agua: [null, null, 'amb.fountain', null, 1, 0], // el chorro de un depósito perforado
+  arma: ['suelto.aluminio.golpe', null, null, null, 4.5, 3.4],
   plastico: ['suelto.plastico.golpe', null, null, 'suelto.arrastra.madera', 4, 20],
 };
 const BLANDO = new Set(['dirt', 'grass', 'fabric', 'foliage', 'sand', 'grava', 'gravel']);
@@ -39,7 +41,7 @@ export class SonidoSueltos {
     this.bucles = new Map(); // clave → { voz, nombre, vol, quiere, fuerza, tono }
     this.t = 0;
     this.quedan = POR_FOTOGRAMA;
-    this._bajas = [['suelto:golpe', this.golpe], ['suelto:rompe', this.rompe], ['suelto:rueda', this.rueda], ['suelto:tiro', this.tiro], ['match:start', this.calla]].map(([e, f]) => { const g = f.bind(this); eventos.on(e, g); return () => eventos.off(e, g); });
+    this._bajas = [['suelto:golpe', this.golpe], ['suelto:rompe', this.rompe], ['suelto:rueda', this.rueda], ['suelto:tiro', this.tiro], ['arma:cae', this.arma], ['match:start', this.calla]].map(([e, f]) => { const g = f.bind(this); eventos.on(e, g); return () => eventos.off(e, g); });
   }
 
   golpe({ clave, son, position, vel, masa, surface }) {
@@ -54,6 +56,10 @@ export class SonidoSueltos {
     // en tierra o hierba, el golpe es más de tierra que de barro o de chapa
     if (blando) this.audio.play('suelto.tierra.golpe', { position, volume: v * 0.9, pitch: tono(masa, 3) });
     this.audio.play(S[0], { position, volume: v * (blando ? 0.4 : 1), pitch: tono(masa, S[5]) * (blando ? 0.92 : 1) });
+  }
+
+  arma({ arma, entity, position, fuerza, surface, weaponId }) {
+    this.golpe({ clave: arma || entity, son: 'arma', position, vel: fuerza, masa: /pistol/.test(weaponId) ? 1.4 : 3.4, surface });
   }
 
   rompe({ son, position, masa }) {

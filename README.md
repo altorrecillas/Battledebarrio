@@ -48,7 +48,7 @@ Luego abre `http://127.0.0.1:5173/` en Chrome o Chromium. Para obtener WebGPU re
 ## Controles
 - **Movimiento**: WASD para moverse, ratón para apuntar, Shift para esprintar, C para agacharse (o deslizarse si vas esprintando), Ctrl para agacharse mientras lo mantienes, Espacio para saltar (delante de un muro bajo, jardinera o coche, te encaramas a él).
 - **Disparo y apuntado**: clic izquierdo dispara, clic derecho apunta y R recarga.
-- **Armas y equipo**: 1 y 2 (o Q) cambian de arma, G lanza una granada, V acuchilla e I inspecciona el arma.
+- **Armas y equipo**: 1 y 2 (o Q) cambian de arma, G lanza una granada, V acuchilla e I inspecciona el arma. F cambia la que llevas por un arma del suelo.
 - **Rachas de bajas**: 4 o N usa la racha conseguida: CHIVATO (3 bajas, radar 30 s), MORTERO (5 bajas) o BOMBARDEO (7 bajas).
 - **Interfaz**: Tab muestra el marcador y Esc pausa.
 - **Mando**: se juega entero con mando (Xbox, PlayStation y compatibles), por cable o Bluetooth, menús incluidos. Cómo conectarlo y qué hacer si no lo detecta: [`docs/MANDO.md`](docs/MANDO.md).

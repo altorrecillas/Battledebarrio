@@ -35,6 +35,9 @@ const LOADOUTS = [
   { w: 14, primary: 'halcon_sr' },
 ];
 
+/** Las que pueden llevar. */
+export const ARMAS_BOTS = LOADOUTS.map((l) => l.primary);
+
 let _sharedAssets = null;
 function recursos(engine) {
   if (!_sharedAssets || _sharedAssets.engine !== engine) _sharedAssets = new SoldierAssets(engine);
@@ -265,6 +268,7 @@ export class BotManager {
 
   respawn(bot, position, yaw = 0) {
     if (!bot) return;
+    this.bus.emit('bot:levanta', { bot, entity: bot }); // el cuerpo aún está en su sitio: ArmasSuelo se queda con su arma
     bot.brain.reset();
     bot.respawn(position.clone(), yaw);
     bot.updateAvatar(0, true);

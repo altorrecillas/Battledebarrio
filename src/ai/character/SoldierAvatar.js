@@ -487,8 +487,15 @@ export class SoldierAvatar {
     this.deathT = 0;
   }
 
+  /** El jugador se lleva el arma del cuerpo. Vuelve a tener una al reaparecer. */
+  quitaArma() {
+    this.sinArma = true;
+    if (this.weapon) this.weapon.root.visible = false;
+  }
+
   revive() {
     this.dead = false;
+    if (this.sinArma) { this.sinArma = false; if (this.weapon) this.weapon.root.visible = this.root.visible; }
     this.inst.body.frustumCulled = this.inst.gear.frustumCulled = true;
     this.deathT = 0;
     this._gesto = 0;
@@ -1181,7 +1188,7 @@ export class SoldierAvatar {
   setVisible(v) {
     this.root.visible = v;
     if (!v) { this.cargador?.pon(0); this.enMano?.pon(0); }
-    if (this.weapon) this.weapon.root.visible = v;
+    if (this.weapon) this.weapon.root.visible = v && !this.sinArma;
   }
 
   /** Luz ambiente del sitio (factor de la sonda del lightmap, 1 = calle abierta): escala el IBL del soldado y su arma. */

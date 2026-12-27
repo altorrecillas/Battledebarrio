@@ -73,6 +73,12 @@ export class HUD {
     root.append(this.reloadRing);
     this.hint = el('div.h-hint');
     root.append(this.hint);
+    // arma del suelo que se puede coger
+    this.coge = el('div.h-coge', { html: `<div class="c-l"><span class="c-m">Mantén</span>${tecla('interact', { clase: 'bdb-kbd' })}<span>Cambiar por</span><b></b></div><div class="c-a"></div><div class="c-b"><i></i></div>` });
+    this.cogeN = this.coge.querySelector('b');
+    this.cogeA = this.coge.querySelector('.c-a');
+    this.cogeB = this.coge.querySelector('.c-b i');
+    root.append(this.coge);
 
     // marca de impacto
     this.hitm = el('div.h-hitm');
@@ -202,6 +208,7 @@ export class HUD {
     on('player:damaged', (e) => this._onDamaged(e));
     on('player:death', (e) => this._onDeath(e));
     on('player:spawn', () => this._onSpawn());
+    on('weapon:municion', (e) => this._pop('Munición', `+${e.balas}`));
     on('match:end', (e) => this._onEnd(e));
     on('mando:conectado', (e) => this._avisa('Mando conectado', e?.reconocido === false ? 'Asigna sus botones en Ajustes' : (e?.nombre || '').replace(/^Mando( de |$)/, '')));
     on('mando:desconectado', () => this._avisa('Mando desconectado', '', 'mal'));
@@ -400,6 +407,7 @@ export class HUD {
       this.reloadRing.style.opacity = '0';
       this.hint.style.opacity = '0';
     }
+    this._updateCoge(showCombat && !tab && !ws.scoped ? ws : null);
     this._setVis('health', this.health, alive && !ended);
     this._updateMando(dt, showCombat && !tab && !ws.scoped);
 
@@ -534,6 +542,17 @@ export class HUD {
       this.hint.className = `h-hint ${hcls}`;
       this.hint.style.opacity = hint ? '1' : '0';
     }
+  }
+
+  /** Aviso de «cambiar por…» cuando hay un arma a los pies. */
+  _updateCoge(ws) {
+    const L = this._last, id = ws?.coge || null, k = id ? ws.cogiendo : 0;
+    if (L.coge !== id) {
+      L.coge = id;
+      if (id) { this.cogeN.textContent = WEAPONS[id].name; this.cogeA.innerHTML = weaponIcon(id); }
+      this.coge.classList.toggle('on', !!id);
+    }
+    if (L.cogeK !== k) { L.cogeK = k; this.cogeB.style.transform = `scaleX(${k.toFixed(3)})`; }
   }
 
   _updateWeapon(ws) {

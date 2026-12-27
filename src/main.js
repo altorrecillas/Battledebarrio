@@ -228,7 +228,8 @@ const MB_LIGERA = 1000;
 function mbPartida(settings) {
   const p = getPreset(settings);
   const lado = Math.min(devicePixelRatio || 1, p.maxPixelRatio ?? 1) * (p.renderScale ?? 1);
-  return (p.texMax <= 1024 ? 1000 : p.texMax <= 2048 ? 1200 : p.maxPixelRatio > 1 ? 1750 : 1400) + 125 * Math.min(p.maxPixels, innerWidth * innerHeight * lado * lado) / 1e6;
+  const armas = p.texMax <= 1024 ? 30 : p.texMax <= 2048 ? 110 : 400; // las que se pueden coger del suelo, además de las dos propias
+  return armas + (p.texMax <= 1024 ? 1000 : p.texMax <= 2048 ? 1200 : p.maxPixelRatio > 1 ? 1750 : 1400) + 125 * Math.min(p.maxPixels, innerWidth * innerHeight * lado * lado) / 1e6;
 }
 async function eligeSegunMemoria(settings) { // → true si se ha bajado de escalón
   const pide = URLP.get('memoria'); // ?memoria=0 no mira; ?memoria=900 hace como si solo cupieran 900 MB
@@ -291,6 +292,7 @@ function vibraciones(bus, mando, player) {
     }),
     bus.on('weapon:melee', (e) => { if (e.isPlayer && e.stage !== 'swing') mando.vibra(e.stage === 'hit' ? 0.75 : 0.45, 0.45, 90); }),
     bus.on('player:damaged', (e) => mando.vibra(Math.min(1, 0.3 + e.amount / 70), 0.5, 140)),
+    bus.on('weapon:recoge', () => mando.vibra(0.35, 0.3, 70)),
     bus.on('player:death', () => mando.vibra(1, 0.7, 450)),
     bus.on('land', (e) => { if (e.isPlayer && e.impactSpeed > 6) mando.vibra(Math.min(1, e.impactSpeed / 18), 0.2, 110); }),
     bus.on('explosion', (e) => {
@@ -654,7 +656,8 @@ class Game {
     const ws = new WS({ engine: aparte, player, combat: null, bus: new engine.bus.constructor() });
     ws.scope?.dispose?.();
     await ws.equip({ ...(this.menu?.loadout || { primary: 'toro_ar', secondary: 'bravo_pistol' }), grenades: 2 });
-    for (const k of ['primary', 'secondary']) { const h = ws.slots?.[k]?.model?.holder; if (h && !h.parent) mano.add(h); }
+    await ws.trae?.(this.mods.aiMod?.ARMAS_BOTS || []); // las que se podrán coger del suelo
+    for (const { holder: h } of Object.values(ws.models)) if (!h.parent) mano.add(h);
     mano.traverse((o) => { o.visible = true; });
     mundo.traverse((o) => { o.visible = true; });
     return { ws, mundo, mano };
@@ -979,6 +982,12 @@ class Game {
         console.error('[main] BotManager falló', e);
         showDevError('BotManager: ' + e.message);
       }
+    }
+
+    // armas que se quedan en el suelo
+    try { await session.weapons?.preparaSuelo?.((session.bots?.bots || []).map((b) => b.loadout.primary)); } catch (e) {
+      if (e.corte) throw e;
+      console.error('[main] armas del suelo', e);
     }
 
     if (hayCortes()) throw Object.assign(new Error('la red se ha cortado al desplegar'), { corte: true });

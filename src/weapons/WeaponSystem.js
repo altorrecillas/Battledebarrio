@@ -5,6 +5,8 @@
 // nodo ADS con la cámara del viewmodel + zoom del mundo y del viewmodel + mira telescópica), recargas
 // (táctica/vacía, cartucho a cartucho interrumpible, cerrojo), cambio de arma, inspección, cuchillo (V)
 // y granadas (G, cocinado). Emite los eventos weapon:* y grenade:* del contrato.
+// Armas del suelo (ArmasSuelo.js): F, o mantener en el mando el botón de recargar, cambia la que se lleva en la mano por la que está a los pies.
+// Pasar por encima de una como la que se lleva recoge su munición. Al reaparecer se vuelve al equipo elegido.
 import * as THREE from 'three/webgpu';
 import { WEAPONS, FRAG, KNIFE, DEFAULT_LOADOUT, recoilPatternAt, fireInterval } from './WeaponDefs.js';
 import { loadWeaponModel, setArmbandColor } from './WeaponModels.js';
@@ -15,6 +17,8 @@ import { DEG, damp, clamp, lerp, smooth01 } from './anim.js';
 import { FXSystem } from '../fx/FXSystem.js';
 import { MuzzleFlashVM } from '../fx/MuzzleFlashVM.js';
 import { ScopeOverlay } from '../ui/ScopeOverlay.js';
+import { ArmasSuelo } from './ArmasSuelo.js';
+import { KEYMAP } from '../config.js';
 import { AutoTest } from './dev/AutoTest.js';
 
 const _fwd = new THREE.Vector3();
@@ -32,6 +36,8 @@ const _e = new THREE.Euler();
 const _camQ = new THREE.Quaternion();
 const _camP = new THREE.Vector3();
 const _ndc = new THREE.Vector3();
+
+const MANTENER = 0.3; // s con el botón del mando apretado para coger un arma; menos, recarga
 
 const TEAM_COLORS = { A: '#2f6bff', B: '#ff6a2a' };
 
@@ -52,6 +58,9 @@ export class WeaponSystem {
     this.flash = new MuzzleFlashVM({ textures: this.fx.textures });
     this.flash.setLightParent(this.vm.root);
     this.grenades = new GrenadeSystem({ engine, combat, bus: this.bus });
+    this.suelo = new ArmasSuelo({ engine, bus: this.bus, player });
+    this.suelo.vale = (a) => !!this.models[a.id] && a.balas + a.reserva > 0 && !this._lleva(a.id);
+    this._mant = 0; // s que lleva apretado el botón de coger
     this.scope = new ScopeOverlay();
     this.autotest = AutoTest.fromURL(this);
     if (typeof window !== 'undefined' && (engine.params?.has?.('dev') || this.autotest)) window.__BDB_WEAPONS = this;
@@ -103,7 +112,7 @@ export class WeaponSystem {
       reloading: false, reloadProgress: 0, ads: 0, scoped: false, fireMode: 'auto', grenades: FRAG.count,
       spread: 0, spreadDeg: 0, crosshair: 1, switching: false, inspecting: false, lowAmmo: false, noAmmo: false,
       breath: 1, holdingBreath: false, action: null, primary: null, secondary: null, ready: false, sprint: 0,
-      cooking: 0, knife: false,
+      cooking: 0, knife: false, coge: null,
     };
 
     this._offs = [
@@ -152,9 +161,20 @@ export class WeaponSystem {
     return m;
   }
 
-  /** Cuelga también el arma que no se lleva en la mano, para que el precalentado la dibuje. Devuelve cómo recogerla. */
+  /** Trae los modelos de armas que se podrán coger del suelo. */
+  async trae(ids) {
+    await Promise.all(ids.filter((id) => WEAPONS[id]).map((id) => this._model(WEAPONS[id])));
+  }
+
+  /** Todo lo que hace falta para que las armas de la partida se queden en el suelo y se puedan coger. ids: las que llevan los soldados. */
+  async preparaSuelo(ids = []) {
+    const todas = [...new Set([...ids, ...Object.values(this.slots).map((s) => s?.def.id)])].filter(Boolean);
+    await Promise.all([this.trae(todas), this.suelo.prepara(todas)]);
+  }
+
+  /** Cuelga también las armas que no se llevan en la mano, para que el precalentado las dibuje. Devuelve cómo recogerlas. */
   muestraTodas() {
-    const sueltas = Object.values(this.slots).map((s) => s?.model?.holder).filter((h) => h && !h.parent);
+    const sueltas = Object.values(this.models).map((m) => m.holder).filter((h) => h && !h.parent);
     for (const h of sueltas) this.vm.rig.add(h);
     return () => { for (const h of sueltas) if (h !== this.vm.model?.holder) h.removeFromParent(); };
   }
@@ -182,11 +202,18 @@ export class WeaponSystem {
     this.bloom = 0;
   }
 
+  /** El hueco donde se lleva esa arma, o undefined. */
+  _lleva(id) {
+    return Object.values(this.slots).find((s) => s?.def.id === id);
+  }
+
   _onSpawn() {
-    // reabastecer y volver al arma principal con animación de subida
+    // reabastecer y volver al arma principal con animación de subida; lo cogido del suelo se pierde
     for (const k of ['primary', 'secondary']) {
       const s = this.slots[k];
-      if (s) {
+      const suya = WEAPONS[this.loadout[k]] ? this.loadout[k] : DEFAULT_LOADOUT[k];
+      if (s && s.def.id !== suya && this.models[suya]) this.slots[k] = this._slot(WEAPONS[suya], this.models[suya]);
+      else if (s) {
         s.ammo = s.def.magSize;
         s.reserve = s.def.reserve;
       }
@@ -204,7 +231,9 @@ export class WeaponSystem {
 
   _onDeath() {
     this.action = null;
+    this._mant = 0;
     this.adsRaw = this.ads = 0;
+    if (this.slot) this._tira(this.slot, 0.7);
     this._applyFov(0);
   }
 
@@ -285,6 +314,7 @@ export class WeaponSystem {
       // El mundo sigue: granadas en vuelo, explosiones, humo, casquillos y luces no se congelan
       if (dt > 0) {
         this.grenades.update(dt);
+        this.suelo.update(dt);
         if (this._ownsFx) this.fx.update(dt);
       }
       this._updateState();
@@ -331,8 +361,8 @@ export class WeaponSystem {
       else if (input.actionPressed('swap') || (input.wheel && input.wheel !== 0)) want = this.current === 'primary' ? 'secondary' : 'primary';
       if (want && want !== this.current && this.slots[want]) this._switchTo(want);
     }
-    // recarga
-    if (ctl && input.actionPressed('reload')) this._tryReload();
+    // recarga, y armas del suelo (en el mando, el mismo botón)
+    this._suelo(dt, ctl);
     // granada
     if (ctl && !mantling && input.actionPressed('grenade')) this._startGrenade();
     // cuchillo
@@ -428,6 +458,7 @@ export class WeaponSystem {
 
     this._applyFov(this.ads);
     this.grenades.update(dt);
+    this.suelo.update(dt);
     if (this._ownsFx) this.fx.update(dt);
     this._updateState();
   }
@@ -733,6 +764,71 @@ export class WeaponSystem {
     this._emit('weapon:holster', { shooter: this.player, weaponId: this.def.id, isPlayer: true });
   }
 
+  /** Recargar, coger el arma que está a los pies y la munición de las que son como las que se llevan. */
+  _suelo(dt, ctl) {
+    const { input, suelo } = this;
+    const a = ctl ? suelo.cerca : null;
+    let recarga = ctl && input.actionPressed('reload');
+    let coge = false;
+    // En el mando los dos usan el mismo botón: un toque recarga y mantenerlo coge el arma. Sin arma cerca, recarga al apretar, como siempre
+    const boton = KEYMAP.interact.find((k) => k.startsWith('Pad'));
+    if (a) {
+      const conMando = boton && input.pressed(boton);
+      if (input.actionPressed('interact') && !conMando) coge = true;
+      if (conMando) { this._mant = 1e-3; recarga = false; }
+    }
+    if (this._mant > 0) {
+      if (!a || !input.isDown(boton)) { this._mant = 0; recarga = ctl; }
+      else if ((this._mant += dt) >= MANTENER) { this._mant = 0; coge = true; }
+    }
+    if (coge) this._coge(a);
+    else if (recarga) this._tryReload();
+    if (!ctl || (this.engine.time.frame & 7) !== 0) return;
+    for (const o of suelo.lista) {
+      const s = o.reserva > 0 && suelo.pisada(o) && this._lleva(o.id);
+      const n = s ? Math.min(o.reserva, s.def.reserve - s.reserve) : 0;
+      if (!(n > 0)) continue;
+      s.reserve += n;
+      o.reserva -= n;
+      this._emit('weapon:municion', { shooter: this.player, weaponId: o.id, balas: n, isPlayer: true });
+    }
+  }
+
+  _coge(a) {
+    const k = this.action?.kind;
+    if (k === 'holster' || k === 'draw' || k === 'knife' || k === 'grenade' || this.mantling) return;
+    this._cancelAction();
+    this.suelo.espera(a);
+    this.action = { kind: 'holster', t: 0, dur: this.def.holsterTime, to: this.current, coge: a };
+    this._emit('weapon:holster', { shooter: this.player, weaponId: this.def.id, isPlayer: true });
+  }
+
+  /** El cambio, con las manos ya abajo: la del suelo pasa a la mano y la que se llevaba cae delante. */
+  _cambia(a) {
+    if (!this.suelo.lista.includes(a) || this._lleva(a.id)) return; // ya no está
+    const vieja = this.slot;
+    this.suelo.quita(a);
+    const s = this._slot(WEAPONS[a.id], this.models[a.id]);
+    s.ammo = a.balas;
+    s.reserve = Math.min(a.reserva, s.def.reserve);
+    this.slots[this.current] = s;
+    this._tira(vieja, 1.5);
+    this._emit('weapon:recoge', { shooter: this.player, weaponId: a.id, deja: vieja.def.id, isPlayer: true });
+  }
+
+  /** Suelta un arma delante del jugador, sin atravesar una pared. */
+  _tira(slot, fuerza) {
+    const p = this.player, yaw = p.yaw + (Math.random() - 0.5) * 0.5;
+    _dir.set(-Math.sin(yaw), 0, -Math.cos(yaw));
+    _org.copy(p.eyePosition);
+    _org.y -= 0.45;
+    const g = this.engine.collision?.raycast?.(_org, _dir, 0.65, { solid: true });
+    _p.copy(_org).addScaledVector(_dir, g ? Math.max(0, g.distance - 0.25) : 0.4);
+    _vel.copy(_dir).multiplyScalar(g ? 0 : fuerza).addScaledVector(p.velocity, 0.5);
+    _vel.y = 0.9;
+    this.suelo.deja({ id: slot.def.id, balas: slot.ammo, reserva: slot.reserve, origen: _p, vel: _vel, yaw });
+  }
+
   _tryReload() {
     const slot = this.slot;
     const def = slot.def;
@@ -863,6 +959,7 @@ export class WeaponSystem {
         break;
       case 'holster':
         if (a.t >= a.dur) {
+          if (a.coge) this._cambia(a.coge);
           this._setActive(a.to);
           this._emit('weapon:switch', { shooter: player, weaponId: this.def.id, isPlayer: true });
           this._startDraw(false);
@@ -1026,6 +1123,9 @@ export class WeaponSystem {
     s.breath = this.breath;
     s.holdingBreath = this.holdingBreath;
     s.action = a ? a.kind : null;
+    const suelo = this.player.alive && !this.matchOver && !(a?.coge) ? this.suelo.cerca : null;
+    s.coge = suelo ? suelo.id : null; // la que se puede coger ahora
+    s.cogiendo = suelo ? clamp(this._mant / MANTENER, 0, 1) : 0;
     s.ready = this.ready;
     const p = this.slots.primary, q = this.slots.secondary;
     s.primary = p ? { id: p.def.id, name: p.def.name, ammo: p.ammo, reserve: p.reserve } : null;
@@ -1040,6 +1140,7 @@ export class WeaponSystem {
     this.vm.dispose();
     for (const o of [this.vm.root, ...Object.values(this.models).map((m) => m.holder)]) sueltaArma(o);
     this.grenades.dispose();
+    this.suelo.dispose();
     this.scope.dispose();
     if (this._ownsFx) this.fx.dispose();
     const engine = this.engine;

@@ -34,6 +34,7 @@ const CONTROLES = [
   ['Arma principal', KEY_LABEL(KEYMAP.primary?.[0]), 'primary'],
   ['Arma secundaria', KEY_LABEL(KEYMAP.secondary?.[0]), 'secondary'],
   ['Cambiar de arma', `${KEY_LABEL(KEYMAP.swap?.[0])} · RUEDA`, 'swap'],
+  ['Cambiar por un arma del suelo (mando: mantener)', KEY_LABEL(KEYMAP.interact?.[0]), 'interact'],
   ['Granada (mantener = cocinar)', KEY_LABEL(KEYMAP.grenade?.[0]), 'grenade'],
   ['Cuchillo', KEY_LABEL(KEYMAP.melee?.[0]), 'melee'],
   ['Inspeccionar arma', KEY_LABEL(KEYMAP.inspect?.[0]), 'inspect'],

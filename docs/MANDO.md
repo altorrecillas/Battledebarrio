@@ -30,7 +30,7 @@ Un mando emparejado con la consola o con otro ordenador se va con ese al encende
 | LB | L1 | Usar la racha de bajas |
 | A | ✕ | Saltar, trepar |
 | B | ○ | Agacharse; corriendo, deslizarse |
-| X | □ | Recargar |
+| X | □ | Recargar. Mantener, con un arma a los pies: cambiarla por la que llevas |
 | Y | △ | Cambiar de arma |
 | Pulsar palanca izquierda | L3 | Correr; con mira telescópica, aguantar la respiración |
 | Pulsar palanca derecha | R3 | Cuchillo |
