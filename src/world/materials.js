@@ -125,7 +125,7 @@ const P_ORM = property('vec3', 'wORM');
 const P_WEAR = property('vec3', 'wWear');      // mapa de desgaste (uv1)
 const P_GRG = property('vec3', 'wGrunge');     // ruido de rotura (uv0 / GRUNGE_TILE)
 const P_WF = property('vec4', 'wWearF');       // suciedad, chorretón, humedad|mojado, charco (tras la rotura)
-const P_WX = property('vec2', 'wWearX');       // sal (muros), chicle (suelos)
+const P_WX = property('vec2', 'wWearX');       // sal (muros) o película de agua (suelos con look.mojado), chicle (suelos)
 const P_ALB = property('vec4', 'wAlbedo');       // color ya leído (solo con `sano`)
 const P_SANO = property('float', 'wSano');       // 1 = desconchón que en esta zona del muro no está
 const P_AO = property('vec4', 'wAntiOff');     // sin repetición: desplazamientos de las dos zonas vecinas (en repeticiones)
@@ -416,6 +416,7 @@ export class MaterialLibrary {
     this.defs = defs; // materials.json
     this.bake = bake; // { lightmaps: [...], scale, vcScale } o null
     this.conAgua = false;   // look.mojado > 0: los suelos mp_* calculan sus charcos
+    this.azulCielo = false; // en los suelos mp_*, el azul del mapa de desgaste dice además si están a cielo abierto (mapas con look.mojado, en cualquier calidad)
     this.flatGround = true; // calle a cota 0: sin mapa de desgaste, la base de los muros (y < 1,25 m) se ensucia sola
     this.cache = new Map();
     this.textures = [];
@@ -710,6 +711,7 @@ export class MaterialLibrary {
           col = mix(col, vec3(0.8, 0.79, 0.75), P_WX.x.mul(0.5));                    // sal en el borde
         } else {
           col = col.mul(mix(float(1), float(0.55), f.z));                            // mojado (poroso)
+          if (costa && this.conAgua) col = col.mul(mix(float(1), float(0.8), P_WX.x)); // película que se seca
           col = col.mul(mix(float(1), float(0.82), f.w));                            // bajo el agua
           col = mix(col, vec3(0.055, 0.05, 0.048), P_WX.y.mul(0.85));               // chicles
         }
@@ -756,6 +758,7 @@ export class MaterialLibrary {
         r = r.add(P_WF.x.mul(0.1));                                                  // polvo
         if (isWall) r = r.sub(P_WF.z.mul(0.25));
         else {
+          if (costa && this.conAgua) r = mix(r, min(r, float(0.34)), P_WX.x.mul(0.85));
           r = mix(r, min(r, float(0.3)), P_WF.z);                                    // película de agua
           r = mix(r, float(0.06), P_WF.w);                                           // charco: SSR nítido
           r = mix(r, float(0.42), P_WX.y);
@@ -1214,13 +1217,18 @@ export class MaterialLibrary {
   /** Rasgos de desgaste tras la rotura → P_WF (suciedad, chorretón, humedad | mojado, charco), P_WX (sal, chicle). */
   _wearFactors(mat, WK, isWall, heightInB, costa = false) {
     let w = P_WEAR;
-    if (costa && !isWall && this.conAgua) {
-      // agua del mapa (look.mojado): película repartida y charcos donde la calle hace vaguada
-      const vaguada = smoothstep(0.4, 0.72, macroNoise(positionWorld.xz.mul(0.31).add(19.0)));
-      w = vec3(w.r, w.g, max(w.b, this.u.mojado.mul(vaguada.mul(0.62).add(0.38))));
+    const agua = costa && !isWall && this.conAgua, cielo = costa && !isWall && this.azulCielo;
+    let pelicula = float(0);
+    if (agua) {
+      // agua del mapa (look.mojado): película que se va secando a rodales de varios metros, con el borde difuso. Solo a cielo abierto: el azul
+      // del mapa de desgaste vale 0 bajo techo y de 0,16 a 1 fuera (los charcos y regueros van encima; lvl_costa/level.py)
+      const p = positionWorld.xz;
+      const rodal = macroNoise(p.mul(0.31).add(19.0)).mul(0.82).add(vnoise(p.mul(2.3).add(4.7)).mul(0.18));
+      pelicula = smoothstep(0.3, 0.72, rodal).mul(smoothstep(0.02, 0.14, w.b)).mul(min(this.u.mojado.mul(1.7), 1.0));
     }
+    if (cielo) w = vec3(w.r, w.g, clamp(w.b.sub(0.16).div(0.84), 0.0, 1.0));
     const g = P_GRG;
-    const dirt = cover(w.r, g.r, 0.18).mul(w.r.mul(0.45).add(0.55)).mul(g.b.mul(0.4).add(0.8)).mul(WK.dirt ?? 0);
+    const dirt = cover(w.r, g.r, cielo ? 0.6 : 0.18).mul(w.r.mul(0.45).add(0.55)).mul(g.b.mul(0.4).add(0.8)).mul(WK.dirt ?? 0);
     if (isWall) {
       const streak = cover(w.g, g.g, 0.3).mul(w.g.mul(0.5).add(0.5)).mul(WK.streak ?? 0);
       const dE = w.b.add(g.r.oneMinus().sub(0.5).mul(0.35));
@@ -1232,7 +1240,7 @@ export class MaterialLibrary {
       return;
     }
     const kW = WK.wet ?? 0;
-    const wet = cover(clamp(w.b.mul(1.35), 0.0, 1.0), g.r.oneMinus(), 0.25).mul(kW);
+    const wet = cielo ? smoothstep(0.1, 0.5, w.b.add(g.r.sub(0.5).mul(0.16))).mul(kW) : cover(clamp(w.b.mul(1.35), 0.0, 1.0), g.r.oneMinus(), 0.25).mul(kW);
     // el agua llena primero lo bajo: juntas del adoquín / losas (altura del ORM) y, sin altura, el centro
     const level = clamp(w.b.sub(0.55).div(0.45), 0.0, 1.0);
     const h = heightInB ? P_ORM.b : float(0.5);
@@ -1252,7 +1260,7 @@ export class MaterialLibrary {
         .mul(float(1).sub(smoothstep(5.0, 9.0, length(positionView)))).mul(hash21(c.add(9.9)).mul(0.4).add(0.6));
     }
     P_WF.assign(vec4(dirt, 0.0, wet, puddle));
-    P_WX.assign(vec2(0.0, gum));
+    P_WX.assign(vec2(agua ? pelicula.mul(kW).mul(wet.oneMinus()) : 0.0, gum));
   }
 
   _variation(mat, col, hasWear = false) {

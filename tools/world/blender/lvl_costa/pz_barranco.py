@@ -72,11 +72,11 @@ def manchas(D):
         out.append((x, z, R))
     an = []
     for i, (x, z, R) in enumerate(out):
-        n, f0, f1 = 48, r.uniform(0, 6.28), r.uniform(0, 6.28)
+        n, f0, f1 = 72, r.uniform(0, 6.28), r.uniform(0, 6.28)
         P = []
         for k in range(n):
             a = 2 * math.pi * k / n
-            q = R * (1 + .24 * math.sin(2 * a + f0) + .16 * math.sin(3 * a + f1) + .09 * math.sin(7 * a + f0) + .05 * math.sin(13 * a + f1) + r.uniform(-.05, .05))
+            q = R * (1 + .24 * math.sin(2 * a + f0) + .16 * math.sin(3 * a + f1) + .09 * math.sin(7 * a + f0) + .05 * math.sin(13 * a + f1) + r.uniform(-.085, .085))
             P.append((x + 1.25 * q * math.cos(a), z + q * math.sin(a)))
         X, Z = np.array(P).T
         d = min((D.a_linea(np.append(X, x), np.append(Z, z), e)[0] - w).min() for e, w in ejes)
@@ -103,6 +103,11 @@ def guias():
 
 # ------------------------------------------------------------------------------------------------ lo que se levanta dentro
 GALVA = (.42, .44, .45, 1.0)
+
+
+BOLOS = (
+    (-79.8, 84.5, 1.0), (-72.6, 90.0, .85), (-81.6, 96.5, 1.1), (-73.8, 100.0, 1.0), (-84.6, 105.0, .9), (-77.0, 110.0, 1.05), (-79.6, 114.4, .8), (-70.0, 70.0, .9),
+    (-77.6, 73.0, 1.0), (-88.6, 113.0, 1.0), (-71.6, 57.0, .8), (-86.6, 90.0, 1.0), (-92.0, 101.0, .9), (-66.4, 121.0, .8))                      # (x, z, radio): los que cubren agachado
 
 
 def _piedra(B, b, x, y, z, r, clave):
@@ -193,8 +198,7 @@ def construir(B, ctx):
     libre = lambda x, z: min(float(D.a_linea([x], [z], P)[0][0]) - w for P, w in sendas)  # noqa: E731
     dentro = lambda x, z: bool(D._dentro(PZ.BARRANCO, np.array([x]), np.array([z]))[0]) and x > -98  # noqa: E731
     # bolos del cauce y de la ladera: cubren agachado
-    for i, (x, z, r) in enumerate(((-79.8, 84.5, 1.0), (-72.6, 90.0, .85), (-81.6, 96.5, 1.1), (-73.8, 100.0, 1.0), (-84.6, 105.0, .9), (-77.0, 110.0, 1.05), (-79.6, 114.4, .8), (-70.0, 70.0, .9), (-77.6, 73.0, 1.0),
-                                    (-88.6, 113.0, 1.0), (-71.6, 57.0, .8), (-86.6, 90.0, 1.0), (-92.0, 101.0, .9), (-66.4, 121.0, .8))):
+    for i, (x, z, r) in enumerate(BOLOS):
         _piedra(B, b, x, y(x, z), z, r, i)
         P, w = min(sendas, key=lambda q: float(D.a_linea([x], [z], q[0])[0][0]))
         k = P[np.argmin(np.hypot(P[:, 0] - x, P[:, 1] - z))]
@@ -285,8 +289,8 @@ def _monte(ctx, b, dentro, libre, pinos):
             x, z = x + (-77 - x) / m * g.uniform(.3, .9), z + (90 - z) / m * g.uniform(.3, .9)
             if dentro(x, z) and libre(x, z) > .15 and g.random() < .7:
                 pon(g.choice(('mp_pasto_seco', 'mp_pasto_seco', 'mp_hierba_02', 'mp_mata_seca')), x, z, g.uniform(.7, 1.1), -.03)
-    siembra('mp_piedras_01', 16, -.4, .8, 1.35, 2.2, lambda x, z: float(D.a_linea([x], [z], fondo)[0][0]) < 4.2, 0, -.02)
-    siembra('mp_piedras_01', 10, .3, .7, 1.1, 2.4, None, 0, -.02)
+    siembra('mp_piedras_01', 16, -.4, .8, 1.35, 2.2, lambda x, z: float(D.a_linea([x], [z], fondo)[0][0]) < 4.2, 0, -.08)
+    siembra('mp_piedras_01', 10, .3, .7, 1.1, 2.4, None, 0, -.09)
     for q in SENDAS:                                       # hierba que orilla las sendas
         P = densa(q, 1.5)[:, :2]
         for p, c in zip(P, P[1:]):

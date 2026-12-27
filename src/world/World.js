@@ -118,6 +118,7 @@ export async function createWorld(engine, { mapId = 'calle_del_sol', quality } =
   lib.u.noche.value = look.noche ?? 1;
   lib.u.mojado.value = engine._probeSize() > 0 ? look.mojado ?? 0 : 0; // sin sondas el agua reflejaría el cielo entero, y el suelo sale a manchas blancas
   lib.conAgua = lib.u.mojado.value > 0;
+  lib.azulCielo = (look.mojado ?? 0) > 0; // el mapa de desgaste viene así aunque esta calidad no lleve agua
 
   // lightmaps
   const lightmaps = [];

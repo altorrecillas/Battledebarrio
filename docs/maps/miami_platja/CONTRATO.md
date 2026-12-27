@@ -36,13 +36,17 @@ Solo se cargan con `mp_plaza` (`_PLAZA`, en `__init__.py`). Lo que un archivo de
 | `pz_pasarela.py` | tablero, escaleras y rampas sobre la vía | `X0, X1, Z0, Z1, COTA` |
 | `pz_tapias.py` | lindes del Catastro convertidas en tapias, con sus huecos | `PASOS` (x, z, ancho, para qué), `MUEVE`, `SUBE`. De 1,6 m para arriba llevan un cierre invisible de 1,9 m más: no se anda por encima |
 | `pz_rasgos.py` | lo que hace reconocible el sitio: tendido, guirnaldas, semáforos, farolas de doble brazo, corazón de corten, pinos de la vía, luces del barranco, agua y torres del horizonte; y los topes y parches del suelo | `POSTES`, `MASTILES`, `SEMAFOROS`, `BRAZOS`, `CORAZON`, `TOPES`, `PARCHES`, `TORRES` |
-| `pz_juego.py` | feria, camiones, vallas, coches, coberturas, salidas y salas. **Se genera desde el taller: no se toca a mano** | `PIEZAS`, `COCHES`, `CIERRES`, `SALIDAS`, `REPARTO` (separación de las coberturas por zona), `BALANZA` (orientación: decide quién gana entre bots), `MEDIO` |
+| `pz_juego.py` | feria, camiones, vallas, coches, coberturas, salidas y salas. Se generó desde el taller, pero desde la 0.48 se corrige aquí a mano: volver a generarlo borraría los arreglos | `PIEZAS`, `COCHES`, `CIERRES`, `SALIDAS`, `REPARTO` (separación de las coberturas por zona), `BALANZA` (orientación: decide quién gana entre bots), `MEDIO` |
+| `pz_patios.py` | rincones contra las tapias: barbacoa, tendedero, pila, leña, mesas, macetas y buganvillas; las señas de los patios donde uno se perdía | `SENAS` (qué, x, z, radio en el que busca sitio). Va antes de las salidas y comprueba que no estorba el paso |
 
 Una pieza de `pz_juego` es `(clase, x, z, rumbo°[, largo[, estilo]])`; rumbo 0 mira al mar. `estilo` elige color y si el puesto está abierto
 (k mod 7 el color, k mod 3 lo demás). Clase nueva: su medida en `CLASES` y su función en `HACE`. `REPARTO` son cajas
 `(x0, z0, x1, z1, separación)`: cuánto se aclaran las coberturas en cada zona, que es lo que decide adónde van los bots.
 
 El cielo de la plaza es suyo: `hace_cielo.py noche --mapa mp_plaza` toma el ojo de `OJOS` y el abanico de mar despejado de `CLAROS`.
+
+El canal azul de `mp_plaza_wear.webp` dice cuánto se moja el suelo: 0 bajo techo y de 0,16 a 1 a cielo abierto (lo escribe `level.py`, `_desgaste`). Lo lee
+`src/world/materials.js` cuando el mapa trae `look.mojado`. Si cambia uno, cambia el otro. Esa lectura (`azulCielo`) vale en todas las calidades, también en Media y Baja, que no llevan agua: sin ella el suelo sale a manchas.
 
 ## Compilar y ver
 

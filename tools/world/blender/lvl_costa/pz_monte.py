@@ -48,24 +48,28 @@ def piedra(B, b, x, y, z, r, clave, detalle=3):
     líquenes. Choca con el casco de veinte caras de siempre."""
     from lvl import geo
     g = b.azar('bolo', clave)
-    a, ex, ey = g.random() * 6.28, g.uniform(1.0, 1.35), g.uniform(.68, .85)
+    a, ex, ey = g.random() * 6.28, g.uniform(1.0, 1.3), g.uniform(.86, 1.0)
     n = np.array([(g.gauss(0, 1), g.gauss(0, 1) * .8, g.gauss(0, 1)) for _ in range(13)])
     n /= np.linalg.norm(n, axis=1, keepdims=True)
-    h = np.array([g.uniform(.74, 1.0) for _ in n])
+    h = np.array([g.uniform(.64, 1.0) for _ in n])
+    n, h = np.vstack([n, (.12, .985, .05)]), np.append(h, .90)                               # la de arriba, casi plana y a la altura de siempre
     ca, sa = math.cos(a), math.sin(a)
 
     def cuerpo(V):
         k = V @ n.T
         w = np.where(k > .02, h / np.maximum(k, .02), 9.0)
-        R = -np.log(np.exp(-w * 16).sum(1) + math.exp(-16 * 1.04)) / 16                      # mínimo suave de los planos: arista redonda
-        R = R + .022 * np.sin(V[:, 0] * 9 + clave) * np.sin(V[:, 1] * 8 + 1) + .012 * np.sin(V[:, 2] * 21 + V[:, 1] * 17 + clave)
+        R = -np.log(np.exp(-w * 36).sum(1) + math.exp(-36 * 1.04)) / 36                      # mínimo suave de los planos: arista gastada, no canto rodado
+        R = R + .020 * np.sin(V[:, 0] * 9 + clave) * np.sin(V[:, 1] * 8 + 1) + .014 * np.sin(V[:, 2] * 21 + V[:, 1] * 17 + clave) * np.sin(V[:, 0] * 15 + 2)
         u, v, w_ = V[:, 0] * R * ex * r, V[:, 1] * R * ey * r, V[:, 2] * R * r
-        return np.stack([x + u * ca - w_ * sa, y + v + r * .28, z + u * sa + w_ * ca], 1)
-    V, F = _ico(detalle if r >= 1.35 else 2)
+        return np.stack([x + u * ca - w_ * sa, y + v + r * .12, z + u * sa + w_ * ca], 1)
+    V, F = _ico(detalle)
     P = cuerpo(V)
-    F = [t for t in F if max(P[i][1] for i in t) > y - .30 * r]                              # lo enterrado no se dibuja
+    F = [t for t in F if max(P[i][1] for i in t) > y - .55 * r]                              # lo enterrado no se dibuja (en cuesta asoma por abajo)
     e = 1 / 1.35
-    uv = [((p[0] + p[2] * .55) * e, (p[1] * 1.0 + p[2] * .75) * e) for p in P]
+    uv = []                                                                                  # proyectada por la cara que más mira cada triángulo: sin estirones
+    for t in F:
+        m = np.abs(np.cross(P[t[1]] - P[t[0]], P[t[2]] - P[t[0]])).argmax()
+        uv.append([(P[i][(2, 0, 0)[m]] * e, P[i][(1, 2, 1)[m]] * e) for i in t])
     alto = np.clip((P[:, 1] - y) / (r * 1.05), 0, 1)
     liq = np.clip(np.sin(P[:, 0] * 5.1 + clave) * np.sin(P[:, 2] * 4.3 + 2) + np.sin(P[:, 0] * 11 + P[:, 2] * 9) * .4 - .35, 0, 1) * (alto > .45)
     c = g.uniform(.86, 1.06)
@@ -76,7 +80,8 @@ def piedra(B, b, x, y, z, r, clave, detalle=3):
     col = np.concatenate([np.clip(col, 0, 1), np.ones((len(P), 1))], 1)
     celda = geo.cell_of(x, z)
     pts = [tuple(p) for p in P.tolist()]
-    b.malla(B, 'mp_roca', pts, F, uv, (1, 1, 1, 1), 'vc', True, celda=celda)
+    B.bucket('mp_roca', 'vc', celda).add_shared(pts, [tuple(t) for t in F], uv, (1, 1, 1, 1), True)
+    B.tri_count += len(F)
     _colores(B, b, 'mp_roca', 'vc', P, F, col, celda)
     V0, F0 = _ico(0)
     b.col_tris(B, (cuerpo(V0) if len(V0) else P).tolist(), F0, 'stone')
@@ -85,6 +90,8 @@ def piedra(B, b, x, y, z, r, clave, detalle=3):
 def canas(B, ctx, fr, d, L, h, f, a, i):
     """Cañaveral: matas de caña sueltas, solapadas, con dos o tres vencidas hacia fuera. Tapa la vista y se rodea."""
     from . import base as b
+    from .pz_barranco import BOLOS
+    lejos = lambda q, m=.55: all(math.dist((q[0], q[2]), (x, z)) > 1.3 * e + m for x, z, e in BOLOS)  # noqa: E731
     r = b.azar('canas', i)
     n = 5
     for k in range(n):
@@ -92,11 +99,15 @@ def canas(B, ctx, fr, d, L, h, f, a, i):
         w = r.uniform(-.30, .30)
         p = fr.p(u, 0, w)
         borde = abs(2 * (k + .5) / n - 1)
-        ctx.prop('mp_cana_01' if (k + i) % 2 else 'mp_cana_02', p[0], p[2], a + r.choice((0, math.pi)) + r.uniform(-.35, .35), escala=round(r.uniform(.98, 1.14) * (1 - .10 * borde), 3), dy=-.06)
+        giro, e = a + r.choice((0, math.pi)) + r.uniform(-.35, .35), round(r.uniform(.98, 1.14) * (1 - .10 * borde), 3)
+        if lejos(p):                                                                         # ni una caña dentro de un bolo
+            ctx.prop('mp_cana_01' if (k + i) % 2 else 'mp_cana_02', p[0], p[2], giro, escala=e, dy=-.06)
     for k in range(3):                                                                       # brotes bajos en las puntas
         s = r.choice((-1, 1))
         p = fr.p(s * (L / 2 - r.uniform(-.1, .5)), 0, r.uniform(-.55, .55))
-        ctx.prop('mp_cana_03', p[0], p[2], r.uniform(0, 6.28), escala=round(r.uniform(.8, 1.15), 3), dy=-.05)
+        giro, e = r.uniform(0, 6.28), round(r.uniform(.8, 1.15), 3)
+        if lejos(p, .35):
+            ctx.prop('mp_cana_03', p[0], p[2], giro, escala=e, dy=-.05)
     for k in range(4):                                                                       # y hierba seca al pie
         p = fr.p(r.uniform(-L / 2, L / 2), 0, r.choice((-1, 1)) * r.uniform(.7, 1.15))
         ctx.prop('mp_pasto_seco', p[0], p[2], r.uniform(0, 6.28), escala=round(r.uniform(.7, 1.1), 3), dy=-.03)

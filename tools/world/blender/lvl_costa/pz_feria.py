@@ -245,7 +245,13 @@ def g_tombola(B, ctx, fr, u, y, w, top, r):
 
 
 def _estanteria_osos(B, fr, u0, u1, v0, v1, w):
-    tira(B, fr, 'g_peluix', u0, u1, v0, v1, w)
+    """Todas las baldas a la misma escala: la celda guarda su proporción y la última se recorta."""
+    m = FERIA.medida('g_peluix')
+    a, u = m[0] * (v1 - v0) / m[1], u0
+    while u < u1 - .02:
+        t = min(1.0, (u1 - u) / a)
+        cel(B, fr, 'g_peluix', u, u + a * t, v0, v1, w, parte=(0, 0, t, 1))
+        u += a
 
 
 def g_tir(B, ctx, fr, u, y, w, top, r):
@@ -372,6 +378,7 @@ def g_begudes(B, ctx, fr, u, y, w, top, r):
         else:
             K.cil(B, fr, x, y + 1.035, w - .24, .036, .22 + .04 * (i % 3), (.80, .82, .82, .25), 7, 'v', rt=.040)
     cel(B, fr, 'cartes', u - .62, u - .12, y + 1.16, y + 1.86, w - .44, luz=.10 if ctx.noche else 0)
+    K.caja(B, fr, u - .63, u - .11, y + 1.15, y + 1.87, w - .462, w - .443, P.tabla('marino')[1], 'krltb', 'mp_tabla')       # por detrás, tablero
 
 
 def _cuina(B, ctx, fr, u, y, w, top, r, que, carta='carta_b'):

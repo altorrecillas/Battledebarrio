@@ -705,3 +705,77 @@ Topes de §7 que propongo cambiar para mapas de 200 × 300 m, con lo que enseña
 - **Visto en las capturas y sin arreglar:** una copa lejana sin tronco flota ante el mar, a la derecha, desde la pasarela; las cancelas del paseo del mar son paños negros;
   camiones, furgones y género de los puestos siguen siendo cajas pintadas; en la avenida de Barcelona las piezas tapan la calle y hay poca luz.
 - **Sin comprobar:** WebGPU, tiempo por fotograma (prueba 4), diez minutos de partida seguidos (6) y partidas con personas.
+
+---
+
+## 12. Plaza vestida y publicada (27-12-2026)
+
+La plaza salió en la versión 0.47, de noche y en plena verbena. Un revisor la comparó después con la prueba de corte (§10) y con la
+versión en volúmenes (§11), anduvo los tres carriles en los dos sentidos y jugó en los dos motores. Aquí está lo que se decidió y cómo queda
+tras corregir lo que encontró. Las cifras son del mapa corregido, no del publicado en la 0.47.
+
+### 12.1 Lo decidido
+
+- **Las paredes no se quedan lisas.** 41 rincones con vida contra las tapias (`pz_patios.py`): barbacoa, tendedero, pila de lavar, leña, macetas, mesa puesta,
+  buganvilla. Doce están donde uno se perdía, y cada uno es distinto para que sirva de seña. Son piezas sueltas y ninguna estorba el paso.
+- **Tres pantallas de jardín en vez de una:** brezo, lamas y tapia baja, por turno.
+- **El suelo se moja a rodales, no a manchas.** Película de agua de borde difuso que se seca por zonas de varios metros y **solo a cielo abierto**: el azul del mapa
+  de desgaste vale 0 bajo techo y de 0,16 a 1 fuera. El motor y ese mapa van juntos: con uno viejo y otro nuevo el suelo sale mal.
+- **Un halo solo se ve si se ve la lámpara.** Se comprueban hasta 40 por fotograma, solo los que caen en pantalla, y antes que nada los recién llegados.
+- **Las caras que están en el mismo plano se hornean juntas** (`level.py`, `islas`): las vallas a rayas salían con rectángulos de distinta claridad.
+- **El este se llena con coberturas más juntas** (`REPARTO`): cada 2,3 m en el sureste y cada 2,6 m en el centro este. Sube el tránsito sin tocar calles.
+- **Los dos bandos, un poco más oscuros de noche** (`trajes` en `maps.js`), sobre todo el rojo: lo que fallaba a 40 m era que se confundían con las paredes claras.
+  La diferencia de color entre ellos no baja (ΔE mediana, 27).
+- **Los cortes de prueba siguen saliendo byte a byte iguales.** Lo nuevo va detrás de `ficha().id == 'mp_plaza'` o en módulos que solo usa la plaza.
+
+### 12.2 Medidas
+
+Con `acepta_mapa.mjs`, `legibles.mjs` y las simulaciones sin navegador de §11. Equipo: RTX 3060 Ti, 1920 × 1080.
+
+| # | Prueba | Pedido en §7 | Sale | |
+|---|---|---|---|---|
+| 1 | Descarga | ≤ 60 MB | 78,8 MB: mapa 34,2, texturas 25,5, piezas 14,5, árboles lejanos y cielo 4,6 | **no** |
+| 2 | Triángulos y mallas del nivel | ≤ 900.000 / ≤ 150 | 892.234 y 145 (el motor las parte en 261); con piezas, 1.263.856 y 472 | sí, por poco |
+| 3 | Texturas y uniformes por sombreador | ≤ 16 y ≤ 12 | 9 (13 con sondas) y 9 | sí |
+| 4 | Fotograma en Alta | mediana ≤ 16,6 ms; p95 ≤ 20 | peor mediana 5,7 ms, peor p95 36,7 en diez vistas con 11 bots; jugando 20 s seguidos no pasa (tabla de abajo). Albanchez tampoco cumple este p95 | mediana sí, p95 **no** |
+| 5 | Memoria de la gráfica | no más que Albanchez, sin crecer | 1.596 MB contra 2.205 de Albanchez; tras dos idas y vueltas entre mapas, las mismas 434 geometrías y 360 texturas | sí, con dos vueltas y no cinco |
+| 6 | Errores en 10 minutos de partida | 0 | ninguno en tres partidas de 3,5 minutos (WebGL2) ni en tres de 45 s (WebGPU Alta, WebGL2 Alta y Baja) | sí, a trozos |
+| 7 | Recorrido cada 0,5 m | 0 caídas, 0 atascos | 42.719 m², 0 y 0 | sí |
+| 8 | Suelo al alcance de los bots | ≥ 98 % | 98,5 % | sí |
+| 9 | Salidas | 12 / 12 / 16, ≥ 1,5 m, ninguna a la vista | 12 / 12 / 16, la más junta a 13,2 m, ninguna a la vista | sí |
+| 10 | Caminos entre bases | mediana ≤ 205 m, mínimo ≥ 150 m | mediana 205 m (207 en la oficial), mínimo 87, máximo 284, ninguno cortado | mediana, justa; mínimo **no** |
+| 11 | Primer contacto | 10–15 s | mediana 17,3 s en 400 partidas (la mitad central, de 13,9 a 23,8) | **no** |
+| 12 | Equilibrio | 42–58 % | el lado de tierra gana 227,5 de 400 = 57 %; bajas 51,0 % | sí, justo |
+| 13 | Carriles | ≥ 20 % | oeste 39,1, centro 40,6, este 20,4 % (por cortes, el este da 25 en z = −20, 19 en z = 8 y 18 en z = 38) | sí, justo |
+| 14 | Líneas de más de 80 m | ≤ 2, ninguna de más de 150 m entre suelos | 141 grupos, la mayor de 213 m desde un sitio alto | **no** |
+| 15 | Detalle de textura | ≥ 512 píxeles/m | lo cumple el 85,4 % del nivel y el 24,2 % de las piezas sueltas | **no** |
+| 16 | Lightmap | ≥ 10 texels/m | horneado final, unos 7,5 texels/m: lo cumple el 0,2 % | **no** |
+| 17 | Soldado a 40 m | ≥ 1,3 : 1 en el 95 % de 500 sitios | 97,5 % de 740 sitios; bando azul 98,0, rojo 97,0 | sí |
+| 18–19 | Alturas y planta | ± 0,3 m | sin repetir: calles, alturas y plantas de los edificios son las de §11.2 | – |
+
+**Milisegundos**, en el mismo turno que Albanchez y con bots (media / percentil 95 / percentil 99):
+
+| | Plaza | Albanchez |
+|---|---|---|
+| WebGPU, Alta | 5,8 / 7,3 / 9,3 | 7,9 / 9,7 / 11,2 |
+| WebGL2, Alta | 6,9 / 9,0 / 11,1 | 9,6 / 11,5 / 13,2 |
+| WebGL2, Baja | 5,8 / 7,8 / 9,3 | 7,0 / 8,7 / 9,8 |
+| Memoria de vídeo, WebGPU Alta | 1.596 MB | 2.205 MB |
+
+En cada tanda de 20 s la plaza da en Alta un único fotograma de más de 33 ms (40 en WebGPU, 50 en WebGL2); Albanchez, ninguno de más de 15.
+
+Halos tapados que seguían encendidos 0,35 s después de saltar de un sitio a otro, con el mismo guion: de 96 de 219 a 2 de 97; a menos de 40 m, ninguno.
+
+El equilibrio queda justo: con 400 partidas el resultado baila unos puntos (54, 55 y 57 % en tres tandas con cambios mínimos),
+así que 57 % está dentro, pero cerca del tope de 58.
+
+### 12.3 Sin resolver
+
+- **Peso:** no baja de 60 MB sin quitar texturas; 25,5 MB son texturas y 14,5 MB piezas.
+- **Detalle de cerca:** los muros se ven borrosos a menos de un metro. Falta una textura fina de revoco y más resolución en `mp_feria`, `mp_calcas` y `mp_grava`, y en sombrillas, mesas
+  y contenedores.
+- **Mapa de luz:** para llegar a 10 texels/m en 200 × 300 m haría falta un segundo mapa de 4096², y otros 14 MB de descarga.
+- **Líneas largas y primer contacto:** igual que en §11; se mantiene la propuesta de cambiar esos topes.
+- **Barranco:** los parches de hierba de la ladera aún tienen algún borde recto visto de cerca.
+- **Repeticiones y remates:** las mismas toallas en muchos balcones y los mismos churretes en las cajas de los camiones.
+- **Sin comprobar:** partidas entre personas. El equilibrio es de bots.

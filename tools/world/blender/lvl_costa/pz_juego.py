@@ -126,7 +126,7 @@ FAROLAS = [('isla', 11.6, -11.0, 1.57), ('isla', 26.8, 2.0, -1.57), ('isla', 11.
 MEDIO = -10.0                                                   # z donde se encuentran los equipos: hacia ahí miran al salir
 # separación entre coberturas por cajas (x0, z0, x1, z1, metros); manda la primera que contiene el punto
 REPARTO = [
-    (29.2, -62, 100, 37, 2.7), (29.2, 37, 100, 150, 4.2), (29.2, -142, 100, -62, 5.2), (-100, -62, -20, 34, 7.0), (-20, -24, 9.6, 34, 5.0),
+    (29.2, -62, 100, 37, 2.3), (29.2, 37, 100, 150, 2.6), (29.2, -142, 100, -62, 5.2), (-100, -62, -20, 34, 7.0), (-20, -24, 9.6, 34, 5.0),
     (9.6, -20, 29.2, 34, 6.5), (-20, -110, 29.2, -24, 6.5), (-100, -142, 29.2, -62, 7.0), (-100, 34, 29.2, 50, 7.0), (-100, 50, 29.2, 150, 7.0),
 ]
 BALANZA = [
@@ -526,7 +526,7 @@ def _wc(B, ctx, fr, d, L, h, f, a, i):
 
 
 def _marquesina(B, ctx, fr, d, L, h, f, a, i):
-    """Marquesina de los carros de la compra: trasera y costados de chapa, techo curvo y dos filas de carros encajados."""
+    """Marquesina de los carros de la compra: trasera y costados de chapa, techo curvo y una fila de carros encajados."""
     u, w, gris = L / 2, f / 2, K.pint('#7d8286')
     B.box_frame('louver', fr, -u, u, .1, d + h - .25, -w, -w + .04, K.pint('#c8643b'), 'lm', 'fk')
     for s in (-1, 1):
@@ -541,15 +541,10 @@ def _marquesina(B, ctx, fr, d, L, h, f, a, i):
         U = [(0, z0), (0, z1), (L, z1), (L, z0)]
         B.quad_uv(MM, q, U, K.pint('#dfe3e2'), 'lm')
         B.quad_uv(MM, [(p[0], p[1] - .03, p[2]) for p in q[::-1]], U[::-1], gris, 'vc')
-    hilo = (.55, .56, .57, .35)
-    for fila in (-.95, .95):
-        for k in range(6):
-            x = fila - .75 + .27 * k
-            for v0, v1, x0, x1 in ((.42, .95, x - .05, x + .62), ):
-                B.box_frame('louver', fr, x0, x1, d + v0, d + v1, -.27, .27, (.42, .43, .44, .5), 'vc', 'frl')
-            K.tubo(B, fr, [(x + .68, d + 1.02, -.27), (x + .68, d + 1.02, .27)], .022, K.pint('#a8483e'), 5, 'plastic')
-            for g in (-.24, .24):
-                K.tubo(B, fr, [(x + .62, d + .95, g), (x + .02, d + .12, g)], .014, hilo, 3, 'iron')
+    from . import pz_v_super as VS                                                                       # los mismos carros que hay dentro del súper, encajados
+    for k in range(11):
+        p = fr.p(1.22 - .24 * k, 0, 0)
+        VS.carro(B, b.Frame((p[0], float(ctx.suelo(p[0], p[2])), p[2]), tuple(-q for q in fr.W), fr.V, fr.U), True, k in (0, 10))
     _choca(B, fr, L, d + h - .25, .12, a, 'metal', True, w=-w + .02)
     for s in (-1, 1):
         _choca(B, fr, .08, d + h - .25, .9, a, 'metal', True, u=s * (u - .02), w=-w + .45)
@@ -608,29 +603,65 @@ def _generador(B, ctx, fr, d, L, h, f, a, i):
 
 
 def _brezo(B, ctx, fr, d, L, h, f, a, i):
-    """Pantalla de brezo entre postes, con seto bajo a los dos lados: la separación de jardín más corriente de la costa."""
+    """Separación de jardín con seto bajo a los dos lados: de brezo entre postes, de lamas de madera o tapia encalada con su remate, según la pieza."""
+    HOJAS[i % 3](B, ctx, fr, d, L, h, f, a, i)
+    r = b.azar('brezo_seto', i)
+    for s in (1, -1):
+        for k in range(3):
+            q = fr.p(-L / 2 + .7 + 1.3 * k, 0, s * .34)
+            ctx.prop('mp_seto_1m', q[0], q[2], a + (0 if s > 0 else math.pi), escala=.78 + .1 * r.random())
+    _choca(B, fr, L, d + h, .2, a, 'wood', True)
+    _choca(B, fr, L - .1, d + .8, f, a, 'foliage')
+    _cubre(ctx, fr, L, f, 2.4, 'fk')
+
+
+def _hoja_lamas(B, ctx, fr, d, L, h, f, a, i):
+    """Lamas horizontales de madera tratada, con cinco postes: por las rendijas se ve la hoja de detrás, no la luz."""
+    u, r = L / 2, b.azar('lamas', i)
+    t = r.choice(((1.45, 1.28, .92), (1.25, 1.32, 1.20), (.95, 1.22, 1.12)))
+    B.box_frame('mp_madera', fr, -u + .02, u - .02, .06, d + h - .06, -.018, .018, (.16, .13, .10, 1), 'vc', 'fk')
+    n = int((d + h - .14) / .135)
+    for k in range(n):
+        v, q = .10 + .135 * k, r.uniform(.82, 1.12)
+        c = (t[0] * q, t[1] * q, t[2] * q, 1)
+        B.box_frame('mp_madera', fr, -u, u, v, v + .115, .022, .046, c, 'vc', 'ftb')
+        B.box_frame('mp_madera', fr, -u, u, v, v + .115, -.046, -.022, c, 'vc', 'ktb')
+    for k in range(5):
+        x = -u + L * k / 4
+        B.box_frame('mp_madera', fr, x - .045, x + .045, 0, d + h + .04, -.085, .085, (t[0] * .72, t[1] * .72, t[2] * .72, 1), 'vc', 'frlkt')
+    B.box_frame('mp_madera', fr, -u - .05, u + .05, d + h - .01, d + h + .03, -.10, .10, (t[0] * .86, t[1] * .86, t[2] * .86, 1), 'vc', 'frlktb')
+
+
+def _hoja_tapia(B, ctx, fr, d, L, h, f, a, i):
+    """Paño de tapia encalada con zócalo de color y remate de ladrillo a sardinel."""
+    u, r = L / 2, b.azar('hoja_tapia', i)
+    c, z = r.choice((('#efe6d2', '#7d9a94'), ('#ece7da', '#94533f'), ('#e8d3b4', '#8f8578')))
+    B.box_frame('mp_enfoscado', fr, -u, u, -.2, d + h - .07, -.09, .09, K.enf(c), 'lm', 'frlk')
+    for s, g in ((1, fr), (-1, K.sub(fr, 0, 0, 0, yaw=math.pi))):
+        B.box_frame('mp_enfoscado', g, -u - .012, u + .012, -.2, d + .46, .09, .106, K.enf(z), 'vc', 'ftrl')
+        K.calca(B, 'xorro_ampit', g, r.uniform(-.8, .8), d + h - .42, .094, 2.2, .62, r.uniform(.35, .6), trozo=0)
+    B.box_frame('mp_ladrillo', fr, -u - .04, u + .04, d + h - .07, d + h, -.13, .13, (1.3, 1.1, 1.0, 1), 'vc', 'frlktb')
+
+
+def _hoja_brezo(B, ctx, fr, d, L, h, f, a, i):
+    """Haces de brezo atados entre postes, cada paño con su tono."""
     u = L / 2
     r = b.azar('brezo', i)
-    c = r.uniform(.42, .55)
+    c = r.uniform(.62, .80)
     for s, cara in ((1, 'f'), (-1, 'k')):
         for k in range(4):                                                                               # haces atados: cada paño con su tono
             x0, q = -u + L * k / 4, c * r.uniform(.86, 1.12)
             g, v1 = fr if s > 0 else K.sub(fr, 0, 0, 0, yaw=math.pi), d + h - r.uniform(.0, .05)          # la fibra de pie y menuda: ramitas, no un tablón
-            K.lamina(B, 'mp_madera', g, x0, x0 + L / 4, .05, v1, .05, (q * 1.25, q * .98, q * .72, 1), (.0 + .37 * k, x0 * 4.5, v1 * .8 + .37 * k, (x0 + L / 4) * 4.5), 'lm', girar=1)
-    B.box_frame('mp_madera', fr, -u, u, d + h - .06, d + h, -.055, .055, (c * .8, c * .6, c * .42, 1), 'vc', 'frlkt')
+            K.lamina(B, 'mp_madera', g, x0, x0 + L / 4, .05, v1, .05, (q * 1.9, q * 2.05, q * 1.7, 1), (.0 + .37 * k, x0 * 4.5, v1 * .8 + .37 * k, (x0 + L / 4) * 4.5), 'lm', girar=1)
+    B.box_frame('mp_madera', fr, -u, u, d + h - .06, d + h, -.055, .055, (c * 1.2, c * 1.2, c * .95, 1), 'vc', 'frlkt')
     for k in range(3):
         x = -u + L * k / 2
         B.box_frame('mp_madera', fr, x - .045, x + .045, 0, d + h + .05, -.09, .09, (.42, .34, .26, 1), 'vc', 'frlkt')
     for v in (.55, 1.35, 2.15):
         B.box_frame('iron', fr, -u, u, d + v, d + v + .012, -.056, .056, (.3, .3, .3, .5), 'vc', 'fk')
-    for s in (1, -1):
-        for k in range(3):
-            x = -u + .7 + 1.3 * k
-            q = fr.p(x, 0, s * .34)
-            ctx.prop('mp_seto_1m', q[0], q[2], a + (0 if s > 0 else math.pi), escala=.78 + .1 * r.random())
-    _choca(B, fr, L, d + h, .2, a, 'wood', True)
-    _choca(B, fr, L - .1, d + .8, f, a, 'foliage')
-    _cubre(ctx, fr, L, f, 2.4, 'fk')
+
+
+HOJAS = (_hoja_brezo, _hoja_lamas, _hoja_tapia)
 
 
 def _gaviones(B, ctx, fr, d, L, h, f, a, i):
@@ -826,7 +857,7 @@ def _interiores(ctx):
     """Los sitios cerrados en los que se entra. La caja va con los ejes: la que cabe dentro de cada edificio."""
     def R(id_, x0, z0, x1, z1, y, alto):
         return dict(id=id_, kind='interior', min=[x0, round(y - .2, 2), z0], max=[x1, round(y + alto, 2), z1], probe=[round((x0 + x1) / 2, 2), round(y + 1.6, 2), round((z0 + z1) / 2, 2)])
-    return [R('supermercado', -61.0, -66.0, -35.0, -37.0, 22.50, 4.2), R('farmacia', 68.5, -37.0, 83.0, -28.5, 22.62, 3.1), R('bar', -3.0, -15.5, 4.6, -2.0, float(ctx.suelo(1.0, -16.5)), 3.0),
+    return [R('supermercado', -61.0, -63.0, -35.0, -37.0, 22.50, 4.2), R('farmacia', 68.5, -37.0, 83.0, -28.5, 22.62, 3.1), R('bar', -3.0, -15.5, 4.6, -2.0, float(ctx.suelo(1.0, -16.5)), 3.0),
             R('pizzeria', 49.5, -121.0, 57.0, -112.0, float(ctx.suelo(48.5, -110.0)), 3.0), R('oficinas', -24.0, -128.0, -10.0, -115.0, 27.62, 2.9), R('horno', 84.3, 26.0, 87.8, 36.2, 20.76, 3.0), R('rellano_turquesa', 85.0, 16.0, 89.5, 20.5, 24.50, 2.8)]
 
 
@@ -905,6 +936,8 @@ def construir(B, ctx):
         farolas(ctx)
     from . import pz_barranco                                 # el hoyo entre bolos del que no se salía
     pz_barranco._piedra(B, b, -62.5, float(ctx.suelo(-62.5, 123.0)), 123.0, 1.05, 77)
+    from . import pz_patios                                   # lo que hay contra las tapias de los patios
+    pz_patios.construir(B, ctx)
     ctx.salidas = salidas(ctx)
     n = len(ctx.cover)
     if os.environ.get('PZ_COBERTURAS'):                       # para ensayar repartos sin volver a compilar: la lista entera, antes de podar

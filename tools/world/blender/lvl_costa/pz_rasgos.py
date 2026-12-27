@@ -269,4 +269,5 @@ def construir(B, ctx):
     for p in ctx.props:                                        # dos pinos de fuera del trozo acabado que quedaban en el aire
         if any(abs(p['pos'][0] - x) < .1 and abs(p['pos'][2] - z) < .1 for x, z in ((53.0, -106.0), (-44.0, 114.0))) and str(p.get('id', '')).startswith('mp_pino_0'):
             p['pos'][1] = round(p['pos'][1] - .20, 3)
+    ctx.props[:] = [p for p in ctx.props if not (p.get('id') == 'mp_adelfa' and math.hypot(p['pos'][0] - 30.08, p['pos'][2] - 111.71) < .3)]      # la que se metía por la reja, en mitad del paso
     print(f'[rasgos] {n} postes, {len(H)} hilos de bombillas, {len(SEMAFOROS)} semáforos, {len(BRAZOS)} farolas de doble brazo; {B.tri_count - t0} triángulos')

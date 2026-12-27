@@ -176,8 +176,8 @@ def trazado(D):
     capa('bahia_n2', 'acera', 'mp_asfalto_viejo', _franja(so_norte, -124.0, -98.0, -2.17, .3), dentro=('rojo_no',))
     capa('bahia_s1', 'acera', 'mp_asfalto_viejo', _franja(so_sur, -87.0, -66.0, -.3, 2.4), dentro=('rojo_so',))
     capa('bahia_s2', 'acera', 'mp_asfalto_viejo', _franja(so_sur, -61.0, -43.0, -.3, 2.4), dentro=('rojo_so',))
-    capa('parterre_n', 'arriate_acera', 'mp_tierra', _franja(so_norte, -61.5, -43.5, -2.1, -.25), dentro=('rojo_no',))
-    capa('parterre_s', 'arriate_acera', 'mp_tierra', _franja(so_sur, -65.4, -61.6, .25, 2.3), dentro=('rojo_so',))
+    capa('parterre_n', 'arriate_acera', 'mp_tierra', _franja(so_norte, -54.2, -43.5, -2.1, -.25), dentro=('rojo_no',))
+    capa('parterre_s', 'arriate_acera', 'mp_tierra', _franja(so_sur, -66.0, -64.0, .25, 2.3), dentro=('rojo_so',))
     capa('parterre_so', 'arriate_acera', 'mp_tierra', _franja(so_sur, -128.0, -105.5, .6, 7.0), dentro=('rojo_so',))
     # --- calzadas: asfalto nuevo, carriles bici, anillo y aparcamiento central
     capa('avenida_so', 'calzada', 'mp_asfalto_parche', [(x0, so_norte(x0) - 1), (-42, so_norte(-42) - 1), (-34.2, -89.0), (-33.2, -76), (-42, so_sur(-42) + 1), (x0, so_sur(x0) + 1)], dentro=('calzada',))
@@ -260,7 +260,7 @@ def _alcorques():
         x = 25.4 - (z > 40) * .8
         pon(x + .95, z, 1.0, P(i * 2.1 + 1, .85))
     # Tortosa: pinos que salen de la acera
-    for x, z, k in ((62.0, 46.7, 1), (80.0, 47.0, 2), (-16.0, 34.8, 1), (-63.0, 44.6, 2)):
+    for x, z, k in ((62.0, 46.7, 1), (80.0, 46.2, 1), (-16.0, 34.8, 1), (-63.0, 44.6, 2)):
         pon(x, z, 1.0, N(k, x * .7, .95))
     # avenida de Barcelona suroeste: arbolitos en la banda roja
     for i, x in enumerate((-103.0, -92.0, -70.5, -60.5)):

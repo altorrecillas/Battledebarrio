@@ -506,7 +506,10 @@ def balcon(O, fr, u0, u1, y, vuelo, alto=1.0, clave=0, techo=2.7, cara=None, div
             for k in range(r.choice((1, 2, 3))):
                 p = fr.p(x + .30 * k, y + alto - .02, vuelo - .22)
                 q = fr.p(x + .30 * k, y, vuelo - .28)
-                maceta(O, q[0], y + (0 if r.random() < .3 else alto - .34), q[2], (clave, x, k), .52 if r.random() < .3 else .34)
+                abajo, grande = r.random() < .3, r.random() < .3
+                if abajo:                                                    # en el suelo, las hojas se salían por el pretil
+                    q = fr.p(x + .30 * k, y, vuelo - (.50 if grande else .36))
+                maceta(O, q[0], y + (0 if abajo else alto - .34), q[2], (clave, x, k), .52 if grande else .34)
                 del p
             x += 1.1
         elif t < .47:

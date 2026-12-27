@@ -460,9 +460,47 @@ def _instala_ganchos():
         u, v = np.array([1.0, 0, 0]), np.array([0, 1.0, 0])
         return [(fs, u, v) for fs in g.values()]
 
+    def islas(co, ls, lt, lvi, nrm, max_tile=14.0, skip=None):
+        """islands_of agrupa las caras por normal y plano REDONDEADOS: dos triángulos del mismo muro que caían a un lado y otro del redondeo acababan en islas
+        distintas, con una costura de luz entre ellos. Aquí los grupos vecinos que son el mismo plano se igualan antes (solo en mp_plaza)."""
+        if F.id != 'mp_plaza' or not len(ls):
+            return islas0(co, ls, lt, lvi, nrm, max_tile, skip)
+        cen = np.add.reduceat(co[lvi], ls) / lt[:, None]
+        n = nrm / np.maximum(np.linalg.norm(nrm, axis=1), 1e-12)[:, None]
+        d = (n * cen).sum(1)
+        k = np.concatenate([np.round(n * 24), np.round(d / .02)[:, None]], 1).astype(np.int64)
+        U, prim, inv = np.unique(k, axis=0, return_index=True, return_inverse=True)
+        inv, ind = inv.ravel(), {tuple(q): i for i, q in enumerate(U.tolist())}
+        padre = list(range(len(U)))
+
+        def raiz(i):
+            while padre[i] != i:
+                padre[i] = padre[padre[i]]
+                i = padre[i]
+            return i
+        vec = [(a, b_, c, e) for a in (-1, 0, 1) for b_ in (-1, 0, 1) for c in (-1, 0, 1) for e in (-1, 0, 1) if (a, b_, c, e) > (0, 0, 0, 0)]
+        for i, q in enumerate(U.tolist()):
+            fi = prim[i]
+            for v in vec:
+                j = ind.get((q[0] + v[0], q[1] + v[1], q[2] + v[2], q[3] + v[3]))
+                if j is not None and n[fi] @ n[prim[j]] > .99998 and abs(n[fi] @ (cen[prim[j]] - cen[fi])) < .003:
+                    padre[raiz(j)] = raiz(i)
+        rep = np.array([prim[raiz(i)] for i in range(len(U))])[inv]
+        n2 = nrm.copy()
+        cambian = rep != prim[inv]
+        n2[:] = nrm[rep]
+        # el plano se calcula con el centro de cada cara: se lleva al del representante moviendo una copia de los vértices de las caras que cambian
+        c2 = co[lvi].copy()
+        car = np.repeat(np.arange(len(ls)), lt)
+        nn = n[rep]
+        falta = ((cen[rep] - cen) * nn).sum(1)
+        c2 += (nn * falta[:, None])[car]
+        islas.unidas = getattr(islas, 'unidas', 0) + int(cambian.sum())
+        return islas0(c2, ls, lt, np.arange(len(lvi)), n2, max_tile, skip)
+
     def pack(objs, size, margin=3, min_tex=3):
         orden = iter(list(_MATS))                       # islands_of se llama una vez por objeto y en orden
-        lmpack.islands_of = lambda *a, **k: (parches if next(orden, '') in base.SUELOS else islas0)(*a, **k)
+        lmpack.islands_of = lambda *a, **k: (parches if next(orden, '') in base.SUELOS else islas)(*a, **k)
         for od, mat in zip(objs, _MATS):
             tot = np.add.reduceat(od['co'][od['lvi']], od['ls']) / od['lt'][:, None]
             od['imp'] = _importancia(tot, mat)
@@ -470,6 +508,7 @@ def _instala_ganchos():
             return pack0(objs, size, margin, min_tex)
         finally:
             lmpack.islands_of = islas0
+            print(f'[costa] islas del mapa de luz: {getattr(islas, "unidas", 0)} caras devueltas a su plano')
 
     def unwrap(lm_objs, cfg, play=None):
         _MATS[:] = [o['mat'] for o in lm_objs]
@@ -568,8 +607,28 @@ def _instala_ganchos():
         g = g.ravel()
         cuenta = np.bincount(g)
         col = np.stack([np.bincount(g, col[:, q]) / cuenta for q in range(4)], 1)[g].astype(np.float32)
+        if F.id == 'mp_plaza':
+            col = _suelda(col, P, N)
         for ob, i0, i1 in zip(objs, cortes, cortes[1:]):
             ob.data.color_attributes['_bake'].data.foreach_set('color', col[i0:i1].ravel())
+
+    def _suelda(col, P, N, cos=.86):
+        """Superficies curvas de caras planas (la lona de una valla, un toldo con bolsa): las esquinas que comparten punto y miran casi igual reciben la
+        misma luz. Antes solo se promediaban las de normal idéntica y cada paño salía con la suya: rectángulos de distinta claridad con el borde recto."""
+        _, g = np.unique(np.round(P * 1000).astype(np.int64), axis=0, return_inverse=True)
+        o = np.argsort(g.ravel(), kind='stable')
+        g, n, c = g.ravel()[o], N[o], col[o].astype(np.float64)
+        s, w = c.copy(), np.ones(len(o))
+        for k in range(1, 25):
+            m = np.flatnonzero(g[k:] == g[:-k])
+            if not len(m):
+                break
+            m = m[(n[m] * n[m + k]).sum(1) > cos]
+            np.add.at(s, m, c[m + k]); np.add.at(s, m + k, c[m])
+            np.add.at(w, m, 1); np.add.at(w, m + k, 1)
+        r = np.empty_like(col)
+        r[o] = s / w[:, None]
+        return r
 
     suaviza0 = bake.suaviza
 
@@ -594,5 +653,24 @@ except ImportError:                # Python del sistema: solo se genera la geome
 try:                               # make_wear.py: altura real del terreno en vez de zonas rectangulares
     import wearmask
     wearmask.ground_y_fn = lambda zonas: (lambda x, z: np.asarray(D.altura(x, z), np.float32))
+    _desgaste0 = wearmask.build
+
+    def _desgaste(pos, nrm, valid, feats, zones, log=print):
+        """mp_plaza: el azul de los suelos dice además si están a cielo abierto (0 bajo techo; fuera, de 0,16 a 1): el agua de look.mojado (materials.js) solo
+        moja donde pudo llegar la manguera. Sale de la luz directa del cielo que acaba de guardar el horneado."""
+        m = _desgaste0(pos, nrm, valid, feats, zones, log)
+        f = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))), 'world', '_cache', 'build', F.id, 'lm0_dsky.npy')
+        if F.id != 'mp_plaza' or not os.path.exists(f):
+            return m
+        cielo = np.load(f).astype(np.float32) @ np.array([.2126, .7152, .0722], np.float32)
+        suelo = valid & (nrm[..., 1] > .75)
+        abierto = float(np.percentile(cielo[suelo], 90))
+        x = np.where(suelo, np.clip((cielo / max(abierto, 1e-9) - .10) / .28, 0, 1), 0).astype(np.float32)
+        x, s_ = wearmask.half(wearmask.dilate(x[..., None], suelo, 6))[..., 0], wearmask.half(wearmask.dilate(suelo.astype(np.float32)[..., None], suelo, 6))[..., 0] > .5
+        a = m[..., 2].astype(np.float32) / 255
+        m[..., 2] = np.where(s_, np.round(255 * x * (.16 + .84 * a)), m[..., 2]).astype(np.uint8)
+        log(f'suelos a cielo abierto: {100 * float((x[s_] > .5).mean()):.0f} %')
+        return m
+    wearmask.build = _desgaste
 except ImportError:
     pass

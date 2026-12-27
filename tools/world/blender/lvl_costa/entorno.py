@@ -383,7 +383,7 @@ def _edificio(B, ctx, p, todos):
                                 F.ventana(ctx, fr.p(u, (v0 + v1) / 2, .01), (nx, 0, nz), 2 * an, v1 - v0)
                         else:
                             _plana(B, fr, u - an, v0, u + an, v1, r, carp, enc)
-        if not cerca and medio and n >= 3 and W > 7 and calle_ and bal.random() < .7:          # terrazas corridas de los bloques
+        if not cerca and medio and n >= 3 and (W > 7 and calle_ and bal.random() < .7 or ctx.ficha.id == 'mp_plaza' and W > 5 and b.azar('terraza', p['id'], i).random() < .72):          # terrazas corridas de los bloques
             for pl in range(1, n):
                 v = pl * (alero / n) + .02
                 B.box_frame('mp_enfoscado', fr, .5, W - .5, v - .16, v, 0.0, 1.15, (.92, .90, .86, 1), 'vc', 'fblr')

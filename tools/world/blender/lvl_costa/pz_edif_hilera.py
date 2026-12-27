@@ -50,7 +50,7 @@ def _pizzeria(O, c):
         fr, W = b.marco(c.ring[i], c.ring[(i + 1) % len(c.ring)])
         umbral(B, ctx, fr, u - w / 2, u + w / 2, y)
         if i == O.cerca(c, PUERTAS[0][0])[0]:
-            K.letras(B, 'FORN DE SAL', fr.sub(W * .5 - 1.75, y + 2.72, .02), .34, .04, '#7a2f1c', 'romana', .02, ancho=3.5)
+            K.letras(B, 'FORN DE SAL', fr.sub(W * .5 - 1.75, y + 3.04, .02), .34, .04, '#7a2f1c', 'romana', .02, ancho=3.5)
     # cocina abierta detrás del mostrador: horno de leña en la esquina
     m = marco_xz((52.7, -117.3), (.919, .393), y)                                   # mostrador, con paso de más de dos metros por los dos lados
     caja(B, 'mp_ladrillo', m, -1.7, 1.7, 0, 1.08, -.30, .30, (1.3, 1.2, 1.1, 1), 'frltk', ctx=ctx, cubre='fk', sup='brick')

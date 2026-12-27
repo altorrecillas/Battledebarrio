@@ -21,7 +21,7 @@ const PLAZA_NOCHE = {
   ...PLAZA, noche: 1,
   luz: {
     giGain: 1.15, giRef: 1, giGamma: 0.86, giFloor: [0.004, 0.006, 0.012], soRef: 0.45, propsEnv: 1, emision: 0.3,
-    contraluz: 0.55, minimo: 0.05, trajes: { A: [0.3, 0.58, 1.4], B: [0.6, 0.15, 0.03] },
+    contraluz: 0.55, minimo: 0.05, trajes: { A: [0.275, 0.53, 1.28], B: [0.43, 0.106, 0.022] },
     destello: 2, onda: 0.2, rellenoArma: 0.25, humo: [0.13, 0.12, 0.13], halo: 1,
   },
   sky: { fogDensity: 0.0016, fogHeight: 70, fogColor: [0.035, 0.045, 0.1], fogSunColor: [0.17, 0.085, 0.06], fogMax: 0.4 },

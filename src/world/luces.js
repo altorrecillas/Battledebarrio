@@ -4,7 +4,7 @@
 // enciende ninguna luz. Lo que se añade es lo que el horno no puede dar:
 // - Halos: el velo que deja una lámpara en el ojo y en la lente. Tamaño ANGULAR (como el de verdad, no crece al acercarse) y brillo según la
 //   iluminancia que llega a la cámara, con la caída 1/θ² de Stiles y Holladay. Un solo dibujo para todos. Se apagan poco a poco cuando algo tapa
-//   la lámpara: un rayo por halo, unos pocos por frame.
+//   la lámpara: un rayo por halo, solo para los que están en pantalla (cada uno se repasa varias veces por segundo).
 // - `figura` (LightGrid.js): contraluz y mínimo de luz solo en las mallas con esqueleto, para que ningún soldado se pierda contra una pared.
 import * as THREE from 'three/webgpu';
 import { Fn, attribute, cameraPosition, cameraWorldMatrix, float, length, max, mix, positionGeometry, smoothstep, uniform, vec3, vec4, varying } from 'three/tsl';
@@ -12,9 +12,11 @@ import { fxOnlyColor } from '../fx/fxMRT.js';
 import { fxLighting } from '../fx/Particles.js';
 import { figura } from '../render/LightGrid.js';
 
-const RAYOS = 6; // halos que se comprueban por frame
+const RAYOS = 40;      // halos que se comprueban por frame como mucho, solo entre los que caen en pantalla
+const RAYOS_QUIETA = 8; // con la cámara parada: solo puede cambiar un objeto que se mueva
 const _p = new THREE.Vector3();
 const _d = new THREE.Vector3();
+const _f = new THREE.Vector3();
 
 export function creaLuces(engine, root, data, { S = 1, luz = {} } = {}) {
   const lista = (data.markers || []).filter((m) => m.t === 'halo');
@@ -113,10 +115,12 @@ export function creaLuces(engine, root, data, { S = 1, luz = {} } = {}) {
       return [-b - k, -b + k].some((t) => t > 0.05 && t < fin && o.y + d.y * t > domo.p[1] + 1.7); // más abajo hay vidrio
     };
     const ve = new Uint8Array(n), vis = new Float32Array(n);
+    // en: 0 fuera de la pantalla (lo que se sabía de él ya no vale), 1 acaba de entrar y está sin comprobar, 2 comprobado
+    const en = new Uint8Array(n), P = new Float32Array(n * 3), dentro = [], antes = new THREE.Vector3(1e9, 0, 0);
+    lista.forEach((h, i) => P.set(h.p, i * 3));
     let k = 0, primera = true;
-    const mira = (i) => {
-      const cam = engine.camera.getWorldPosition(_p);
-      _d.fromArray(lista[i].p).sub(cam);
+    const mira = (i, cam) => {
+      _d.fromArray(P, i * 3).sub(cam);
       const D = _d.length();
       if (D > 120) return 0;
       const fin = D - (lista[i].r ?? 0.1) - 0.35; // la pantalla de la farola no cuenta como obstáculo
@@ -126,19 +130,39 @@ export function creaLuces(engine, root, data, { S = 1, luz = {} } = {}) {
       return engine.collision?.raycast ? (engine.collision.raycast(cam, _d, fin) ? 0 : 1) : 1;
     };
     actualiza = (dt) => {
-      const m = primera ? n : Math.min(RAYOS, n);
-      for (let j = 0; j < m; j++, k = (k + 1) % n) ve[k] = mira(k);
+      const camara = engine.camera, cam = camara.getWorldPosition(_p), f = camara.getWorldDirection(_f);
+      // cono que encierra la pantalla, con ocho grados de margen para el propio halo y para lo que gira la vista en un frame
+      const alto = Math.tan((camara.fov ?? 75) * Math.PI / 360), cono = Math.cos(Math.min(Math.atan(alto * Math.hypot(1, camara.aspect ?? 1.8)) + 0.14, 1.5));
+      dentro.length = 0;
+      let nuevos = 0;
+      for (let i = 0; i < n; i++) {
+        const x = P[i * 3] - cam.x, y = P[i * 3 + 1] - cam.y, z = P[i * 3 + 2] - cam.z, D2 = x * x + y * y + z * z;
+        if (D2 > 14400 || (D2 > 9 && x * f.x + y * f.y + z * f.z < cono * Math.sqrt(D2))) { if (!primera) en[i] = ve[i] = 0; continue; }
+        if (!en[i]) { en[i] = 1; vis[i] = 0; }
+        if (en[i] === 1) nuevos++;
+        dentro.push(i);
+      }
+      const quieta = antes.distanceToSquared(cam) < 1e-4, m = dentro.length;
+      let quedan = primera ? n : Math.min(quieta ? RAYOS_QUIETA + nuevos : RAYOS, RAYOS, m);
+      antes.copy(cam);
+      // primero los que acaban de entrar; con lo que sobra, por turno: uno de cada tres rayos para los de más de 60 m
+      if (nuevos) for (let j = 0; j < m && quedan > 0; j++) if (en[dentro[j]] === 1) { const i = dentro[j]; ve[i] = mira(i, cam); en[i] = 2; quedan--; }
+      for (let j = 0, lejos = 0; j < m && quedan > 0; j++, k++) {
+        const i = dentro[k % m], x = P[i * 3] - cam.x, z = P[i * 3 + 2] - cam.z;
+        if (x * x + z * z > 3600 && lejos++ % 3) continue;
+        ve[i] = mira(i, cam); quedan--;
+      }
       const a = primera ? 1 : 1 - Math.exp(-dt * 14);
       let cambia = primera;
       for (let i = 0; i < n; i++) {
         const v = vis[i] + (ve[i] - vis[i]) * a;
-        if (Math.abs(v - vis[i]) > 1e-3) { vis[i] = v; C[i * 4 + 3] = v; cambia = true; }
+        if (Math.abs(v - vis[i]) > 1e-3 || C[i * 4 + 3] !== vis[i]) { vis[i] = v; C[i * 4 + 3] = v; cambia = true; }
       }
       if (cambia) aDir.needsUpdate = true;
       primera = false;
     };
     soltar.push(() => { malla.removeFromParent(); geo.dispose(); mat.dispose(); });
-    creaLuces.ultima = { u, malla };
+    creaLuces.ultima = { u, malla, actualiza: (dt) => actualiza(dt) };
   }
 
   return {
