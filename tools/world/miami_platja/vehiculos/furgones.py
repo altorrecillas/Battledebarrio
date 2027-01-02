@@ -1,11 +1,11 @@
-"""Furgón de techo alto (mp_furgon_01) y camión de caja (mp_camion_01) de la feria y del reparto, sacados de la furgoneta mp_coche_03.
+"""Furgón de techo alto (mp_furgon_01) y camión de caja (mp_camion_01) de la feria y del reparto, de la misma familia que la furgoneta mp_coche_03.
 
     blender -b --factory-startup -t 3 -P tools/world/miami_platja/vehiculos/furgones.py -- <trabajo> [mp_furgon_01,mp_camion_01] [--rapido]
     python3 tools/world/miami_platja/vehiculos/furgones.py glb <trabajo> <salida> [ids]
 
-La carrocería de la furgoneta (tools/blender/env/costa_veh) se estira: más larga entre la puerta y la rueda de atrás y con el techo levantado sobre la caja.
-Del camión es la cabina, cortada detrás de la puerta; el bastidor y la caja se construyen aquí. Los dos usan el atlas común de los coches y las mismas dos hojas
-de suciedad y lunas (archivos sueltos mp_furgones_*.webp), así que un vehículo más solo cuesta su malla. Sin nodo COL: la colisión es la caja que ya pone el mapa.
+El furgón tiene forma propia (modelos.furgon_alto, en tools/blender/env/costa_veh), un 12 % mayor que la furgoneta. Del camión es la cabina de la furgoneta, cortada
+detrás de la puerta; el bastidor y la caja se construyen aquí. Los dos usan el atlas común de los coches y las mismas dos hojas de suciedad y lunas (archivos sueltos
+mp_furgones_*.webp, repartidas según el furgón: python3 -m costa_veh.pintura mp_furgon_01), así que un vehículo más solo cuesta su malla. Sin nodo COL: la colisión es la caja que ya pone el mapa.
 Ejes de Blender: frente en -Y, Z arriba. Formas inventadas, sin marca.
 """
 import json
@@ -19,59 +19,11 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 RAIZ = os.path.abspath(os.path.join(AQUI, '..', '..', '..', '..'))
 sys.path.insert(0, os.path.join(RAIZ, 'tools', 'blender', 'env'))
 
-LARGO, ANCHO, ALTO = 5.20, 1.12, 2.58                  # furgón: largo, escala de la furgoneta y altura del techo
+LARGO, ANCHO, ALTO = 5.20, 1.12, 2.58                  # furgón: largo, escala de su forma y altura del techo
+COCHES = os.environ.get('BDB_COCHES', os.path.expanduser('~/.local/share/battledebarrio-taller/miami/corte/coches'))      # lo que dejan saca.py, laminas.py y pintura.py
 CAB, CORTE = 1.21, 0.165                                # camión: escala de la cabina y por dónde se corta (metros de la furgoneta)
-TECHO = 1.822
-
-
-def liso(a, b, x):
-    t = np.clip((x - a) / (b - a), 0, 1)
-    return t * t * t * (t * (t * 6 - 15) + 10)
-
 
 # ------------------------------------------------------------------------------------------------ mallas
-def parte_aristas(t, dentro, largo):
-    """Parte por la mitad las aristas de más de `largo` metros que caen en la zona (la decisión es de la arista: no abre grietas)."""
-    for _ in range(6):
-        P, T = t['P'], t['T']
-        e = np.sort(np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), 1)
-        u, inv = np.unique(e, axis=0, return_inverse=True)
-        inv = inv.reshape(3, -1)
-        m = (P[u[:, 0]] + P[u[:, 1]]) / 2
-        corta = (np.linalg.norm(P[u[:, 0]] - P[u[:, 1]], axis=1) > largo) & dentro(m)
-        if not corta.any():
-            break
-        nuevo = np.full(len(u), -1)
-        nuevo[corta] = len(P) + np.arange(corta.sum())
-        a, c = u[corta, 0], u[corta, 1]
-        for k in ('P', 'N', 'UV', 'ao'):
-            t[k] = np.concatenate([t[k], (t[k][a] + t[k][c]) / 2])
-        t['N'] /= np.maximum(np.linalg.norm(t['N'], axis=1, keepdims=True), 1e-9)
-        out = []
-        for i, (p, q, r) in enumerate(T):
-            x, y, z = nuevo[inv[0, i]], nuevo[inv[1, i]], nuevo[inv[2, i]]      # medios de pq, qr, rp
-            n = (x >= 0) + (y >= 0) + (z >= 0)
-            if n == 0:
-                out.append((p, q, r))
-            elif n == 3:
-                out += [(p, x, z), (x, q, y), (z, y, r), (x, y, z)]
-            else:
-                while (n == 1 and x < 0) or (n == 2 and z >= 0):               # gira hasta dejar el caso en su postura
-                    p, q, r, x, y, z = q, r, p, y, z, x
-                out += [(p, x, r), (x, q, r)] if n == 1 else [(x, q, y), (p, x, y), (p, y, r)]
-        t['T'] = np.array(out, int)
-
-
-def deforma(M, f, h=1e-4):
-    """Lleva la malla por f(P) → P; las normales, con la inversa traspuesta del jacobiano."""
-    for t in M.tr:
-        P, N = t['P'], t['N']
-        J = np.stack([(f(P + np.eye(3)[i] * h) - f(P - np.eye(3)[i] * h)) / (2 * h) for i in range(3)], 2)      # dF_a / dx_i
-        n = np.linalg.solve(np.transpose(J, (0, 2, 1)), N[:, :, None])[:, :, 0]
-        t['P'], t['N'] = f(P), n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
-    return M
-
-
 def recorta(M, y, fuera=()):
     """Deja solo lo que queda por delante del plano Y = y."""
     from costa_veh.malla import Malla
@@ -102,12 +54,15 @@ def recorta(M, y, fuera=()):
     return R
 
 
-def furgoneta(nivel):
+def furgoneta(nivel, cid='mp_coche_03'):
+    """La furgoneta (o el furgón) de un nivel, con las UV repartidas en la hoja del furgón: la comparten todos."""
     from costa_veh import modelos, monta
-    s = modelos.COCHES['mp_coche_03']()
-    s.antena = None
+    from costa_veh.hoja import Hoja
     if not hasattr(furgoneta, 'hoja'):
-        furgoneta.hoja = None
+        f = furgoneta.forma = modelos.furgon_alto()
+        furgoneta.hoja = f.hoja = Hoja(f, monta.redes(f, 0))
+    s = modelos.COCHES[cid]()
+    s.antena, s.hoja = None, furgoneta.hoja
     M, sitios = monta.monta(s, nivel)
     return s, M, sitios
 
@@ -120,23 +75,23 @@ def cuenta(M):
 
 
 DE_LEJOS = {   # nivel: {nivel del que se toma: piezas}. De cerca basta el nivel siguiente para lo de dentro y las ruedas; a 13 m, el último para casi todo lo menudo
-    0: {1: ('forro', 'asiento', 'volante', 'salpicadero', 'puerta_int', 'palanca', 'cinturon', 'escape', 'rueda', 'faro_int', 'paso', 'lama')},
-    1: {2: ('forro', 'asiento', 'volante', 'salpicadero', 'puerta_int', 'palanca', 'cinturon', 'escape', 'faro_int', 'espejo', 'piloto_int', 'negro', 'tirador', 'paso', 'hueco', 'tunel', 'pantalla', 'lama', 'limpia')},
+    0: {1: ('forro', 'asiento', 'volante', 'salpicadero', 'puerta_int', 'palanca', 'cinturon', 'escape', 'paso')},
+    1: {2: ('forro', 'asiento', 'volante', 'salpicadero', 'puerta_int', 'palanca', 'cinturon', 'escape', 'espejo', 'piloto_int', 'negro', 'tirador', 'paso', 'hueco', 'tunel', 'pantalla', 'lama', 'limpia')},
     2: {}}
 FUERA = {1: ('bisagra', 'retro', 'visera', 'pantalla'), 2: ('hueco', 'paso', 'piloto_int', 'forro', 'junta', 'retro', 'guia', 'vierteaguas')}
 MONTADAS = {}
 
 
-def mezcla(nivel):
+def mezcla(nivel, cid='mp_coche_03'):
     """La furgoneta de un nivel, con lo que apenas se ve tomado de uno más basto y sin el forro de la caja ciega."""
     import copy
     for n in (nivel, *DE_LEJOS[nivel]):
-        if n not in MONTADAS:
-            MONTADAS[n] = furgoneta(n)
-    s, M, sit = MONTADAS[nivel]
+        if (cid, n) not in MONTADAS:
+            MONTADAS[cid, n] = furgoneta(n, cid)
+    s, M, sit = MONTADAS[cid, nivel]
     M = M.copia()
     for n, que in DE_LEJOS[nivel].items():
-        M.tr = [t for t in M.tr if t['et'] not in que] + [t for t in MONTADAS[n][1].copia().tr if t['et'] in que]
+        M.tr = [t for t in M.tr if t['et'] not in que] + [t for t in MONTADAS[cid, n][1].copia().tr if t['et'] in que]
     for t in M.tr:
         if t['et'] == 'forro':
             t['T'] = t['T'][t['P'][t['T']][:, :, 1].min(1) < .55]
@@ -145,50 +100,33 @@ def mezcla(nivel):
 
 
 # ------------------------------------------------------------------------------------------------ furgón
-def f_furgon(P):
-    x, y, z = P.T
-    k = ANCHO
-    mas = LARGO - 4.325 * k
-    sube = (ALTO - TECHO * k)
-    a = liso(0.10, 0.42, y)                                             # delante solo sube el casquete del techo; detrás, todo lo que pasa de la cintura
-    z0, z1 = 1.665 * (1 - a) + 1.24 * a, 1.80 * (1 - a) + 1.66 * a
-    dz = sube * liso(-0.34, 0.30, y) * np.clip((z - z0) / (z1 - z0), 0, 1) ** 1.0
-    x2 = x * (1 + 0.035 * liso(1.2, 1.9, z) * a)                        # costados algo más a plomo arriba
-    y2 = y * k + mas * liso(0.18, 0.92, y)
-    return np.stack([x2 * k, y2 - mas / 2 - 0.02, z * k + dz], 1)
-
-
 def furgon(nivel, S, A, mt):
-    s, M, sit = mezcla(nivel)
-    zona = lambda P: (P[:, 1] > -0.50) & (P[:, 1] < .52) & (P[:, 2] > 1.12)                       # noqa: E731
-    for t in M.tr:
-        if t['mat'] in ('paint', 'glass'):
-            parte_aristas(t, zona, (0.13, 0.20, 0.34)[nivel])
-    deforma(M, f_furgon)
-    for q in sit:                                                       # matrículas, en ejes de glTF
-        p = f_furgon(np.array([[q['p'][0], -q['p'][2], q['p'][1]]]))[0]
-        q['p'] = [round(float(v), 4) for v in (p[0], p[2], -p[1])]
-    k = ANCHO
-    if nivel < 2:                                                       # moldura negra de los costados, guía de la corredera ya la trae la furgoneta; canto del techo con sus nervios
-        for y in np.linspace(0.05, 2.15, 5 if nivel == 0 else 3):
-            c = np.array([[u, y - 0.0, ALTO + 0.004 - 0.055 * (u / 0.9) ** 2] for u in np.linspace(-0.72, 0.72, 5)])
-            M.suma(S.tubo(c, 1.0, 4, lambda P, N: np.full((len(P), 2), 0.62), mat='paint', et='nervio', perfil=[(-0.035, -0.012), (0.035, -0.012), (0.018, 0.012), (-0.018, 0.012)], arriba=(0, 0, 1)))
-    return M, sit
+    s, M, sit = mezcla(nivel, 'mp_furgon_01')
+    k, dy = ANCHO, -(LARGO - 4.325 * ANCHO) / 2 - .02                    # centrado donde siempre: el mapa lo coloca por su origen
+    M.mueve(np.diag([k, k, k, 1.0])).mueve(mt(0, dy, 0))
+    return M, [dict(q, p=[q['p'][0], round(q['p'][1] * k, 4), round(q['p'][2] * k - dy, 4)]) for q in sit]
 
 
 # ------------------------------------------------------------------------------------------------ camión
 def u_pintura(P, N, caja):
-    """UV de un paño grande de la caja en la hoja de pintura: abajo salpicado, con chorretones; el techo, polvo en manchas."""
+    """UV de un paño grande de la caja en la hoja de pintura: cada cara toma la suciedad del mismo sitio del furgón (costado, puertas de atrás o techo)."""
     a, b = caja
     f = (P - a) / np.maximum(b - a, 1e-6)
     n = np.abs(N)
     U = np.empty((len(P), 2))
     lado, techo = n[:, 0] > .7, n[:, 2] > .7
-    frente = ~(lado | techo)
-    U[lado] = np.stack([(290 + 480 * f[lado, 1]) / 1024, (382 - 330 * f[lado, 2]) / 1024], 1)
-    U[frente] = np.stack([(520 + 250 * f[frente, 0]) / 1024, (376 - 330 * f[frente, 2]) / 1024], 1)
-    U[techo] = np.stack([(120 + 700 * f[techo, 1]) / 1024, (410 + 360 * f[techo, 0]) / 1024], 1)
+    s, H, uno = furgoneta.forma, furgoneta.hoja, np.ones(len(P))
+    for m, v, Q in ((lado, 'sesgo', (.86 * uno, .28 + 1.80 * f[:, 1], .58 + 1.28 * f[:, 2])),
+                    (techo, 'planta', (.05 + .60 * f[:, 0], .40 + 1.60 * f[:, 1], 2.29 * uno)),
+                    (~(lado | techo), 'cola', (.06 + .60 * f[:, 0], 2.40 * uno, .68 + 1.20 * f[:, 2]))):
+        if m.any():
+            U[m] = H.uv(None, s.vistas[v].uv(np.stack(Q, 1)[m]), clave=v)
     return U
+
+
+def u_suelta(P, N=None, u=.5, v=.5):
+    """UV en la zona de piezas sueltas de la hoja: polvo corriente, para la trasera de la cabina y el deflector."""
+    return furgoneta.hoja.uv(None, np.stack([np.broadcast_to(.06 + .50 * u, len(P)), np.broadcast_to(.05 + .24 * v, len(P))], 1), clave='sueltas')
 
 
 def caja12(S, dim, r, que, mat='comun', et='', sin=()):
@@ -227,7 +165,7 @@ def camion(nivel, S, A, mt):
     D = np.stack([-np.cos(an), np.zeros(len(an)), -np.sin(an)], 1)
     Q, ok = s.rayo(O, D)
     Q = Q[ok] * k + [0, dy, 0]
-    M.suma(S.lamina(Q, lambda P, N: np.full((len(P), 2), .66), normal=(0, 1, 0), mat='paint', et='trasera'))
+    M.suma(S.lamina(Q, u_suelta, normal=(0, 1, 0), mat='paint', et='trasera'))
     M.suma(S.lamina(Q - [0, .03, 0], 'negro', normal=(0, -1, 0), et='forro'))
     if nivel < 2:
         M.suma(CJ((1.05, .02, .42), .008, 'vidrio_neg', et='luneta').mueve(mt(0, y0 + .002, 1.72)))
@@ -308,7 +246,7 @@ def camion(nivel, S, A, mt):
             M.suma(CJ((.445, .045, .42), .05, 'acero', et='deposito').mueve(mt(.80, y, .66)))
         M.suma(CJ((.012, .10, .04), .004, 'acero', et='deposito').mueve(mt(-1.014, .20, .76)))
         M.suma(S.tubo([(-.50, y0 + .2, .55), (-.52, .9, .50), (-.75, 1.1, .50), (-1.05, 1.18, .48)], .032, 8, 'escape', et='escape', tapa=True))
-    # parachoques de atrás con las luces y la matrícula
+    # parachoques de atrás con las luces y la placa lisa
     M.suma(CJ((2.36, .10, .13), .015, 'plast_osc', et='defensa').mueve(mt(0, 3.72, .52)))
     for sx in (-1, 1):
         M.suma(CJ((.06, .06, .34), .006, 'plast_osc', et='defensa').mueve(mt(sx * .5, 3.68, .70)))
@@ -329,12 +267,12 @@ def camion(nivel, S, A, mt):
         y = (y0 - .56) + .53 * v + .16 * np.abs(x) ** 3 * (1 - v)
         z = 2.17 - .16 * x * x * (1 - v) + (3.20 - 2.17) * v ** 1.35 - .10 * np.abs(x) ** 4 * v
         return np.stack([x * w, y, z], 1)
-    M.suma(S.rejilla(defl, nu, nv, lambda u, v: np.stack([.2 + .6 * u, .5 + .1 * v], 1), mat='paint', et='deflector', fuera=np.array([0, -1.0, 0])))
+    M.suma(S.rejilla(defl, nu, nv, lambda u, v: u_suelta(u, None, u, v), mat='paint', et='deflector', fuera=np.array([0, -1.0, 0])))
     v = np.linspace(0, 1, nv + 1)
     for u in (0.0, 1.0):
         E = defl(np.full(nv + 1, u), v)
         F = np.stack([E[:, 0], np.full(nv + 1, y0 - .02), E[:, 2]], 1)
-        M.suma(S.cinta(E, F, lambda P, N: np.full((len(P), 2), .60), normal=(1 if u else -1, 0, 0), mat='paint', et='deflector'))
+        M.suma(S.cinta(E, F, lambda P, N: u_suelta(P, N, .2, .2), normal=(1 if u else -1, 0, 0), mat='paint', et='deflector'))
     p = sit[0]['p']
     sit = [dict(sit[0], p=[0.0, round(p[1] * k, 4), round(p[2] * k - dy, 4)]), dict(p=[0.0, .52, -3.7755], n=[0.0, 0.0, -1.0])]
     return M, sit
@@ -342,7 +280,7 @@ def camion(nivel, S, A, mt):
 
 HACE = dict(mp_furgon_01=furgon, mp_camion_01=camion)
 FICHAS = dict(mp_furgon_01=dict(notas='Furgón de techo alto inventado (2016), 5,20 x 2,02 x 2,58 m', tinte='blanco', lejos=(13, 38)),
-              mp_camion_01=dict(notas='Camión de caja inventado (2016), 7,60 x 2,50 x 3,38 m, con defensas, puertas de atrás y deflector', tinte='blanco', lejos=(15, 42)))
+              mp_camion_01=dict(notas='Camión de caja inventado (2016), 7,60 x 2,50 x 3,38 m, con defensas, puertas de atrás y deflector', tinte='blanco', lejos=(15, 42), cerca=23400))
 
 
 def en_blender(a):
@@ -355,10 +293,9 @@ def en_blender(a):
     sal, ids = a[0], (a[1].split(',') if len(a) > 1 else list(HACE))
     os.makedirs(sal, exist_ok=True)
     for cid in ids:
-        niv, lug = {}, None
+        niv = {}
         for n in range(3):
-            M, sit = HACE[cid](n, S, A, mt)
-            lug = lug or sit
+            M, _ = HACE[cid](n, S, A, mt)
             monta.oclusion(M, rayos=8 if rapido else (26, 18, 12)[n])
             for t in M.tr:
                 if t['et'] == 'caja':                                   # sus vértices quedan debajo de los marcos: la sombra calculada ahí no vale para el paño
@@ -368,20 +305,29 @@ def en_blender(a):
                 for k, v in M.junta(m).items():
                     niv[f'{n}|{m}|{k}'] = v
         np.savez_compressed(os.path.join(sal, cid + '.npz'), **niv)
-        json.dump(lug, open(os.path.join(sal, cid + '.placas.json'), 'w'))
+    from costa_veh.saca import guarda_hoja
+    guarda_hoja(furgoneta.hoja, [], os.path.join(COCHES, 'mp_furgon_01.hoja.json'))
 
 
 # ------------------------------------------------------------------------------------------------ fuera de Blender: el GLB
-LIGERO = {2: (1080, .07)}                                                       # nivel: (triángulos que se buscan, lo que como mucho se aparta en metros). Hay más de ochenta furgones y camiones en la plaza y los de lejos se dibujan todos
+LIGERO = {0: (28900, .003), 1: (7560, .01), 2: (1080, .07)}                                                       # nivel: (triángulos que se buscan, lo que como mucho se aparta en metros). Hay más de ochenta furgones y camiones en la plaza y los de lejos se dibujan todos
 
 
-def aligera(d, tra):
-    """El nivel de lejos con menos triángulos, sobre los mismos vértices (aligera.mjs). Devuelve las mismas tablas, ya sin los vértices sueltos."""
+def aligera(d, tra, cerca=None):
+    """Menos triángulos sobre los mismos vértices (aligera.mjs): de cerca, solo en lo que no es chapa ni cristal y sin que nada se mueva más de 3 mm;
+    de lejos, en todo. cerca: los del primer nivel, si no son los de LIGERO. Devuelve las mismas tablas, ya sin los vértices sueltos."""
     import subprocess
     ent, sal = os.path.join(tra, 'aligera.ent.json'), os.path.join(tra, 'aligera.sal.json')
     lote, cual = [], []
     for n, (quiero, error) in LIGERO.items():
         hay = {m: len(d[f'{n}|{m}|T']) for m in ('paint', 'comun', 'glass') if f'{n}|{m}|T' in d}
+        if n == 0:
+            hay = {'comun': hay['comun'], 'resto': sum(hay.values()) - hay['comun']}
+            quiero = (cerca or quiero) - hay.pop('resto')
+            if quiero >= hay['comun']:
+                continue
+        elif quiero >= sum(hay.values()):
+            continue
         for m, t in hay.items():
             cual.append((n, m))
             lote.append(dict({k: np.asarray(d[f'{n}|{m}|{k}'], float).round(5).tolist() for k in ('P', 'N', 'UV')}, T=d[f'{n}|{m}|T'].astype(int).tolist(), tris=int(t * quiero / sum(hay.values())), error=error))
@@ -400,17 +346,17 @@ def aligera(d, tra):
 
 def glb(tra, sal, ids):
     from costa_veh import salida as X
-    corte = os.path.expanduser('~/.local/share/battledebarrio-taller/miami/corte/coches/')
-    h = json.load(open(corte + 'mp_coche_03.hoja.json'))
+    corte = COCHES + '/'
+    h = json.load(open(corte + 'mp_furgon_01.hoja.json'))
     os.makedirs(sal, exist_ok=True)
     HOJAS = ['mp_furgones_pintura.webp', 'mp_furgones_lunas.webp']
-    for u, o in zip(HOJAS, ('mp_coche_03_pintura.webp', 'mp_coche_03_lunas.webp')):
+    for u, o in zip(HOJAS, ('mp_furgon_01_pintura.webp', 'mp_furgon_01_lunas.webp')):
         shutil.copyfile(corte + 'tex/' + o, os.path.join(sal, u + '.tmp~'))
         os.replace(os.path.join(sal, u + '.tmp~'), os.path.join(sal, u))
     img = [dict(uri=u, mimeType='image/webp', name=u[:-5]) for u in HOJAS + X.COMUNES]
-    M, P = {}, {}
+    M = {}
     for cid in ids:
-        d, g, fi = aligera(dict(np.load(os.path.join(tra, cid + '.npz'))), tra), X.Glb(), FICHAS[cid]
+        d, g, fi = aligera(dict(np.load(os.path.join(tra, cid + '.npz'))), tra, FICHAS[cid].get('cerca')), X.Glb(), FICHAS[cid]
         capa = dict(clearcoatFactor=1.0, clearcoatRoughnessFactor=.05, clearcoatTexture=dict(index=5))
         mats = [dict(name=f'{cid}_paint', pbrMetallicRoughness=dict(baseColorTexture=dict(index=0), metallicFactor=0.0, roughnessFactor=.4), extensions=dict(KHR_materials_clearcoat=capa), extras=dict(coche='pintura', metros=round(1024 / h['k_p'], 4))),
                 dict(name='mp_coches', pbrMetallicRoughness=dict(baseColorTexture=dict(index=2), metallicRoughnessTexture=dict(index=4), metallicFactor=1.0, roughnessFactor=1.0), normalTexture=dict(index=3), occlusionTexture=dict(index=4), extras=dict(coche='comun')),
@@ -446,10 +392,8 @@ def glb(tra, sal, ids):
         M[cid] = dict(id=cid, file=cid + '.glb', node=cid, size=[round(float(q), 3) for q in np.ptp(P0, axis=0)], tris=tris[0], sizeKB=os.path.getsize(fin) // 1024, surface='metal', category='vehicle', collider=None, colliderNode=None,
                       lod1=f'{cid}_LOD1', lod1Tris=tris[1], lod2Tris=tris[2], materials=[m['name'] for m in mats], pivot='bottom',
                       notes=fi['notas'] + '. Frente a +Z. Sin colisión propia: la pone el mapa. Pintura con color de instancia; hojas compartidas mp_furgones_*.webp y atlas mp_coches_*.webp.', tint=dict(default=X.TINTES[fi['tinte']], suggested=X.TINTES), meshopt=True)
-        P[cid] = json.load(open(os.path.join(tra, cid + '.placas.json')))
         print(cid, 'LOD', tris, 'peso', M[cid]['sizeKB'], 'KB, tamaño', M[cid]['size'], 'y', P0.min(0).round(3), P0.max(0).round(3))
     X.funde(os.path.join(sal, 'props_manifest.mas.furgones.json'), 'props', M)
-    X.funde(os.path.join(sal, 'plates.mas.furgones.json'), 'plates', P)
 
 
 if __name__ == '__main__':

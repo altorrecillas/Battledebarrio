@@ -30,7 +30,9 @@ def origins():
         from lib.registry import SOUNDS
 
         build.load_modules()
-        return {k: ("rec" if v["module"].startswith("gen.rec_") else "syn") for k, v in SOUNDS.items()}
+        used = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_build", "used_sources.json")  # used_sources.py
+        rec = {n for u in json.load(open(used)).values() for n in u["sounds"]} if os.path.exists(used) else set()
+        return {k: ("rec" if v["module"].startswith("gen.rec_") or k in rec else "syn") for k, v in SOUNDS.items()}
     except Exception as e:  # plain python without numpy: no origin column
         print("origin column skipped:", e)
         return {}

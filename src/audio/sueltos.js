@@ -29,7 +29,7 @@ const SON = {
   arma: ['suelto.aluminio.golpe', null, null, null, 4.5, 3.4],
   plastico: ['suelto.plastico.golpe', null, null, 'suelto.arrastra.madera', 4, 20],
 };
-const BLANDO = new Set(['dirt', 'grass', 'fabric', 'foliage', 'sand', 'grava', 'gravel']);
+const BLANDO = new Set(['dirt', 'grass', 'fabric', 'foliage', 'sand', 'grava', 'gravel', 'caucho', 'picon']);
 const CALLA = 0.45; // m/s: por debajo no se oye
 const POR_FOTOGRAMA = 5, BUCLES = 3;
 

@@ -49,10 +49,10 @@ class Lado(Vista):
 
 class Alto(Vista):
     """Planta (x, y)."""
-    tmax = 2.5
+    tmax = 3.2
 
     def rayos(self, uv):
-        O = np.stack([uv[:, 0], uv[:, 1], np.full(len(uv), 2.3)], 1)
+        O = np.stack([uv[:, 0], uv[:, 1], np.full(len(uv), 2.9)], 1)
         return O, np.broadcast_to(np.array([0, 0, -1.0]), O.shape)
 
     def uv(self, P):

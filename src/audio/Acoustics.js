@@ -14,7 +14,8 @@
 //  · Pesos suavizados { interior, street, plaza } que usan AudioSystem (ganancias de las tres convoluciones) y
 //    EventRouter (qué cola de disparo suena).
 //  · Preajustes por mapa (world.id / world.data.id): IR de calle y plaza, cola de disparo de calle, brillo de las
-//    reflexiones.
+//    reflexiones. Un mapa puede traer aquí sus propias `zonas` (van delante de las de su archivo), y una zona, además de su tipo,
+//    `mix` [interior, calle, plaza] (la mezcla exacta, en vez de la que deducen los rayos) y `er` { erLp, erFb, erGain } (sus rebotes).
 //
 // Coste medido en partida (Calle del Sol, 11 bots): ~0,1 ms/fotograma de media (2 rayos BVH por fotograma y unas
 // pocas operaciones); nada por voz.
@@ -38,6 +39,28 @@ const KIND = {
   barranco: 'barranco', // open like a square, with its own reverb if the preset brings one
 };
 
+// Barri de Jaén. Callejones y patios de paredes desnudas, salas pequeñas y vacías (salas: suelo, techo y huecos del trazado), la plaza y el pinar abiertos.
+const CALLEJON = { erLp: 7800, erFb: 0.56, erGain: 1.35 };
+const PATIO = { erLp: 6800, erFb: 0.5, erGain: 1.15 };
+const ZONAS_JAEN = [
+  { id: 'bar', kind: 'interior', box: [-9.4, 25.8, -47.8, 13.9, 29.1, -33.5], doors: [[-3.5, 27.2, -33.4], [6.5, 27.2, -33.4], [14, 27.2, -42.4], [5.5, 27.2, -48]] },
+  // nave alta con el portón abierto: se va parte del sonido
+  { id: 'taller', kind: 'interior', box: [-7.9, 26.2, -64.7, 15.9, 30.7, -54.6], mix: [0.85, 0.15, 0], doors: [[16, 27.8, -59.6], [5.8, 27.8, -54.8], [-8, 27.8, -59.4]] },
+  { id: 'oficina', kind: 'interior', box: [-9.3, 25.6, 30.7, 1.3, 28.8, 44.3], doors: [[-5, 27, 30.4], [1.4, 27, 35.5], [-9.4, 27, 41]] },
+  { id: 'bajos', kind: 'interior', box: [53.6, 25.8, -58.6, 63.7, 29.4, -44.5], doors: [[53.8, 27.3, -47], [57.2, 27.3, -43.8]] },
+  { id: 'casa', kind: 'interior', box: [-36.2, 26.8, -64.8, -24.4, 30, -57.4], doors: [[-24.2, 28.3, -61.5], [-36.8, 28.3, -61]] },
+  // plataforma de la torre, debajo de sus tejadillos y entre tableros (el hueco de debajo está cerrado)
+  { id: 'torre', kind: 'plaza', box: [4.4, 28.3, 2.9, 9.6, 31, 8.1], mix: [0.3, 0, 0.7] },
+  { id: 'callejon_bar', kind: 'callejon', box: [-14.6, 25, -51, -10.2, 34, -29.5], mix: [0, 1, 0], er: CALLEJON },
+  { id: 'patio_porton', kind: 'patio', box: [-9.8, 25, -54.6, 15.8, 34, -48.4], mix: [0.08, 0.82, 0.1], er: PATIO },
+  { id: 'patio_trasero', kind: 'patio', box: [-23.4, 25, -66.5, -8, 34, -53.4], mix: [0.1, 0.75, 0.15], er: PATIO },
+  { id: 'pasaje', kind: 'pasaje', box: [-27, 25, -57.4, -14, 34, -50.8], mix: [0, 1, 0], er: CALLEJON },
+  { id: 'patio_este', kind: 'patio', box: [54.4, 25, -41.2, 64, 34, -28.2], mix: [0.05, 0.7, 0.25], er: PATIO },
+  { id: 'patio_oficina', kind: 'patio', box: [-20, 25, 29.5, -9.3, 34, 45.5], mix: [0, 0.6, 0.4], er: { erGain: 1 } },
+  { id: 'pinar', kind: 'plaza', box: [-43, 25, 22.8, -20, 40, 48], er: { erLp: 3200, erFb: 0.15, erGain: 0.45 } }, // troncos y pinaza: casi nada vuelve
+  { id: 'plaza', kind: 'plaza', box: [-42, 25, -28.5, 48, 45, 21.5], er: { erLp: 4600, erFb: 0.2, erGain: 0.8 } },
+];
+
 /** Acoustic presets per map: reverb IR names (ReverbIR.js) and early-reflection colour. */
 export const MAP_ACOUSTICS = {
   calle_del_sol: { street: 'street', plaza: 'plaza', room: 'room', tail: 'tail', erLp: 5200, erFb: 0.5, erGain: 1 },
@@ -46,6 +69,10 @@ export const MAP_ACOUSTICS = {
   albanchez: { street: 'street_cal', plaza: 'plaza_cal', room: 'room', tail: 'tail_cal', erLp: 8500, erFb: 0.56, erGain: 1.15 },
   // casas bajas, tapias y mucho hueco: poco aleteo. `barrancos`: zonas del mapa que lo son aunque vengan como plaza
   mp_plaza: { street: 'street_mp', plaza: 'plaza_mp', barranco: 'barranco', barrancos: ['barranco'], room: 'room', tail: 'tail', erLp: 5600, erFb: 0.4, erGain: 0.9 },
+  // la cala: abierta al mar por un lado y paredes de roca rugosa por los otros; en los pasillos del barranco, lo mismo más corto
+  mp_calas: { street: 'street_mp', plaza: 'plaza_mp', barranco: 'barranco', barrancos: ['playa', 'cala', 'barranco'], room: 'room', tail: 'tail', erLp: 4200, erFb: 0.3, erGain: 0.75 },
+  // casas de dos plantas a los lados de calles de 8 a 12 m, todo mojado: refleja algo más que la otra plaza
+  mp_jaen: { street: 'street_mp', plaza: 'plaza_mp', room: 'room', tail: 'tail', erLp: 6000, erFb: 0.42, erGain: 1, zonas: ZONAS_JAEN },
 };
 export const DEFAULT_ACOUSTICS = MAP_ACOUSTICS.calle_del_sol;
 
@@ -110,7 +137,10 @@ export function parseZones(world) {
     const kind = KIND[String(z.kind ?? z.type ?? '').toLowerCase()];
     const b = boxOf(z);
     if (!kind || !b) continue;
-    out.push({ id: z.id ?? `z${out.length}`, kind, min: b.min, max: b.max, openings: openingsOf(z) });
+    const q = { id: z.id ?? `z${out.length}`, kind, min: b.min, max: b.max, openings: openingsOf(z) };
+    if (z.mix) q.mix = z.mix;
+    if (z.er) q.er = z.er;
+    out.push(q);
   }
   return out.sort((a, b) => (b.kind === 'interior') - (a.kind === 'interior')); // rooms first: a square's box may cover the room inside it
 }
@@ -151,6 +181,7 @@ export class Acoustics {
       this.preset = MAP_ACOUSTICS[id] || DEFAULT_ACOUSTICS;
       this.onMapChange?.(id, this.preset);
     }
+    if (this.preset.zonas) this.zones.unshift(...parseZones({ rooms: this.preset.zonas }).map((z) => (z.er ? { ...z, er: { ...this.preset, ...z.er } } : z)));
   }
 
   zoneAt(p) {
@@ -229,6 +260,10 @@ export class Acoustics {
     }
     const T = this.target, P = this.preset;
     if (P.barranco && kind !== 'interior') this.onOpen?.(kind === 'barranco' || P.barrancos?.includes(z?.id) ? P.barranco : P.plaza);
+    if (z?.mix) {
+      [T.interior, T.street, T.plaza] = z.mix;
+      return;
+    }
     if (kind === 'interior') {
       T.interior = 1;
       T.street = 0;
@@ -307,7 +342,7 @@ export class Acoustics {
     const er = this.er;
     if (!er) return;
     const now = er.ctx.currentTime;
-    const P = this.preset;
+    const P = this.zone?.er || this.preset;
     const d = this.dist;
     const set = (param, v, tc = 0.15) => param.setTargetAtTime(v, now, tc);
     const tap = (S, dist, dir, gain, fb) => {

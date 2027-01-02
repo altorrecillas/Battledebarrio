@@ -281,7 +281,9 @@ export class Bot {
   _cae(dt) {
     const m = this.muneco;
     if (m.quieto) return;
+    const seco = !m.moja;
     m.update(dt);
+    if (seco && m.moja) this.manager.bus.emit('agua', { position: m.centro.clone().setY(this.manager.collision.agua.cota), fuerza: 2.4, entity: this });
     this.position.set(m.centro.x, m.centro.y - 0.12, m.centro.z);
     this.boundsCenter.copy(m.centro);
     this.eyePosition.copy(m.centro);
@@ -299,7 +301,7 @@ export class Bot {
     this._acc.set(0, 0, 0);
     this._wYaw = 0;
     this._traspie = this._cede = this._empuja = this._topado = 0;
-    this.cojera = 0;
+    this.cojera = this.hondo = 0;
     this.ladoCojo = null;
     this.asomo = this.asomoObj = 0;
     this.strafeDir.set(0, 0, 0);
@@ -622,10 +624,15 @@ export class Bot {
       return;
     }
     this._steer(dt);
-    // agacharse (si cabe al levantarse)
-    if (this.wantCrouch !== this.crouched) {
-      if (this.wantCrouch || mgr.collision.capsuleFits?.(this.position, P.radius, P.height) !== false) this.crouched = this.wantCrouch;
+    const agua = mgr.collision.agua; // metros sobre los pies; en el aire, los de donde saltó
+    if (!agua) this.hondo = 0;
+    else if (this.onGround) this.hondo = agua.hondo(this.position.x, this.position.y, this.position.z);
+    // agacharse (si cabe al levantarse; con el agua por el muslo, no)
+    const baja = this.wantCrouch && !(this.hondo > 0.45);
+    if (baja !== this.crouched) {
+      if (baja || mgr.collision.capsuleFits?.(this.position, P.radius, P.height) !== false) this.crouched = baja;
     }
+    if (this.hondo > 0) this.desiredVel.multiplyScalar(agua.freno(this.hondo));
     if (this.onGround) this.desiredVel.multiplyScalar(slopeFactor(this.groundNormal, this.desiredVel.x, this.desiredVel.z));
     this._acelera(dt);
     if (this.cojera > 0) { this.cojera = this.impactos ? this.impactos.cojera : 0; if (this.cojera <= 0) this.ladoCojo = null; }
@@ -712,8 +719,8 @@ export class Bot {
       const stride = this.crouched ? 0.62 + 0.2 * hs : 0.5 + 0.21 * hs; // m por paso: andando 0,8; corriendo 1,6
       if (this._stepDist >= stride) {
         this._stepDist = 0;
-        const surface = mgr.collision.surfaceBelow?.(this.position) || 'concrete';
-        mgr.bus.emit('footstep', { entity: this, position: this.position.clone(), surface, speed: hs, isPlayer: false, sprint: this.sprinting, crouch: this.crouched || hs < 1.7 });
+        const surface = agua?.moja(this.position.x, this.position.y, this.position.z) ? 'water' : mgr.collision.surfaceBelow?.(this.position) || 'concrete';
+        mgr.bus.emit('footstep', { entity: this, position: this.position.clone(), surface, hondo: this.hondo, speed: hs, isPlayer: false, sprint: this.sprinting, crouch: this.crouched || hs < 1.7 });
       }
     }
     // el cuerpo gira hacia donde anda o apunta; parado, los ojos y el tronco miran y los pies solo giran si hace falta

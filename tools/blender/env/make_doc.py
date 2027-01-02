@@ -191,6 +191,17 @@ cinco números: `x, y, z, giro, escala`.
 @TABLA@
 """
 
+BARRIO = r"""## 4e. Objetos del Barri de Jaén (`mp_jaen`)
+
+Autobús averiado, grúa, camiones, contenedor y barreras de obra, marquesina, puestos plegados, macetones, farolas y bolardos: `costa_barrio.py`, con las formas en `costa_bar/`; las cabinas y las
+ruedas salen de `costa_veh/`, como los coches. Setos, moreras, olivo y hojas: `python3 -m costa_bar.seto`, `costa_bar.verde` y `costa_bar.hojas_bar`. Red de trepa, columpio de arco,
+matas y pino caído: `costa_juegos.py`. Cada guion lleva su uso en la cabecera y escribe un `props_manifest.mas.<equipo>.json`, que se funde con el manifiesto al publicar.
+
+- Las láminas son comunes (`mp_barrio_*`, `mp_juegos_*`, `mp_coches_*`, `mp_furgones_*`): al rehacer una hay que publicarla **junto con todos los GLB que la usan**, o salen las piezas cambiadas.
+- Los GLB de plantas y juegos salen sin comprimir: `node tools/world/miami_platja/plantas/aligera.mjs - <salida> <pieza.glb>…`.
+- Las placas de los vehículos de Miami Platja son lisas y van en su lámina: no llevan entrada en `plates.json`.
+"""
+
 FOOTER = r"""
 ## 4b. Vegetación (follaje, viento, LOD) — agente de vegetación
 
@@ -389,7 +400,7 @@ def main():
             if e.get("notes"):
                 lines.append("* `%s` — %s" % (pid, e["notes"]))
         lines.append("")
-    lines.append(FOOTER.replace("## 5. Known limitations", albanchez_table(props) + "\n" + impostores() + "\n## 5. Known limitations", 1))
+    lines.append(FOOTER.replace("## 5. Known limitations", albanchez_table(props) + "\n" + impostores() + "\n" + BARRIO + "\n## 5. Known limitations", 1))
     # credits: only cached assets actually referenced by the scripts
     src = ""
     for f in glob.glob(os.path.join(HERE, "props", "*.py")) + glob.glob(os.path.join(HERE, "lib", "*.py")):

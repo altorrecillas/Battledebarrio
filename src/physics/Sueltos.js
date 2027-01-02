@@ -477,6 +477,7 @@ export class Sueltos {
     this.im = F(1); this.ii = F(3); this.IW = F(6); this.esc = F(1); this.mu = F(1); this.bo = F(1); this.ru = F(1); this.cj = F(6); this.t0 = F(1); this.ed = F(1); this.rad = F(1); this.ar = F(1);
     this.fino = new Uint8Array(n); // deja pasar balas y miradas, en su sitio y movido (las sillas de lamas sin colisión)
     this.clavado = new Uint8Array(n); // no se mueve nunca entero (cuelga, o lo que lo sujeta no está en la malla sólida): solo se rompe
+    this.hincado = new Uint8Array(n); // clavado en la arena: en su sitio, solo lo arrancan las balas y las explosiones
     this.terco = F(1); this.visto = F(1); // cuánto lleva alguien empujándolo sin poder, y la última vez
     this.nuevo = new Uint8Array(n); this.toca = new Uint8Array(n); this.ini = new Int32Array(n); this.fin = new Int32Array(n); this.ini0 = new Int32Array(n); this.fin0 = new Int32Array(n);
     this.gs = new Int16Array(n).fill(-1); this.gc = new Int16Array(n).fill(-1); this.gh = new Int16Array(NG).fill(-1); // rejilla de los dormidos
@@ -498,7 +499,7 @@ export class Sueltos {
       for (let a = 0; a < 3; a++) this.P[i * 3 + a] = p.pos[a] + e * (this.R[i * 9 + a] * f.cdm[0] + this.R[i * 9 + 3 + a] * f.cdm[1] + this.R[i * 9 + 6 + a] * f.cdm[2]);
       this.im[i] = 1 / m;
       for (let a = 0; a < 3; a++) this.ii[i * 3 + a] = 1 / (m * e * e * f.k2[a]);
-      this.mu[i] = f.roce; this.bo[i] = f.bote; this.ru[i] = f.rueda || 0; this.rad[i] = f.radio * e;
+      this.hincado[i] = f.hincado || 0; this.mu[i] = f.roce; this.bo[i] = f.bote; this.ru[i] = f.rueda || 0; this.rad[i] = f.radio * e;
       this.ar[i] = ((f.lados[0] * f.lados[1] + f.lados[2] * f.lados[1] + f.lados[0] * f.lados[2]) / 3) * e * e * f.chapa;
       if (f.radio * e < 1.2) this.radMax = Math.max(this.radMax, f.radio * e); else this.grandes = (this.grandes || 0) + 1;
       this._pone(i, T); // piezas en el mundo → su caja
@@ -578,6 +579,9 @@ export class Sueltos {
     return true;
   }
 
+  /** ¿Aguanta clavado? */
+  _firme(i) { return this.hincado[i] === 1 && this.E[i] === EN_SU_SITIO; }
+
   /** Lo que descansa sobre el objeto i se despierta con él. */
   _encima(i) {
     const b = i * 6, cj = this.cj;
@@ -587,7 +591,7 @@ export class Sueltos {
     for (let k = 0; k < n; k++) {
       const j = VEC[k];
       if (this.E[j] === MOVIDO ? cj[j * 6 + 1] < cj[b + 1] + 0.05 : cj[j * 6 + 1] < cj[b + 4] - 0.1) continue; // no está encima, está al lado
-      if (this.nd < this.caben && !this.clavado[j]) { this.despierta(j); this._encima(i); return; } // la lista se rehace: VEC es común
+      if (this.nd < this.caben && !this.clavado[j] && !this._firme(j)) { this.despierta(j); this._encima(i); return; } // la lista se rehace: VEC es común
     }
   }
 
@@ -742,7 +746,7 @@ export class Sueltos {
     for (let q = 0; q < n; q++) GENTE[q] = VEC[q];
     for (let q = 0; q < n; q++) {
       const i = GENTE[q];
-      if (this.E[i] === DESPIERTO || this.im[i] < 1 / PESA || this.clavado[i]) continue;
+      if (this.E[i] === DESPIERTO || this.im[i] < 1 / PESA || this.clavado[i] || this._firme(i)) continue;
       this._pone(i, this.tope);
       // lo que va a tocar en este fotograma: hay que quitarlo de la malla antes de que lo pare en seco
       const l = Math.sqrt(v.x * v.x + v.z * v.z);
@@ -1096,7 +1100,7 @@ export class Sueltos {
       if (this.nc === n0) continue;
       let choca = 0;
       for (let c = n0; c < this.nc; c++) { const o = c * NC, v = this.C[o + 29]; if (v < -0.35 && K !== null && this.C[o + 21] + this._cota(c) < -v * PASO + 0.004 && this.im[j] < this.im[i] * 12) choca = 1; }
-      if (choca && this.despierta(j)) { // se rehace el par, ya con los dos libres
+      if (choca && !this._firme(j) && this.despierta(j)) { // se rehace el par, ya con los dos libres
         this.nc = n0;
         this._inercia(j);
         this.mg[this.sl[j]] = 0.02;

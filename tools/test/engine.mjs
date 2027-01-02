@@ -85,10 +85,10 @@ await page.evaluateOnNewDocument(() => {
     return new Real(u, p);
   };
 });
-await page.goto(url, { waitUntil: 'domcontentloaded' });
+await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 150000 }); // con la máquina cargada, servir los módulos pasa de medio minuto
 await page.waitForFunction('window.__BDB_READY === true', { timeout: 240000, polling: 200 });
 console.log(`listo en ${((Date.now() - t0) / 1000).toFixed(1)} s`);
-await page.addStyleTag({ content: '.sin-marcador .bdb-ui, .sin-marcador .bdb-hud { visibility: hidden !important; }' });
+await page.addStyleTag({ content: '.sin-marcador :is(.bdb-ui, .bdb-hud, #version) { visibility: hidden !important; }' });
 
 const go = (v) => page.evaluate((v, clean) => {
   const p = window.__BDB_WEAPONS.player;

@@ -56,6 +56,12 @@ def colision(s):
     return np.vstack([A[0], B[0]]), np.vstack([A[1], B[1] + len(A[0])])
 
 
+def guarda_hoja(H, sitios, ruta):
+    """El reparto de las hojas de pintura y lunas, para pintura.py y salida.py."""
+    lim = lambda R: {k: dict(o=[float(q) for q in t["o"]], a=list(map(float, t["a"])), b=list(map(float, t["b"])), entera=bool(t["entera"]), giro=bool(t["giro"]), red=t["red"]) for k, t in R.items()}
+    json.dump(dict(pintura=lim(H.pintura), k_p=float(H.k_p), lunas=lim(H.lunas), k_l=float(H.k_l), placas=sitios), open(ruta, "w"), indent=1)
+
+
 if __name__ == "__main__":
     a = sys.argv[sys.argv.index("--") + 1:]
     rapido = "--rapido" in a
@@ -86,6 +92,5 @@ if __name__ == "__main__":
         niv["COL|P"], niv["COL|T"] = V, F
         np.savez_compressed(os.path.join(sal, cid + ".npz"), **niv)
         H = s.hoja
-        lim = lambda R: {k: dict(o=[float(q) for q in t["o"]], a=list(map(float, t["a"])), b=list(map(float, t["b"])), entera=bool(t["entera"]), giro=bool(t["giro"]), red=t["red"]) for k, t in R.items()}
-        json.dump(dict(pintura=lim(H.pintura), k_p=float(H.k_p), lunas=lim(H.lunas), k_l=float(H.k_l), placas=sitios), open(os.path.join(sal, cid + ".hoja.json"), "w"), indent=1)
+        guarda_hoja(H, sitios, os.path.join(sal, cid + ".hoja.json"))
         print("hoja", cid, round(H.k_p), "px/m chapa,", round(H.k_l), "px/m lunas; COL", len(F))

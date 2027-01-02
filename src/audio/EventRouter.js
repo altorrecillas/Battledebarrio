@@ -8,7 +8,7 @@ const smooth = (a, b, x) => {
 };
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const SOUND_SPEED = 343;
-const RICOCHET = { metal: 1.5, concrete: 1, brick: 0.6, tile: 0.8, glass: 0, wood: 0.15, dirt: 0.1, plaster: 0.3 };
+const RICOCHET = { metal: 1.5, concrete: 1, brick: 0.6, tile: 0.8, glass: 0, wood: 0.15, dirt: 0.1, plaster: 0.3, chapa: 1, picon: 0.3 };
 
 export class EventRouter {
   constructor(audio) {
@@ -21,6 +21,7 @@ export class EventRouter {
     this._lastFoot = new WeakMap();
     this._surface = new WeakMap();
     this._tails = new WeakMap();
+    this._charcos = null; // { world, celdas: Map('x,z' of 2 m → puddles) }
     this._playerTail = null;
     this._loops = {};
     this._radar = null;
@@ -61,6 +62,7 @@ export class EventRouter {
     on('grenade:throw', (e) => this._mech(e, 'grenade.throw', 0.9, e.position));
     on('grenade:spawn', (e) => !this._isP(e, e.thrower) && this._mech(e, 'grenade.throw', 0.9, e.origin));
     on('grenade:bounce', this.onGrenadeBounce);
+    on('agua', this.onAgua);
     on('explosion', this.onExplosion);
     // bullets
     on('impact', this.onImpact);
@@ -114,6 +116,38 @@ export class EventRouter {
 
   _posOf(e, fallback) {
     return fallback || e.position || e.origin || e.shooter?.position || e.entity?.position || e.thrower?.position || null;
+  }
+
+  /**
+   * How wet the ground is at p: 0 dry, 0.3–0.7 damp, above that standing water. From the map's own list, world.charcos =
+   * [[x, y, z, rx, rz, yaw, k]…] (ellipses, yaw as in the map data); maps without one are dry.
+   */
+  _mojado(p) {
+    const w = this.a.engine?.world;
+    const lista = w?.charcos;
+    if (!p || !Array.isArray(lista) || !lista.length) return 0;
+    if (this._charcos?.world !== w) {
+      const celdas = new Map();
+      for (const c of lista) {
+        const r = Math.max(c[3], c[4]);
+        for (let i = Math.floor((c[0] - r) / 2); i <= (c[0] + r) / 2; i++) {
+          for (let j = Math.floor((c[2] - r) / 2); j <= (c[2] + r) / 2; j++) {
+            const q = `${i},${j}`;
+            if (!celdas.has(q)) celdas.set(q, []);
+            celdas.get(q).push(c);
+          }
+        }
+      }
+      this._charcos = { world: w, celdas };
+    }
+    let k = 0;
+    for (const c of this._charcos.celdas.get(`${Math.floor(p.x / 2)},${Math.floor(p.z / 2)}`) || []) {
+      if (c[6] <= k || Math.abs(p.y - c[1]) > 0.6) continue;
+      const dx = p.x - c[0], dz = p.z - c[2], co = Math.cos(c[5]), se = Math.sin(c[5]);
+      const u = (dx * co - dz * se) / c[3], v = (dx * se + dz * co) / c[4];
+      k = Math.max(k, c[6] * (1 - smooth(0.55, 1, Math.hypot(u, v)))); // same falloff as the drawn one (wearmask.py), without its noise
+    }
+    return k;
   }
 
   /** Handling/foley sound: 2D for the local player, positional for everyone else. */
@@ -343,8 +377,16 @@ export class EventRouter {
 
   onGrenadeBounce(e) {
     if (!e.position) return;
-    const vol = clamp((e.speed ?? 4) / 7, 0.15, 1);
+    const vol = clamp((e.speed ?? 4) / 7, 0.15, 1) * (e.surface === 'water' ? 0.2 : 1); // against the seabed
     this.a.play('grenade.bounce', { position: e.position, volume: vol });
+  }
+
+  /** Something falls into the sea: strength 1 = grenade, 2.5 = body. */
+  onAgua(e) {
+    if (!e.position) return;
+    const k = clamp(e.fuerza ?? 1, 0.3, 3);
+    this.a.play('foot.water.sprint', { position: e.position, volume: clamp(0.45 + 0.25 * k, 0, 1.2), pitch: 1.05 - 0.12 * k });
+    if (k > 1.6) this.a.play('foot.water.sprint', { position: e.position, volume: 0.8, pitch: 0.62, delay: 0.05 });
   }
 
   // ------------------------------------------------------------------ impacts & hits
@@ -355,6 +397,7 @@ export class EventRouter {
     const a = this.a;
     const s = impactSurface(e.surface);
     a.play(`impact.${s}`, { position: e.point, volume: this._isP(e, e.shooter) ? 0.9 : 1 });
+    if (e.normal?.y > 0.7 && this._mojado(e.point) >= 0.7) a.play('impact.water', { position: e.point, volume: 0.6 }); // a bullet into a puddle
     const dir = e.dir;
     const n = e.normal;
     const r = RICOCHET[s] || 0;
@@ -392,8 +435,17 @@ export class EventRouter {
     if (e.crouch) vol *= 0.45;
     let name = `foot.${s}.${run ? 'sprint' : 'walk'}`;
     if (!a.has(name)) name = `foot.concrete.${run ? 'sprint' : 'walk'}`;
-    if (this._isP(e, ent)) return void a.play(name, { volume: vol * 0.62, priority: 70 });
     const p = e.position || ent?.position;
+    // puddles: the splash goes over the ground that is under the water; damp ground only adds the wet sole
+    const k = s === 'water' ? 0 : this._mojado(p);
+    const charco = k >= 0.7;
+    const agua = charco ? `foot.water.${run ? 'sprint' : 'walk'}` : k > 0.25 ? 'foot.mojado' : null;
+    const va = vol * (charco ? 0.85 : 0.5 + k * 0.6);
+    if (charco) vol *= 0.6;
+    if (this._isP(e, ent)) {
+      if (agua) a.play(agua, { volume: va * 0.62, priority: 69 });
+      return void a.play(name, { volume: vol * 0.62, priority: 70 });
+    }
     if (!p) return;
     if (ent) {
       const t = a.now();
@@ -401,6 +453,7 @@ export class EventRouter {
       this._lastFoot.set(ent, t);
     }
     a.play(name, { position: p, volume: vol * 1.5 });
+    if (agua && dist(a.listenerPos, p) < 22) a.play(agua, { position: p, volume: va * 1.5 });
   }
 
   onLand(e) {
@@ -410,12 +463,14 @@ export class EventRouter {
     const vol = clamp(0.45 + v / 14, 0.45, 1);
     const ent = e.entity;
     let s = ent && this._surface.get(ent);
+    if (e.position && a.engine?.collision?.agua?.moja(e.position.x, e.position.y, e.position.z)) s = 'water';
     if (!s && e.position && a.engine?.collision?.surfaceBelow) {
       try {
         s = footSurface(a.engine.collision.surfaceBelow(e.position));
       } catch { /* optional */ }
     }
     s = s || 'concrete';
+    if (this._mojado(e.position || ent?.position) >= 0.7) s = 'water';
     if (this._isP(e, ent)) {
       a.play(heavy ? 'foot.land_heavy' : 'foot.land', { volume: vol * 0.8, priority: 75 });
       a.play(`foot.${s}.sprint`, { volume: vol * 0.55 });

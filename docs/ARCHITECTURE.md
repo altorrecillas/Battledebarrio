@@ -172,6 +172,9 @@ mandos: la **calidad** alivia a la gráfica y necesita pantalla de carga; la **c
 - Todo archivo de `public/assets` se pide con `descarga()` (`src/core/descarga.js`) o con `engine.assets`, no con `fetch` ni con un cargador de three a
   pelo: lo que no pase por ahí no se guarda en el equipo, no se reintenta y no se nota si es de otra versión.
 - `vite.config.js` mete en el programa la lista de archivos con su huella. Se calcula al compilar: hay que compilar **después** de tocar `public/assets`.
+- Un mapa nuevo lleva su ficha en `src/world/maps.js` (con `pueblo`), sus archivos en `assets/env/maps/`, la foto de la tarjeta
+  (`assets/ui/maps/<id>.jpg`, 1680 × 720) y la de fondo del menú y de la pantalla de carga (`<id>_fondo.webp`, 2560 × 1440, que hace
+  `tools/test/fondos.mjs`), y cuántos archivos carga y cuánto tarda en `ARCHIVOS` y `DE_MAPA` de `src/main.js`, que son para la barra.
 
 ### Visibilidad horneada
 - `<mapa>_vistas.bin` dice, por celdas de suelo, qué piezas del mapa se pueden ver (`src/world/Descarte.js`). Va siempre a juego con el `.glb`, el `.json` y el
@@ -294,8 +297,9 @@ World = {
   dispose()
 }
 ```
-**Registro de mapas** (`src/world/maps.js`): `MAPS[id] = { name, place, article, desc, traits, look: { far, sky, postFX } }`.
-El menú lista los que tienen fichero (`mapAvailable`); los demás salen como «Próximamente». `game.switchMap(id)` cambia de
+**Registro de mapas** (`src/world/maps.js`): `MAPS[id] = { pueblo, name, place, article, desc, traits, look: { far, sky, postFX } }`.
+El menú los agrupa por `pueblo` y solo enseña los que tienen sus datos publicados (`mapasDelMenu`). Se abre **sin ningún mapa**
+(`engine.world` es null): el elegido se carga al desplegar. `game.switchMap(id)` cambia de
 mapa sin recargar (suelta el mundo, carga, compila, captura sondas y emite `world:change`). Al añadir texturas, geometrías o
 luces con sombra a un mundo, libéralas en `dispose()`: `tools/test/leaks.mjs --que mapas` lo comprueba.
 

@@ -1,6 +1,6 @@
 """Which downloaded sources end up in the bank.
 
-Renders every variant of every sound whose final registration comes from a gen.rec_* module (no encoding),
+Renders every variant of every sound in the published bank whose module reads recordings (no encoding),
 with the source loader instrumented, and writes tools/audio/_build/used_sources.json:
   {source id: {"files": [...], "sounds": [...]}}
 Used to keep the source table of docs/assets/AUDIO.md and docs/CREDITS.md honest.
@@ -37,9 +37,12 @@ rec._load = _load
 import build  # noqa: E402
 
 build.load_modules()
-names = sorted(n for n, s in SOUNDS.items() if s["module"].startswith("gen.rec_"))
-caches = [o for m in list(sys.modules.values()) if getattr(m, "__name__", "").startswith("gen.rec_")
-          for o in vars(m).values() if callable(getattr(o, "cache_clear", None))]
+# any module that reads recordings, not only gen.rec_*: gen.verbena and gen.barrio mix them with synthesis. The loader says which sounds do.
+# Only what is really published counts.
+BANK = json.load(open(os.path.join(HERE, "..", "..", "public", "assets", "audio", "manifest.json")))["sounds"]
+READS = {k: m for k, m in list(sys.modules.items()) if k.startswith("gen.") and (getattr(m, "rec", None) is rec or hasattr(m, "_src"))}
+names = sorted(n for n, s in SOUNDS.items() if s["module"] in READS and n in BANK)
+caches = [o for m in READS.values() for o in vars(m).values() if callable(getattr(o, "cache_clear", None))]
 for n in names:
     CURRENT[0] = n
     for c in caches:  # per-module source caches would hide later users of the same file

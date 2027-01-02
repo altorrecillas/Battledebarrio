@@ -27,11 +27,13 @@ export class ContactShadowNode extends THREE.Node {
    * @param depthTex nodo de textura con la profundidad del pase del mundo (fotograma anterior)
    * @param normalTex nodo de textura con las normales de vista empaquetadas
    * @param camera cámara del mundo
+   * @param mar el mapa tiene mar: su lámina está en la profundidad, pero no tapa el sol
    */
-  constructor(depthTex, normalTex, camera) {
+  constructor(depthTex, normalTex, camera, mar = false) {
     super('float');
     this.updateBeforeType = THREE.NodeUpdateType.FRAME;
     this.camera = camera;
+    this.mar = mar;
     this.sun = null; // DirectionalLight
     this.resolutionScale = 1;
     this.depthTex = depthTex;
@@ -99,8 +101,9 @@ export class ContactShadowNode extends THREE.Node {
         If(q.lessThan(vec2(0)).any().or(q.greaterThan(vec2(1)).any()), () => { Break(); });
         const dz = perspectiveDepthToViewZ(depthTex.sample(q).r, u.near, u.far).sub(S.z).toConst(); // > 0: algo tapa el rayo
         If(dz.greaterThan(bias).and(dz.lessThan(thick)), () => {
-          occ.assign(float(1).sub(smoothstep(0.55, 1.0, t))); // se apaga al final del alcance, sin corte
-          Break();
+          const tapa = () => { occ.assign(float(1).sub(smoothstep(0.55, 1.0, t))); Break(); }; // se apaga al final del alcance, sin corte
+          if (this.mar) If(normalTex.sample(q).a.greaterThan(0.26), tapa); // el agua se reconoce por la poca oclusión que admite (sea.js)
+          else tapa();
         });
       });
       const k = occ.mul(float(1).sub(smoothstep(u.range.mul(0.6), u.range, dist))).oneMinus();
@@ -173,7 +176,7 @@ export class SunDetailNode extends THREE.Node {
 
   setup(builder) {
     // Los transparentes (humo, calcas, agua) leerían la sombra de lo que tienen detrás
-    if (builder.material?.transparent) return float(1);
+    if (builder.material?.transparent || builder.material?.sinContacto) return float(1);
     const prevUV = screenUV.sub(velocity.xy.mul(vec2(0.5, -0.5)));
     let k = mix(float(1), this.contact.getTextureNode().sample(prevUV).r, this.contactStrength);
     // `ambientOcclusion` es la oclusión que fija el material. La del contexto (builder.context.ambientOcclusion) no vale:

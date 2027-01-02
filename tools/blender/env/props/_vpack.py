@@ -21,7 +21,7 @@ ENV = os.path.dirname(HERE)
 ROOT = os.path.abspath(os.path.join(ENV, "..", "..", ".."))
 PROPS = os.path.join(ROOT, "public", "assets", "env", "props")
 MANIFEST = os.path.join(PROPS, "props_manifest.json")
-NODE = shutil.which("node") or "/media/alejandro/WDBLACK4T/GavaNite/tools/node/bin/node"
+NODE = shutil.which("node") or os.environ.get("NODE", "node")
 
 
 def pack(pid):

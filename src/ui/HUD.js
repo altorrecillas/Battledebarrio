@@ -371,7 +371,7 @@ export class HUD {
     const scoreLine = teams
       ? `<span class="a">${TEAM_UI.A.short} ${sc.A ?? 0}</span><span>—</span><span class="b">${sc.B ?? 0} ${TEAM_UI.B.short}</span>`
       : `<span>${esc((e.winner && e.winner.name) || '')}</span><span style="opacity:.6">gana la partida</span>`;
-    const list = (e.participants || []).slice(0, 8);
+    const list = e.participants || []; // todos: por equipos son doce
     const rows = list.map((p, i) => `<div class="row${p === this.player ? ' me' : ''}" style="animation-delay:${0.4 + i * 0.06}s"><span>${i + 1}</span><span>${esc(p === this.player ? (p.name || 'Tú') : p.name || 'Soldado')}</span><span>${p.kills || 0}</span><span>${p.deaths || 0}</span><span>${p.score || 0}</span></div>`).join('');
     this.end.innerHTML = `<div class="e1">FIN DE LA PARTIDA · ${esc(e.mode?.name || '')}</div><div class="e2 ${cls}">${title}</div><div class="e3">${scoreLine}</div>
       <div class="e4"><div class="row hd"><span>#</span><span>JUGADOR</span><span>BAJAS</span><span>MUERTES</span><span>PUNTOS</span></div>${rows}</div><div class="e5"><button type="button" class="e6"><i data-boton="PadA">${boton('PadA')}</i><span>Continuar</span></button>Volviendo al menú en <b class="cd">12</b> s</div>`;

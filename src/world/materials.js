@@ -135,6 +135,8 @@ const P_AD = property('vec2', 'wAntiDom');     // el de la zona que manda en est
 const P_CEL = property('vec4', 'wCelda');      // por pieza del pavimento: tono, brillo, inclinación (0-1) y peso (0 de lejos)
 const P_MIC = property('vec4', 'wMicro');      // detalle de muy cerca y su peso
 const P_ARE = property('float', 'wArena');     // arena acumulada (0-1), tras la mezcla por altura
+const P_MOJ = property('vec3', 'wMoja');       // arena mojada (ficha `moja`): oscurecida, alisada, con película de agua
+const P_MAR = property('vec3', 'wMarea');      // roca a la orilla del mar (ficha `marea`): manchada y oscura, con verdín, con película de agua
 // Marco tangente GEOMÉTRICO (vista) para el POM: TBNViewMatrix usa la normal final (normal map), que a su
 // vez depende de la UV desplazada → dependencia circular y orden de emisión roto.
 const P_T = property('vec3', 'wTan');
@@ -315,8 +317,8 @@ function pomNode(ormTex, tile, depthM, F, off = null, kd = null) {
   })();
 }
 
-/** Autosombra del relieve hacia la luz (espacio tangente), suave: 1 = iluminado. */
-function pomShadowNode(ormTex, tile, depthM, F, off = null, kd = null) {
+/** Autosombra del relieve hacia la luz (espacio tangente), suave: 1 = iluminado. pinta = [fuerza, dureza] (ficha `pomSombra`): la arena clara al sol no da sombras negras en cada huella. */
+function pomShadowNode(ormTex, tile, depthM, F, off = null, kd = null, pinta = null) {
   return (lightDirView) => Fn(() => {
     const lts = toTangent(lightDirView);
     const sh = float(1).toVar('pomSh');
@@ -332,7 +334,7 @@ function pomShadowNode(ormTex, tile, depthM, F, off = null, kd = null) {
         const texD = float(1).sub(texture(ormTex, off ? p.div(tile).add(off) : p.div(tile)).grad(P_GX, P_GY).b);
         occ.assign(max(occ, rayD.sub(texD).mul(float(1).sub(float(i).div(n)))));
       });
-      sh.assign(float(1).sub(clamp(occ.mul(7.0), 0.0, 1.0)));
+      sh.assign(pinta ? float(1).sub(clamp(occ.mul(pinta[1]), 0.0, 1.0).mul(pinta[0])) : float(1).sub(clamp(occ.mul(7.0), 0.0, 1.0)));
     });
     return sh;
   })();
@@ -535,7 +537,7 @@ export class MaterialLibrary {
     const tile = def.tile || 1;
     const F = this.features;
     const hasDetail = F.detail && def.detail && maps.includes('albedo') && mode !== 'nb';
-    const pomDepth = F.pom && def.pom && def.ormB === 'height' && mode === 'lm' && maps.includes('orm') ? def.pom : 0;
+    const pomDepth = F.pom && def.pom && def.ormB === 'height' && (mode === 'lm' || (def.pomVc && mode === 'vc')) && maps.includes('orm') ? def.pom : 0; // pomVc: roca sin mapa de luz
     const ormTex = maps.includes('orm') ? await this.tex(mat, 'orm', false) : null;
     const detTex = hasDetail ? await this.detailTex(def.detail) : null;
     const WK = def.wear || WEAR_K[kin];
@@ -544,8 +546,13 @@ export class MaterialLibrary {
     const isWall = WALLS.has(kin);
     const suelo = costa && GROUND.has(kin);
     // arena: COLOR_0.a = 1 limpio … 0 tapado (la capa de pintura del bordillo usa ese canal para otra cosa)
-    const arena = suelo && !def.capa && def.arena !== false && kin !== 'dirt' && !!ormTex;
-    const kd = arena ? smoothstep(0.1, 0.75, tint.a) : null;
+    const arena = (suelo || def.arena) && !def.capa && def.arena !== false && kin !== 'dirt' && !!ormTex; // en roca, solo si la ficha trae `arena`: 'id' de quien la llena
+    // `moja` (mp_arena): COLOR_0.a = 1 seca y pisada … 0,5 húmeda, compacta y sin huellas … 0 empapada, lisa y brillante
+    const moja = suelo && def.moja && !!ormTex ? def.moja : null;
+    // `marea` (roca de costa): por debajo de `alto` metros sobre el mar (y = 0) la roca se mancha, cría verdín y brilla. El borde lo ponen un ruido y el
+    // relieve de la propia textura, no los triángulos
+    const marea = costa && !suelo && def.marea && !!ormTex ? def.marea : null;
+    const kd = arena ? smoothstep(0.1, 0.75, tint.a) : moja ? smoothstep(0.45, 0.85, tint.a) : null;
     const celdas = costa && F.antitile && def.celdas;
     // UV de muestreo: con parallax, la UV desplazada (P_UV) y gradientes explícitos de la UV sin desplazar
     // (si no, en los bordes del relieve el salto de UV elige un mip equivocado: líneas finas)
@@ -561,7 +568,7 @@ export class MaterialLibrary {
       const off = celdas || anti ? P_AD : null;
       if (pomDepth) {
         pre.push(() => { assignGeoFrame(); P_UV.assign(pomNode(ormTex, tile, pomDepth, F, off, kd)); });
-        m.sunShadow = F.pomShadow ? pomShadowNode(ormTex, tile, pomDepth, F, off, kd) : null;
+        m.sunShadow = F.pomShadow ? pomShadowNode(ormTex, tile, pomDepth, F, off, kd, def.pomSombra ?? null) : null;
       } else pre.push(() => P_UV.assign(uv()));
       st = P_UV.div(tile);
       const st1 = st;
@@ -603,6 +610,27 @@ export class MaterialLibrary {
           P_ARE.assign(smoothstep(0.0, 0.16, tint.a.oneMinus().mul(1.32).sub(alto.mul(0.62)).sub(P_GRG.r.mul(0.38))));
           if (hasWear) P_WF.assign(vec4(P_WF.x.mul(P_ARE.mul(0.75).oneMinus()), P_WF.yzw)); // la suciedad queda debajo
           if (hasDetail) P_DFADE.assign(P_DFADE.mul(P_ARE.mul(0.6).oneMinus()));
+        });
+      }
+      if (moja) {
+        // el agua sube antes por los hoyos: el borde de lo mojado sigue el relieve y un ruido ancho
+        pre.push(() => {
+          const q = P_UV, n = vnoise(q.mul(1.7)).mul(0.6).add(vnoise(q.mul(vec2(6.1, 7.3))).mul(0.4)).sub(0.5);
+          const h = tint.a.oneMinus().toVar('mojaH');
+          const k = h.mul(h.oneMinus()).mul(4.0);
+          const hh = h.add(n.mul(0.30).sub(P_ORM.b.sub(0.55).mul(0.28)).mul(k)).toVar('mojaK');
+          P_MOJ.assign(vec3(smoothstep(0.10, 0.62, hh), smoothstep(0.12, 0.55, h), smoothstep(0.60, 0.98, hh)));
+          if (hasDetail) P_DFADE.assign(P_DFADE.mul(P_MOJ.y.mul(0.55).oneMinus()));
+        });
+      }
+      if (marea) {
+        pre.push(() => {
+          const p = positionWorld, q = vec2(p.x.mul(0.9).add(p.z.mul(1.1)), p.y.mul(1.2).add(p.x.mul(0.35)).sub(p.z.mul(0.2)));
+          const n = vnoise(q.mul(0.9)).mul(0.5).add(vnoise(q.mul(3.7)).mul(0.32)).add(vnoise(q.mul(11.3)).mul(0.18)).sub(0.5);
+          const h = n.mul(marea.ruido ?? 0.8).add(marea.alto ?? 0.6).sub(p.y).add(float(0.5).sub(P_ORM.b).mul(0.22)).toVar('mareaH');
+          const v = smoothstep(0.42, 0.66, vnoise(q.mul(2.3).add(vec2(7.7, 3.1))).mul(0.6).add(vnoise(q.mul(9.1)).mul(0.4)));
+          P_MAR.assign(vec3(smoothstep(-0.06, 0.20, h), v.mul(smoothstep(0.08, 0.34, h)).mul(smoothstep(-0.9, -0.1, p.y)), smoothstep(0.10, 0.42, h)));
+          if (arena) P_ARE.assign(P_ARE.mul(P_MAR.x.oneMinus())); // donde bate la ola no queda arena en los huecos
         });
       }
       m.preSetup = () => { for (const f of pre) f(); };
@@ -696,8 +724,14 @@ export class MaterialLibrary {
         col = mix(col, vec3(...def.capa.color).mul(luz), capaK());
       }
       if (arena) {
-        const t = this.defs.mp_tierra?.avg || [0.43, 0.35, 0.24];
+        const t = this.defs[typeof def.arena === 'string' ? def.arena : 'mp_tierra']?.avg || [0.43, 0.35, 0.24];
         col = mix(col, vec3(t[0], t[1], t[2]).mul(P_GRG.b.mul(0.16).add(0.92)), P_ARE);
+      }
+      if (moja) col = col.mul(mix(vec3(1), vec3(...moja.color), P_MOJ.x)).mul(mix(float(1), float(0.86), P_MOJ.z));
+      if (marea) {
+        const luz = dot(col, LUMA).div(dot(vec3(...def.avg), LUMA)).clamp(0.5, 1.5);
+        col = col.mul(mix(vec3(1), vec3(...marea.color), P_MAR.x));
+        col = mix(col, vec3(...marea.verdin).mul(luz), P_MAR.y.mul(0.7));
       }
       col = this._variation(kin, col, hasWear);
       if (cav) col = col.mul(cav.mul(0.22).add(1.0));
@@ -741,6 +775,7 @@ export class MaterialLibrary {
       if (def.sano && pre.length) nxy = nxy.mul(P_SANO.oneMinus());
       if (hasDetail) nxy = nxy.add(P_DET.xy.mul(2.0).sub(1.0).mul(vec2(1.0, -1.0)).mul(P_DFADE));
       if (arena) nxy = nxy.mul(P_ARE.mul(0.72).oneMinus());
+      if (moja) nxy = nxy.mul(P_MOJ.y.mul(moja.liso ?? 0.8).oneMinus()).mul(mix(float(1), float(0.45), P_MOJ.z));
       if (costa && hasDetail) nxy = nxy.add(P_MIC.xy.mul(2.0).sub(1.0).mul(vec2(1.0, -1.0)).mul(P_MIC.w));
       if (celdas) nxy = nxy.add(P_CEL.yz.sub(0.5).mul(0.02).mul(P_CEL.w)); // ninguna pieza está del todo a nivel
       if (hasWear && !isWall) nxy = nxy.mul(P_WF.w.oneMinus());                     // el agua del charco es plana
@@ -752,6 +787,8 @@ export class MaterialLibrary {
       if (celdas) r = r.add(P_CEL.y.sub(0.5).mul(0.07).mul(P_CEL.w));
       if (costa && def.capa) r = mix(r, float(def.capa.rough ?? 0.6), capaK());
       if (arena) r = mix(r, float(0.95), P_ARE);
+      if (moja) r = mix(mix(r, float(0.72), P_MOJ.x), float(moja.rough ?? 0.26), P_MOJ.z);
+      if (marea) r = mix(mix(r, float(0.66), P_MAR.x), float(marea.rough ?? 0.3), P_MAR.z);
       if (GROUND.has(kin)) r = r.mul(mix(float(0.86), float(1.08), macroNoise(positionWorld.xz.mul(0.09).add(53.0))));
       if (cav) r = r.sub(cav.mul(0.18));
       if (hasWear) {
@@ -1305,7 +1342,7 @@ export class MaterialLibrary {
   }
 
   dispose() {
-    for (const p of this.cache.values()) p.then((m) => m.dispose());
+    for (const p of this.cache.values()) p.then((m) => m.dispose(), () => {}); // alguno puede no haber llegado (corte de red)
     this.cache.clear();
   }
 }

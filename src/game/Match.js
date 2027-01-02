@@ -1,12 +1,20 @@
 // Reglas de partida: Duelo por equipos (TDM), Todos contra todos (FFA) y Práctica.
 import * as THREE from 'three/webgpu';
 import { TEAMS } from '../config.js';
+import { mapInfo } from '../world/maps.js';
 
 export const MODES = {
   tdm: { id: 'tdm', name: 'Duelo por equipos', scoreLimit: 75, timeLimit: 600, teams: true, botsPerTeam: [5, 6], respawnDelay: 3 },
   ffa: { id: 'ffa', name: 'Todos contra todos', scoreLimit: 30, timeLimit: 600, teams: false, bots: 7, respawnDelay: 2.5 },
   practice: { id: 'practice', name: 'Práctica', scoreLimit: Infinity, timeLimit: Infinity, teams: true, botsPerTeam: [0, 4], respawnDelay: 2 },
 };
+
+/** Reglas del modo en ese mapa. Sin equipos, la ficha del mapa puede decir cuántos juegan (`jugadores` en src/world/maps.js, contándote a ti). */
+export function reglas(mode, mapa) {
+  const m = MODES[mode] || MODES.tdm;
+  const n = m.teams ? 0 : mapInfo(mapa).jugadores?.[m.id];
+  return n > 1 ? { ...m, bots: n - 1 } : m;
+}
 
 export class Match {
   constructor({ engine, bus, combat, world, player, mode = 'tdm', collision }) {
@@ -16,7 +24,7 @@ export class Match {
     this.world = world;
     this.player = player;
     this.collision = collision || engine.collision;
-    this.mode = MODES[mode] || MODES.tdm;
+    this.mode = reglas(mode, world?.id);
     this.priority = 90;
     this.state = 'idle'; // idle | playing | ended
     this.timeLeft = this.mode.timeLimit;

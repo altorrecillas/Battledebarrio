@@ -4,6 +4,8 @@
 
 Todo sale de aquí: la carrocería es una superficie matemática (costa_veh/forma.py) recortada en paneles (paneles.py, carroceria.py), las
 piezas se construyen en piezas.py y las texturas se dibujan en laminas.py (atlas común) y pintura.py (suciedad y lunas de cada coche).
+El furgón de techo alto también tiene aquí su forma (modelos.furgon_alto); lo monta tools/world/miami_platja/vehiculos/furgones.py, con el camión de caja.
+Las placas van lisas y sucias, sin letras: public/assets/env/props/plates.json no lleva ningún vehículo mp_*. La colisión es fija (colision.json).
 No usa ningún modelo, foto ni marca de fuera. Blender solo hace geometría: no gasta gráfica.
 """
 import argparse

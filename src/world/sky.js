@@ -269,6 +269,8 @@ export async function createSky(engine, root, cfg = {}) {
       csm?.setSiluetas?.(siluetas);
     },
     sun, u, info, sunDir, pmrem, envRT, hdr, dome, skyNode,
+    /** Color del fondo del cielo, sin sol ni nubes calculadas, en una dirección (para que el mar lejano case con él: sea.js). */
+    lejos: (dir) => (fondoTex ? fotoCielo(dir) : texture(hdr, equirectUV(dir)).level(0).rgb).mul(u.skyGain).mul(u.sceneGain),
     noche,
     dispose() {
       if (vmSun?.userData.apagado === root) vmSun.visible = true;

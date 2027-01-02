@@ -41,7 +41,7 @@ def pinta(s, vista, modo="franjas", W=960, H=540, color=(0.28, 0.30, 0.33), regi
     O = np.broadcast_to(C, D.shape)
     # caja del coche para arrancar cerca
     inv = 1 / np.where(np.abs(D) < 1e-9, 1e-9, D)
-    lo, hi = np.array([-1.05, -2.35, 0.1]), np.array([1.05, 2.35, 2.0])
+    lo, hi = np.array([-1.05, -2.35, 0.1]), np.array([1.05, 2.75, 2.4])
     a, b = (lo - O) * inv, (hi - O) * inv
     t0, t1 = np.minimum(a, b).max(1), np.maximum(a, b).min(1)
     i = np.nonzero(t1 > np.maximum(t0, 0))[0]

@@ -68,7 +68,7 @@ class NormalAONode extends THREE.Node {
 
   setup(builder) {
     const m = builder.material;
-    const k = m?.isFoliageMaterial ? mix(float(1), LEAF_AO, float(m.foliageParams.leafK ?? 1)) : float(1);
+    const k = m?.isFoliageMaterial ? mix(float(1), LEAF_AO, float(m.foliageParams.leafK ?? 1)) : m?.aoPantalla ?? float(1); // aoPantalla: sea.js
     return vec4(packNormalToRGB(normalView), k);
   }
 }
@@ -504,7 +504,7 @@ export class Pipeline {
 
   /** Sombras de contacto y microsombra del sol (ver ContactShadows.js): devuelve el factor de su luz directa. */
   _buildContact(scenePass, camera, preset) {
-    const node = new ContactShadowNode(texture(scenePass.getTexture('depth')), texture(scenePass.getTexture('normal')), camera);
+    const node = new ContactShadowNode(texture(scenePass.getTexture('depth')), texture(scenePass.getTexture('normal')), camera, this._mar);
     node.sun = this._sun;
     node.resolutionScale = preset.contact === true ? 1 : preset.contact;
     this.u.sunDir.value.copy(this._sun.position).sub(this._sun.target.position).normalize();
@@ -518,6 +518,7 @@ export class Pipeline {
     const sun = world?.sun?.visible === false ? null : world?.sun || null; // de noche no hay sol (sky.js): ni sombras de contacto ni microsombra
     if (sun === this._sun) return;
     this._sun = sun;
+    this._mar = !!world?.mar;
     if (this.rp && this.preset?.contact) this.build(this.preset);
   }
 

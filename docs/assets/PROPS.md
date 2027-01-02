@@ -645,6 +645,16 @@ cinco números: `x, y, z, giro, escala`.
 | `orange_tree_02` | citricos | 5.02 | 32 | 24–30 |
 | `orange_tree_03` | citricos | 3.69 | 34 | 24–30 |
 
+## 4e. Objetos del Barri de Jaén (`mp_jaen`)
+
+Autobús averiado, grúa, camiones, contenedor y barreras de obra, marquesina, puestos plegados, macetones, farolas y bolardos: `costa_barrio.py`, con las formas en `costa_bar/`; las cabinas y las
+ruedas salen de `costa_veh/`, como los coches. Setos, moreras, olivo y hojas: `python3 -m costa_bar.seto`, `costa_bar.verde` y `costa_bar.hojas_bar`. Red de trepa, columpio de arco,
+matas y pino caído: `costa_juegos.py`. Cada guion lleva su uso en la cabecera y escribe un `props_manifest.mas.<equipo>.json`, que se funde con el manifiesto al publicar.
+
+- Las láminas son comunes (`mp_barrio_*`, `mp_juegos_*`, `mp_coches_*`, `mp_furgones_*`): al rehacer una hay que publicarla **junto con todos los GLB que la usan**, o salen las piezas cambiadas.
+- Los GLB de plantas y juegos salen sin comprimir: `node tools/world/miami_platja/plantas/aligera.mjs - <salida> <pieza.glb>…`.
+- Las placas de los vehículos de Miami Platja son lisas y van en su lámina: no llevan entrada en `plates.json`.
+
 ## 5. Known limitations
 
 * **Cars**: LOD0 is 23–29 k tris (above the level's 15 k guideline) — use `_LOD1` (8–10 k) as the default and LOD0

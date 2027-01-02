@@ -96,6 +96,28 @@ const RULES = [
   ['amb.mp.petardo', { ref: 45, roll: 0.8, max: 450, air: 1, occl: false, pr: 1.5, vr: 2.5 }],
   ['amb.mp.cohete', { ref: 45, roll: 0.8, max: 450, air: 0.6, occl: false, pr: 1, vr: 2.5 }],
   ['amb.mp.autillo', { ref: 8, roll: 0.9, max: 130, air: 0.6 }],
+  // Les Cales: by the water, on the pines and on the stopped building site
+  ['amb.cl.', { pr: 0, vr: 0, send: 0.03, sr: 24000 }],
+  ['amb.cl.orilla', { ref: 5, roll: 1, max: 95, air: 0.5, pri: 16 }],
+  ['amb.cl.ola', { ref: 6, roll: 0.95, max: 95, air: 0.6, pri: 24, pr: 0.8, vr: 1.5, sr: undefined }],
+  ['amb.cl.gaviota', { ref: 30, roll: 0.8, max: 260, air: 0.3, occl: false, pr: 1, vr: 2 }],
+  ['amb.cl.chicharra', { ref: 5, roll: 1.1, max: 75, air: 0.4, pr: 1 }],
+  ['amb.cl.obra', { ref: 9, roll: 1, max: 130, pr: 1, vr: 2 }],
+  // Barri de Jaén, the morning after a storm (tools/audio/gen/barrio.py): wind and what it moves, gutters, the bar radio, a dove, the wet road
+  ['amb.ja.', { pr: 0.8, vr: 2, send: 0.04, sr: 24000 }],
+  ['amb.ja.viento', { group: 'bed', pri: 20, spatial: false, pr: 0, vr: 0, send: 0 }],
+  ['amb.ja.racha', { group: 'bed', pri: 19, spatial: false, pr: 1.2, vr: 1.5, send: 0 }],
+  ['amb.ja.lona', { ref: 4, roll: 1, max: 65, air: 0.6, pri: 14 }],
+  [/^amb\.ja\.(persiana|cierre)$/, { ref: 4, roll: 1, max: 55, pri: 14 }],
+  ['amb.ja.chapa', { ref: 6, roll: 1, max: 85, pri: 14 }],
+  ['amb.ja.pino', { ref: 4, roll: 1, max: 50, pri: 15 }],
+  ['amb.ja.columpio', { ref: 3, roll: 1.1, max: 42, pri: 15 }],
+  ['amb.ja.hojas', { ref: 2.5, roll: 1.2, max: 24 }],
+  ['amb.ja.cable', { ref: 5, roll: 1.2, max: 32, vr: 1 }],
+  [/^amb\.ja\.(goteo|canalon)$/, { ref: 2, roll: 1.3, max: 20, vr: 1 }],
+  ['amb.ja.radio', { ref: 2, roll: 1.3, max: 26, pr: 0, vr: 0 }],
+  ['amb.ja.tortola', { ref: 8, roll: 0.9, max: 120, air: 0.5, occl: false }], // on the aerials: the eaves only hide it from sight
+  ['amb.ja.coche', { ref: 40, roll: 0.7, max: 420, air: 0.2, occl: false }], // the road is above the roofs: houses do not hide it
   ['amb.swifts', { ref: 18, roll: 0.7, max: 250, air: 0.3 }],
 ];
 
@@ -151,11 +173,14 @@ const FOOT_SURF = {
   // surfaces the map may tag in the future (docs/requests/audio.md): stone setts and loose gravel
   cobble: 'cobble', adoquin: 'cobble', stone: 'cobble', sett: 'cobble', gravel: 'gravel', grava: 'gravel', sand: 'dirt',
   sidewalk: 'tile', paving: 'tile',
+  // Barri de Jaén: poured rubber, volcanic gravel and large hollow sheet (containers, van boxes): that one sounds like any metal underfoot
+  caucho: 'caucho', picon: 'picon', chapa: 'metal',
 };
 /** Surface → casing bounce set suffix ('' hard, '_metal', '_soft', '_wood'). */
 const CASING_SURF = {
   metal: '_metal', dirt: '_soft', grass: '_soft', fabric: '_soft', water: '_soft', gravel: '_soft', sand: '_soft',
   wood: '_wood', plastic: '_wood',
+  caucho: '_soft', picon: '_soft', chapa: '_metal',
 };
 export const casingSurface = (s) => CASING_SURF[s] || '';
 const IMPACT_SURF = {
@@ -163,6 +188,7 @@ const IMPACT_SURF = {
   glass: 'glass', dirt: 'dirt', grass: 'grass', water: 'water', fabric: 'fabric', flesh: 'flesh', plastic: 'wood',
   cobble: 'concrete', adoquin: 'concrete', stone: 'concrete', sett: 'concrete', sidewalk: 'tile', paving: 'tile',
   gravel: 'dirt', grava: 'dirt', sand: 'dirt',
+  caucho: 'caucho', picon: 'picon', chapa: 'chapa',
 };
 export const footSurface = (s) => FOOT_SURF[s] || 'concrete';
 export const impactSurface = (s) => IMPACT_SURF[s] || 'concrete';

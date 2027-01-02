@@ -49,6 +49,7 @@ export class Assets {
     this._progressFns = [];
     this.loaded = 0;
     this.total = 0;
+    this.delMapa = { hechos: 0, pedidos: 0 }; // de esos, los del mapa (assets/env/…)
     this._iguales = new Map(); // imagen de un modelo → textura ya comprimida que la lleva
     this._mapa = 0; // cuántos mapas se han cargado (cambiaMapa)
     this._uso = new Map(); // recurso → último mapa que lo pidió
@@ -67,7 +68,10 @@ export class Assets {
     this.gltfLoader = new GLTFLoader(this.manager)
       .setKTX2Loader(this.ktx2)
       .setDRACOLoader(this.draco)
-      .setMeshoptDecoder(MeshoptDecoder);
+      .setMeshoptDecoder(MeshoptDecoder)
+      .register((parser) => ({ name: 'laminas', beforeRoot: () => this._traeLaminas(parser) }));
+    this._laminas = new Map(); // imagen suelta que comparten varios modelos → dirección de lo ya descargado
+    this.manager.setURLModifier((url) => this._laminas.get(url) ?? url);
     this.textureLoader = new THREE.TextureLoader(this.manager);
     this.hdrLoader = new HDRLoader(this.manager);
     this.exrLoader = new EXRLoader(this.manager);
@@ -93,11 +97,14 @@ export class Assets {
     this._uso.set(key, this._mapa);
     if (this._cache.has(key)) return this._cache.get(key);
     this.total++;
+    const mapa = /assets\/env\//.test(key);
+    if (mapa) this.delMapa.pedidos++;
     const p = factory().catch((e) => {
       this._cache.delete(key);
       throw e;
     }).finally(() => {
       this.loaded++;
+      if (mapa) this.delMapa.hechos++;
       for (const fn of this._progressFns) fn(this.loaded, this.total);
     });
     this._cache.set(key, p);
@@ -131,6 +138,8 @@ export class Assets {
       for (const t of texturas(v)) if (!quedan.has(t)) { t.dispose(); t.image?.close?.(); n++; }
       v?.scene?.traverse((o) => { o.geometry?.dispose(); });
     }
+    for (const [url, u] of this._laminas) { URL.revokeObjectURL(u); this._cache.delete('lamina:' + url); } // las que hacían falta ya están en sus modelos
+    this._laminas.clear();
     console.info(`[assets] del mapa anterior se sueltan ${sobran.length} recursos (${n} texturas)`);
   }
 
@@ -151,6 +160,17 @@ export class Assets {
         return gltf;
       });
     });
+  }
+
+  /**
+   * Las imágenes que un modelo nombra en vez de llevarlas dentro (los atlas de los coches, de las plantas…) se bajan como todo lo demás, con sus
+   * reintentos. GLTFLoader las pide por su cuenta y, si se corta la red, da el modelo por bueno sin la textura.
+   */
+  _traeLaminas({ json, options }) {
+    return Promise.all((json.images || []).filter((im) => im.uri && !im.uri.startsWith('data:')).map(({ uri }) => {
+      const url = THREE.LoaderUtils.resolveURL(uri, options.path);
+      return this._cached('lamina:' + url, async () => { this._laminas.set(url, URL.createObjectURL(await descarga(url, 'blob'))); });
+    }));
   }
 
   /**

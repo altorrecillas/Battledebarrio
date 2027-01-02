@@ -158,6 +158,7 @@ function toLevelMaterial(src, envDiffuse, farol = 0) {
   m.side = src.side;
   m.depthWrite = src.depthWrite;
   m.envDiffuseNode = envDiffuse;
+  if (src.userData?.tinte) m.vertexColors = true; // COLOR_0 = oclusión y tono de la roca; solo si el objeto lo declara (extras.tinte)
   return m;
 }
 
@@ -257,10 +258,10 @@ function bulto(node) {
  * @param {ShadowProxies} [o.siluetas] donde se funden para la sombra las piezas quietas
  * @param {ObjetosSueltos} [o.sueltos] lo que puede moverse o romperse (Sueltos.js): `orden`, pieza → su número
  */
-export async function loadKitProps(engine, root, list, { envDiffuse, arboles = null, sol = null, zona = null, escalaLuz = 1, farol = 0, siluetas = null, sueltos = null }) {
+export async function loadKitProps(engine, root, list, { envDiffuse, arboles = null, sol = null, zona = null, escalaLuz = 1, farol = 0, siluetas = null, sueltos = null, hojasSinAO = null }) {
   const { assets, collision } = engine;
   const enMapa = new Map(list.map((p, i) => [p, i])); // sitio de cada pieza en data.props (lo que se añada aquí no está)
-  const foliage = createFoliage(engine);
+  const foliage = createFoliage(engine, { sinAO: hojasSinAO });
   globalThis.__BDB_FOLIAGE = foliage;
   // ?vegtest=1 solo hace falta mientras el mapa no traiga ya la vegetación del kit (data.props)
   const mapHasVeg = list.some((p) => /^(orange_tree|shrub_|pot_geran|pot_gitan)/.test(p.id || ''));

@@ -5,6 +5,7 @@ import { SOUND_FILES, SOUND_ALIASES } from './soundManifest.js';
 import { soundDef } from './SoundDefs.js';
 import { descarga } from '../core/descarga.js';
 
+const RETRY = 10e3; // ms until what the network cut is asked for again
 const DEFAULT_BASE = ((typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.BASE_URL) || '/') + 'assets/audio/';
 
 export class SoundBank {
@@ -17,7 +18,9 @@ export class SoundBank {
     this.jobs = new Map(); // file -> { promise, prio, started }
     this.queue = [];
     this.active = 0;
-    this.failed = new Set();
+    this.failed = new Set(); // missing or broken: never asked again
+    this.cut = new Map(); // file -> job, lost to a network cut: asked again until they arrive
+    globalThis.addEventListener?.('online', () => this._retry());
     this.bytes = 0;
     this.decodedBytes = 0;
   }
@@ -140,6 +143,11 @@ export class SoundBank {
           if (buf) {
             this.buffers.set(job.file, buf);
             this.decodedBytes += buf.length * buf.numberOfChannels * 4;
+            this.cut.delete(job.file);
+          } else if (job.cut) {
+            this.jobs.delete(job.file);
+            this.cut.set(job.file, job);
+            this._timer ??= setTimeout(() => this._retry(), RETRY);
           } else {
             this.failed.add(job.file);
           }
@@ -153,6 +161,13 @@ export class SoundBank {
     }
   }
 
+  /** Whoever asked for these has already been told null (a late shot is worse than none), but the next one will sound. */
+  _retry() {
+    clearTimeout(this._timer);
+    this._timer = null;
+    for (const { file, prio, rate } of this.cut.values()) this._loadFile(file, prio, rate);
+  }
+
   async _fetchDecode(job) {
     try {
       const data = await descarga(this.base + job.file, 'arrayBuffer', { fondo: true });
@@ -164,7 +179,8 @@ export class SoundBank {
         if (p && typeof p.then === 'function') p.then(resolve, reject);
       });
     } catch (e) {
-      console.warn('[audio] could not load', job.file, e?.message || e);
+      job.cut = !!e?.corte;
+      if (!this.cut.has(job.file)) console.warn('[audio] could not load', job.file, e?.message || e);
       return null;
     }
   }

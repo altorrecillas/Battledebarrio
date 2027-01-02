@@ -256,6 +256,7 @@ def gameplay_json(B, ctx, lots, path, map_id=MAP_ID, LY=None):
     )
     if getattr(ctx, 'arboles', None):            # {planta del kit: [x, y, z, giro, escala, …]}: las dibuja src/world/impostors.js
         data['arboles'] = ctx.arboles
+    data.update(getattr(ctx, 'extra', None) or {})   # campos propios de un mapa (lvl_costa/cl_mar.py: `mar`)
     with open(path, 'w') as f:
         json.dump(data, f, separators=(',', ':'))
 

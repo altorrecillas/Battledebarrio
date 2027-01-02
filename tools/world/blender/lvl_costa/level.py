@@ -47,7 +47,7 @@ _FASE2 = {}
 
 def _materiales():
     """Suma a matlib lo que declaren matlib_mp_*.py y, para el horno, el color medio de los manifiestos del borrador."""
-    for m in ('matlib_mp_suelos', 'matlib_mp_muros'):
+    for m in ('matlib_mp_suelos', 'matlib_mp_muros') + (('matlib_mp_barrio_norte', 'matlib_mp_barrio_sur') if F.id == 'mp_jaen' else ()):
         try:
             x = importlib.import_module(m)
         except ModuleNotFoundError as e:
@@ -63,7 +63,11 @@ def _materiales():
             matlib.FLAT.setdefault(k, v)
     for k, (_, c) in _MP.items():
         matlib.FLAT.setdefault(k, c)
-    for k, v in _manifiestos('textures', 'materials', 'materials').items():
+    hechos = {}
+    if F.id == 'mp_jaen':                                                       # los del barrio, ya publicados: superficie, color medio y si se pisan salen de materials.json, no del borrador
+        pub = json.load(open(os.path.join(base.RAIZ, 'public', 'assets', 'env', 'textures', 'materials.json')))
+        hechos = {k: v for k, v in pub.get('materials', pub).items() if k.startswith('mp_') and isinstance(v, dict) and v.get('fase2')}
+    for k, v in {**hechos, **_manifiestos('textures', 'materials', 'materials')}.items():
         if isinstance(v, dict) and v.get('avg'):
             matlib.FLAT[k] = tuple(v['avg'][:3])
         if isinstance(v, dict) and v.get('fase2'):                              # texturas/fase2.py: la superficie, en su ficha
@@ -272,8 +276,14 @@ def build(only=None):
     for L in ctx.lights:                                   # las que se hornean (directa y rebote) no salen al JSON
         if L.get('horno'):
             L.setdefault('rebote', True)
+    if F.id == 'mp_jaen':                                  # charcos y suelo mojado: las pisadas y las balas que caen dentro suenan a agua (src/audio/EventRouter.js)
+        ch = [(w['p'][0], w['y'] if w.get('y') is not None else ctx.suelo(*w['p']), w['p'][1], *w['r'], w.get('yaw', 0.0), w['k']) for w in B.wear if w['t'] == 'wet' and w['k'] >= .3]
+        ctx.extra = {**(getattr(ctx, 'extra', None) or {}), 'charcos': [[round(float(v), 2) for v in c] for c in ch]}
     global _ctx
     _ctx = ctx
+    if F.id == 'mp_jaen' and 'ja_suelo' in ctx.modulos:
+        ctx.modulos['ja_suelo'].hunde_juntas(B)
+        ctx.modulos['ja_suelo'].iguala_juntas(B)
     _cambia(B)
     _agrupa(B, 3200 if F.trazado else 2500)
     _baja_oclusor(B)
@@ -291,9 +301,13 @@ def _cambia(B):
     pub = pub.get('materials', pub)
     for (mat, modo, celda) in [k for k in B.buckets if k[0] in F.cambia]:
         otro, como = F.cambia[mat]
-        if otro not in matlib.FLAT:
+        if F.id == 'mp_calas' and pub.get(otro, {}).get('avg'):               # ya publicado: su color medio está en la ficha y no hace falta el borrador de la plaza
+            n = pub[otro]['avg']
+        elif otro in matlib.FLAT:
+            n = matlib.FLAT[otro]
+        else:
             continue
-        a, n = pub.get(mat, {}).get('avg') or matlib.FLAT.get(mat), matlib.FLAT[otro]
+        a = pub.get(mat, {}).get('avg') or matlib.FLAT.get(mat)
         if not a:
             continue
         l = sum(x * y for x, y in zip(a, luma)) / sum(x * y for x, y in zip(n, luma))
@@ -451,19 +465,51 @@ def _instala_ganchos():
 
     def parches(co, ls, lt, lvi, nrm, max_tile=14.0, skip=None):
         """Suelo: parches cuadrados proyectados en planta (un campo de alturas nunca se pisa a sí mismo)."""
-        g = {}
+        g, de_pie = {}, []
+        if F.id == 'mp_jaen' and len(ls):                  # un zócalo de terrazo o el canto de una losa son «suelo» pero están de pie: en planta se quedan en una raya de un téxel (salían negros). Esos, como las paredes
+            n = np.abs(nrm[:, 2]) / np.maximum(np.linalg.norm(nrm, axis=1), 1e-12) < .30
+            if n.any():
+                de_pie = islas(co, ls, lt, lvi, nrm, max_tile, ~n if skip is None else ~n | np.asarray(skip, bool))
+                skip = n if skip is None else n | np.asarray(skip, bool)
+                parches.de_pie = getattr(parches, 'de_pie', 0) + int(n.sum())
         for f in range(len(ls)):
             if skip is not None and skip[f]:
                 continue
             c = co[lvi[ls[f]:ls[f] + lt[f]]].mean(0)
             g.setdefault((int(c[0] // 12.0), int(c[1] // 12.0)), []).append(f)
         u, v = np.array([1.0, 0, 0]), np.array([0, 1.0, 0])
-        return [(fs, u, v) for fs in g.values()]
+        # una calle que corre pegada a la raya de la cuadrícula dejaba triángulos sueltos en el parche de al lado: islas de tres téxeles que
+        # el filtro de ruido oscurece. Los parches de menos de 14 m² se cosen al vecino con el que más vértices comparten
+        pl = lambda f: co[lvi[ls[f]:ls[f] + lt[f]]][:, :2]  # noqa: E731
+        sup = lambda q: abs(sum(q[i, 0] * q[i - 1, 1] - q[i - 1, 0] * q[i, 1] for i in range(len(q)))) / 2  # noqa: E731
+        info = {}
+        for k, fs in g.items():
+            P = [pl(f) for f in fs]
+            T = np.concatenate(P)
+            info[k] = [sum(map(sup, P)), set(map(tuple, np.round(T * 100).astype(int).tolist())), T.min(0), T.max(0)]
+        for k in sorted(g, key=lambda k: info[k][0]) if F.id == 'mp_jaen' else ():
+            if info[k][0] > 14.0:
+                continue
+            mejor = None
+            for d in ((-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (-1, 1), (1, -1), (1, 1)):
+                q = (k[0] + d[0], k[1] + d[1])
+                if q not in g:
+                    continue
+                n = len(info[k][1] & info[q][1])
+                caja = np.maximum(info[k][3], info[q][3]) - np.minimum(info[k][2], info[q][2])
+                if n and caja.max() < 19 and (mejor is None or n > mejor[0]):
+                    mejor = (n, q)
+            if mejor:
+                q = mejor[1]
+                g[q] += g.pop(k)
+                a, c = info.pop(k), info[q]
+                info[q] = [a[0] + c[0], a[1] | c[1], np.minimum(a[2], c[2]), np.maximum(a[3], c[3])]
+        return [(fs, u, v) for fs in g.values()] + list(de_pie)
 
     def islas(co, ls, lt, lvi, nrm, max_tile=14.0, skip=None):
         """islands_of agrupa las caras por normal y plano REDONDEADOS: dos triángulos del mismo muro que caían a un lado y otro del redondeo acababan en islas
-        distintas, con una costura de luz entre ellos. Aquí los grupos vecinos que son el mismo plano se igualan antes (solo en mp_plaza)."""
-        if F.id != 'mp_plaza' or not len(ls):
+        distintas, con una costura de luz entre ellos. Aquí los grupos vecinos que son el mismo plano se igualan antes (solo en los mapas enteros: la prueba de corte no cambia)."""
+        if F.id not in ('mp_plaza', 'mp_calas', 'mp_jaen') or not len(ls):
             return islas0(co, ls, lt, lvi, nrm, max_tile, skip)
         cen = np.add.reduceat(co[lvi], ls) / lt[:, None]
         n = nrm / np.maximum(np.linalg.norm(nrm, axis=1), 1e-12)[:, None]
@@ -514,12 +560,47 @@ def _instala_ganchos():
         _MATS[:] = [o['mat'] for o in lm_objs]
         return unwrap0(lm_objs, cfg, play)
 
+    def _bajo_tierra(x0, z0, x1, z1):
+        """Las calas tienen cortados y fosos de escalera: una rejilla de 4 m los cruzaba por encima y dejaba los peldaños a oscuras. Nudos cada metro, a la cota
+        más baja que tiene la hoja del terreno en metro y cuarto a la redonda."""
+        from mathutils import Vector
+        from mathutils.bvhtree import BVHTree
+        from . import cl_terreno
+        h = cl_terreno.hoja()
+        arbol, abajo = BVHTree.FromPolygons(h.V.tolist(), h.T.tolist()), Vector((0, -1, 0))
+        xs, zs = np.arange(x0, x1 + .01, .5), np.arange(z0, z1 + .01, .5)
+        X, Z = np.meshgrid(xs, zs)
+        Y = np.array(_ctx.suelo(X, Z), float)
+        for i, z in enumerate(zs.tolist()):
+            for j, x in enumerate(xs.tolist()):
+                q = arbol.ray_cast(Vector((x, 60, z)), abajo, 90)[0]
+                if q is not None and q.y < Y[i, j]:
+                    Y[i, j] = q.y
+        for eje in (0, 1):
+            A = np.pad(Y, [(3, 3) if k == eje else (0, 0) for k in (0, 1)], mode='edge')
+            Y = np.min([np.roll(A, -k, eje) for k in range(7)], 0)[tuple(slice(0, Y.shape[k]) for k in (0, 1))]
+        return xs[::2], zs[::2], Y[::2, ::2]
+
     def oclusor(sc, holes, y=-0.04, ext=160.0):
         """Tapa la luz que entraría por debajo: el terreno, 30 cm más abajo."""
         x0, z0, x1, z1 = F.caja
         xs, zs = np.arange(x0 - 70, x1 + 70.1, 4.0), np.arange(z0 - 70, z1 + 70.1, 4.0)
-        X, Z = np.meshgrid(xs, zs)
-        v = np.stack([X, -Z, _ctx.suelo(X, Z) - 0.3], -1).reshape(-1, 3).tolist()
+        if F.id == 'mp_calas':
+            xs, zs, Y = _bajo_tierra(x0 - 70, z0 - 70, x1 + 70, z1 + 70)
+            X, Z = np.meshgrid(xs, zs)
+        elif F.id == 'mp_jaen':                            # el bar y el taller tienen el piso más bajo que la calle: nudos cada metro y, dentro de cada local, la cota de su piso
+            from . import ja_juego, ja_plano
+            xs, zs = np.arange(x0 - 70, x1 + 70.1, 1.0), np.arange(z0 - 70, z1 + 70.1, 1.0)
+            X, Z = np.meshgrid(xs, zs)
+            Y = np.array(_ctx.suelo(X, Z), float)
+            for id_, n in ja_juego.INTERIORES.items():
+                q = ja_plano.de_tipo('sala', nombre=n)[0]['poli']
+                m = np.any([ja_plano.dentro(q, X + i, Z + j) for i in (-1.2, 0, 1.2) for j in (-1.2, 0, 1.2)], 0)
+                Y[m] = np.minimum(Y[m], ja_juego._piso(_ctx, id_))
+        else:
+            X, Z = np.meshgrid(xs, zs)
+            Y = _ctx.suelo(X, Z)
+        v = np.stack([X, -Z, Y - 0.3], -1).reshape(-1, 3).tolist()
         w = len(xs)
         f = [(r * w + c, r * w + w + c, r * w + w + c + 1, r * w + c + 1) for r in range(len(zs) - 1) for c in range(w - 1)]
         me = bpy.data.meshes.new('kit_ground_occluder')
@@ -578,6 +659,13 @@ def _instala_ganchos():
         d = cen - P
         L = np.maximum(np.linalg.norm(d, axis=1), 1e-9)
         k = np.minimum(.35, .20 / L)[:, None]
+        if F.id == 'mp_jaen':                              # cara larga y estrecha con cantoneras o filetes (un rótulo, un pilar): 20 cm en diagonal no la sacaban de debajo de ellos y quedaba negra. Al menos 5 cm hacia dentro desde cada borde
+            sig = np.arange(m0) + 1
+            sig[ini + cuantas - 1] = ini
+            borde = np.add.reduceat(np.linalg.norm(P[sig] - P, axis=1), ini)
+            sup = np.linalg.norm(np.add.reduceat(np.cross(P - cen, P[sig] - cen), ini, axis=0), axis=1) / 2
+            firme = np.repeat([ob.get('mat') != 'rust' for ob in objs], np.diff(cortes))      # los flejes de corten no: van medio enterrados y el punto bajaría a la tierra
+            k = np.where(firme[:, None], np.minimum(.35, np.maximum(k, .05 * (borde / np.maximum(sup, 1e-9))[cara][:, None])), k)
         nuevo = bpy.data.meshes.new('luz_vertice')
         nuevo.vertices.add(m0)
         nuevo.vertices.foreach_set('co', (P + d * k + N * .002).ravel())
@@ -607,7 +695,7 @@ def _instala_ganchos():
         g = g.ravel()
         cuenta = np.bincount(g)
         col = np.stack([np.bincount(g, col[:, q]) / cuenta for q in range(4)], 1)[g].astype(np.float32)
-        if F.id == 'mp_plaza':
+        if F.id in ('mp_plaza', 'mp_calas', 'mp_jaen'):
             col = _suelda(col, P, N)
         for ob, i0, i1 in zip(objs, cortes, cortes[1:]):
             ob.data.color_attributes['_bake'].data.foreach_set('color', col[i0:i1].ravel())
@@ -660,12 +748,16 @@ try:                               # make_wear.py: altura real del terreno en ve
         moja donde pudo llegar la manguera. Sale de la luz directa del cielo que acaba de guardar el horneado."""
         m = _desgaste0(pos, nrm, valid, feats, zones, log)
         f = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))), 'world', '_cache', 'build', F.id, 'lm0_dsky.npy')
-        if F.id != 'mp_plaza' or not os.path.exists(f):
+        if F.id not in ('mp_plaza', 'mp_jaen') or not os.path.exists(f):
             return m
         cielo = np.load(f).astype(np.float32) @ np.array([.2126, .7152, .0722], np.float32)
         suelo = valid & (nrm[..., 1] > .75)
         abierto = float(np.percentile(cielo[suelo], 90))
         x = np.where(suelo, np.clip((cielo / max(abierto, 1e-9) - .10) / .28, 0, 1), 0).astype(np.float32)
+        if F.id == 'mp_jaen':                              # bajo la copa de los pinos densos no ha llovido: ni brillo ni charco
+            from . import ja_calles
+            for cx, cz, r in ja_calles.SECOS:
+                x *= np.clip((np.hypot(pos[..., 0] - cx, pos[..., 2] - cz) - .55 * r) / (.45 * r), 0, 1)
         x, s_ = wearmask.half(wearmask.dilate(x[..., None], suelo, 6))[..., 0], wearmask.half(wearmask.dilate(suelo.astype(np.float32)[..., None], suelo, 6))[..., 0] > .5
         a = m[..., 2].astype(np.float32) / 255
         m[..., 2] = np.where(s_, np.round(255 * x * (.16 + .84 * a)), m[..., 2]).astype(np.uint8)

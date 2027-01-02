@@ -173,7 +173,11 @@ export class ArmasSuelo {
     }
     const pasos = clamp(Math.ceil((a.v.length() * dt) / 0.1), 1, 6), h = dt / pasos;
     for (let i = 0; i < pasos; i++) {
-      a.v.y -= GRAVEDAD * h;
+      const agua = this.col.agua, moja = agua ? agua.hondo(a.c.x, a.c.y, a.c.z) > 0 : false;
+      if (moja && !a.moja) this.bus.emit('agua', { position: a.c.clone().setY(agua.cota), fuerza: 1.3 });
+      a.moja = moja;
+      a.v.y -= GRAVEDAD * h * (moja ? 0.6 : 1);
+      if (moja) a.v.multiplyScalar(1 / (1 + 3.5 * h));
       const v = a.v.length();
       if (v < 1e-4) continue;
       const g = this.col.raycast(a.c, _d.copy(a.v).divideScalar(v), v * h + 0.07, { solid: true });

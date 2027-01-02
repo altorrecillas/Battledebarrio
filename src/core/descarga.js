@@ -20,7 +20,7 @@ function leeLista(texto) {
   }
   return { edicion: Number(edicion), mapas, archivos };
 }
-const ficha = (url) => LISTA?.archivos.get(url.slice(BASE.length).split('?')[0]);
+const ficha = (url) => LISTA?.archivos.get(url.slice(BASE.length).split('?')[0].replace(/[^/]+\/\.\.\//g, '')); // las rocas nombran texturas del suelo («../textures/…»)
 
 /** ¿Está el archivo en esta versión? false: no se sabe (hay que preguntar). */
 export const publicado = (url) => !!ficha(url);
@@ -81,8 +81,8 @@ async function encarga(p) {
 }
 
 const cortados = new Set(); // lo que la carga esperaba y no ha llegado por la red
-/** ¿Falta algo por un corte de la red? Quien lo pidió puede haber seguido con un modelo provisional. */
-export const hayCortes = () => cortados.size > 0;
+/** ¿Falta algo por un corte de la red? Quien lo pidió puede haber seguido con un modelo provisional. de: solo lo de esa carpeta. */
+export const hayCortes = (de = '') => [...cortados].some((ruta) => ruta.includes(de));
 /** Vuelve a pedir lo que falta. Si sigue sin llegar, falla con `e.corte`. */
 export const recuperaCortes = () => Promise.all([...cortados].map((url) => descarga(url)));
 
@@ -106,7 +106,7 @@ export async function descarga(url, como = 'arrayBuffer', { fondo = false } = {}
   return como === 'json' ? JSON.parse(new TextDecoder().decode(datos)) : datos; // un JSON mal escrito no mejora repitiendo
 }
 
-/** Lo que pide un mapa al cargar, según lo que deduce vite.config.js: [ruta, { z, h }] */
+/** Lo que pide un mapa al cargar, según lo que deduce vite.config.js: [ruta, { z, h }]. «comun»: lo que hace falta en todos (soldados y armas). */
 const delMapa = (id) => {
   const bit = 2 ** (LISTA?.mapas.indexOf(id) ?? -1);
   return bit < 1 ? [] : [...LISTA.archivos].filter(([, f]) => f.m & bit);
@@ -114,15 +114,30 @@ const delMapa = (id) => {
 /** Que el hilo aparte vaya trayendo `archivos` al almacén, de `juntos` en `juntos`; una lista vacía lo para. fondo: no cuenta para la barra. */
 const encadena = (archivos, juntos = 0, fondo = false) => hilo?.postMessage({ juntos, adelanta: archivos.map(([ruta, f]) => ({ url: new URL(BASE + ruta, globalThis.location.href).href, h: f.h, z: f.z, fondo })) });
 
+let bajando = null; // mapa que se está adelantando
+/**
+ * Lo que hace falta para jugar en un mapa, en bytes, contando lo que vale para todos: { total, faltan (lo que aún no está en este equipo), baja }.
+ * baja: se está adelantando ese mapa. null si no se sabe.
+ */
+export function pesoDe(id) {
+  const suyos = delMapa(id), suma = (l) => l.reduce((t, [, f]) => t + f.z, 0);
+  if (!suyos.length || !tiene) return null;
+  suyos.push(...delMapa('comun'));
+  return { total: suma(suyos), faltan: suma(suyos.filter(([, f]) => !tiene.has(f.h))), baja: id === bajando };
+}
+
 /**
  * Empieza la carga de un mapa: el hilo aparte se pone ya a bajar lo que falte, sin esperar a que el juego lo vaya pidiendo (lee el mapa,
- * luego los materiales, luego sus texturas…). Devuelve la cuenta, { llegados, total } en bytes, de lo que viene de la red (total 0: está todo).
+ * luego los materiales, luego sus texturas…). conComun: detrás va lo que vale para todos, si no se había bajado en el menú. Devuelve la cuenta,
+ * { llegados, total } en bytes, de lo que viene de la red (total 0: está todo); espera: cuántos archivos hay pedidos al hilo aparte y sin llegar.
  */
-export function cuentaMapa(id) {
+export function cuentaMapa(id, conComun = false) {
   clearTimeout(elige);
+  bajando = null;
   cuenta.faltan.clear();
   cuenta.llegados = 0;
-  const suyos = delMapa(id);
+  for (const r of cortados) if (r.includes('/env/')) cortados.delete(r); // de un mapa que no acabó de cargar: si este lo quiere, lo pedirá
+  const suyos = [...delMapa(id), ...(conComun ? delMapa('comun') : [])];
   let puestos = false;
   const cuentas = () => {
     if (!puestos && tiene) {
@@ -133,20 +148,29 @@ export function cuentaMapa(id) {
     }
     let total = 0;
     for (const z of cuenta.faltan.values()) total += z;
-    return { llegados: Math.min(cuenta.llegados, total), total };
+    return { llegados: Math.min(cuenta.llegados, total), total, espera: espera.size };
   };
   abierto.then(cuentas);
   return cuentas;
 }
 
+/** ¿Es la conexión de las que se pagan por datos, o va muy lenta? Entonces no se baja nada que no se haya pedido. */
+export function ahorraDatos() {
+  const c = globalThis.navigator?.connection;
+  return !!c?.saveData || c?.type === 'cellular' || /2g|3g/.test(c?.effectiveType || '');
+}
+
 let elige = 0;
 /**
- * Va bajando, sin prisa, lo que falte de un mapa que todavía no se ha cargado; null lo deja. Solo si hay almacén donde ponerlo y la conexión
- * no es de las que se pagan por datos.
+ * Va bajando, sin prisa, lo que falte de un mapa que todavía no se ha cargado y, detrás, lo que vale para todos («comun», solo eso); null lo deja.
+ * Solo si hay almacén donde ponerlo y no hay que ahorrar datos.
  */
 export function adelanta(id) {
   clearTimeout(elige);
-  const c = globalThis.navigator?.connection;
-  if (!id || c?.saveData || c?.type === 'cellular' || /2g|3g/.test(c?.effectiveType || '')) { encadena([]); return; }
-  elige = setTimeout(() => encadena(delMapa(id), 3, true), 1000); // un segundo, por si solo está mirando los mapas
+  bajando = null;
+  if (!id || ahorraDatos()) { encadena([]); return; }
+  elige = setTimeout(() => { // un segundo, por si solo está mirando los mapas
+    if (hilo) bajando = id;
+    encadena([...(id === 'comun' ? [] : delMapa(id)), ...delMapa('comun')], 3, true);
+  }, 1000);
 }

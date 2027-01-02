@@ -183,7 +183,7 @@ def bake_grid(root, map_id, out_dir, play, sun, practical=(), ground=None, sampl
     was = [(o, o.hide_render, o.hide_viewport) for o in kit]
     for o in kit:
         o.hide_render = o.hide_viewport = True
-    ligeros = ('decals', 'alb_calcas', 'water', 'emit', 'foliage', 'netting')
+    ligeros = ('decals', 'alb_calcas', 'mp_calcas', 'mp_pintadas', 'mp_pinaza', 'mp_pintura', 'mp_pintura_tactica', 'water', 'emit', 'foliage', 'netting')
     if bake.horneadas(practical):                 # y lo que deja pasar la luz: bajo una lona se está dentro, pero no enterrado
         ligeros += ('mp_calcas', 'mp_pintura', 'mp_vidrio', 'mp_luz', 'shopglass', 'mp_lona', 'mp_esfera_lona')
     bad = inside(P, skip=ligeros)

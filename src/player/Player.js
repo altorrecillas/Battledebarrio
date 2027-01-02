@@ -132,6 +132,7 @@ export class Player {
     this.crouched = false;
     this.crouchAmount = 0;
     this.sliding = false;
+    this.hondo = 0;
     this.height = P.height;
     this.eyeLag = 0;
     this.groundNormal.set(0, 1, 0);
@@ -308,10 +309,17 @@ export class Player {
     const hasInput = _wish.lengthSq() > 0;
     if (hasInput) _wish.normalize();
 
+    // Metros de agua sobre los pies. En el aire cuenta la de donde se saltó: saltando no se cruza más deprisa
+    const agua = this.collision.agua;
+    if (!agua) this.hondo = 0;
+    else if (this.onGround) this.hondo = agua.hondo(this.position.x, this.position.y, this.position.z);
+    const vadea = this.hondo > 0.45; // por el muslo: ni agacharse, que se quedaría bajo el agua
+
     // Agacharse (C alterna, Ctrl mantiene) y deslizar
-    const crouchPressed = ctl && input.actionPressed('crouch');
+    const crouchPressed = ctl && !vadea && input.actionPressed('crouch');
+    if (vadea && this.crouched && !this.sliding && this.collision.capsuleFits(this.position, this.radius, P.height)) this.crouched = false;
     if (crouchPressed) {
-      if (this.sprinting && this.onGround && !this.sliding) {
+      if (this.sprinting && this.onGround && !this.sliding && this.hondo <= 0.1) {
         this._startSlide();
       } else if (this.sliding) {
         this.sliding = false;
@@ -320,7 +328,7 @@ export class Player {
         if (!this.crouched && !this.collision.capsuleFits(this.position, this.radius, P.height)) this.crouched = true;
       }
     }
-    if (ctl && input.isDown('ControlLeft') && !this.sliding && !this.crouched && !this.sprinting) this.crouched = true;
+    if (ctl && !vadea && input.isDown('ControlLeft') && !this.sliding && !this.crouched && !this.sprinting) this.crouched = true;
     if (ctl && input.released('ControlLeft') && this.crouched && !this.sliding) {
       if (this.collision.capsuleFits(this.position, this.radius, P.height)) this.crouched = false;
     }
@@ -356,12 +364,13 @@ export class Player {
     else if (this.crouched) speed = P.crouchSpeed;
     speed = THREE.MathUtils.lerp(speed, Math.min(speed, P.adsSpeed), this.adsFactor);
     speed *= this.speedMultiplier;
+    if (this.hondo > 0) speed *= agua.freno(this.hondo);
     if (empuje > 0) speed *= (this.sprinting ? 1 : empuje) * (1 - 0.15 * Math.min(1, Math.max(0, (-fwdIn / empuje) * 1.4142)));
     else if (fwdIn < 0) speed *= 0.85;
 
     const hv = _v.set(this.velocity.x, 0, this.velocity.z);
     if (this.sliding) {
-      this.slideTimer -= dt;
+      this.slideTimer -= this.hondo > 0.1 ? dt * 3 : dt;
       const k = Math.max(0, this.slideTimer / P.slideTime);
       const slideSpeed = THREE.MathUtils.lerp(P.crouchSpeed, P.slideSpeed, k * k);
       const steer = _wish.lengthSq() > 0 ? _wish : this.slideDir;
@@ -439,8 +448,8 @@ export class Player {
       const stride = this.sprinting ? 2.15 : this.crouched ? 1.25 : 1.7;
       if (this._stepDist >= stride) {
         this._stepDist = 0;
-        const surface = this.collision.surfaceBelow(this.position) || 'concrete';
-        this.bus.emit('footstep', { entity: this, position: this.position.clone(), surface, speed: hspeed, isPlayer: true, sprint: this.sprinting, crouch: this.crouched });
+        const surface = agua?.moja(this.position.x, this.position.y, this.position.z) ? 'water' : this.collision.surfaceBelow(this.position) || 'concrete';
+        this.bus.emit('footstep', { entity: this, position: this.position.clone(), surface, hondo: this.hondo, speed: hspeed, isPlayer: true, sprint: this.sprinting, crouch: this.crouched });
       }
     }
   }
@@ -488,7 +497,7 @@ export class Player {
     if (!col.capsuleFits(lift, this.radius * 0.9, P.crouchHeight)) return false;
     // ¿Hay algo entre el punto de subida y el de llegada (p. ej. una barandilla)?
     _mo.set(lift.x, lift.y + 0.5, lift.z);
-    const clear = col.raycast(_mo, _md, lift.distanceTo(end) + this.radius, { solid: true, movidos: false });
+    const clear = col.raycast(_mo, _md, lift.distanceTo(end) + this.radius, { solid: true, movidos: false, cierres: true });
     if (clear && clear.distance < lift.distanceTo(end)) return false;
 
     const dur = 0.3 + 0.2 * ((rise - MANTLE_MIN) / (MANTLE_MAX - MANTLE_MIN));
@@ -608,7 +617,7 @@ export class Player {
     const k = Math.min(1, this.deathT / 0.7);
     const e = 1 - Math.pow(1 - k, 3);
     const cam = this.camera;
-    const groundY = this.position.y + 0.35;
+    const groundY = Math.max(this.position.y + 0.35, this.hondo > 0 ? this.collision.agua.cota + 0.28 : -Infinity); // en el agua, la cámara se queda a flote
     cam.position.set(this.eyePosition.x, THREE.MathUtils.lerp(this.eyePosition.y, groundY, e), this.eyePosition.z);
     _euler.set(THREE.MathUtils.lerp(this.pitch, -0.25, e), this.yaw, THREE.MathUtils.lerp(0, 0.9, e), 'YXZ');
     const fallQ = new THREE.Quaternion().setFromEuler(_euler);

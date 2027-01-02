@@ -54,31 +54,30 @@ def suciedad(s, P, N, uu, vv, k, nivel=1.0, clave=""):
     H, W = z.shape
     g, f, m = ruido(H, W, 0.45 * k, 6, 0.65), ruido(H, W, 0.10 * k, 5, 0.7), ruido(H, W, 0.03 * k, 4, 0.7)
     arriba = paso(0.15, 0.95, N[..., 2])
-    # polvo posado, a manchas, más donde el agua se remansa
-    d = arriba * (0.035 + 0.13 * g * g + 0.04 * f)
+    # polvo posado: un velo casi parejo, algo más cargado en los bordes de capó y techo, donde el agua se remansa al secarse
+    d = arriba * (0.050 + 0.030 * (g - 0.5) + 0.030 * (f - 0.5))
     # velo general
-    d += 0.012 + 0.025 * g
+    d += 0.016 + 0.010 * g
     # barro fino de la carretera: por abajo y detrás de cada rueda
-    al = np.exp(-np.clip(z - 0.20, 0, 2) / 0.16)
+    al = np.exp(-np.clip(z - 0.20, 0, 2) / 0.13)
     lado = 1 - arriba
-    tras = sum(np.exp(-((y - yw - 0.46) / 0.24) ** 2) * np.exp(-((z - 0.34) / 0.22) ** 2) for yw in (s.eje_d, s.eje_t))
-    cola = paso(1.55, 1.85, y) * np.exp(-np.clip(z - 0.45, 0, 2) / 0.35)
-    ba = np.clip(al * (0.48 + 0.28 * f) + tras * (0.30 + 0.25 * f) + cola * 0.22 * (0.6 + 0.5 * g), 0, 1) * lado
-    sal = paso(0.50, 0.95, m) * np.clip(al * 0.8 + tras, 0, 1) * 0.20
-    # chorretones de lluvia: verticales bajo la cintura
+    tras = sum(np.exp(-((y - yw - 0.46) / 0.24) ** 2) * np.exp(-((z - 0.34) / 0.20) ** 2) for yw in (s.eje_d, s.eje_t))
+    cola = paso(s.eje_t + 0.30, s.eje_t + 0.60, y) * np.exp(-np.clip(z - 0.45, 0, 2) / 0.35)
+    ba = np.clip(al * (0.50 + 0.22 * f) + tras * (0.26 + 0.20 * f) + cola * 0.16 * (0.7 + 0.3 * g), 0, 1) * lado
+    sal = paso(0.55, 0.95, m) * np.clip(al * 0.8 + tras, 0, 1) * 0.16
+    # regueros de la lluvia: apenas un cambio de tono, anchos y desvanecidos, nunca rayas blancas
     ch = np.zeros((H, W))
     if clave in ("sesgo", "cola", "frente"):
-        col = ruido(4, W, 0.030 * k, 3, 0.8)[0]
-        sel = paso(0.58, 0.85, col)
-        z0 = 0.97 + 0.05 * (ruido(4, W, 0.10 * k, 2)[1] - 0.5)
-        largo = 0.10 + 0.5 * ruido(4, W, 0.05 * k, 2)[2]
-        ch = sel[None] * paso(0, 0.02, z0[None] - z) * np.exp(-np.clip(z0[None] - z, 0, 2) / largo[None]) * (0.05 + 0.12 * m)
+        col = ruido(4, W, 0.055 * k, 3, 0.6)[0]
+        sel = paso(0.50, 0.90, col)
+        largo = 0.25 + 0.5 * ruido(4, W, 0.08 * k, 2)[2]
+        ch = sel[None] * paso(0, 0.12, 0.98 - z) * np.exp(-np.clip(0.98 - z, 0, 2) / largo[None]) * 0.030
     k_ = np.clip(nivel * (d + ch), 0, 0.7)
     b_ = np.clip(nivel * (ba * 0.75 + sal), 0, 0.85)
     polvo, barro, blanca = np.array([0.40, 0.335, 0.25]), np.array([0.19, 0.155, 0.115]), np.array([0.46, 0.44, 0.40])
     tot = k_ + b_ + 1e-6
     C = (polvo * (k_ / tot)[..., None] + barro * (b_ / tot)[..., None])
-    C = mezcla(C, blanca, np.clip(sal * 1.4 + ch * 0.6, 0, 1))
+    C = mezcla(C, blanca, np.clip(sal * 1.0, 0, 1))
     limpio = (1 - k_) * (1 - b_)
     return C, limpio, k_
 
@@ -109,14 +108,6 @@ def pintura(s, h):
         P, N, uu, vv = rasante(s, h["pintura"], c, k, s.vistas[c])
         C, L, _ = suciedad(s, P, N, uu, vv, k, s.sucio, c)
         H, W = L.shape
-        if c == "planta":                                      # chinazos en el morro y algún excremento seco
-            for _ in range(26):
-                j = np.argmin((uu[0] - rng.uniform(-0.55, 0.55)) ** 2), np.argmin((vv[:, 0] - (s.y_morro + 0.10 + 0.35 * rng.random() ** 2)) ** 2)
-                yy, xx = np.mgrid[-2:3, -2:3]
-                i0, j0 = np.clip(j[1], 3, H - 4), np.clip(j[0], 3, W - 4)
-                m = np.exp(-(yy ** 2 + xx ** 2) / 0.6) * 0.8
-                C[i0 - 2:i0 + 3, j0 - 2:j0 + 3] = mezcla(C[i0 - 2:i0 + 3, j0 - 2:j0 + 3], np.array([0.30, 0.30, 0.30]), m)
-                L[i0 - 2:i0 + 3, j0 - 2:j0 + 3] *= 1 - m
         for vis, u, v, ang, la, an, col, fu in s.roces:
             if vis == c:
                 C, L = raya(C, L, H, W, (u - uu[0, 0]) * k, (vv[0, 0] - v) * k, ang, la * k, an * k, col, fu)
@@ -145,7 +136,14 @@ def lunas(s, h):
             else:
                 C, a = np.broadcast_to(np.array([0.72, 0.72, 0.68]), (H, W, 3)).copy(), np.full((H, W), 0.03)
                 a += 0.045 * paso(0.35, 0.9, g) * paso(-0.1, 0.6, N[..., 2])          # policarbonato algo velado por el sol
-            d = 0.018 + 0.045 * f
+                q_ = 3                                         # el canto de la lente, más oscuro: es donde pega con la carcasa
+                r_ = pol[c][0]
+                p_ = r_["p"] if s.vistas[r_["v"]] is vista else vista.uv(s.vistas[r_["v"]].a3d(s, r_["p"]))
+                D_ = dist(np.stack([uu[::q_, ::q_].ravel(), vv[::q_, ::q_].ravel()], 1), p_).reshape(uu[::q_, ::q_].shape)
+                b_ = -np.asarray(Image.fromarray(D_.astype(np.float32)).resize((W, H), Image.BILINEAR))
+                can = (1 - paso(0.0045, 0.0075, b_)) * 0.80
+                C, a = mezcla(C, np.array([0.020, 0.020, 0.022]), can), np.maximum(a, can)
+            d = 0.012 + 0.022 * f
             C, a = mezcla(C, np.array([0.40, 0.335, 0.25]), d / (d + a)), 1 - (1 - a) * (1 - d)
             pega(hoja, t, np.dstack([C, a]))
             continue
@@ -211,15 +209,22 @@ def lunas(s, h):
     return hoja
 
 
-def guarda_sucio(A, ruta, q):
-    """Hoja de la chapa en RGB: R = G = parte limpia, B - G = luz que pone la suciedad (parte sucia × su claridad). Limpia, blanca. En
-    RGB con pérdida pesa la tercera parte que con canal alfa y sin escalones."""
+def guarda_sucio(A, ruta, lado=None):
+    """Hoja de la chapa en RGB: R = G = parte limpia, B - G = luz que pone la suciedad (parte sucia × su claridad). Limpia, blanca. Va sin
+    pérdida: el juego divide (B - G) entre (1 - G), y la compresión con pérdida dejaba cuadros en los colores oscuros. lado: píxeles de la
+    lámina que se guarda (el grano fino lo pone la baldosa de detalle, no hace falta aquí)."""
     L = np.clip(A[..., 3], 0, 1)
     luz = np.clip(A[..., :3], 0, 1) @ np.array([0.30, 0.59, 0.11])
-    im = Image.fromarray((np.clip(np.dstack([L, L, L + (1 - L) * luz]), 0, 1) * 255 + 0.5).astype(np.uint8))
-    im.save(ruta + ".webp", quality=q, method=6)
+    if lado and lado != len(L):
+        red = lambda q: np.asarray(Image.fromarray(q.astype(np.float32)).resize((lado, lado), Image.BOX if len(L) % lado == 0 else Image.LANCZOS))
+        luz, L = red(luz * (1 - L)), red(L)
+        luz = luz / np.maximum(1 - L, 1e-4)
+    tr = lambda v: np.floor(v * 255 + rng.random(v.shape) * 0.999)
+    S, B = tr(1 - L), tr((1 - L) * np.clip(luz, 0, 1))
+    im = Image.fromarray(np.clip(np.dstack([255 - S, 255 - S, 255 - S + np.minimum(B, S)]), 0, 255).astype(np.uint8))
+    im.save(ruta + ".webp", lossless=True, quality=90, method=6)
     im.save(ruta + ".png")
-    print(os.path.basename(ruta), os.path.getsize(ruta + ".webp") // 1024, "KB")
+    print(os.path.basename(ruta), im.size, os.path.getsize(ruta + ".webp") // 1024, "KB")
 
 
 def guarda(A, ruta, q, qa):
@@ -235,5 +240,5 @@ if __name__ == "__main__":
     cid, hj, sal = sys.argv[1:4]
     s = modelos.COCHES[cid]()
     h = json.load(open(hj))
-    guarda_sucio(pintura(s, h), os.path.join(sal, f"{cid}_pintura"), 90)
+    guarda_sucio(pintura(s, h), os.path.join(sal, f"{cid}_pintura"), 512)
     guarda(lunas(s, h), os.path.join(sal, f"{cid}_lunas"), 72, 84)

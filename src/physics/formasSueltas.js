@@ -6,6 +6,7 @@
 // `cdm`, centro de masas; `giro`, radios de giro alrededor de cada eje (m), medidos en la chapa del modelo; con `macizo` salen de la primera pieza, que es la que pesa.
 //   roce, bote: rozamiento y rebote · rueda: resistencia a rodar (lo que frena un cilindro en el empedrado) · chapa: área que coge la onda, por
 //   metro cuadrado de silueta (una silla de lamas deja pasar la mitad)
+//   hincado: está clavado en el suelo. Mientras siga en su sitio no lo tira quien pasa ni lo que rueda hasta él (se choca con el palo); sí una bala o una explosión
 // Lo que suena, lo que se rompe y con qué, en world/sueltos/fichas.js.
 export const FORMAS = {
   terrace_chair_01: { masa: 3.2, cdm: [0, 0.47, -0.03], giro: [0.266, 0.239, 0.234], roce: 0.45, bote: 0.22, chapa: 0.55, piezas: [['caja', -0.232, 0, -0.238, -0.1, 0.665, 0.27], ['caja', 0.1, 0, -0.238, 0.232, 0.665, 0.27], ['caja', -0.21, 0.42, -0.2, 0.21, 0.462, 0.26], ['caja', -0.229, 0.74, -0.287, 0.229, 0.873, -0.225], ['caja', -0.21, 0.46, -0.245, 0.21, 0.74, -0.2]] },
@@ -34,6 +35,24 @@ export const FORMAS = {
   mp_banco_verbena: { masa: 6, cdm: [0, 0.37, 0], giro: [0.17, 0.66, 0.68], roce: 0.5, bote: 0.12, chapa: 0.8, piezas: [['caja', -1.1, 0.42, -0.125, 1.1, 0.46, 0.125], ['caja', -0.86, 0, -0.11, -0.8, 0.42, 0.11], ['caja', 0.8, 0, -0.11, 0.86, 0.42, 0.11]] },
   mp_palet: { masa: 20, roce: 0.55, bote: 0.1, chapa: 0.7, macizo: 1, piezas: [['caja', -0.604, 0, -0.4, 0.604, 0.144, 0.4]] },
   mp_caixo: { masa: 5, roce: 0.5, bote: 0.12, chapa: 0.8, macizo: 1, piezas: [['caja', -0.3, 0, -0.2, 0.3, 0.32, 0.2]] },
+  // la playa
+  mp_hamaca: { masa: 7, cdm: [-0.05, 0.34, 0], giro: [0.24, 0.6, 0.58], roce: 0.55, bote: 0.1, chapa: 0.7, piezas: [['caja', -0.3, 0.29, -0.33, 0.96, 0.36, 0.33], ['caja', -0.94, 0.5, -0.3, -0.3, 0.82, 0.3], ['caja', 0.77, 0, -0.33, 0.83, 0.3, 0.33], ['caja', -0.19, 0, -0.33, -0.13, 0.3, 0.33], ['caja', -0.83, 0, -0.33, -0.77, 0.5, 0.33]] },
+  mp_silla_playa: { masa: 2.6, cdm: [0, 0.32, -0.06], giro: [0.26, 0.25, 0.24], roce: 0.5, bote: 0.15, chapa: 0.6, piezas: [['caja', -0.29, 0.04, -0.25, 0.29, 0.07, 0.29], ['caja', -0.27, 0.19, -0.2, 0.27, 0.29, 0.27], ['caja', -0.28, 0.46, -0.36, 0.28, 0.77, -0.22], ['caja', -0.3, 0.45, -0.25, 0.3, 0.5, 0.25]] },
+  mp_sombrilla_playa_01: { masa: 3.5, hincado: 1, cdm: [0, 1.15, 0.1], giro: [0.72, 0.32, 0.72], roce: 0.6, bote: 0.05, chapa: 0.5, piezas: [['tronco', -0.06, 1.75, 0.02, 0.02], ['tronco', 1.8, 2.12, 0.92, 0.08, 0.04, 0.12]] },
+  mp_sombrilla_playa_02: { masa: 3, hincado: 1, cdm: [0, 1.15, 0.1], giro: [0.72, 0.32, 0.72], roce: 0.6, bote: 0.05, chapa: 0.5, piezas: [['tronco', -0.06, 1.6, 0.02, 0.02], ['tronco', 1.62, 1.95, 0.85, 0.08, 0, 0.2]] },
+  mp_nevera_playa: { masa: 8, roce: 0.5, bote: 0.12, chapa: 1, macizo: 1, piezas: [['caja', -0.21, 0, -0.14, 0.21, 0.345, 0.14]] },
+  mp_cubo_playa: { masa: 0.6, cdm: [0, 0.09, 0], giro: [0.08, 0.08, 0.08], roce: 0.5, bote: 0.25, chapa: 1, rueda: 0.1, piezas: [['tronco', 0, 0.166, 0.066, 0.096]] },
+  mp_balon_playa: { masa: 0.3, cdm: [0, 0.18, 0], giro: [0.14, 0.14, 0.14], roce: 0.5, bote: 0.6, chapa: 1, rueda: 0.1, piezas: [['bola', 0, 0.18, 0, 0.18]] },
+  mp_bolsa_playa: { masa: 3, roce: 0.7, bote: 0.03, chapa: 1, macizo: 1, piezas: [['caja', -0.2, 0, -0.12, 0.2, 0.34, 0.12]] },
+  mp_tienda_playa: { masa: 5, cdm: [0, 0.35, 0.05], giro: [0.5, 0.65, 0.65], roce: 0.7, bote: 0.03, chapa: 0.8, piezas: [['caja', -0.95, 0, -0.45, 0.95, 0.05, 0.65], ['caja', -0.6, 0.05, -0.4, 0.6, 0.85, 0.5]] },
+  // el barrio. El cubo está tumbado (la boca hacia +z) y rueda sobre dos aros; la bici, apoyada: se inclina 19° hacia +z
+  mp_cubo_obra: { masa: 1.1, cdm: [0, 0.14, 0.02], giro: [0.12, 0.11, 0.1], roce: 0.5, bote: 0.25, chapa: 1, rueda: 0.06, piezas: [['bola', 0, 0.15, -0.05, 0.113], ['bola', 0, 0.148, 0.01, 0.146]] },
+  mp_triangulo: { masa: 1.3, cdm: [0, 0.09, 0], giro: [0.13, 0.14, 0.15], roce: 0.55, bote: 0.1, chapa: 0.5, piezas: [['caja', -0.11, 0.005, -0.15, 0.11, 0.03, 0.15], ['caja', -0.235, 0.03, -0.008, 0.235, 0.11, 0.008], ['caja', -0.06, 0.11, -0.008, 0.06, 0.445, 0.008]] },
+  mp_pelota: { masa: 0.12, cdm: [0, 0.115, 0], giro: [0.092, 0.092, 0.092], roce: 0.5, bote: 0.62, chapa: 1, rueda: 0.02, piezas: [['bola', 0, 0.115, 0, 0.114]] },
+  mp_cajas_fruta: { masa: 3.4, cdm: [0, 0.22, 0], giro: [0.17, 0.2, 0.2], roce: 0.5, bote: 0.12, chapa: 0.7, piezas: [['caja', -0.25, 0, -0.15, 0.25, 0.245, 0.15], ['caja', -0.255, 0.25, -0.165, 0.27, 0.487, 0.15]] },
+  mp_rueda_bus: { masa: 42, cdm: [0, 0.14, 0], giro: [0.26, 0.35, 0.26], roce: 0.8, bote: 0.15, chapa: 1, rueda: 0.05, piezas: [['tronco', 0, 0.28, 0.478, 0.478]] },
+  mp_bolardo_flexible: { masa: 2.4, cdm: [0, 0.12, 0.02], giro: [0.22, 0.07, 0.22], roce: 0.6, bote: 0.2, chapa: 0.6, piezas: [['tronco', 0, 0.06, 0.097, 0.085], ['caja', -0.045, 0.06, -0.045, 0.045, 0.45, 0.08], ['caja', -0.045, 0.45, 0.03, 0.045, 0.76, 0.26]] },
+  mp_bici_nino: { masa: 8.5, cdm: [0, 0.33, 0.1], giro: [0.21, 0.31, 0.34], roce: 0.5, bote: 0.1, chapa: 0.35, piezas: [['caja', -0.52, 0, -0.06, 0.55, 0.39, 0.16], ['caja', -0.24, 0.39, 0.08, 0.3, 0.72, 0.4]] },
   // cuelga de la pared: aquí solo está para que las balas sepan a qué dan (no se mueve entera)
   pot_geraniums_wall_01: { masa: 6.2, roce: 0.6, bote: 0.06, chapa: 1, macizo: 1, piezas: [['tronco', -0.172, 0.028, 0.08, 0.12, 0, 0.155], ['bola', 0, 0.12, 0.155, 0.13]] },
 };

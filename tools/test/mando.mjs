@@ -5,7 +5,7 @@
 //   node tools/test/mando.mjs raro [perfil]       mando desconocido (raro o raro-ejes): se asignan los botones desde los menús, sin ratón, y se juega
 //   node tools/test/mando.mjs casos [perfil]      ya encendido al cargar, A mantenida, gatillo al pausar, deriva, desconexión, teclado y vuelta
 //   node tools/test/mando.mjs coste [perfil]      lo que cuesta cada lectura del mando
-// Opciones: --out carpeta (capturas) · --map id (mapa con el que se carga) · --otro id (el que se elige en el menú) · --base http://… (servidor ya abierto)
+// Opciones: --out carpeta (capturas) · --map id (mapa con el que se abre; sin él, el menú sale sin mapa y se carga al desplegar. En casos y coste, calle_del_sol) · --otro id (el que se elige en el menú) · --base http://… (servidor ya abierto)
 //           --toque ms (en «raro», cuánto se mantiene cada botón al asignarlo: 230, como una persona)
 // El navegador de verdad da el sonido y la captura del ratón con un botón del mando; con uno simulado no se puede comprobar.
 import puppeteer from 'puppeteer-core';
@@ -17,9 +17,9 @@ import { ponMandoFalso } from './mando_falso.mjs';
 const args = process.argv.slice(2), sueltos = args.filter((a, i) => !a.startsWith('--') && !args[i - 1]?.startsWith('--'));
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; };
 const [que = 'vuelta', pedido] = sueltos, perfil = pedido || (que === 'raro' ? 'raro' : 'xbox');
-const toque = Number(opt('toque', 230)), out = opt('out', null), mapa = opt('map', 'calle_del_sol'), otro = opt('otro', 'albanchez');
+const toque = Number(opt('toque', 230)), out = opt('out', null), mapa = opt('map', ['casos', 'coste'].includes(que) ? 'calle_del_sol' : ''), otro = opt('otro', 'albanchez');
 const conVibracion = ['xbox', 'ps5'].includes(perfil);
-const { base } = await servir(opt('base', null));
+const { base } = await servir(opt('base', null)), direccion = `${base}/?quality=low${mapa && `&map=${mapa}`}`;
 
 let n = 0, mal = 0, nFoto = 0;
 const corto = (v) => (typeof v === 'string' ? v : JSON.stringify(v, (k, x) => (typeof x === 'number' ? +x.toFixed(3) : x)));
@@ -224,7 +224,7 @@ const nadieHaTocado = async () => { const l = await E(() => window.__AJENOS); ok
 
 // ==================================================================== recorridos
 if (que === 'vuelta') {
-  await page.goto(`${base}/?quality=low&map=${mapa}`, { waitUntil: 'domcontentloaded' }); await cargado(); await S(1200);
+  await page.goto(direccion, { waitUntil: 'domcontentloaded' }); await cargado(); await S(1200);
   parte('menú'); await M('conecta', perfil); await S(150); ok(!(await est()).con, 'sin pulsar nada, el navegador no enseña el mando'); await P('A'); await S(250);
   let e = await est(); ok(e.con && e.activo && e.rec && /Jugar/.test(e.foco) && !e.panel, 'el primer toque lo despierta y enseña el foco, sin elegir nada', [e.foco, e.panel]); await foto('menu');
 
@@ -268,7 +268,7 @@ if (que === 'vuelta') {
 }
 
 if (que === 'esencial') {
-  await page.goto(`${base}/?quality=low&map=${mapa}`, { waitUntil: 'domcontentloaded' }); await cargado(); await S(1000); await M('conecta', perfil); await P('A'); await S(250); let e = await est(); ok(e.con && e.rec && e.activo && !!e.foco, 'conectado y reconocido', e.foco);
+  await page.goto(direccion, { waitUntil: 'domcontentloaded' }); await cargado(); await S(1000); await M('conecta', perfil); await P('A'); await S(250); let e = await est(); ok(e.con && e.rec && e.activo && !!e.foco, 'conectado y reconocido', e.foco);
   // cada botón, el suyo
   await E(() => { window.__BDB.navega.raiz.dataset.captura = ''; }); const malos = [];
   for (const [k, c] of Object.entries({ A: 'PadA', B: 'PadB', X: 'PadX', Y: 'PadY', LB: 'PadLB', RB: 'PadRB', LT: 'PadLT', RT: 'PadRT', VIEW: 'PadView', MENU: 'PadMenu', LS: 'PadLS', RS: 'PadRS', UP: 'PadUp', DOWN: 'PadDown', LEFT: 'PadLeft', RIGHT: 'PadRight' })) {
@@ -279,7 +279,7 @@ if (que === 'esencial') {
 }
 
 if (que === 'raro') {
-  await page.goto(`${base}/?quality=low&map=${mapa}`, { waitUntil: 'domcontentloaded' }); await cargado(); await S(1000); await M('conecta', perfil); await P('A'); await S(700);
+  await page.goto(direccion, { waitUntil: 'domcontentloaded' }); await cargado(); await S(1000); await M('conecta', perfil); await P('A'); await S(700);
   let e = await est(); ok(e.con && !e.rec, 'conectado, sin reconocer', e.foco); ok(await E(() => /sin reconocer/i.test(document.querySelector('.av-tarjeta')?.textContent || '')), 'sale el aviso para asignar los botones'); await foto('aviso');
   // Sin asignar, el juego toma por A el primer botón, que en este mando es el de arriba (Y), y por X e Y los otros dos
   if (perfil === 'raro') cambio = { A: 'Y', X: 'A', Y: 'X' };
@@ -312,7 +312,7 @@ if (que === 'raro') {
 
 if (que === 'casos') {
   parte('mando ya encendido antes de cargar, con la A apretada todo el rato'); const previo = await page.evaluateOnNewDocument((p) => { window.__MANDO.conecta(p); window.__MANDO.baja('A'); }, perfil);
-  await page.goto(`${base}/?quality=low&map=${mapa}`, { waitUntil: 'domcontentloaded' }); await S(1500); ok(await E(() => document.documentElement.dataset.entrada === 'mando' && window.__BDB_READY !== true), 'reconocido mientras carga'); await foto('cargando');
+  await page.goto(direccion, { waitUntil: 'domcontentloaded' }); await S(1500); ok(await E(() => document.documentElement.dataset.entrada === 'mando' && window.__BDB_READY !== true), 'reconocido mientras carga'); await foto('cargando');
   await cargado(); await S(1000); let e = await est(), v; ok(e.con && e.activo && e.menu && !e.panel && /Jugar/.test(e.foco), 'llega al menú con foco, y la A apretada no elige nada', [e.foco, e.panel]); await M('sube', 'A'); await S(150); await P('A'); await S(300); ok((await est()).panel === 'Jugar', 'al soltarla y pulsar, sí', (await est()).panel); await P('B'); await S(200);
   await page.removeScriptToEvaluateOnNewDocument(previo.identifier);
 
@@ -346,7 +346,7 @@ if (que === 'casos') {
 }
 
 if (que === 'coste') {
-  await page.goto(`${base}/?quality=low&map=${mapa}`, { waitUntil: 'domcontentloaded' }); await cargado(); await S(800); await M('conecta', perfil); await P('A'); await S(300);
+  await page.goto(direccion, { waitUntil: 'domcontentloaded' }); await cargado(); await S(800); await M('conecta', perfil); await P('A'); await S(300);
   /** µs por lectura, sin contar lo que tarda el propio mando de mentira, y basura que deja con un mando que no crea objetos. */
   const mide = (donde_) => E(async (nombre) => {
     const m = window.__BDB.mando, N = 4000, rep = 5, med = (l) => l.sort((a, b) => a - b)[l.length >> 1], corre = (f) => med(Array.from({ length: rep }, () => { const t = performance.now(); for (let i = 0; i < N; i++) f(); return ((performance.now() - t) / N) * 1000; }));

@@ -7,7 +7,8 @@ Todo se genera en `tools/world/blender/lvl_costa/`. Un solo esqueleto sirve a va
 |---|---|
 | `mp_corte_noche`, `mp_corte_dia` | prueba de corte: 44 × 44 m de la plaza, misma geometría con dos luces |
 | `mp_plaza` | la plaza entera, 200 × 300 m: los módulos del corte sin tocar y los `pz_*` de más abajo |
-| `mp_calas`, `mp_jaen` | tienen relieve, Catastro y horizonte; falta su trazado: salen en rejilla |
+| `mp_calas` | Les Cales: la cala, el paseo del borde y el acantilado, de día. Trazado propio y módulos `cl_*`, más abajo |
+| `mp_jaen` | entero: trazado propio en `ja_plano.py` y módulos `ja_*` (suelo, postes, plaza, edificios, interiores, tapias, objetos, fondo y juego) |
 
 | Archivo | Qué es |
 |---|---|
@@ -48,6 +49,58 @@ El cielo de la plaza es suyo: `hace_cielo.py noche --mapa mp_plaza` toma el ojo 
 El canal azul de `mp_plaza_wear.webp` dice cuánto se moja el suelo: 0 bajo techo y de 0,16 a 1 a cielo abierto (lo escribe `level.py`, `_desgaste`). Lo lee
 `src/world/materials.js` cuando el mapa trae `look.mojado`. Si cambia uno, cambia el otro. Esa lectura (`azulCielo`) vale en todas las calidades, también en Media y Baja, que no llevan agua: sin ella el suelo sale a manchas.
 
+### Módulos de las calas (`cl_*`)
+
+Solo se cargan con `mp_calas` (`_CALAS`, en `__init__.py`). Aquí no manda el Catastro ni hay calles: manda un **trazado en rejilla** de medio
+metro (470 × 780 casillas desde x −110, z −200), igualado en 450 partidas de bots. Dice, en cada casilla, a qué cota se pisa, hasta dónde llega lo
+que tapa y por dónde no se anda. **No se retoca a mano**: mover un muro o una roca un metro cambia quién ve a quién.
+
+El trazado se rehace en diez segundos, sin nada de fuera del repositorio:
+
+```
+python3 tools/world/miami_platja/calas/definitivo.py     # escribe tools/world/miami_platja/derived/mp_calas_trazado.{npz,json}
+```
+
+`base.py` lee el relieve y el Catastro de `derived/`, `trazo.py` son las herramientas (aplana, escalera, senda, muro, techo, interior) y
+`definitivo.py` es el trazado, pieza a pieza. `coberturas.json` son las piezas sueltas, tal como quedaron después de igualar los bandos.
+
+| Archivo | Qué es | Lo que usan los demás |
+|---|---|---|
+| `cl_plano.py` | lee el trazado; todos los demás preguntan aquí | `suelo(x, z)` exacto en escaleras, sendas y rellanos; `fondo(x, z)`, el lecho del mar; `orilla(z)`; `LIMITE` y sus dos tramos de playa, `MAR` (dentro del agua, hasta 0,9 m de hondo: lo marcan las boyas) y `ACOTADO` (sobre la arena: postes y cuerda); `PIEZAS` y `de_tipo(…)`; `EXACTAS` (rampas y llanos con su línea); `COBERTURAS`, `MEDIDAS`, `PUNTOS`, `SALIDAS`, `PINOS`; `rejilla('suelo' \| 'tapa' \| 'techo0' \| 'techo1' \| 'anda' \| 'unido' \| 'no' \| 'vel')` con `casilla(x, z)` |
+| `cl_terreno.py`, `cl_roca.py` | arena, acantilado en capas, escaleras, sendas y trincheras | `BORDE`, el contorno exterior de su malla |
+| `cl_edificios.py`, `cl_edif_*.py` | la torre en obras, el garaje y las urbanizaciones blancas | `RESERVA` |
+| `cl_tapias.py` | tapias, muros, muretes, parterres, arcos, celosías y setos | – |
+| `cl_paseo.py` | tarima, miradores, pérgola, farolas y vida de la playa | – |
+| `cl_natura.py` | pinos, matorral, rocas sin juego y plantas de los parterres | – |
+| `cl_fondo.py` | lo que se ve más allá: cabo, punta, urbanización y monte | – |
+| `cl_mar.py` | el campo del agua que lee el juego (orilla, hondura) | – |
+| `cl_juego.py` | piezas sueltas, coberturas, salidas, cierres invisibles, salas de reflejos, sondas, cámaras de menú y minimapa | `CLASES`: qué objetos del kit se alternan en cada clase y cómo apoyan. `TAPAS`: por encima de qué no se anda |
+| `cl_minimapa.py` | el minimapa, con el Python del sistema: `python3 -P cl_minimapa.py salida.png [x0 z0 x1 z1]` | – |
+| `cl_maqueta.py` | volúmenes lisos en lugar del módulo que falte; con todos hechos no dibuja nada | `COSTA_MAQUETA=1` con `--only cl_juego` da el trazado pelado entero, para separar un fallo suyo de uno de los módulos |
+
+- **Quién hace cada pieza.** `PIEZAS` es la lista completa de lo que tapa. `cl_tapias`: tapia, muro (también de contención y de bancal), murete, parterre, celosía, seto y
+  techo (los tres arcos). `cl_edificios`: edificio, interior y puerta. `cl_paseo`: panel y jardinera. `cl_terreno`: cresta de roca, escaleras, sendas, llanos y bancales. `cl_juego`:
+  todo `COBERTURAS`. La medida es la del trazado (largo, ancho y alto sobre el suelo), porque corta líneas de tiro: una planta baja abierta donde el trazado es macizo es un fallo.
+- **Altura.** En `mp_calas`, `ctx.suelo` y `datos.altura` devuelven `cl_plano.suelo` dentro de su ámbito y el relieve fuera; a la orilla de la región
+  se funden sin escalón. `terreno.py` y `entorno.py` no se usan.
+- **Piezas sueltas.** Cada una sale del kit con el rumbo del trazado (0 = el largo a lo largo de z; da igual si el objeto trae el largo en x o en z).
+  Si el kit no la tiene, sale un volumen liso de la misma medida: nunca falta una cobertura. Clase nueva: su medida en `definitivo.py` y su línea en
+  `CLASES`.
+- **Coberturas de los bots.** Son las de `P.PUNTOS` y ninguna más: `cl_juego` sustituye las que haya declarado otro módulo.
+- **Límite.** El polígono está en `definitivo.py` (`LIM`) y repetido en `__init__.py` (`_POLI_CALAS`): si cambia uno, cambia el otro. Salidas y coberturas se calculan con el de antes de
+  abrir la playa al agua (`LIM0`), que es con el que se igualaron los bandos.
+- **Salidas.** Son las del trazado; las pegadas al límite o a una roca se corren lo justo para que quepa una persona (20 a 90 cm) y al compilar se dice cuáles.
+- **Cierres.** Alrededor del matorral y encima de muros, parterres, celosías, setos y arcos hay hilos verticales cada 40 cm, que solo paran a las personas: las
+  balas pasan siempre y las granadas, casi (dan en un hilo 1 de cada 40). Son verticales a propósito: en una tira horizontal se apoya el pie y se trepa por ella. Un módulo que abra un paso nuevo tiene que
+  pedir primero el cambio en el trazado.
+- **Arcos.** Por debajo siguen la cuesta de la escalera (`techo0` cambia de una esquina a otra); con la cota del centro no se cabe arriba.
+  Un muro que se meta debajo de un arco no lleva losa dentro (`BAJO_ARCO`, en `cl_tapias.py`): asoma unos centímetros, sin luz, como una tira negra.
+- **Mismo plano.** Dos materiales en el mismo plano parpadean: 5 mm por fuera el que tenga que verse. Una cara grande que nazca dentro de un muro o de una planta, al mapa de
+  luz (`lm`): por vértice, uno solo enterrado la oscurece o la tiñe entera.
+- **Sombra del terreno al hornear.** El suelo que tapa la luz se baja a la cota más honda de cada metro (`_bajo_tierra`, en `level.py`); con la malla de 4 m cortaba las escaleras
+  hundidas y salían negras.
+- **Árboles del borde.** Un árbol de `arboles` a menos de 45 m de la caja del juego carga también su modelo entero: ahí van los pinos que el mapa ya baja (`pinar`, en `cl_fondo.py`).
+
 ## Compilar y ver
 
 ```
@@ -58,7 +111,8 @@ BDB_MAPAS=<carpeta> BDB_BORRADOR=<borrador> bash gpu.sh light node tools/test/en
 ```
 
 Para publicar, siempre en este orden: compilar y hornear → `node tools/world/recodifica.mjs` → `BDB_BORRADOR=<borrador> node
-tools/world/hornea_nav.mjs <mapa> --mapas <carpeta>` → copiar. Al redibujar un atlas (`mp_rotulos`, `mp_calcas`) cambian las celdas de sitio:
+tools/world/hornea_nav.mjs <mapa> --mapas <carpeta>` → `node tools/world/hornea_vistas.mjs <mapa> --mapas <carpeta>` (con los objetos ya publicados: no lee el
+borrador) → copiar. Al redibujar un atlas (`mp_rotulos`, `mp_calcas`) cambian las celdas de sitio:
 hay que recompilar los mapas que lo usan.
 
 Con luz horneada: `bash gpu.sh blender -t 3 -P tools/world/miami_platja/cielos/hornea.py -- --map mp_corte_dia --bake fast|full --out <carpeta>`.

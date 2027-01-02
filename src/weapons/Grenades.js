@@ -103,6 +103,7 @@ export class GrenadeSystem {
     g.resting = false;
     g.settleK = 0;
     g.bounceT = 0;
+    g.moja = false;
     g.isPlayer = isPlayer;
     g.team = thrower?.team ?? null;
     g.spin.set(Math.random() * 14 - 7, Math.random() * 6 - 3, Math.random() * 14 - 7);
@@ -143,7 +144,11 @@ export class GrenadeSystem {
         const steps = Math.min(8, Math.max(1, Math.ceil((speed * dt) / 0.12)));
         const h = dt / steps;
         for (let s = 0; s < steps; s++) {
-          g.velocity.y -= def.gravity * h;
+          const agua = col?.agua, moja = agua ? agua.hondo(g.position.x, g.position.y, g.position.z) > 0 : false;
+          if (moja && !g.moja) this.bus?.emit('agua', { position: g.position.clone().setY(agua.cota), fuerza: Math.min(2.2, 0.5 + speed * 0.12) });
+          g.moja = moja;
+          g.velocity.y -= def.gravity * h * (moja ? 0.45 : 1);
+          if (moja) g.velocity.multiplyScalar(1 / (1 + 4.5 * h)); // en el agua se frena y se va al fondo
           const dist = g.velocity.length() * h;
           if (dist < 1e-6) continue;
           _d.copy(g.velocity).normalize();
@@ -158,7 +163,7 @@ export class GrenadeSystem {
             g.spin.multiplyScalar(0.6);
             if (impact > 1.2 && g.bounceT <= 0 && this.bus) {
               g.bounceT = 0.08;
-              this.bus.emit('grenade:bounce', { position: g.position.clone(), speed: impact, surface: hit.surface, thrower: g.thrower, isPlayer: g.isPlayer });
+              this.bus.emit('grenade:bounce', { position: g.position.clone(), speed: impact, surface: moja ? 'water' : hit.surface, thrower: g.thrower, isPlayer: g.isPlayer });
             }
             if (n.y > 0.6 && g.velocity.length() < 0.55) {
               g.velocity.set(0, 0, 0);

@@ -2,7 +2,7 @@
  "version": 1,
  "base": "assets/audio/",
  "sampleRate": 48000,
- "totalBytes": 15510843,
+ "totalBytes": 17866746,
  "sounds": {
   "amb.ac_unit": {
    "files": [
@@ -140,6 +140,95 @@
    "desc": "distant city/traffic bed, far car & moped passes, far horn/dog (60 s loop)",
    "aliases": []
   },
+  "amb.cl.chicharra": {
+   "files": [
+    "ambience/amb_cl_chicharra.ogg"
+   ],
+   "dur": [
+    16.0
+   ],
+   "cat": "ambience",
+   "loop": true,
+   "ch": 1,
+   "desc": "Calas: one cicada in a pine (16 s loop)",
+   "aliases": []
+  },
+  "amb.cl.gaviota": {
+   "files": [
+    "ambience/amb_cl_gaviota_1.ogg",
+    "ambience/amb_cl_gaviota_2.ogg",
+    "ambience/amb_cl_gaviota_3.ogg",
+    "ambience/amb_cl_gaviota_4.ogg",
+    "ambience/amb_cl_gaviota_5.ogg"
+   ],
+   "dur": [
+    3.76,
+    4.258,
+    3.207,
+    3.76,
+    5.38
+   ],
+   "cat": "ambience",
+   "loop": false,
+   "ch": 1,
+   "desc": "Calas: distant gulls",
+   "aliases": []
+  },
+  "amb.cl.obra": {
+   "files": [
+    "ambience/amb_cl_obra_1.ogg",
+    "ambience/amb_cl_obra_2.ogg",
+    "ambience/amb_cl_obra_3.ogg",
+    "ambience/amb_cl_obra_4.ogg"
+   ],
+   "dur": [
+    4.3,
+    4.3,
+    4.3,
+    4.3
+   ],
+   "cat": "ambience",
+   "loop": false,
+   "ch": 1,
+   "desc": "Calas: stopped building site: tarpaulin, scaffold tube",
+   "aliases": []
+  },
+  "amb.cl.ola": {
+   "files": [
+    "ambience/amb_cl_ola_1.ogg",
+    "ambience/amb_cl_ola_2.ogg",
+    "ambience/amb_cl_ola_3.ogg",
+    "ambience/amb_cl_ola_4.ogg",
+    "ambience/amb_cl_ola_5.ogg",
+    "ambience/amb_cl_ola_6.ogg"
+   ],
+   "dur": [
+    5.6,
+    5.6,
+    5.6,
+    5.6,
+    5.6,
+    5.6
+   ],
+   "cat": "ambience",
+   "loop": false,
+   "ch": 1,
+   "desc": "Calas: one small wave: break at 0.5 s, run-up, backwash",
+   "aliases": []
+  },
+  "amb.cl.orilla": {
+   "files": [
+    "ambience/amb_cl_orilla.ogg"
+   ],
+   "dur": [
+    40.0
+   ],
+   "cat": "ambience",
+   "loop": true,
+   "ch": 1,
+   "desc": "Calas: steady wash at the waterline (40 s loop)",
+   "aliases": []
+  },
   "amb.dog": {
    "files": [
     "ambience/amb_dog_1.ogg",
@@ -204,6 +293,257 @@
    "loop": false,
    "ch": 1,
    "desc": "distant car horn",
+   "aliases": []
+  },
+  "amb.ja.cable": {
+   "files": [
+    "ambience/amb_ja_cable.ogg"
+   ],
+   "dur": [
+    20.0
+   ],
+   "cat": "ambience",
+   "loop": true,
+   "ch": 1,
+   "desc": "Barri de Ja\u00e9n: overhead cable humming in the wind (20 s loop)",
+   "aliases": []
+  },
+  "amb.ja.canalon": {
+   "files": [
+    "ambience/amb_ja_canalon.ogg"
+   ],
+   "dur": [
+    12.0
+   ],
+   "cat": "ambience",
+   "loop": true,
+   "ch": 1,
+   "desc": "Barri de Ja\u00e9n: trickle inside a downpipe (12 s loop)",
+   "aliases": []
+  },
+  "amb.ja.chapa": {
+   "files": [
+    "ambience/amb_ja_chapa_1.ogg",
+    "ambience/amb_ja_chapa_2.ogg",
+    "ambience/amb_ja_chapa_3.ogg",
+    "ambience/amb_ja_chapa_4.ogg"
+   ],
+   "dur": [
+    3.058,
+    2.921,
+    2.857,
+    2.894
+   ],
+   "cat": "ambience",
+   "loop": false,
+   "ch": 1,
+   "desc": "Barri de Ja\u00e9n: container wall buckling",
+   "aliases": []
+  },
+  "amb.ja.cierre": {
+   "files": [
+    "ambience/amb_ja_cierre_1.ogg",
+    "ambience/amb_ja_cierre_2.ogg",
+    "ambience/amb_ja_cierre_3.ogg"
+   ],
+   "dur": [
+    2.406,
+    2.962,
+    2.23
+   ],
+   "cat": "ambience",
+   "loop": false,
+   "ch": 1,
+   "desc": "Barri de Ja\u00e9n: shop roller shutter trembling",
+   "aliases": []
+  },
+  "amb.ja.coche": {
+   "files": [
+    "ambience/amb_ja_coche_1.ogg",
+    "ambience/amb_ja_coche_2.ogg"
+   ],
+   "dur": [
+    8.495,
+    7.5
+   ],
+   "cat": "ambience",
+   "loop": false,
+   "ch": 1,
+   "desc": "Barri de Ja\u00e9n: car on the wet road up the hill",
+   "aliases": []
+  },
+  "amb.ja.columpio": {
+   "files": [
+    "ambience/amb_ja_columpio_1.ogg",
+    "ambience/amb_ja_columpio_2.ogg",
+    "ambience/amb_ja_columpio_3.ogg"
+   ],
+   "dur": [
+    7.699,
+    10.172,
+    7.73
+   ],
+   "cat": "ambience",
+   "loop": false,
+   "ch": 1,
+   "desc": "Barri de Ja\u00e9n: swing hook squeaking, 2.6 s period",
+   "aliases": []
+  },
+  "amb.ja.goteo": {
+   "files": [
+    "ambience/amb_ja_goteo_1.ogg",
+    "ambience/amb_ja_goteo_2.ogg"
+   ],
+   "dur": [
+    22.0,
+    26.0
+   ],
+   "cat": "ambience",
+   "loop": true,
+   "ch": 1,
+   "desc": "Barri de Ja\u00e9n: gutter dripping into a puddle (loops)",
+   "aliases": []
+  },
+  "amb.ja.hojas": {
+   "files": [
+    "ambience/amb_ja_hojas_1.ogg",
+    "ambience/amb_ja_hojas_2.ogg",
+    "ambience/amb_ja_hojas_3.ogg",
+    "ambience/amb_ja_hojas_4.ogg"
+   ],
+   "dur": [
+    2.897,
+    2.317,
+    3.525,
+    2.711
+   ],
+   "cat": "ambience",
+   "loop": false,
+   "ch": 1,
+   "desc": "Barri de Ja\u00e9n: leaves dragged along the pavement",
+   "aliases": []
+  },
+  "amb.ja.lona": {
+   "files": [
+    "ambience/amb_ja_lona_1.ogg",
+    "ambience/amb_ja_lona_2.ogg",
+    "ambience/amb_ja_lona_3.ogg",
+    "ambience/amb_ja_lona_4.ogg",
+    "ambience/amb_ja_lona_5.ogg",
+    "ambience/amb_ja_lona_6.ogg"
+   ],
+   "dur": [
+    2.994,
+    3.763,
+    2.607,
+    3.379,
+    4.166,
+    2.761
+   ],
+   "cat": "ambience",
+   "loop": false,
+   "ch": 1,
+   "desc": "Barri de Ja\u00e9n: tarpaulin flapping, no crack",
+   "aliases": []
+  },
+  "amb.ja.persiana": {
+   "files": [
+    "ambience/amb_ja_persiana_1.ogg",
+    "ambience/amb_ja_persiana_2.ogg",
+    "ambience/amb_ja_persiana_3.ogg",
+    "ambience/amb_ja_persiana_4.ogg"
+   ],
+   "dur": [
+    2.091,
+    1.884,
+    2.68,
+    2.159
+   ],
+   "cat": "ambience",
+   "loop": false,
+   "ch": 1,
+   "desc": "Barri de Ja\u00e9n: loose window blind knocking",
+   "aliases": []
+  },
+  "amb.ja.pino": {
+   "files": [
+    "ambience/amb_ja_pino_1.ogg",
+    "ambience/amb_ja_pino_2.ogg",
+    "ambience/amb_ja_pino_3.ogg",
+    "ambience/amb_ja_pino_4.ogg"
+   ],
+   "dur": [
+    3.328,
+    3.929,
+    2.991,
+    3.538
+   ],
+   "cat": "ambience",
+   "loop": false,
+   "ch": 1,
+   "desc": "Barri de Ja\u00e9n: fallen pine creaking",
+   "aliases": []
+  },
+  "amb.ja.racha": {
+   "files": [
+    "ambience/amb_ja_racha_1.ogg",
+    "ambience/amb_ja_racha_2.ogg",
+    "ambience/amb_ja_racha_3.ogg",
+    "ambience/amb_ja_racha_4.ogg"
+   ],
+   "dur": [
+    8.374,
+    7.603,
+    8.927,
+    7.986
+   ],
+   "cat": "ambience",
+   "loop": false,
+   "ch": 2,
+   "desc": "Barri de Ja\u00e9n: one gust, peaks about 3 s in",
+   "aliases": []
+  },
+  "amb.ja.radio": {
+   "files": [
+    "ambience/amb_ja_radio.ogg"
+   ],
+   "dur": [
+    38.0
+   ],
+   "cat": "ambience",
+   "loop": true,
+   "ch": 1,
+   "desc": "Barri de Ja\u00e9n: bar radio, speech cadence without words (38 s loop)",
+   "aliases": []
+  },
+  "amb.ja.tortola": {
+   "files": [
+    "ambience/amb_ja_tortola_1.ogg",
+    "ambience/amb_ja_tortola_2.ogg",
+    "ambience/amb_ja_tortola_3.ogg"
+   ],
+   "dur": [
+    9.21,
+    11.055,
+    7.268
+   ],
+   "cat": "ambience",
+   "loop": false,
+   "ch": 1,
+   "desc": "Barri de Ja\u00e9n: collared dove",
+   "aliases": []
+  },
+  "amb.ja.viento": {
+   "files": [
+    "ambience/amb_ja_viento.ogg"
+   ],
+   "dur": [
+    34.0
+   ],
+   "cat": "ambience",
+   "loop": true,
+   "ch": 2,
+   "desc": "Barri de Ja\u00e9n: steady wind between houses (34 s loop)",
    "aliases": []
   },
   "amb.moped": {
@@ -1279,6 +1619,52 @@
    "desc": "recorded step on asphalt (walk)",
    "aliases": []
   },
+  "foot.caucho.sprint": {
+   "files": [
+    "footsteps/foot_caucho_sprint_1.ogg",
+    "footsteps/foot_caucho_sprint_2.ogg",
+    "footsteps/foot_caucho_sprint_3.ogg",
+    "footsteps/foot_caucho_sprint_4.ogg",
+    "footsteps/foot_caucho_sprint_5.ogg",
+    "footsteps/foot_caucho_sprint_6.ogg"
+   ],
+   "dur": [
+    0.201,
+    0.204,
+    0.205,
+    0.204,
+    0.2,
+    0.204
+   ],
+   "cat": "footsteps",
+   "loop": false,
+   "ch": 1,
+   "desc": "Footstep on poured rubber (sprint)",
+   "aliases": []
+  },
+  "foot.caucho.walk": {
+   "files": [
+    "footsteps/foot_caucho_walk_1.ogg",
+    "footsteps/foot_caucho_walk_2.ogg",
+    "footsteps/foot_caucho_walk_3.ogg",
+    "footsteps/foot_caucho_walk_4.ogg",
+    "footsteps/foot_caucho_walk_5.ogg",
+    "footsteps/foot_caucho_walk_6.ogg"
+   ],
+   "dur": [
+    0.285,
+    0.307,
+    0.33,
+    0.349,
+    0.29,
+    0.349
+   ],
+   "cat": "footsteps",
+   "loop": false,
+   "ch": 1,
+   "desc": "Footstep on poured rubber (walk)",
+   "aliases": []
+  },
   "foot.cobble.sprint": {
    "files": [
     "footsteps/foot_cobble_sprint_1.ogg",
@@ -1678,6 +2064,73 @@
    "loop": false,
    "ch": 1,
    "desc": "recorded step on metal (walk)",
+   "aliases": []
+  },
+  "foot.mojado": {
+   "files": [
+    "footsteps/foot_mojado_1.ogg",
+    "footsteps/foot_mojado_2.ogg",
+    "footsteps/foot_mojado_3.ogg",
+    "footsteps/foot_mojado_4.ogg",
+    "footsteps/foot_mojado_5.ogg"
+   ],
+   "dur": [
+    0.195,
+    0.178,
+    0.176,
+    0.207,
+    0.213
+   ],
+   "cat": "footsteps",
+   "loop": false,
+   "ch": 1,
+   "desc": "Wet sole, layered over any footstep",
+   "aliases": []
+  },
+  "foot.picon.sprint": {
+   "files": [
+    "footsteps/foot_picon_sprint_1.ogg",
+    "footsteps/foot_picon_sprint_2.ogg",
+    "footsteps/foot_picon_sprint_3.ogg",
+    "footsteps/foot_picon_sprint_4.ogg",
+    "footsteps/foot_picon_sprint_5.ogg",
+    "footsteps/foot_picon_sprint_6.ogg"
+   ],
+   "dur": [
+    0.212,
+    0.2,
+    0.158,
+    0.2,
+    0.2,
+    0.153
+   ],
+   "cat": "footsteps",
+   "loop": false,
+   "ch": 1,
+   "desc": "Footstep on volcanic gravel (sprint)",
+   "aliases": []
+  },
+  "foot.picon.walk": {
+   "files": [
+    "footsteps/foot_picon_walk_1.ogg",
+    "footsteps/foot_picon_walk_2.ogg",
+    "footsteps/foot_picon_walk_3.ogg",
+    "footsteps/foot_picon_walk_4.ogg",
+    "footsteps/foot_picon_walk_5.ogg",
+    "footsteps/foot_picon_walk_6.ogg"
+   ],
+   "dur": [
+    0.235,
+    0.174,
+    0.185,
+    0.238,
+    0.244,
+    0.263
+   ],
+   "cat": "footsteps",
+   "loop": false,
+   "ch": 1,
+   "desc": "Footstep on volcanic gravel (walk)",
    "aliases": []
   },
   "foot.slide": {
@@ -2102,6 +2555,46 @@
    "desc": "bullet impact on brick (recorded material + synthetic snap)",
    "aliases": []
   },
+  "impact.caucho": {
+   "files": [
+    "impacts/impact_caucho_1.ogg",
+    "impacts/impact_caucho_2.ogg",
+    "impacts/impact_caucho_3.ogg",
+    "impacts/impact_caucho_4.ogg"
+   ],
+   "dur": [
+    0.286,
+    0.282,
+    0.31,
+    0.231
+   ],
+   "cat": "impacts",
+   "loop": false,
+   "ch": 1,
+   "desc": "Bullet into poured rubber",
+   "aliases": []
+  },
+  "impact.chapa": {
+   "files": [
+    "impacts/impact_chapa_1.ogg",
+    "impacts/impact_chapa_2.ogg",
+    "impacts/impact_chapa_3.ogg",
+    "impacts/impact_chapa_4.ogg",
+    "impacts/impact_chapa_5.ogg"
+   ],
+   "dur": [
+    0.642,
+    0.619,
+    0.628,
+    0.589,
+    0.675
+   ],
+   "cat": "impacts",
+   "loop": false,
+   "ch": 1,
+   "desc": "Bullet into large hollow sheet metal",
+   "aliases": []
+  },
   "impact.concrete": {
    "files": [
     "impacts/impact_concrete_1.ogg",
@@ -2261,6 +2754,25 @@
    "loop": false,
    "ch": 1,
    "desc": "bullet impact on metal (recorded material + synthetic snap)",
+   "aliases": []
+  },
+  "impact.picon": {
+   "files": [
+    "impacts/impact_picon_1.ogg",
+    "impacts/impact_picon_2.ogg",
+    "impacts/impact_picon_3.ogg",
+    "impacts/impact_picon_4.ogg"
+   ],
+   "dur": [
+    0.566,
+    0.57,
+    0.566,
+    0.568
+   ],
+   "cat": "impacts",
+   "loop": false,
+   "ch": 1,
+   "desc": "Bullet into volcanic gravel",
    "aliases": []
   },
   "impact.plaster": {

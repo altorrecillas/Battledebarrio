@@ -23,6 +23,9 @@ export class ChunkSystem {
     this.scale = F(3); this.age = F(); this.life = F(); this.floorY = F(); this.bounce = F(); this.drag = F();
     this.rest = new Uint8Array(capacity);
     this.col = F(3);
+    this.agua = null; // el mar, si el mapa tiene: lo que cae dentro se frena y se hunde
+    this.onAgua = null; // (x, z, speed) => void (el anillo)
+    this.mojado = new Uint8Array(capacity);
     this.onBounce = null; // (x, y, z, speed) => void (sonido de casquillos)
 
     const mesh = new THREE.InstancedMesh(geometry, material, capacity);
@@ -48,7 +51,7 @@ export class ChunkSystem {
     this.w[i3] = (Math.random() - 0.5) * spin; this.w[i3 + 1] = (Math.random() - 0.5) * spin; this.w[i3 + 2] = (Math.random() - 0.5) * spin;
     this.scale[i3] = sx; this.scale[i3 + 1] = sy; this.scale[i3 + 2] = sz;
     this.age[i] = 0; this.life[i] = life; this.floorY[i] = floorY; this.bounce[i] = bounce; this.drag[i] = drag;
-    this.rest[i] = 0;
+    this.rest[i] = this.mojado[i] = 0;
     this.col[i3] = r; this.col[i3 + 1] = g; this.col[i3 + 2] = b;
     return i;
   }
@@ -74,11 +77,11 @@ export class ChunkSystem {
     }
     for (let k = 0; k < 4; k++) this.q[i * 4 + k] = this.q[last * 4 + k];
     this.age[i] = this.age[last]; this.life[i] = this.life[last]; this.floorY[i] = this.floorY[last];
-    this.bounce[i] = this.bounce[last]; this.drag[i] = this.drag[last]; this.rest[i] = this.rest[last];
+    this.bounce[i] = this.bounce[last]; this.drag[i] = this.drag[last]; this.rest[i] = this.rest[last]; this.mojado[i] = this.mojado[last];
   }
 
   update(dt) {
-    const P = this.p, V = this.v, Q = this.q, W = this.w;
+    const P = this.p, V = this.v, Q = this.q, W = this.w, agua = this.agua;
     for (let i = this.count - 1; i >= 0; i--) {
       this.age[i] += dt;
       if (this.age[i] >= this.life[i]) {
@@ -91,6 +94,12 @@ export class ChunkSystem {
       V[i3] *= k; V[i3 + 2] *= k;
       V[i3 + 1] = V[i3 + 1] * k - this.gravity * dt;
       P[i3] += V[i3] * dt; P[i3 + 1] += V[i3 + 1] * dt; P[i3 + 2] += V[i3 + 2] * dt;
+      if (agua && P[i3 + 1] < agua.cota && agua.hondo(P[i3], P[i3 + 1], P[i3 + 2]) > 0) {
+        if (!this.mojado[i]) { this.mojado[i] = 1; this.onAgua?.(P[i3], P[i3 + 2], -V[i3 + 1]); }
+        const f = 1 / (1 + 7 * dt);
+        V[i3] *= f; V[i3 + 1] = V[i3 + 1] * f + this.gravity * dt * 0.7; V[i3 + 2] *= f;
+        W[i3] *= f; W[i3 + 1] *= f; W[i3 + 2] *= f;
+      }
       const fy = this.floorY[i] + this.scale[i3 + 1] * 0.5;
       if (P[i3 + 1] < fy && V[i3 + 1] < 0) {
         const sp = -V[i3 + 1];
@@ -98,7 +107,7 @@ export class ChunkSystem {
         V[i3 + 1] = sp * this.bounce[i];
         V[i3] *= 0.55; V[i3 + 2] *= 0.55;
         W[i3] *= 0.6; W[i3 + 1] *= 0.6; W[i3 + 2] *= 0.6;
-        if (this.onBounce && sp > 1.2) this.onBounce(P[i3], P[i3 + 1], P[i3 + 2], sp);
+        if (this.onBounce && sp > 1.2 && !this.mojado[i]) this.onBounce(P[i3], P[i3 + 1], P[i3 + 2], sp);
         if (sp < 0.9) {
           V[i3] = V[i3 + 1] = V[i3 + 2] = 0;
           // tumbado: alinear el eje largo con el suelo (rotación aleatoria en Y)

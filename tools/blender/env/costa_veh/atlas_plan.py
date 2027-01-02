@@ -9,7 +9,7 @@ R = dict(
     salpicadero=(0, 832, 1536, 384), cuadro=(1536, 832, 512, 192), pantalla=(1536, 1024, 256, 192), disco=(1792, 1024, 192, 192),
     aro_luz=(1984, 1024, 64, 192),
     bajos=(0, 1216, 512, 512), moqueta=(512, 1216, 384, 384), techo_int=(896, 1216, 384, 384), plastico=(1280, 1216, 512, 512),
-    plastico_int=(1792, 1216, 256, 512), led=(512, 1600, 256, 128), reflector=(768, 1600, 256, 128), chapa_neg=(1024, 1600, 256, 128),
+    plastico_int=(1792, 1216, 256, 512), faro_lejos=(512, 1600, 256, 128), reflector=(768, 1600, 256, 128), chapa_neg=(1024, 1600, 256, 128),
     faro_fondo=(0, 1728, 512, 320), piloto_fondo=(512, 1728, 512, 320), placa=(1024, 1728, 640, 138), rejilla=(1024, 1872, 640, 176),
     muestras=(1664, 1728, 384, 320),
 )
@@ -17,7 +17,7 @@ R = dict(
 MUESTRAS = ["negro", "goma_n", "plast_osc", "plast_gris", "plast_claro", "acero",
             "aluminio", "cromo", "espejo", "blanco", "rojo", "rojo_osc",
             "ambar", "blanco_led", "gris_met", "bronce", "pinza", "tierra",
-            "cinturon", "laton", "vidrio_neg", "tapiz_claro", "madera", "azul",
+            "cinturon", "laton", "vidrio_neg", "tapiz_claro", "madera", "lupa",
             "negro_brillo", "oxido", "escape", "caja_filtro", "cable", "papel"]
 
 

@@ -203,6 +203,7 @@ export class Ragdoll {
     this.col = collision;
     this.activo = false;
     this.quieto = true;
+    this.moja = false; // ha caído al agua
     this.avatar = null;
     this.espin = [[0, 0, 0], [0, 0, 0]]; // empujón de cada espinilla que se queda de pie: m/s², dirección x, z
     this.centro = new THREE.Vector3();
@@ -522,6 +523,8 @@ export class Ragdoll {
     this.resto = Math.min(this.resto + dt, MAX_SUB * SUB);
     let n = Math.floor(this.resto / SUB);
     this.resto -= n * SUB;
+    const agua = this.col.agua;
+    this.moja = !!agua && agua.hondo(this.P[0], this.P[1] - 0.25, this.P[2]) > 0.05; // la pelvis ha llegado al agua
     while (n > 0) {
       const k = Math.min(n, 9);
       this._ajusta(k * SUB);
@@ -788,7 +791,7 @@ export class Ragdoll {
   _paso(h) {
     const { P, Q, PP, QP, V, W, eL, eW, toca } = this;
     const nb = this.arma ? NB : NP, { puja, ex, ez } = this, pujaC = this.hPel > 0.265 ? 0.7 : 0;
-    const ih = 1 / h;
+    const ih = 1 / h, moja = this.moja, cota = moja ? this.col.agua.cota : 0;
     for (let k = 0; k < 2; k++) {
       const [f, x, z] = this.espin[k]; if (!f) continue;
       const a = PIE[k] * 3, b = PIERNA[k] * 3; V[a] += x * f * h; V[a + 2] += z * f * h; V[b] += x * f * h * 0.5; V[b + 2] += z * f * h * 0.5;
@@ -796,6 +799,11 @@ export class Ragdoll {
     for (let i = 0; i < nb; i++) {
       const a = i * 3, c = i * 4;
       V[a + 1] -= G * h;
+      if (moja) { // empuje y resistencia del agua: se hunde despacio y se posa en el fondo, sin dar tumbos
+        const d = Math.min(1, Math.max(0, (cota - P[a + 1]) * 5 + 0.5)), r = 1 - d * Math.min(0.9, h * 3.2);
+        V[a] *= r; V[a + 1] = V[a + 1] * r + G * h * d * (i === ARMA ? 0.2 : 0.82); V[a + 2] *= r;
+        W[a] *= r; W[a + 1] *= r; W[a + 2] *= r;
+      }
       if (puja && i < 4) { const k = puja * (i === 0 ? pujaC : i === 1 ? 0.5 + pujaC * 0.5 : 1) * h; V[a] += ex * k; V[a + 2] += ez * k; }
       PP[a] = P[a]; PP[a + 1] = P[a + 1]; PP[a + 2] = P[a + 2];
       QP[c] = Q[c]; QP[c + 1] = Q[c + 1]; QP[c + 2] = Q[c + 2]; QP[c + 3] = Q[c + 3];

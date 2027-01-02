@@ -57,6 +57,7 @@ await page.goto(`${base}/?fps=1&quality=high`, { waitUntil: 'domcontentloaded' }
 await page.waitForFunction('window.__BDB_READY === true', { timeout: 180000, polling: 250 });
 await sleep(2500);
 await shot('menu');
+if (await page.evaluate(() => window.__BDB.world)) { errors.push('el menú se ha abierto con un mapa ya cargado'); process.exitCode = 1; }
 
 await clickText('button', 'JUGAR');
 await sleep(1200);
@@ -81,7 +82,9 @@ await sleep(500);
 await clickText('button', 'JUGAR');
 await sleep(800);
 await clickText('button', 'Desplegar');
-await page.waitForFunction('window.__BDB.session && window.__BDB.state === "playing"', { timeout: 120000, polling: 250 });
+await sleep(2500);
+await shot('cargando');
+await page.waitForFunction('window.__BDB.session && window.__BDB.state === "playing" && document.getElementById("loading").classList.contains("hidden")', { timeout: 200000, polling: 250 });
 await sleep(6000);
 await shot('partida');
 

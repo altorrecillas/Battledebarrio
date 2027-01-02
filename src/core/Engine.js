@@ -30,6 +30,7 @@ export class Engine {
     this.sunVisibility = 1;
     this.ambientLevel = 1; // luz ambiente en los ojos (0..1, sonda del lightmap; 1 = calle abierta)
     this.world = null;
+    this.vacio = false; // true: menú sin ningún mapa cargado, no hay nada que dibujar (sinMundo)
     this._fps = 60;
     this._frameMs = 16.7;
     this.dynScale = 1; // multiplica la escala de render del preset; la mueve el gobernador, que mide quién frena
@@ -51,6 +52,9 @@ export class Engine {
     this.isWebGPU = !!(r.backend && r.backend.isWebGPUBackend);
     this.backendName = this.isWebGPU ? 'WebGPU' : 'WebGL2';
     console.info(`[engine] backend: ${this.backendName}`);
+    // Lo que three no haya puesto se lo pregunta a WebGL la primera vez que copia una textura, y la respuesta no llega hasta que la gráfica acaba lo
+    // que tenga en cola: al dibujar por primera vez un mapa ya visitado eran de 5 a 20 s con la página congelada. Son ceros, los de serie
+    if (!this.isWebGPU) for (const k of ['ROW_LENGTH', 'IMAGE_HEIGHT', 'SKIP_PIXELS', 'SKIP_ROWS', 'SKIP_IMAGES']) r.backend.state.pixelStorei(r.backend.gl[`UNPACK_${k}`], 0);
     this.gobernador.conecta(r); // desde aquí pasa por él cada vuelta del bucle: límite de imágenes, medidas y correcciones
 
     const tm = { agx: THREE.AgXToneMapping, aces: THREE.ACESFilmicToneMapping, neutral: THREE.NeutralToneMapping }[URLP.get('tm') || 'aces'];
@@ -238,6 +242,7 @@ export class Engine {
     this._applySize();
     this.vmSun.castShadow = this._vmShadow();
     this.world?.sky?.setQuality?.(this.preset);
+    this.world?.mar?.monta(this.preset); // sea.js: otra malla y otro sombreador
     this.pipeline.build(this.preset);
     // las sondas cambian la forma de los materiales: si el preset las activa, desactiva o cambia de tamaño, se rehacen
     const size = this._probeSize();
@@ -313,8 +318,16 @@ export class Engine {
     this.vmCamera.updateProjectionMatrix();
   }
 
+  /** El mundo de antes ya no está: hasta el siguiente setWorld el bucle sigue (mando, sonido) pero no se dibuja nada. */
+  sinMundo() {
+    this.world = null;
+    this.vacio = true;
+    this.scene.environment = this.vmScene.environment = null;
+  }
+
   setWorld(world) {
     this.world = world;
+    this.vacio = false;
     // los mapas con horizonte modelado (sierra a varios km) piden más alcance; la precisión la fija `near`
     const far = world?.look?.far ?? 1600;
     if (this.camera.far !== far) { this.camera.far = far; this.camera.updateProjectionMatrix(); }
@@ -400,12 +413,14 @@ export class Engine {
       s.update(s.runWhenPaused ? dt : sdt, this);
     }
 
-    this._syncViewmodel();
-    this.probes.update(dt);
-    this.pipeline.update(this.paused ? 0 : dt);
-    if (!this._holdRender) {
-      this.renderer.info.reset();
-      this.pipeline.render();
+    if (!this.vacio) {
+      this._syncViewmodel();
+      this.probes.update(dt);
+      this.pipeline.update(this.paused ? 0 : dt);
+      if (!this._holdRender) {
+        this.renderer.info.reset();
+        this.pipeline.render();
+      }
     }
     this.input.endFrame();
   }

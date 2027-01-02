@@ -522,7 +522,7 @@ export const WEAPONS = {
     class: 'sniper',
     model: 'halcon_sr',
     icon: 'sniper',
-    description: 'Francotirador de cerrojo. Un disparo al torso deja al enemigo tocado; a la cabeza, fuera.',
+    description: 'Francotirador de cerrojo. Un disparo al torso o a la cabeza basta.',
 
     damage: 110,
     pellets: 1,

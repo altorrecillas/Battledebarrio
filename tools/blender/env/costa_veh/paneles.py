@@ -16,7 +16,16 @@ NIVEL = [
     dict(flecha=0.0050, tramo=0.60, casilla=0.42, minima=0.100, giro=25.0, canto=0.0, fondo=0.004, cinta=True, pared=0.018),
     dict(flecha=0.0120, tramo=0.90, casilla=0.60, minima=0.220, giro=36.0, canto=0.0, fondo=0.0, cinta=False, pared=0.0),
 ]
-JUNTA = 0.0040          # luz entre paneles
+JUNTA = 0.0034          # luz entre paneles
+
+
+def niv(forma, nivel):
+    """Las tolerancias de un nivel para un coche: de cerca, forma.basto las abre (la normal es exacta y el reflejo no lo nota)."""
+    n = dict(NIVEL[nivel])
+    if nivel == 0:
+        n["giro"] *= forma.basto
+        n["flecha"] *= forma.basto
+    return n
 
 
 # --------------------------------------------------------------------------- partición plana
@@ -119,7 +128,7 @@ class Red:
     borde. lazos[región] = [[(índice, vecino del lado que empieza ahí), ...], ...], con el interior a la izquierda visto de fuera."""
 
     def __init__(self, forma, vista, poligonos, clase, nivel, aristas=()):
-        self.f, self.v, self.nv, self.nivel = forma, vista, NIVEL[nivel], nivel
+        self.f, self.v, self.nv, self.nivel = forma, vista, niv(forma, nivel), nivel
         V, reg = particion(poligonos, clase)
         self.V = V
         if vista.mano < 0:
@@ -332,7 +341,7 @@ def puntos_dentro(forma, vista, lazos_uv, nv, guias=(), forma_suave=None):
 def tesela(forma, vista, lazos3d, nivel, guias=(), forma_suave=None, metros=None):
     """Malla el interior de un panel cuyos bordes (3D, sobre la chapa) son lazos3d. Devuelve (P, N, uv, T): los primeros vértices son
     los de los bordes, en orden."""
-    nv = NIVEL[nivel]
+    nv = niv(forma, nivel)
     lu = [vista.uv(l) for l in lazos3d]
     dentro, gs = puntos_dentro(forma, vista, lu, nv, guias, forma_suave)
     vs, ed = [], []

@@ -6,6 +6,7 @@ import { AmbientProbe } from './AmbientProbe.js';
 import { MaterialLibrary } from './materials.js';
 import { createSky } from './sky.js';
 import { mapInfo } from './maps.js';
+import { hayCortes } from '../core/descarga.js';
 import { buildGameplay } from './gameplay.js';
 import { loadKitProps } from './props.js';
 import { ObjetosSueltos } from './Sueltos.js';
@@ -62,6 +63,8 @@ const NO_SHADOW_CAST = new Set(['glass', 'interior', 'cobble', 'paving', 'sidewa
 
 // Halos y curva de noche (look.luz); con glob, un mapa sin ellos no necesita el archivo
 const LUCES = import.meta.glob('./luces.js');
+// El mar (campo `mar` del JSON del mapa), igual
+const MAR = import.meta.glob('./sea.js');
 
 /** Qué es una malla del nivel según su material: superficie, comportamiento y si se pisa. También la usa tools/world/hornea_nav.mjs. */
 export function clasifica(mesh, defs) {
@@ -80,7 +83,24 @@ export function clasifica(mesh, defs) {
   return mname;
 }
 
-export async function createWorld(engine, { mapId = 'calle_del_sol', quality } = {}) {
+/** Carga un mapa. Si falla a medias (se corta la red) suelta lo que ya había puesto: se puede repetir, o seguir en el menú, sin recargar la página. */
+export async function createWorld(engine, opciones = {}) {
+  const puesto = [];
+  try {
+    const world = await monta(engine, opciones, puesto);
+    if (hayCortes('/env/')) { // cada pieza que no llega se salta con un aviso, pero un mapa sin sus coches o sin su fondo no vale
+      puesto.splice(0, puesto.length, () => world.dispose());
+      throw Object.assign(new Error('faltan piezas del mapa'), { corte: true });
+    }
+    return world;
+  } catch (e) {
+    for (const quita of puesto.reverse()) try { quita(); } catch (e2) { console.warn('[world] al soltar lo que quedó a medias:', e2); }
+    engine.collision.clear();
+    throw e;
+  }
+}
+
+async function monta(engine, { mapId = 'calle_del_sol', quality }, puesto) {
   const t0 = performance.now();
   const { scene, assets, collision } = engine;
   // el id del mapa elige public/assets/env/maps/<id>.json / <id>.glb (docs/assets/WORLD.md → mapa nuevo);
@@ -100,6 +120,7 @@ export async function createWorld(engine, { mapId = 'calle_del_sol', quality } =
   const root = new THREE.Group();
   root.name = 'world:' + id;
   scene.add(root);
+  puesto.push(() => { root.removeFromParent(); scene.backgroundNode = scene.fogNode = null; });
 
   // Los modelos del kit se piden ya, sin esperar a los materiales: loadKitProps los encuentra descargados y listos
   for (const pieza of new Set((data.props || []).filter((p) => p.kind === 'kit').map((p) => p.id))) {
@@ -111,9 +132,11 @@ export async function createWorld(engine, { mapId = 'calle_del_sol', quality } =
   const indiceP = new Promise((r) => { conIndice = r; });
   const gltfP = assets.gltf(MAPS + id + '.glb', { indice: conIndice }).finally(() => conIndice(null));
   for (const p of [cieloP, gltfP]) p.catch(() => {}); // si algo falla antes de esperarlas
+  puesto.push(() => cieloP.then((s) => s.dispose(), () => {})); // puede llegar después del fallo
   const defs = await assets.json(BASE + 'assets/env/textures/materials.json');
   const bakeInfo = data.bake || null;
   const lib = new MaterialLibrary(engine, defs, { bake: bakeInfo });
+  puesto.push(() => lib.dispose());
   lib.flatGround = look.flatGround ?? true;
   lib.u.noche.value = look.noche ?? 1;
   lib.u.mojado.value = engine._probeSize() > 0 ? look.mojado ?? 0 : 0; // sin sondas el agua reflejaría el cielo entero, y el suelo sale a manchas blancas
@@ -239,9 +262,13 @@ export async function createWorld(engine, { mapId = 'calle_del_sol', quality } =
   const luces = look.luz && LUCES['./luces.js'] ? (await LUCES['./luces.js']()).creaLuces(engine, root, data, { sky, S, luz: look.luz }) : null;
   const siluetas = sky.csm?.setSiluetas ? new ShadowProxies() : null; // de noche no hay sol
   const sueltos = new ObjetosSueltos(engine, data.props || []); // lo que se cae y se rompe: antes que las piezas
-  const kit = await loadKitProps(engine, root, data.props || [], { envDiffuse: lib.u.envDiffuseProps, arboles: data.arboles, sol: sky.sunDir, zona: data.play, escalaLuz: S, farol: S * (LUZ.emision ?? 1) * (look.noche ?? 0), siluetas, sueltos });
+  puesto.push(() => { sueltos.dispose(); engine.antesDeDibujar.delete('descarte'); lightGrid?.dispose(); ambientProbe?.dispose(); });
+  const kit = await loadKitProps(engine, root, data.props || [], { envDiffuse: lib.u.envDiffuseProps, arboles: data.arboles, hojasSinAO: look.hojasSinAO, sol: sky.sunDir, zona: data.play, escalaLuz: S, farol: S * (LUZ.emision ?? 1) * (look.noche ?? 0), siluetas, sueltos });
   const gp = buildGameplay(engine, root, data);
   gp.ponNav(kit.navMesh);
+
+  const mar = data.mar && MAR['./sea.js'] ? (await MAR['./sea.js']()).creaMar(engine, data.mar, sky, { play: data.play, escala: S }) : null;
+  if (mar) root.add(mar.mesh);
 
   // lo quieto y opaco, fundido para los mapas de sombra (con la malla entera: después se trocea)
   const vivos = [];
@@ -347,6 +374,7 @@ export async function createWorld(engine, { mapId = 'calle_del_sol', quality } =
     audioEmitters,
     indoorVolumes,
     rooms,
+    charcos: data.charcos || null, // [x, y, z, rx, rz, giro, cuánto moja]: pisadas y balas en el agua (EventRouter.js)
     ambientProbe,
     lightGrid,
     descarte,
@@ -381,6 +409,7 @@ export async function createWorld(engine, { mapId = 'calle_del_sol', quality } =
     /** Con la malla de colisión hecha (main.loadWorld). */
     conColision() { sueltos.prepara(kit); },
     telas,
+    mar, // el mar del mapa (sea.js) o null
     surfaceAt(point) {
       return gp.surfaceAt(point);
     },
@@ -389,6 +418,7 @@ export async function createWorld(engine, { mapId = 'calle_del_sol', quality } =
       kit.update(dt, engine.camera);
       gp.update?.(dt);
       luces?.update?.(dt);
+      mar?.update(dt);
     },
     dispose() {
       engine.antesDeDibujar.delete('descarte');
@@ -401,6 +431,7 @@ export async function createWorld(engine, { mapId = 'calle_del_sol', quality } =
       kit.dispose();
       telas.clear();
       luces?.dispose?.();
+      mar?.dispose();
       level.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
       // el GLB se queda en caché para la próxima visita: con sus mallas enteras
       for (const { mesh, trozos, parent } of troceadas) {

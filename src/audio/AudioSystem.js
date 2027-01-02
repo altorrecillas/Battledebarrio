@@ -26,6 +26,7 @@ const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 
 /** Preload order: interface and weapons first, long ambience last (music only when needed). */
 function preloadPrio(n) {
+  if (/^(foot\.(caucho|picon|mojado)|impact\.(caucho|picon|chapa))/.test(n)) return 99; // solo el Barri de Jaén: los carga su ambiente (Ambience.js, `precarga`)
   if (n.startsWith('ui.')) return 1;
   if (/\.(fire|tail|tail_plaza|tail_cal)$/.test(n) || n.startsWith('foot.') || n.startsWith('impact.') || n.startsWith('bullet.')) return 3;
   if (n.startsWith('player.') || n.startsWith('wpn.') || n.startsWith('casing.') || /^(toro_ar|chispa_smg|bravo_pistol|trueno_sg|halcon_sr)\./.test(n)) return 4;
@@ -72,12 +73,14 @@ export class AudioSystem {
     this.sueltos = this.bus?.on ? new SonidoSueltos(this, this.bus) : null;
     if (this.bus?.on) this.router.attach(this.bus);
     if (domUi && typeof document !== 'undefined') this._installDomUi();
-    if (preload) {
-      // decode in the background before the first gesture (OfflineAudioContext), most important first
-      const names = this.bank.names().filter((n) => preloadPrio(n) < 99);
-      names.sort((a, b) => preloadPrio(a) - preloadPrio(b));
-      for (const n of names) this.bank.load(n, preloadPrio(n) + 10);
-    }
+    if (preload) this.preloadAll();
+  }
+
+  /** Every sound a match needs: decoded in the background before the first gesture (OfflineAudioContext), most important first. */
+  preloadAll() {
+    const names = this.bank.names().filter((n) => preloadPrio(n) < 99);
+    names.sort((a, b) => preloadPrio(a) - preloadPrio(b));
+    for (const n of names) this.bank.load(n, preloadPrio(n) + 10);
   }
 
   // ------------------------------------------------------------------ context & graph

@@ -2,7 +2,8 @@
 import * as THREE from 'three/webgpu';
 import { Engine } from './core/Engine.js';
 import { GpuGuard, pideAdaptador } from './core/GpuGuard.js';
-import { cuentaMapa, siHayOtraVersion, hayCortes, recuperaCortes, EDICION } from './core/descarga.js';
+import { Barra } from './core/Barra.js';
+import { adelanta, ahorraDatos, cuentaMapa, siHayOtraVersion, hayCortes, recuperaCortes, EDICION } from './core/descarga.js';
 import { Equipo } from './core/Equipo.js';
 import { Turno } from './core/Turno.js';
 import { EventBus } from './core/EventBus.js';
@@ -14,7 +15,7 @@ import { AyudaPunteria } from './player/AyudaPunteria.js';
 import { Match, MODES } from './game/Match.js';
 import { Killstreaks } from './game/Killstreaks.js';
 import { WEAPONS } from './weapons/WeaponDefs.js';
-import { mapId, mapInfo, mapAvailable } from './world/maps.js';
+import { mapId, mapInfo, mapaDelMenu } from './world/maps.js';
 import { Pipeline } from './render/Pipeline.js';
 import SSRNode from 'three/addons/tsl/display/SSRNode.js';
 
@@ -28,6 +29,7 @@ const OPTIONAL = import.meta.glob([
   './ui/HUD.js',
   './ui/PauseMenu.js',
   './ui/NavegaMando.js',
+  './ui/pantallaCarga.js',
 ]);
 
 async function optional(path) {
@@ -66,14 +68,30 @@ function mark(name) {
   console.info(`[boot] ${name}: ${bootTimes[name]} ms`);
 }
 
-let caida = false; // hay un aviso en la pantalla de carga (la gráfica ha fallado, falta el mapa, se va a recargar) y ya no se toca
-const carga = { p: 0, msg: '' };
+let caida = false; // hay un aviso en la pantalla de carga del que no se vuelve (la gráfica ha fallado, se va a recargar) y ya no se toca
+const carga = { p: 0, msg: '', tapada: false }; // tapada: se ha cambiado de pestaña en esta espera
 function setLoading(p, msg) {
   if (caida) return;
   if (msg) carga.msg = msg;
   if (p != null) carga.p = Math.max(carga.p, Math.min(1, p)); // nunca hacia atrás
   $('loading-bar').style.width = `${(carga.p * 100).toFixed(1)}%`;
-  $('loading-msg').textContent = p == null ? carga.msg : `${carga.msg} ${Math.floor(carga.p * 100)} %`;
+  $('loading-msg').textContent = carga.msg;
+  if (p != null) $('loading-pct').textContent = `${Math.floor(carga.p * 100)} %`;
+}
+let barra = null; // la de la espera que hay en pantalla (core/Barra.js)
+/** Lo que se va a hacer ahora, en segundos por fase. Si ya hay una espera en pantalla sigue con su misma barra; si no, empieza otra. */
+function preve(fases) {
+  if (barra && !$('loading').classList.contains('hidden')) { barra.anade(fases); barra.sigue(); return; }
+  barra?.para();
+  carga.p = 0;
+  carga.tapada = document.hidden;
+  barra = new Barra(fases, (p) => setLoading(p));
+}
+/** Empieza una fase: devuelve la función que la hace avanzar (0..1); con 1 se da por hecha. */
+function fase(nombre, msg) {
+  setLoading(null, msg);
+  barra.avanza(nombre);
+  return (k) => (k >= 1 ? barra.acaba(nombre) : barra.avanza(nombre, k));
 }
 /**
  * Segunda línea de la carga: megas que han llegado y, cuando hay con qué calcularlo, cuánto queda de descarga. Devuelve la función que la
@@ -81,7 +99,7 @@ function setLoading(p, msg) {
  */
 function notaDescarga() {
   const pasos = []; // [ms, bytes] de los últimos ocho segundos
-  return ({ llegados, total }) => {
+  return ({ llegados, total }, muda) => {
     const t = performance.now(), MB = (b) => Math.round(b / 1e6);
     pasos.push([t, llegados]);
     while (t - pasos[0][0] > 8000) pasos.shift();
@@ -89,31 +107,80 @@ function notaDescarga() {
     if (total > 1e6 && llegados < total && !caida) {
       const [t0, b0] = pasos[0], s = (total - llegados) / (llegados - b0) * (t - t0) / 1000;
       nota = `${MB(llegados)} de ${MB(total)} MB`;
-      if (t - t0 > 3000 && s > 3 && s < 5400) nota += s < 55 ? ` · quedan unos ${Math.ceil(s / 5) * 5} s` : ` · quedan unos ${Math.max(1, Math.round(s / 60))} min`;
+      if (muda) nota += ' · esperando a la red…';
+      else if (t - t0 > 3000 && s > 3 && s < 5400) nota += s < 55 ? ` · quedan unos ${Math.ceil(s / 5) * 5} s` : ` · quedan unos ${Math.max(1, Math.round(s / 60))} min`;
     }
     $('loading-nota').textContent = nota;
   };
 }
-/** Un trozo de la barra: devuelve una función que la mueve de `a` a `b` según el avance (0..1) de esa fase. */
-const tramo = (a, b, msg) => (k) => setLoading(a + (b - a) * Math.min(1, Math.max(0, k)), msg);
 function hideLoading() {
   if (caida) return;
+  barra?.para();
+  barra = null;
   $('loading').classList.add('hidden');
 }
 function showLoading(msg) {
-  if ($('loading').classList.contains('hidden')) carga.p = 0;
+  if (caida) return;
+  if (msg) carga.msg = msg;
+  setLoading(null);
   $('loading').classList.remove('hidden');
-  if (msg) { carga.msg = msg; $('loading-msg').textContent = msg; }
 }
+/** Aviso en la pantalla de carga, con «Reintentar» y «Volver al menú» si se dice qué hace cada uno. */
+function avisa(texto, reintenta = null, vuelve = null) {
+  barra?.para(); // el tiempo que esté puesto no cuenta
+  showLoading(texto);
+  $('loading').classList.add('aviso');
+  for (const [id, fn] of [['loading-retry', reintenta], ['loading-volver', vuelve]]) { $(id).onclick = fn; $(id).style.display = fn ? 'block' : 'none'; }
+}
+function quitaAviso() {
+  for (const id of ['loading-retry', 'loading-volver']) { $(id).onclick = null; $(id).style.display = 'none'; }
+  $('loading').classList.remove('aviso');
+}
+/** Una vuelta del navegador. En una pestaña de fondo los temporizadores van a una por segundo, y la carga se haría eterna. */
+const respira = () => new Promise((r) => {
+  if (!document.hidden) { setTimeout(r); return; }
+  const c = new MessageChannel();
+  c.port1.onmessage = () => { c.port1.close(); r(); };
+  c.port2.postMessage(0);
+});
 /** Deja que el navegador pinte (con la ventana tapada no hay fotogramas: sigue igual). */
-const pinta = () => new Promise((r) => { const t = setTimeout(r, 60); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r); }); });
+const pinta = () => (document.hidden ? respira() : new Promise((r) => { const t = setTimeout(r, 60); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r); }); }));
+// three espera a la gráfica de fotograma en fotograma, y en una pestaña tapada no los hay: mientras se carga, un temporizador los suple y
+// quien se vaya a otra ventana se encuentra el mapa hecho al volver
+const fotograma = window.requestAnimationFrame.bind(window);
+window.requestAnimationFrame = (f) => {
+  if ($('loading').classList.contains('hidden')) return fotograma(f);
+  let t = 0;
+  const id = fotograma((ms) => { clearTimeout(t); f(ms); });
+  const suple = () => { if (document.hidden) { carga.tapada = true; cancelAnimationFrame(id); f(performance.now()); } else t = setTimeout(suple, 300); };
+  t = setTimeout(suple, 300);
+  return id;
+};
 
-// Cuántos archivos lleva cargar cada mapa: se apunta al acabar, y la siguiente vez la barra avanza con la cuenta exacta
-const ARCHIVOS = { albanchez: 190, calle_del_sol: 150, mp_plaza: 190 };
-const CLAVE_ARCHIVOS = 'bdb.archivos.v1';
-const archivosDe = (id) => { try { return JSON.parse(localStorage.getItem(CLAVE_ARCHIVOS))?.[id] || ARCHIVOS[id] || 180; } catch (e) { return ARCHIVOS[id] || 180; } };
-function apuntaArchivos(id, n) {
-  try { localStorage.setItem(CLAVE_ARCHIVOS, JSON.stringify({ ...JSON.parse(localStorage.getItem(CLAVE_ARCHIVOS) || '{}'), [id]: n })); } catch (e) { /* sin almacenamiento */ }
+// Lo que se sabe de cada mapa de otras veces: cuántos archivos lleva cargarlo y cuánto tarda cada fase en este equipo
+const apuntado = (clave, id) => { try { return JSON.parse(localStorage.getItem(clave))?.[id]; } catch { return undefined; } };
+function apunta(clave, id, v) {
+  try { localStorage.setItem(clave, JSON.stringify({ ...JSON.parse(localStorage.getItem(clave) || '{}'), [id]: v })); } catch { /* sin almacenamiento */ }
+}
+const CLAVE_ARCHIVOS = 'bdb.archivos.v1', CLAVE_TIEMPOS = 'bdb.tiempos.v1';
+const ARCHIVOS = { albanchez: 188, alb_canos: 175, alb_plaza: 160, alb_parba: 155, calle_del_sol: 158, mp_plaza: 205, mp_calas: 254, mp_jaen: 315 };
+// Segundos que tarda cada fase, medidos en un ordenador de sobremesa (RTX 3060 Ti, i7-10700, calidad Alta) con el mapa ya bajado
+const TIEMPOS = { mundo: 7, sombreadores: 14, reflejos: 2, preparado: 3, despliegue: 1, final: 1.5 }, DE_MAPA = { albanchez: { sombreadores: 21 }, calle_del_sol: { sombreadores: 17 }, mp_calas: { sombreadores: 24 }, mp_jaen: { sombreadores: 33 } };
+const tiemposDe = (id) => ({ ...TIEMPOS, ...DE_MAPA[id], ...apuntado(CLAVE_TIEMPOS, id) });
+const RED = 6e6; // bytes por segundo que se suponen hasta ver cómo va la red
+
+// El despliegue que había en marcha cuando el juego se vuelve a abrir él solo (la gráfica ha fallado, hay versión nueva): se sigue con el mismo
+// mapa y el mismo modo sin elegir otra vez. Como mucho tres veces seguidas; si se cierra o se recarga a mano, no
+const CLAVE_DESPLIEGUE = 'bdb.despliegue';
+function dejaDespliegue(opts, veces) {
+  try { if (opts && veces < 3) sessionStorage.setItem(CLAVE_DESPLIEGUE, JSON.stringify({ opts, veces: veces + 1, t: Date.now() })); } catch { /* datos bloqueados: se queda en el menú */ }
+}
+function recogeDespliegue() {
+  try {
+    const d = JSON.parse(sessionStorage.getItem(CLAVE_DESPLIEGUE));
+    sessionStorage.removeItem(CLAVE_DESPLIEGUE);
+    return d && Date.now() - d.t < 120e3 ? d : null;
+  } catch { return null; }
 }
 
 // three r188 rehace los sombreadores del SSR (y los compila en el acto) cada vez que se compila CUALQUIER material que lo lee, que
@@ -329,6 +396,9 @@ class Game {
     // mapa: el de la URL (admite ids de prueba fuera del registro), el último elegido o el principal.
     // Con ?dev=1 y sin mapa, siempre Calle del Sol: es el banco de las pruebas y las capturas (tools/test)
     this.mapId = URLP.get('map') || (DEV ? 'calle_del_sol' : mapId(this.settings.map));
+    this._desplegando = null; // promesa del despliegue en marcha
+    this._enMarcha = null; // y lo que se pidió: { mode, map, loadout }
+    this._retomado = 0; // cuántas veces seguidas se ha reabierto el juego para seguir con él
   }
 
   async boot() {
@@ -337,11 +407,18 @@ class Game {
     siHayOtraVersion(() => this._otraVersion());
     window.addEventListener('vite:preloadError', () => this._otraVersion()); // falta un trozo del programa
     this.turno = new Turno(() => this._sinTurno());
-    if (!(LAB || DEV || URLP.has('bench')) || URLP.has('turno')) await this.turno.pide(); // dos juegos a la vez no caben en la gráfica
-    setLoading(0.01, 'Iniciando motor gráfico…');
+    const directo = LAB || DEV || URLP.has('bench'); // sin menú: pruebas y capturas
+    if (!directo || URLP.has('turno')) await this.turno.pide(); // dos juegos a la vez no caben en la gráfica
+    // El menú no necesita ningún mapa: se carga el que se elija, al desplegar. Con ?map=<id>, ese al abrir
+    let conMapa = directo || URLP.has('map');
+    preve({ motor: 2, ...(conMapa && this._fasesDeMapa(this.mapId)) });
+    const motor = fase('motor', 'Iniciando motor gráfico…');
     // Módulos opcionales: se piden ya, mientras arranca el motor
-    const modulos = Promise.all(['world/World', 'weapons/WeaponSystem', 'ai/BotManager', 'audio/AudioSystem', 'ui/MainMenu', 'ui/HUD', 'ui/PauseMenu'].map((m) => optional(`./${m}.js`)));
-    this.equipo = new Equipo({ settings: this.settings, params: URLP, pantalla: { pon: showLoading, quita: hideLoading } });
+    const modulos = Promise.all(['world/World', 'weapons/WeaponSystem', 'ai/BotManager', 'audio/AudioSystem', 'ui/MainMenu', 'ui/HUD', 'ui/PauseMenu', 'ui/pantallaCarga'].map((m) => optional(`./${m}.js`)));
+    this.equipo = new Equipo({ settings: this.settings, params: URLP, pantalla: {
+      pon: (msg) => { if (!this._desplegando) this._viste(); preve({ medida: 4 }); fase('medida'); showLoading(msg); },
+      quita: () => { if (!this._desplegando) hideLoading(); },
+    } });
     await this.equipo.antesDeCargar(); // con qué calidad se empieza, y los avisos si este equipo no va a poder
     this.ligero = await eligeSegunMemoria(this.settings);
     if (this.ligero && await this.turno.pideSitio()) this.ligero = await eligeSegunMemoria(this.settings);
@@ -349,6 +426,7 @@ class Game {
     engine.bus.on('engine:gpu', (f) => this._graficaCaida(engine, f));
     await engine.init();
     this.engine = engine;
+    motor(0.6);
     this.equipo.conecta(this);
     mark('engine');
     window.__BDB = this;
@@ -378,14 +456,17 @@ class Game {
       await Promise.all(enMarcha);
     };
 
-    const [worldMod, weaponsMod, aiMod, audioMod, menuMod, hudMod, pauseMod] = await modulos;
-    this.mods = { worldMod, weaponsMod, aiMod, audioMod, menuMod, hudMod, pauseMod };
+    const [worldMod, weaponsMod, aiMod, audioMod, menuMod, hudMod, pauseMod, pantallaMod] = await modulos;
+    this.mods = { worldMod, weaponsMod, aiMod, audioMod, menuMod, hudMod, pauseMod, pantallaMod };
     mark('modules');
+    const conMenu = !directo && !!menuMod?.MainMenu;
+    if (!conMenu && !conMapa) { conMapa = true; preve(this._fasesDeMapa(this.mapId)); }
+    if (!conMapa) engine.sinMundo();
 
     // Audio (se desbloquea con el primer gesto del usuario)
     if (audioMod?.AudioSystem) {
       try {
-        this.audio = new audioMod.AudioSystem({ engine, bus: engine.bus });
+        this.audio = new audioMod.AudioSystem({ engine, bus: engine.bus, preload: conMapa || !ahorraDatos() });
         this.audio.setListener?.(engine.camera);
         this.audio.setVolumes?.(this.settings.volumes);
         if (this.audio.update) engine.addSystem({ priority: 95, runWhenPaused: true, update: (dt) => this.audio.update(dt) });
@@ -397,33 +478,47 @@ class Game {
       }
     }
 
-    if (!URLP.has('map') && !(await mapAvailable(this.mapId))) this.mapId = mapId(null);
-    await this.loadWorld();
-    mark('world');
-    const conMenu = !(LAB || DEV || URLP.has('bench')) && !!menuMod?.MainMenu;
-    await this._warmWorld({ reflejos: !conMenu || URLP.get('reflejosantes') === '1' });
+    if (!URLP.has('map') && !DEV) this.mapId = await mapaDelMenu(this.mapId);
+    motor(1);
+    if (conMapa) {
+      await this._insiste(() => this.loadWorld());
+      mark('world');
+      await this._warmWorld({ reflejos: !conMenu || URLP.get('reflejosantes') === '1' });
+    }
 
     engine.addSystem({ priority: 99, runWhenPaused: true, update: (dt) => this._updateFps(dt) });
     engine.addSystem({ priority: 5, update: (dt) => this.world?.update?.(dt, engine) });
-    await this.equipo.antesDeJugar(); // la primera vez en este equipo, prueba corta para acertar con la calidad
+    if (conMapa) await this.equipo.antesDeJugar(); // la primera vez en este equipo, prueba corta para acertar con la calidad; sin mapa, con el primero que se cargue
     engine.start();
-    setLoading(1, 'Listo');
-    hideLoading();
 
-    if (LAB) { window.__BDB_READY = true; return; }
-    if (URLP.has('bench')) {
-      this.runBenchmark(Number(URLP.get('bench')) || 20);
-      window.__BDB_READY = true;
-      return;
-    }
-    if (DEV || !menuMod?.MainMenu) {
-      const mode = URLP.get('mode') || 'tdm';
-      await this.startMatch({ mode, loadout: { primary: URLP.get('weapon') || 'toro_ar', secondary: 'bravo_pistol' } });
+    if (LAB || URLP.has('bench')) {
+      barra.fin();
+      hideLoading();
+      if (!LAB) this.runBenchmark(Number(URLP.get('bench')) || 20);
+    } else if (!conMenu) {
+      await this.startMatch({ mode: URLP.get('mode') || 'tdm', loadout: { primary: URLP.get('weapon') || 'toro_ar', secondary: 'bravo_pistol' } });
     } else {
+      const d = recogeDespliegue();
+      if (d) { // se ha reabierto a media carga: se sigue con ella, con la misma pantalla
+        this._retomado = d.veces;
+        this.startMatch(d.opts);
+      }
       this.showMainMenu();
+      if (!d) {
+        barra.fin();
+        hideLoading();
+      }
     }
     window.__BDB_READY = true;
   }
+
+  _fasesDeMapa(id) {
+    const { mundo, sombreadores, reflejos } = tiemposDe(id);
+    return { mundo, sombreadores, reflejos };
+  }
+
+  /** Viste la pantalla de carga con el mapa y el modo; sin nada, la deja como al arrancar. */
+  _viste(que = null) { return this.mods.pantallaMod?.vistePantalla?.(que); }
 
   // ------------------------------------------------------------------ mando
   /** Lo primero de todo: hasta los avisos de antes de cargar se pueden pulsar con el mando. */
@@ -434,11 +529,11 @@ class Game {
     optional('./ui/NavegaMando.js').then((m) => { if (m?.NavegaMando) this.navega = new m.NavegaMando({ mando, bus }); }).catch((e) => console.error('[main] menús con mando', e));
     bus.on('input:dispositivo', ({ tipo }) => {
       if (this.state !== 'playing') return;
-      if (tipo === 'mando') $('click-to-play').style.display = 'none';
+      if (tipo === 'mando') this._espera(false);
       else setTimeout(() => { if (mando.jugando) this._pideCaptura(); }, 60); // vuelve al ratón a mitad de partida (si no era Esc, que pausa)
     });
     bus.on('mando:desconectado', ({ activo }) => { if (activo && mando.jugando) this.pause(); });
-    bus.on('input:lock', () => { if (this.state !== 'playing') this.engine.input.exitLock(); }); // ha llegado tarde, con la pausa ya puesta
+    bus.on('input:lock', () => { if (this.state !== 'playing' && !this._desplegando) this.engine.input.exitLock(); }); // ha llegado tarde, con la pausa ya puesta
     bus.on('match:continuar', () => { if (this.state === 'ended') this.quitToMenu(); });
     document.addEventListener('visibilitychange', () => { if (document.hidden && mando.jugando && !DEV) this.pause(); });
   }
@@ -460,7 +555,8 @@ class Game {
     if (mando.jugando) {
       const i = engine.input;
       if (mando.pulsado('PadMenu') || (!DEV && !i.locked && (i.pressed('Escape') || i.pressed('KeyP')))) this.pause();
-    } else if (this.state === 'ended' && mando.pulsado('PadA') && performance.now() - this._finT > 1500) this.quitToMenu();
+    } else if (this._esperando && ['Escape', 'KeyP'].some((k) => engine.input.pressed(k))) this.pause();
+    else if (this.state === 'ended' && mando.pulsado('PadA') && performance.now() - this._finT > 1500) this.quitToMenu();
   }
 
   /** Pide la captura del ratón y, si el navegador no la concede, enseña el aviso para hacer clic. Con el mando no hace falta. */
@@ -468,8 +564,16 @@ class Game {
     if (DEV || this.mando.activo) return;
     this.engine.input.requestLock();
     setTimeout(() => {
-      if (this.state === 'playing' && !this.engine.input.locked && !this.mando.activo) $('click-to-play').style.display = 'flex';
+      if (this.state === 'playing' && !this.engine.input.locked && !this.mando.activo) this._espera(true);
     }, 400);
+  }
+
+  /** «Haz clic para jugar»: sin el ratón no se puede ni apuntar, así que la partida espera en vez de dejar al jugador vendido delante del aviso. */
+  _espera(si) {
+    if (!si && !this._esperando) return;
+    this._esperando = si;
+    $('click-to-play').style.display = si ? 'flex' : 'none';
+    if (this.state === 'playing') this.engine.paused = si;
   }
 
   /** La gráfica no puede seguir: se explica y se vuelve a arrancar con menos carga, en vez de dejar la pantalla en negro. */
@@ -477,17 +581,15 @@ class Game {
     console.warn(`[main] gráfica: ${causa}${recarga ? (igual ? '; se reinicia igual' : '; se reinicia con menos carga') : ''}${webgl ? ', con WebGL2' : ''}`);
     const que = { memoria: 'La tarjeta gráfica se ha quedado sin memoria', perdida: 'Se ha perdido la conexión con la tarjeta gráfica', errores: 'El juego no se dibuja bien con WebGPU en este equipo' }[causa];
     const como = [igual ? '' : 'texturas más ligeras', webgl ? 'WebGL2' : ''].filter(Boolean).join(' y ');
-    showLoading(recarga ? `${que}. Reiniciando${como ? ` con ${como}` : ''}…`
-      : `${que}. Cierra otros juegos, vídeos o pestañas y vuelve a probar.`);
-    $('loading').classList.add('aviso');
+    avisa(recarga ? `${que}. Reiniciando${como ? ` con ${como}` : ''}…` : `${que}. Cierra otros juegos, vídeos o pestañas y vuelve a probar.`,
+      recarga ? null : () => { dejaDespliegue(this._enMarcha, 0); GpuGuard.olvida(); location.reload(); });
     caida = true;
     engine.stop();
     engine.paused = true;
     engine.input?.exitLock();
-    if (recarga) { setTimeout(() => location.reload(), 3000); return; }
-    const b = $('loading-retry');
-    b.style.display = 'block';
-    b.onclick = () => { GpuGuard.olvida(); location.reload(); };
+    if (!recarga) return;
+    dejaDespliegue(this._enMarcha, this._retomado); // si estaba cargando un mapa, sigue con él al volver, ya con menos carga
+    setTimeout(() => location.reload(), 3000);
   }
 
   /** Han pulsado «Jugar aquí» en otra pestaña. Con una partida a medias, se queda en pausa; si no, se recarga: suelta toda la memoria y se queda en el aviso. */
@@ -522,36 +624,38 @@ class Game {
     if (!nueva || !puede()) return;
     const CLAVE = 'bdb.version', esta = String(EDICION);
     try { if (sessionStorage.getItem(CLAVE) === esta) return; sessionStorage.setItem(CLAVE, esta); } catch { return; } // sin poder apuntarlo sería un bucle
-    showLoading('Hay una versión nueva del juego. Actualizando…');
-    $('loading').classList.add('aviso');
+    avisa('Hay una versión nueva del juego. Actualizando…');
     caida = true;
+    dejaDespliegue(this._enMarcha, this._retomado);
     setTimeout(() => {
       if (this.menu?.map) { this.settings.map = this.menu.map; saveSettings(this.settings); } // el mapa que tenía marcado
       location.reload();
     }, 1500);
   }
 
-  /** El mapa no ha cargado: se dice y se ofrece repetir. No vuelve; se sale recargando la página. */
-  _sinMapa(e) {
-    if (caida) return new Promise(() => {}); // ya hay un aviso puesto, o se está recargando
-    showLoading(`${e.corte ? 'Se ha cortado la descarga del mapa. Comprueba la conexión' : 'El mapa no se ha podido cargar. Espera un momento'} y vuelve a probar.`);
-    $('loading').classList.add('aviso');
-    caida = true;
-    const b = $('loading-retry');
-    b.style.display = 'block';
-    b.onclick = () => { this.settings.map = this.mapId; saveSettings(this.settings); location.reload(); };
-    return new Promise(() => {});
-  }
-
-  /** No han llegado los soldados o las armas: se dice y se espera a que pulsen «Reintentar». */
-  _sinRed() {
-    const marco = $('loading'), b = $('loading-retry');
-    showLoading('Se ha cortado la conexión y faltan los soldados o las armas. Compruébala y vuelve a probar.');
-    marco.classList.add('aviso');
-    b.style.display = 'block';
-    return new Promise((ok) => {
-      b.onclick = () => { b.onclick = null; b.style.display = 'none'; marco.classList.remove('aviso'); ok(); };
-    });
+  /**
+   * Hace `que`; si falla lo dice y espera a que pulsen «Reintentar», que lo repite. false: han preferido volver al menú (si se puede).
+   * Un corte de la red se reintenta aquí mismo, con lo que ya ha llegado. Si es otra cosa, abriendo el juego de nuevo: algo ha quedado mal.
+   */
+  async _insiste(que, conMenu = false) {
+    for (;;) {
+      try { await que(); return true; } catch (e) {
+        if (caida) return new Promise(() => {}); // en pantalla ya hay un aviso y la página se va a recargar
+        if (e.corte) console.warn('[main] carga cortada:', e.message); else console.error('[main] la carga ha fallado', e);
+        this.engine.input.exitLock();
+        const texto = !e.corte ? 'El mapa no se ha podido cargar. Espera un momento'
+          : e.delMapa ? 'Se ha cortado la descarga del mapa. Comprueba la conexión' : 'Se ha cortado la conexión y faltan los soldados o las armas. Compruébala';
+        const reintenta = (ok) => () => {
+          if (e.corte && conMenu && !this.mando.activo) this.engine.input.requestLock(); // como al pulsar «Desplegar»: se entra sin otro clic
+          ok(true);
+        };
+        const otra = await new Promise((ok) => { avisa(`${texto} y vuelve a probar.`, reintenta(ok), conMenu ? () => ok(false) : null); });
+        if (caida) return new Promise(() => {});
+        quitaAviso();
+        if (!otra) return false;
+        if (!e.corte) { dejaDespliegue(this._enMarcha, 0); location.reload(); return new Promise(() => {}); }
+      }
+    }
   }
 
   /** Comprime los reflejos capturados que sigan como salieron de la captura. */
@@ -576,19 +680,51 @@ class Game {
    */
   async _warmWorld({ reflejos = true } = {}) {
     const { engine } = this;
-    const avance = tramo(0.55, 0.93, 'Compilando sombreadores…');
-    avance(0);
+    const avance = fase('sombreadores', 'Preparando la luz y los materiales…');
     engine.guard.comprueba(); // texturas y geometría que no hayan cabido
     // Cámara inicial bonita para el precalentamiento
     this._placeMenuCamera(0);
     this.world?.update?.(0, engine); // reparte los props por distancia: sin esto los reflejos se capturaban sin sus sombras
     await this.compilador.todo(avance);
+    avance(1);
     mark('prewarm');
     if (engine.probes?.active && reflejos) {
-      await engine.captureProbes(tramo(0.93, 1, 'Capturando reflejos…'));
+      await engine.captureProbes(fase('reflejos', 'Capturando reflejos…'));
       mark('probes');
     }
+    barra.acaba('reflejos');
     engine.guard.comprueba();
+  }
+
+  /**
+   * Lo que vale en cualquier mapa: los soldados, las armas y sus texturas. Se baja y se deja en memoria una sola vez; en el menú, mientras se elige.
+   * Si se despliega antes de que acabe, sigue a la vez que se carga el mapa.
+   */
+  _comun() {
+    return (this._comunes ??= (async () => {
+      const t0 = performance.now(), BM = this.mods.aiMod?.BotManager, sinPrisa = !this._desplegando; // detrás del menú, de una cosa en una: que no vaya a tirones
+      this.engine.assets.compressor.suave = sinPrisa;
+      await pinta();
+      const soldados = BM?.comun && !URLP.has('nobots') ? BM.comun(this.engine, { paso: pinta }).then((g) => g.traverse((o) => o.skeleton?.dispose())) : null;
+      if (sinPrisa) await soldados;
+      await Promise.all([soldados, this._traeArmas()]);
+      mark('comun');
+      console.info(`[main] soldados y armas listos en ${Math.round(performance.now() - t0)} ms`);
+    })().catch((e) => { this._comunes = null; console.warn('[main] soldados y armas:', e); }).finally(() => { this.engine.assets.compressor.suave = false; }));
+  }
+
+  /**
+   * Sin mapa y con el menú delante, lo que vale para todos. Si el equipo está por medir solo se descarga: la prueba puede bajarle la calidad, y lo que
+   * ya estuviera en la gráfica se quedaría con las texturas de antes (348 MB en vez de 60).
+   */
+  _adelantaComun() {
+    if (this.world || this._desplegando || this.state !== 'menu' || ahorraDatos()) return;
+    if (this.equipo.falta) adelanta('comun'); else this.equipo.refresco().then(() => this._comun());
+  }
+
+  /** Las armas de muestra, una vez. */
+  _traeArmas() {
+    return (this._trayendo ??= this._armasDeMuestra().then((a) => { this._armas = a; }).catch((e) => { this._trayendo = null; throw e; }));
   }
 
   /**
@@ -599,7 +735,7 @@ class Game {
     const { engine, world } = this;
     if (this._listo?.world === world) return this._listo.promesa;
     const t0 = performance.now();
-    const p = (this._listo = { world, avance: 0, armas: this._listo?.armas ?? null });
+    const p = (this._listo = { world, avance: 0 });
     p.promesa = (async () => {
       await this._recompilando;
       await pinta();
@@ -611,22 +747,23 @@ class Game {
         if (this.world !== world) throw new Error('se deja a medias: se ha cambiado de mapa');
         const tapado = !$('loading').classList.contains('hidden');
         if (performance.now() - desde < (tapado ? 150 : 7)) return null;
-        return (tapado ? new Promise((ok) => { setTimeout(ok); }) : pinta()).then(() => { desde = performance.now(); });
+        return (tapado ? respira() : pinta()).then(() => { desde = performance.now(); });
       };
       if (probes.local && !probes.ready) await engine.captureProbes(null, turno);
       if (this.world !== world) return;
       const [soldados] = await Promise.all([
         BM?.prepara && !URLP.has('nobots') ? BM.prepara(engine, world, { paso: pinta, avance: (k) => { p.avance = 0.6 * k; } }) : null,
-        (async () => { p.armas ??= await this._armasDeMuestra(); })(),
+        this._traeArmas(),
       ]);
       if (this.world !== world) return;
       p.avance = 0.6;
       if (soldados) await this.compilador.grupo(soldados, pipeline.scenePass, scene, camera);
       if (this.world !== world) return;
       p.avance = 0.85;
-      if (p.armas) {
-        await this.compilador.grupo(p.armas.mundo, pipeline.scenePass, scene, camera);
-        await this.compilador.grupo(p.armas.mano, pipeline.vmPass, vmScene, vmCamera);
+      const armas = this._armas;
+      if (armas) {
+        await this.compilador.grupo(armas.mundo, pipeline.scenePass, scene, camera);
+        await this.compilador.grupo(armas.mano, pipeline.vmPass, vmScene, vmCamera);
       }
       p.avance = 1;
       this._sueltaViejos();
@@ -639,7 +776,7 @@ class Game {
   /** Con el mapa nuevo ya compilado (menú o partida), suelta lo que quedaba compilado de los anteriores. */
   _sueltaViejos() {
     if (!this._viejos) return;
-    this.engine.sueltaDibujos(this._viejos, this._listo?.armas?.mundo);
+    this.engine.sueltaDibujos(this._viejos, this._armas?.mundo);
     this._viejos = null;
     // al compilar para el mapa nuevo, three vuelve a subir la rejilla de luz del anterior (3 MB) con lo que aún la nombraba
     for (const r of this._rejillas.splice(0)) r.dispose();
@@ -653,6 +790,7 @@ class Game {
     const mundo = new THREE.Group(), mano = new THREE.Group();
     const aparte = Object.create(engine, { scene: { value: mundo }, vmScene: { value: mano }, vmCamera: { value: mano } });
     const player = { yaw: 0, pitch: 0, team: 'A', position: new THREE.Vector3(), velocity: new THREE.Vector3() };
+    await (await import('./fx/FXTextures.js')).preparaFXTextures(pinta);
     const ws = new WS({ engine: aparte, player, combat: null, bus: new engine.bus.constructor() });
     ws.scope?.dispose?.();
     await ws.equip({ ...(this.menu?.loadout || { primary: 'toro_ar', secondary: 'bravo_pistol' }), grenades: 2 });
@@ -663,32 +801,24 @@ class Game {
     return { ws, mundo, mano };
   }
 
-  /** Cambia de mapa sin recargar la página: suelta el mundo actual, carga el nuevo y lo precalienta. */
+  /** Carga un mapa: suelta el que hubiera, carga el nuevo y lo precalienta. Con la pantalla de carga delante, que la quita quien llame. */
   async switchMap(id) {
     if (this.mapId === id && this.world?.id === id) return;
     const { engine } = this;
-    setLoading(0.03, `Rumbo a ${mapInfo(id).article}…`);
+    preve(this._fasesDeMapa(id));
+    fase('mundo', `Cargando ${mapInfo(id).article}…`);
     showLoading();
-    await new Promise((res) => setTimeout(res, 60)); // que se pinte la pantalla de carga antes de bloquear el hilo
+    await pinta(); // que se vea la pantalla de carga antes de bloquear el hilo
     engine.stop();
     try {
-      if (this._menuCam) { engine.removeSystem(this._menuCam); this._menuCam = null; }
-      const old = this.world;
-      this.world = null;
-      // lo que aún se preparaba de ese mapa se corta y se espera: si seguía después de soltarlo, volvía a crear sus sombras (128 MB)
-      await this._listo?.promesa;
-      this._viejos = engine.dibujosDelMundo();
-      this.mods.aiMod?.BotManager?.suelta?.(old);
-      engine.probes?.dispose();
-      old?.dispose?.();
-      if (old?.lightGrid) this._rejillas.push(old.lightGrid);
-      engine.collision.clear();
+      await this._sueltaMapa();
       this._menuT = 0;
       this.mapId = id;
       engine.assets.cambiaMapa();
       await this.loadWorld();
       await engine.assets.sueltaAnterior();
       await this._warmWorld();
+      await this.equipo.antesDeJugar(); // la primera vez en este equipo, prueba corta para acertar con la calidad
       this.settings.map = id;
       saveSettings(this.settings);
       engine.bus.emit('world:change', { id, world: this.world });
@@ -697,20 +827,45 @@ class Game {
     }
   }
 
+  /** Suelta el mapa cargado, entero. Hasta que haya otro no se dibuja nada. */
+  async _sueltaMapa() {
+    const { engine } = this, old = this.world;
+    await this._limpiando; // lo de una carga que se dejó a medias
+    if (!old) return;
+    if (this._menuCam) { engine.removeSystem(this._menuCam); this._menuCam = null; }
+    this.world = null;
+    // lo que aún se preparaba de ese mapa se corta y se espera: si seguía después de soltarlo, volvía a crear sus sombras (128 MB)
+    await this._listo?.promesa;
+    (this._viejos ??= []).push(...engine.dibujosDelMundo());
+    this.mods.aiMod?.BotManager?.suelta?.(old);
+    engine.probes?.dispose();
+    old.dispose?.();
+    if (old.lightGrid) this._rejillas.push(old.lightGrid);
+    engine.collision.clear();
+    engine.sinMundo();
+  }
+
   async loadWorld() {
     const engine = this.engine;
     const { assets } = engine;
-    const avance = tramo(0.02, 0.55, `Cargando ${mapInfo(this.mapId).article}${this.ligero ? ' con texturas ligeras: queda poca memoria gráfica' : ''}…`);
-    avance(0);
-    const antes = assets.loaded, previstos = archivosDe(this.mapId); // lo que ya estaba cargado (otro mapa) no cuenta
-    const bytes = cuentaMapa(this.mapId), nota = notaDescarga();
+    const { mundo } = tiemposDe(this.mapId);
+    fase('mundo', `Cargando ${mapInfo(this.mapId).article}${this.ligero ? ' con texturas ligeras: queda poca memoria gráfica' : ''}…`);
+    const suyos = assets.delMapa, { hechos, pedidos } = suyos; // lo que ya estaba cargado (otro mapa) no cuenta
+    const previstos = apuntado(CLAVE_ARCHIVOS, this.mapId) || ARCHIVOS[this.mapId] || 180;
+    const bytes = cuentaMapa(this.mapId, !!this._desplegando), nota = notaDescarga();
+    let baja = 0, oido = performance.now(), antes = 0, hecho = false;
     this._archivo = () => {
-      const b = bytes(), listos = (assets.loaded - antes) / Math.max(previstos, assets.total - antes);
-      avance(b.total > 1e6 ? 0.7 * b.llegados / b.total + 0.3 * listos : listos); // si hay que bajar, mandan los bytes; si no, los archivos
-      nota(b);
+      const b = bytes(), listos = (suyos.hechos - hechos) / Math.max(previstos, suyos.pedidos - pedidos);
+      if (b.total > 1e6 && !baja) barra.preve('mundo', mundo / 2 + Math.max(mundo / 2, b.total / RED));
+      baja = Math.max(baja, b.total);
+      if (b.llegados !== antes || !b.espera) { antes = b.llegados; oido = performance.now(); }
+      const muda = b.total > 1e6 && b.llegados < b.total && performance.now() - oido > 3000; // no llega nada: la barra no puede seguir como si tal cosa
+      if (!hecho) { if (muda) barra.para(); else barra.sigue(); }
+      barra.avanza('mundo', b.total > 1e6 ? 0.7 * b.llegados / b.total + 0.3 * listos : listos); // si hay que bajar, mandan los bytes; si no, los archivos
+      nota(b, muda);
     };
-    const reloj = setInterval(this._archivo, 500);
-    let world = null;
+    const reloj = setInterval(this._archivo, 500), acaba = () => { clearInterval(reloj); $('loading-nota').textContent = ''; };
+    let world = null, fallo = null;
     if (LAB) {
       const { createMaterialLab } = await import('./world/MaterialLab.js');
       world = await createMaterialLab(engine, { mapId: this.mapId });
@@ -718,24 +873,31 @@ class Game {
       try {
         world = await this.mods.worldMod.createWorld(engine, { mapId: this.mapId, quality: engine.settings.quality });
       } catch (e) {
-        console.error('[main] createWorld falló', e);
+        if (DEV || !e.corte) console.error('[main] createWorld falló', e);
         showDevError('createWorld falló: ' + e.message);
-        if (!DEV) await this._sinMapa(e);
-        engine.collision.clear();
-        world = null;
+        fallo = Object.assign(e, { delMapa: true });
       }
     }
-    if (!world && !DEV) await this._sinMapa({}); // ha faltado el propio programa
+    if (!world && !DEV) {
+      this._archivo = null;
+      acaba();
+      throw fallo ?? new Error('falta un trozo del programa');
+    }
     if (!world) {
       const { createTestArena } = await import('./game/TestArena.js');
       world = await createTestArena(engine);
     }
     this.world = world;
     this._archivo = null;
-    clearInterval(reloj);
-    $('loading-nota').textContent = '';
-    if (world.id === this.mapId && !antes) apuntaArchivos(world.id, assets.loaded);
+    hecho = true;
+    barra.sigue();
+    barra.acaba('mundo');
+    if (world.id === this.mapId && !hechos) apunta(CLAVE_ARCHIVOS, world.id, suyos.hechos);
+    this._bajados = baja; // lo que ha venido de la red
+    const comunes = this._desplegando && !DEV && !this.equipo.falta ? this._comun() : this._comunes; // si no se hizo en el menú, mientras se compila
+    if (comunes) comunes.then(acaba); else acaba();
     if (!engine.collision.ready) engine.collision.finalize();
+    engine.collision.agua = world.mar ?? null;
     world.conColision?.();
     engine.setWorld(world);
   }
@@ -771,16 +933,19 @@ class Game {
   showMainMenu() {
     const { engine } = this;
     this.state = 'menu';
-    this._menuCam = engine.addSystem({ priority: 1, update: (dt) => this._placeMenuCamera(dt) });
+    if (this.world) this._menuCam ??= engine.addSystem({ priority: 1, update: (dt) => this._placeMenuCamera(dt) });
     if (!this.menu) {
       this.menu = new this.mods.menuMod.MainMenu({ engine, bus: engine.bus, settings: this.settings });
-      this.menu.onPlay?.((opts) => this.startMatch(opts));
+      this.menu.onPlay?.((opts) => {
+        if (!this.mando.activo) engine.input.requestLock(); // el navegador solo la concede recién pulsado: al acabar de cargar ya no valdría y habría que hacer otro clic
+        this.startMatch(opts);
+      });
       this.menu.onSettingsChange?.((s) => this.applySettings(s));
     }
     this.menu.show();
     engine.bus.emit('ui:menu', { open: true });
     if (this._hayOtra) this._otraVersion();
-    this._prepara();
+    if (this.world) this._prepara(); else this._adelantaComun(); // de los mapas, nada hasta que se elija uno
   }
 
   _placeMenuCamera(dt) {
@@ -825,9 +990,12 @@ class Game {
     if (!this.compilador?.activo || !this.world) { engine.setQuality(this.settings.quality); return; }
     const previa = this._listo; // la que ya estuviera en marcha: una posterior espera ella a este cambio
     this._recompilando ??= (async () => {
-      const avance = tramo(0, 0.8, 'Ajustando la calidad…');
-      showLoading('Ajustando la calidad…');
-      avance(0);
+      const mia = $('loading').classList.contains('hidden'); // si ya había una espera (la primera medida del equipo), la quita quien la puso
+      if (mia) this._viste();
+      const { sombreadores, reflejos } = tiemposDe(this.world.id);
+      preve({ sombreadores, reflejos });
+      const avance = fase('sombreadores', 'Ajustando la calidad…');
+      showLoading();
       try {
         await pinta();
         // lo que el menú prepara por detrás compila para las imágenes intermedias que se van a rehacer: que acabe antes
@@ -843,61 +1011,77 @@ class Game {
           this._sinCapturar = false;
           await this.compilador.todo(avance);
         } while (hecha !== this.settings.quality);
-        if (pedida) await engine.captureProbes(tramo(0.8, 1, 'Capturando reflejos…'));
+        avance(1);
+        if (pedida) await engine.captureProbes(fase('reflejos', 'Capturando reflejos…'));
+        barra.acaba('reflejos');
       } catch (e) {
         console.error('[main] cambio de calidad', e);
       } finally {
         this._sinCapturar = false;
         this._recompilando = null;
-        hideLoading();
+        if (mia) hideLoading();
       }
     })();
     return this._recompilando;
   }
 
   // ------------------------------------------------------------------ partida
-  async startMatch(opts = {}) {
-    try {
-      await this._startMatch(opts);
-    } catch (e) {
-      if (e.corte && !caida) { // sin soldados, o con un arma provisional, no se empieza
-        console.warn('[main] despliegue cortado:', e.message);
+  /** Despliega: carga el mapa si no es el que hay y empieza la partida. Pulsar otra vez mientras tanto no hace nada. */
+  startMatch(opts = {}) {
+    return (this._desplegando ??= this._despliega(opts).finally(() => { this._desplegando = this._enMarcha = null; this._adelantaComun(); }));
+  }
+
+  async _despliega(opts) {
+    await null; // que `_desplegando` esté ya puesto
+    this._enMarcha = opts;
+    const conMenu = !DEV && !!this.mods.menuMod?.MainMenu;
+    const jugando = await this._insiste(async () => {
+      try { await this._startMatch(opts); } catch (e) {
         this.endSession();
-        await this._sinRed();
-        this.startMatch(opts);
-        return;
+        this.engine._holdRender = false;
+        this.state = 'menu';
+        showDevError('startMatch: ' + (e.stack || e.message));
+        throw e;
       }
-      // Si algo falla al desplegar, se informa y se vuelve al menú (sin dejar la pantalla de carga colgada)
-      console.error('[main] error al empezar la partida', e);
-      this.engine._holdRender = false;
-      showDevError('startMatch: ' + (e.stack || e.message));
-      setLoading(null, 'Error al desplegar: ' + e.message);
-      setTimeout(() => {
-        hideLoading();
-        if (this.mods.menuMod?.MainMenu) this.quitToMenu();
-      }, 4000);
-    }
+    }, conMenu);
+    this._retomado = 0;
+    if (jugando) return;
+    // han preferido volver al menú: fuera lo que hubiera llegado del mapa
+    const { assets } = this.engine;
+    adelanta(null);
+    if (!this.world) { assets.cambiaMapa(); this._limpiando = assets.sueltaAnterior(); }
+    this.quitToMenu();
+    hideLoading();
   }
 
   async _startMatch({ mode = 'tdm', loadout = {}, map = null } = {}) {
     const { engine } = this;
     if (this.session) this.endSession();
     await this._recompilando;
-    if (map && map !== this.world?.id) {
-      this.menu?.hide();
-      await this.switchMap(map);
-    }
-    // Pantalla de despliegue: tapa la aparición de bots y el precalentamiento de sombreadores
-    const lugar = `Desplegando en ${mapInfo(this.world?.id ?? this.mapId).article}…`;
+    const nuevo = map ? map !== this.world?.id : !this.world, id = nuevo ? map || this.mapId : this.world.id;
+    let listo = !nuevo && this._listo?.world === this.world && this._listo;
+    const lugar = `Desplegando en ${mapInfo(id).article}…`, t = tiemposDe(id);
+    await this._viste({ mapa: mapInfo(id), modo: MODES[mode], tipo: nuevo ? 'carga' : 'despliegue' });
+    preve(nuevo ? { ...this._fasesDeMapa(id), preparado: t.preparado + (this.equipo.falta ? 4 : 0), despliegue: t.despliegue, final: t.final } : { preparado: listo ? 5 * (1 - listo.avance) : 0, despliegue: 0.3, final: 0.5 });
     showLoading(lugar);
-    setLoading(0, lugar);
     this.menu?.hide();
+    engine.assets.compressor.suave = false;
+    if (nuevo) await this.switchMap(id);
     // con la pantalla tapada no se dibuja: solo quitaba tiempo a la carga
     engine._holdRender = true;
-    if (this._listo?.world === this.world) { // lo que quede por preparar del menú
-      const reloj = setInterval(() => setLoading(0.5 * this._listo.avance, lugar), 100);
-      try { await this._listo.promesa; } finally { clearInterval(reloj); }
+    const avanza = fase('preparado', lugar);
+    if (nuevo && !DEV) {
+      if (ahorraDatos()) this.audio?.preloadAll?.(); // los sonidos, que en el menú no se bajaron
+      await this._comun();
+      this._prepara(); // antes de la primera partida, para que también la segunda empiece al momento
+      listo = this._listo;
     }
+    if (listo) { // y si viene del menú, lo que quede
+      const reloj = setInterval(() => avanza(listo.avance), 100);
+      try { await listo.promesa; } finally { clearInterval(reloj); }
+    }
+    avanza(1);
+    const pone = fase('despliegue', lugar);
     await recuperaCortes(); // lo que no llegó mientras se preparaba
     await pinta();
     if (this._menuCam) { engine.removeSystem(this._menuCam); this._menuCam = null; }
@@ -938,7 +1122,7 @@ class Game {
         engine.addSystem(ws);
         session.systems.push(ws);
         await ws.equip?.({ primary: loadout.primary || 'toro_ar', secondary: loadout.secondary || 'bravo_pistol', grenades: 2 });
-        setLoading(0.55, lugar);
+        pone(0.4);
       } catch (e) {
         console.error('[main] WeaponSystem falló', e);
         showDevError('WeaponSystem: ' + e.message);
@@ -966,9 +1150,9 @@ class Game {
           const s = match.pickSpawn(fake);
           const bot = await bm.spawn({ team, name: names[n++ % names.length], position: s.position.clone(), yaw: s.yaw });
           if (bot) match.addParticipant(bot);
-          setLoading(0.6 + 0.2 * (n / total), lugar);
+          pone(0.5 + 0.4 * (n / total));
         };
-        const m = MODES[mode] || MODES.tdm;
+        const m = match.mode; // con los jugadores que diga el mapa
         const total = m.teams ? m.botsPerTeam[0] + m.botsPerTeam[1] : m.bots;
         if (m.teams) {
           const [allies, enemies] = m.botsPerTeam;
@@ -1018,17 +1202,31 @@ class Game {
     mark('match-setup');
     const recoge = session.weapons?.muestraTodas?.();
     session.bots?.assets?.subeTodo?.();
-    try { await this.compilador.todo(tramo(0.8, 1, lugar)); } finally { recoge?.(); }
+    pone(1);
+    const avance = fase('final', lugar);
+    try { await this.compilador.todo((k) => avance(0.9 * k)); } finally { recoge?.(); }
     engine._holdRender = false;
     for (let i = 0; i < 8; i++) await pinta(); // los primeros fotogramas de verdad (caminos de los bots, sondas, sombras) salen lentos: aún tapados
     mark('match-ready');
     this._sueltaViejos();
     engine.guard.comprueba();
+    avance(1);
+    if (nuevo) this._apuntaTiempos(id);
+    barra?.fin();
+    engine.input.reset(); // lo que se haya movido y pulsado esperando no entra en la partida
+    engine.input.endFrame();
     hideLoading();
     // Captura del ratón sin un clic extra: el clic en "Desplegar" sigue contando como gesto del usuario
     // durante unos segundos. Si el navegador no la concede, queda el aviso "Haz clic para jugar".
     if (!engine.input.locked) this._pideCaptura();
     window.__BDB_READY = true;
+  }
+
+  /** Cuánto ha tardado cada fase en este equipo: con eso cuenta la barra la próxima vez. */
+  _apuntaTiempos(id) {
+    const t = {};
+    for (const f of Object.keys(TIEMPOS)) if (barra?.dura(f) > 0.05 && !(this._bajados > 1e6 && ['mundo', 'preparado'].includes(f))) t[f] = +barra.dura(f).toFixed(1); // lo que tarda la red no dice nada de la próxima
+    if (!carga.tapada) apunta(CLAVE_TIEMPOS, id, { ...apuntado(CLAVE_TIEMPOS, id), ...t }); // en una pestaña de fondo todo va más despacio
   }
 
   _setupClickToPlay() {
@@ -1040,12 +1238,11 @@ class Game {
     };
     if (!this._clickBound) {
       canvas.addEventListener('click', lock);
-      el.addEventListener('click', () => { el.style.display = 'none'; lock(); });
+      el.addEventListener('click', lock); // se quita cuando el navegador la concede
       this._clickBound = true;
     }
-    if (!DEV && !this.engine.input.locked && !this.mando.activo) el.style.display = 'flex';
     if (!this._lockHideBound) {
-      this.engine.bus.on('input:lock', () => { el.style.display = 'none'; });
+      this.engine.bus.on('input:lock', () => this._espera(false));
       this._lockHideBound = true;
     }
   }
@@ -1057,7 +1254,7 @@ class Game {
     engine.paused = true;
     this._contexto();
     if (engine.input.locked) engine.input.exitLock(); // se ha pausado con el mando: el ratón tiene que poder usar el menú
-    $('click-to-play').style.display = 'none';
+    this._espera(false);
     if (this.mods.pauseMod?.PauseMenu) {
       if (!this.pauseMenu) {
         this.pauseMenu = new this.mods.pauseMod.PauseMenu({ engine, bus: engine.bus, settings: this.settings });
@@ -1116,6 +1313,7 @@ class Game {
     clearTimeout(this._finReloj);
     this.endSession();
     this.mando.quema(); // el botón con el que se sale no pulsa nada en el menú
+    this._espera(false);
     this.engine.paused = false;
     this.pauseMenu?.hide();
     this.engine.input.exitLock();

@@ -1,14 +1,14 @@
 # Audio — Battle de Barrio
 
-El banco es **híbrido**: 125 de los 191 sonidos parten de **grabaciones reales con licencia CC0** (disparos de las
+El banco es **híbrido**: 140 de los 219 sonidos parten de **grabaciones reales con licencia CC0** (disparos de las
 cinco armas, mecánica, casquillos, pasos, impactos, balas, granada, cuchillo, explosiones y ambiente), cortadas,
 procesadas y mezcladas con capas sintéticas propias; el resto (interfaz, música, rachas, respiraciones, algunas
 capas de jugador y de ambiente) es síntesis propia hecha con los scripts de `tools/audio/`. Si una grabación no
 está en la caché, el build vuelve al generador sintético de antes: el banco siempre está completo.
 Nada del banco nombra armas o marcas reales (los archivos de la librería de armas se citan por su código neutro).
 
-- **Banco**: `public/assets/audio/<categoría>/*.ogg` — OGG Vorbis 48 kHz (calidad 3–6), 586 archivos,
-  **15,5 MB** (presupuesto 30 MB), 2–7 variantes *round-robin* en los sonidos frecuentes. Índice:
+- **Banco**: `public/assets/audio/<categoría>/*.ogg` — OGG Vorbis 48 kHz (calidad 3–6), 688 archivos,
+  **17,9 MB** (presupuesto 30 MB), 2–7 variantes *round-robin* en los sonidos frecuentes. Índice:
   `public/assets/audio/manifest.json` y `src/audio/soundManifest.js` (generados).
 - **Runtime**: `src/audio/` (WebAudio puro, sin dependencias, sin importar three.js).
 - **Fuentes y licencias**: sección [Fuentes grabadas](#fuentes-grabadas-cc0) (autor, licencia, URL y uso de cada
@@ -316,7 +316,7 @@ node tools/audio/ir_metrics.mjs
 ```
 
 Generadores sintéticos: `gen/weapons.py`, `gen/mechanics.py`, `gen/footsteps.py`, `gen/impacts.py`,
-`gen/feedback.py`, `gen/explosions.py`, `gen/ambience.py`, `gen/music.py`; grabados: `gen/rec_*.py`; utilidades en
+`gen/feedback.py`, `gen/explosions.py`, `gen/ambience.py`, `gen/verbena.py` (con alguna grabación), `gen/calas.py`, `gen/barrio.py` (con alguna grabación), `gen/music.py`; grabados: `gen/rec_*.py`; utilidades en
 `lib/` (síntesis modal, ondas de Friedlander y N, filtros, limitador con anticipación, IR procedurales, fuentes
 en movimiento con Doppler, Karplus-Strong, `rec.py` para leer y cortar grabaciones). Cada variante usa una semilla
 derivada de su nombre: la regeneración es determinista.
@@ -341,14 +341,14 @@ derivada de su nombre: la regeneración es determinista.
 
 ## Fuentes grabadas (CC0)
 <!-- SOURCES:BEGIN -->
-173 fuentes descargadas (500 MB, solo en `tools/audio/_cache/`, no se distribuyen); **114 usadas** en el banco. Licencia comprobada archivo por archivo al descargar (2026-12-22): todas CC0 1.0. Huella sha256, tamaño y prueba de licencia de cada una: `tools/audio/sources.lock.json`.
+173 fuentes descargadas (500 MB, solo en `tools/audio/_cache/`, no se distribuyen); **119 usadas** en el banco. Licencia comprobada archivo por archivo al descargar (2026-12-22): todas CC0 1.0. Huella sha256, tamaño y prueba de licencia de cada una: `tools/audio/sources.lock.json`.
 
 #### Paquetes y archivos sueltos
 
 | fuente | autor | licencia y prueba | uso en el banco |
 |---|---|---|---|
 | [The Free Firearm Sound Library — Prepared SFX Library (56 WAV 96 kHz/24 bit)](https://opengameart.org/content/the-free-firearm-sound-library) | Ben Jaszczak, Brian Nelson, Kevin Heras y Matthew Nanney (Kickstarter 2013); réplica en OGA subida por bart | CC0 1.0: Página de OpenGameArt: License(s) CC0; Web original archivada (17-12-2014): https://web.archive.org/web/20141217041948/http://freefirearmsfx.com/ — «Our team holds CC0 NO RIGHTS RESERVED for this library. It may be used without royalty or credit» | disparos cercanos y a media distancia de las cinco armas — `bravo_pistol.*` (6), `chispa_smg.*` (6), `halcon_sr.*` (6), `toro_ar.*` (6), `trueno_sg.*` (6) |
-| [Kenney — Impact Sounds 1.0 (130 OGG)](https://kenney.nl/assets/impact-sounds) | Kenney (www.kenney.nl) | CC0 1.0: License.txt del paquete: «License: (Creative Commons Zero, CC0)» | capas de impacto (piedra, metal, chapa, madera, cristal, tierra, blando) y pasos (hormigón, madera, hierba, chapa) — `bullet.ricochet`, `foot.*` (7), `impact.*` (10), `melee.hit` |
+| [Kenney — Impact Sounds 1.0 (130 OGG)](https://kenney.nl/assets/impact-sounds) | Kenney (www.kenney.nl) | CC0 1.0: License.txt del paquete: «License: (Creative Commons Zero, CC0)» | capas de impacto (piedra, metal, chapa, madera, cristal, tierra, blando) y pasos (hormigón, madera, hierba, chapa) — `amb.ja.cierre`, `amb.ja.persiana`, `bullet.ricochet`, `foot.*` (8), `impact.*` (12), `melee.hit` |
 | [Kenney — RPG Audio 1.0 (50 OGG)](https://kenney.nl/assets/rpg-audio) | Kenney (www.kenney.nl) | CC0 1.0: License.txt del paquete: «License: (Creative Commons Zero, CC0)» | desenfundar el cuchillo; capas de la anilla y del lanzamiento de la granada — `grenade.pin`, `grenade.throw`, `wpn.draw_knife` |
 | [Shotgun Reload Sound effects](https://opengameart.org/content/shotgun-reload-sound-effects) | zer0_sol | CC0 1.0: Página de OpenGameArt: License(s) CC0; «Feel free to use these sounds without attribution» | corredera de escopeta y carga de cartuchos — `trueno_sg.pump`, `trueno_sg.shell_in` |
 | [Handgun Reload Sound Effect](https://opengameart.org/content/handgun-reload-sound-effect) | zer0_sol | CC0 1.0: Página de OpenGameArt: License(s) CC0; «No attribution required» | botón y golpe de cargador (recargas de todas las armas, re-afinado por tamaño) — `bravo_pistol.mag_out`, `chispa_smg.mag_out`, `halcon_sr.mag_out`, `toro_ar.mag_out` |
@@ -356,7 +356,7 @@ derivada de su nombre: la regeneración es determinista.
 | [Equipment Clicks II](https://opengameart.org/content/equipment-clicks-ii) | LFA | CC0 1.0: Página de OpenGameArt: License(s) CC0 | descargado, **no usado** |
 | [Gun Reload Sound Effects](https://opengameart.org/content/gun-reload-sound-effects) | BMacZero (Brian MacIntosh) | CC0 1.0: Página de OpenGameArt: License(s) CC0; «Optionally credit Brian MacIntosh» | descargado, **no usado** |
 | [Metal Impact Sounds](https://opengameart.org/content/metal-impact-sounds) | BMacZero (Brian MacIntosh) | CC0 1.0: Página de OpenGameArt: License(s) CC0; «Optionally credit Brian MacIntosh» | impactos en metal — `bullet.ricochet`, `impact.metal` |
-| [75 CC0 breaking / falling / hit sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) | rubberduck | CC0 1.0: Página de OpenGameArt: License(s) CC0 | escombros, roturas y golpes (impactos, granada) — `explosion.big`, `explosion.close`, `explosion.debris`, `impact.brick`, `impact.metal`, `impact.plaster` |
+| [75 CC0 breaking / falling / hit sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) | rubberduck | CC0 1.0: Página de OpenGameArt: License(s) CC0 | escombros, roturas y golpes (impactos, granada) — `explosion.big`, `explosion.close`, `explosion.debris`, `impact.brick`, `impact.chapa`, `impact.metal`, `impact.plaster` |
 | [35 wooden cracks/hits/destructions](https://opengameart.org/content/35-wooden-crackshitsdestructions) | Independent.nu (subido por qubodup) | CC0 1.0: Página de OpenGameArt: License(s) CC0 | impactos en madera — `impact.wood` |
 | [Fantozzi's Footsteps (Grass/Sand & Stone)](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone) | Fantozzi (subido por qubodup) | CC0 1.0: Página de OpenGameArt: License(s) CC0 (pasos tomados de un pack CC0 del autor) | pasos sobre piedra (adoquín, baldosa) y tierra — `foot.cobble.walk`, `foot.dirt.walk`, `foot.tile.sprint`, `foot.tile.walk` |
 | [42 Snow and Gravel Footsteps](https://opengameart.org/content/42-snow-and-gravel-footsteps) | Corsica_S (extraídos por Iwan Gabovitch) | CC0 1.0: Página de OpenGameArt: License(s) CC0; el autor dio permiso para publicarlos como CC0 | descargado, **no usado** |
@@ -368,41 +368,44 @@ Licencia CC0 1.0 (https://bigsoundbank.com/licenses.html; el JSON-LD de cada pá
 
 | id | título original | sonidos del juego |
 |---|---|---|
-| [0085](https://bigsoundbank.com/step-on-gravel-s0085.html) | Step on gravels | `foot.dirt.walk`, `foot.gravel.walk` |
+| [0085](https://bigsoundbank.com/step-on-gravel-s0085.html) | Step on gravels | `foot.dirt.walk`, `foot.gravel.walk`, `foot.picon.walk` |
 | [0104](https://bigsoundbank.com/rooster-s0104.html) | Rooster | `amb.rooster` |
 | [0135](https://bigsoundbank.com/church-bell-s0135.html) | Church Bell | `amb.bell` |
+| [0147](https://bigsoundbank.com/whistling-of-the-wind-1-s0147.html) | Whistling of the Wind #1 | `amb.ja.racha` |
 | [0165](https://bigsoundbank.com/man-footsteps-on-the-wooden-floor-s0165.html) | Man Footsteps on the Wooden Floor | `foot.wood.walk` |
 | [0283](https://bigsoundbank.com/song-of-rooster-s0283.html) | Rooster Song | `amb.rooster` |
 | [0327](https://bigsoundbank.com/knife-blade-scraped-on-a-stone-1-s0327.html) | Knife blade scraped on a stone #1 | `melee.hit_world` |
 | [0328](https://bigsoundbank.com/knife-blade-scraped-on-a-stone-2-s0328.html) | Knife blade scraped on a stone #2 | `melee.hit_world` |
 | [0329](https://bigsoundbank.com/knife-blade-scraped-on-a-stone-3-s0329.html) | Knife blade scraped on a stone #3 | `melee.hit_world` |
 | [0474](https://bigsoundbank.com/song-of-a-rooster-s0474.html) | Song of a Rooster | `amb.rooster` |
-| [0510](https://bigsoundbank.com/steps-on-gravels-s0510.html) | Footsteps on gravels #1 | `foot.dirt.sprint`, `foot.gravel.walk` |
-| [0514](https://bigsoundbank.com/footsteps-shoe-on-concrete-s0514.html) | Footsteps, Shoe on Concrete | `foot.asphalt.sprint`, `foot.concrete.sprint`, `foot.glass.sprint`, `foot.metal.sprint` |
+| [0510](https://bigsoundbank.com/steps-on-gravels-s0510.html) | Footsteps on gravels #1 | `foot.dirt.sprint`, `foot.gravel.walk`, `foot.picon.walk` |
+| [0514](https://bigsoundbank.com/footsteps-shoe-on-concrete-s0514.html) | Footsteps, Shoe on Concrete | `foot.*` (5) |
+| [0576](https://bigsoundbank.com/canvas-bag-on-floor-s0576.html) | Canvas bag on floor | `amb.ja.lona` |
 | [0606](https://bigsoundbank.com/step-shoe-on-stone-staircase-s0606.html) | Step, Shoe on Stone Staircase | `foot.cobble.sprint`, `foot.cobble.walk`, `foot.tile.sprint`, `foot.tile.walk` |
 | [0612](https://bigsoundbank.com/small-dog-barking-s0612.html) | Small dog barking | `amb.dog` |
+| [0625](https://bigsoundbank.com/strong-wind-in-a-village-s0625.html) | Strong Wind in a Village | `amb.ja.racha`, `amb.ja.viento` |
 | [0690](https://bigsoundbank.com/shoes-in-the-water-s0690.html) | Shoes in the Water | `foot.water.sprint`, `foot.water.walk` |
 | [0854](https://bigsoundbank.com/steps-in-the-short-grass-s0854.html) | Steps in the short grass | `foot.grass.walk` |
-| [0907](https://bigsoundbank.com/wind-in-shrub-s0907.html) | Wind in shrub | `amb.alb.wind` |
+| [0907](https://bigsoundbank.com/wind-in-shrub-s0907.html) | Wind in shrub | `amb.*` (5) |
 | [0913](https://bigsoundbank.com/fountain-of-a-japanese-temple-s0913.html) | Fountain of a Japanese Temple | `amb.alb.fountain` |
 | [1015](https://bigsoundbank.com/swallows-1-s1015.html) | Swallows #1 | `amb.swallows` |
+| [1020](https://bigsoundbank.com/field-cricket-s1020.html) | Field cricket | `amb.mp.grillos` |
 | [1022](https://bigsoundbank.com/fall-of-stone-s1022.html) | Fall of Stone | `explosion.big`, `explosion.close`, `explosion.debris` |
-| [1020](https://bigsoundbank.com/field-cricket-s1020.html) | Field Cricket | `amb.mp.grillos` |
 | [1023](https://bigsoundbank.com/explosion-far-away-s1023.html) | Explosion far Away #1 | `explosion.big_far`, `explosion.far` |
 | [1061](https://bigsoundbank.com/small-dogs-bark-growl-2-s1061.html) | 2 small dogs bark and growl #2 | `amb.dog` |
 | [1067](https://bigsoundbank.com/50-birds-fly-away-s1067.html) | 50 Birds Fly Away | `amb.sparrows_flee` |
 | [1068](https://bigsoundbank.com/50-birds-are-sleeping-s1068.html) | 50 birds are sleeping | `amb.sparrow` |
-| [1117](https://bigsoundbank.com/footsteps-on-gravels-2-s1117.html) | Footsteps on gravels #2 | `foot.gravel.sprint`, `foot.gravel.walk` |
-| [1137](https://bigsoundbank.com/firecracker-with-wick-1-s1137.html) | Firecracker with wick #1 | `explosion.big`, `explosion.close`, `amb.mp.petardo` |
-| [1138](https://bigsoundbank.com/firecracker-with-wick-2-s1138.html) | Firecracker with wick #2 | `explosion.big`, `explosion.close`, `amb.mp.petardo` |
-| [1139](https://bigsoundbank.com/firecracker-with-wick-3-s1139.html) | Firecracker with wick #3 | `explosion.close`, `amb.mp.petardo` |
-| [1140](https://bigsoundbank.com/firecracker-with-wick-4-s1140.html) | Firecracker with wick #4 | `amb.mp.petardo` |
+| [1117](https://bigsoundbank.com/footsteps-on-gravels-2-s1117.html) | Footsteps on gravels #2 | `foot.gravel.sprint`, `foot.gravel.walk`, `foot.picon.sprint`, `foot.picon.walk` |
+| [1137](https://bigsoundbank.com/firecracker-with-wick-1-s1137.html) | Firecracker with wick #1 | `amb.mp.petardo`, `explosion.big`, `explosion.close` |
+| [1138](https://bigsoundbank.com/firecracker-with-wick-2-s1138.html) | Firecracker with wick #2 | `amb.mp.petardo`, `explosion.big`, `explosion.close` |
+| [1139](https://bigsoundbank.com/firecracker-with-wick-3-s1139.html) | Firecracker with wick #3 | `amb.mp.petardo`, `explosion.close` |
+| [1140](https://bigsoundbank.com/firecracker-with-wick-4-s1140.html) | Firecracker with wick #4 | `amb.mp.petardo` |
 | [1237](https://bigsoundbank.com/climbing-carabiner-1-s1237.html) | Climbing carabiner #1 | `grenade.pin` |
 | [1238](https://bigsoundbank.com/climbing-carabiner-2-s1238.html) | Climbing carabiner #2 | `grenade.pin` |
 | [1254](https://bigsoundbank.com/steps-in-the-grass-quick-s1254.html) | Steps in the grass, quick | `foot.grass.sprint`, `impact.grass` |
-| [1305](https://bigsoundbank.com/dig-with-a-shovel-s1305.html) | Dig With a Shovel | `impact.dirt` |
-| [1318](https://bigsoundbank.com/fast-steps-on-concrete-s1318.html) | Fast Steps on Concrete | `foot.asphalt.walk`, `foot.concrete.walk`, `foot.glass.walk` |
-| [1319](https://bigsoundbank.com/fast-steps-on-concrete-s1319.html) | Fast Steps on Concrete | `foot.*` (5) |
+| [1305](https://bigsoundbank.com/dig-with-a-shovel-s1305.html) | Dig With a Shovel | `impact.dirt`, `impact.picon` |
+| [1318](https://bigsoundbank.com/fast-steps-on-concrete-s1318.html) | Fast Steps on Concrete | `foot.asphalt.walk`, `foot.caucho.walk`, `foot.concrete.walk`, `foot.glass.walk` |
+| [1319](https://bigsoundbank.com/fast-steps-on-concrete-s1319.html) | Fast Steps on Concrete | `foot.*` (6) |
 | [1355](https://bigsoundbank.com/bullet-case-9-mm-on-concrete-1-s1355.html) | Cartridge case 9 mm on concrete #1 | `casing.*` (5) |
 | [1356](https://bigsoundbank.com/bullet-case-9-mm-on-concrete-2-s1356.html) | Cartridge case 9 mm on concrete #2 | `casing.*` (5) |
 | [1357](https://bigsoundbank.com/bullet-case-9-mm-on-concrete-3-s1357.html) | Cartridge case 9 mm on concrete #3 | `casing.*` (5) |
@@ -424,6 +427,8 @@ Licencia CC0 1.0 (https://bigsoundbank.com/licenses.html; el JSON-LD de cada pá
 | [1518](https://bigsoundbank.com/steps-on-a-wooden-floor-4-s1518.html) | Steps on a wooden floor #4 | `foot.wood.sprint` |
 | [1530](https://bigsoundbank.com/splash-small-2-s1530.html) | Splash, small #2 | `impact.water` |
 | [1533](https://bigsoundbank.com/splash-small-5-s1533.html) | Splash, small #5 | `impact.water` |
+| [1773](https://bigsoundbank.com/falling-sheet-steel-bar-3-s1773.html) | Falling sheet steel bar #3 | `amb.ja.chapa` |
+| [1777](https://bigsoundbank.com/fall-2-sheet-steel-bars-2-s1777.html) | Fall 2 sheet steel bars #2 | `amb.ja.chapa` |
 | [1797](https://bigsoundbank.com/whoosh-5-s1797.html) | Whoosh #5 | `bullet.whizz`, `grenade.throw`, `melee.swing` |
 | [1798](https://bigsoundbank.com/whoosh-10-s1798.html) | Whoosh #10 | `bullet.whizz`, `grenade.throw` |
 | [1800](https://bigsoundbank.com/whoosh-7-s1800.html) | Whoosh #7 | `bullet.whizz`, `melee.swing` |
@@ -470,17 +475,17 @@ Licencia CC0 1.0 (https://bigsoundbank.com/licenses.html; el JSON-LD de cada pá
 | [2951](https://bigsoundbank.com/whip-crack-3-s2951.html) | Whip crack #3 | `bullet.crack` |
 | [2952](https://bigsoundbank.com/whip-crack-4-s2952.html) | Whip crack #4 | `bullet.crack` |
 | [3002](https://bigsoundbank.com/cicadas-s3002.html) | Cicadas | `amb.alb.cicadas` |
-| [3216](https://bigsoundbank.com/footsteps-on-gravels-4-s3216.html) | Footsteps on Gravels #4 | `foot.dirt.sprint`, `foot.gravel.sprint` |
+| [3216](https://bigsoundbank.com/footsteps-on-gravels-4-s3216.html) | Footsteps on Gravels #4 | `foot.dirt.sprint`, `foot.gravel.sprint`, `foot.picon.sprint` |
 | [3446](https://bigsoundbank.com/bell-1-o-clock-s3446.html) | Bell 1 O'clock | `amb.bell` |
 | [3572](https://bigsoundbank.com/barn-swallows-in-the-city-1-s3572.html) | Barn Swallows in the City #1 | `amb.alb.swallows` |
 
-Descargados y no usados (BigSoundBank): 0147, 0148, 0246, 0247, 0248, 0249, 0387, 0532, 0575, 0576, 0625, 0705, 1104, 1239, 1240, 1241, 1370, 1371, 1519, 1529, 1531, 1532, 1534, 1773, 1777, 1795, 1796, 1799, 1802, 1838, 1839, 1841, 2045, 2397, 2461, 2464, 2467, 2468, 2556, 2557, 2558, 2559, 2560, 2574, 2575, 2576, 2577, 2578, 2579, 2580, 2581, 2853, 2854, 3445.
+Descargados y no usados (BigSoundBank): 0148, 0246, 0247, 0248, 0249, 0387, 0532, 0575, 0705, 1104, 1239, 1240, 1241, 1370, 1371, 1519, 1529, 1531, 1532, 1534, 1795, 1796, 1799, 1802, 1838, 1839, 1841, 2045, 2397, 2461, 2464, 2467, 2468, 2556, 2557, 2558, 2559, 2560, 2574, 2575, 2576, 2577, 2578, 2579, 2580, 2581, 2853, 2854, 3445.
 
 <!-- SOURCES:END -->
 
 ## Lista de sonidos
 <!-- SOUNDS:BEGIN -->
-191 sonidos, 586 archivos OGG Vorbis (48 kHz), 14.79 MiB en total; 125 hechos a partir de grabaciones CC0 (origen **grab.**), el resto síntesis propia (**sint.**).
+219 sonidos, 688 archivos OGG Vorbis (48 kHz), 17.04 MiB en total; 140 hechos a partir de grabaciones CC0 (origen **grab.**), el resto síntesis propia (**sint.**).
 
 ### Disparos (`public/assets/audio/weapons/`)
 
@@ -576,6 +581,8 @@ Descargados y no usados (BigSoundBank): 0147, 0148, 0246, 0247, 0248, 0249, 0387
 |---|---|---|---|---|---|
 | `foot.asphalt.sprint` | grab. | 6 | 0.15–0.17 s | mono | recorded step on asphalt (run) |
 | `foot.asphalt.walk` | grab. | 6 | 0.16–0.31 s | mono | recorded step on asphalt (walk) |
+| `foot.caucho.sprint` | grab. | 6 | 0.20–0.20 s | mono | Footstep on poured rubber (sprint) |
+| `foot.caucho.walk` | grab. | 6 | 0.28–0.35 s | mono | Footstep on poured rubber (walk) |
 | `foot.cobble.sprint` | grab. | 6 | 0.12–0.18 s | mono | recorded step on cobble (run) |
 | `foot.cobble.walk` | grab. | 6 | 0.14–0.31 s | mono | recorded step on cobble (walk) |
 | `foot.concrete.sprint` | grab. | 6 | 0.17–0.18 s | mono | recorded step on concrete (run) |
@@ -595,6 +602,9 @@ Descargados y no usados (BigSoundBank): 0147, 0148, 0246, 0247, 0248, 0249, 0387
 | `foot.mantle_high` | sint. | 2 | 0.37–0.41 s | mono | climb a high ledge (> 1.1 m): hand slaps + gear + soft effort exhale |
 | `foot.metal.sprint` | grab. | 6 | 0.37–0.42 s | mono | recorded step on metal (run) |
 | `foot.metal.walk` | grab. | 6 | 0.36–0.36 s | mono | recorded step on metal (walk) |
+| `foot.mojado` | sint. | 5 | 0.18–0.21 s | mono | Wet sole, layered over any footstep |
+| `foot.picon.sprint` | grab. | 6 | 0.15–0.21 s | mono | Footstep on volcanic gravel (sprint) |
+| `foot.picon.walk` | grab. | 6 | 0.17–0.26 s | mono | Footstep on volcanic gravel (walk) |
 | `foot.slide` | sint. | 2 | 0.91–0.98 s | mono | sprint slide on concrete |
 | `foot.tile.sprint` | grab. | 6 | 0.09–0.18 s | mono | recorded step on tile (run) |
 | `foot.tile.walk` | grab. | 6 | 0.26–0.31 s | mono | recorded step on tile (walk) |
@@ -611,6 +621,8 @@ Descargados y no usados (BigSoundBank): 0147, 0148, 0246, 0247, 0248, 0249, 0387
 | `bullet.ricochet` | grab. | 4 | 0.57–0.69 s | mono | ricochet (real metal ping + whine) |
 | `bullet.whizz` | grab. | 4 | 0.32 s | mono | subsonic pass-by (recorded swish, sped up) |
 | `impact.brick` | grab. | 6 | 0.48–0.52 s | mono | bullet impact on brick (recorded material + synthetic snap) |
+| `impact.caucho` | grab. | 4 | 0.23–0.31 s | mono | Bullet into poured rubber |
+| `impact.chapa` | grab. | 5 | 0.59–0.68 s | mono | Bullet into large hollow sheet metal |
 | `impact.concrete` | grab. | 6 | 0.33–0.42 s | mono | bullet impact on concrete (recorded material + synthetic snap) |
 | `impact.dirt` | grab. | 6 | 0.37–0.42 s | mono | bullet impact on dirt (recorded material + synthetic snap) |
 | `impact.fabric` | grab. | 6 | 0.14–0.16 s | mono | bullet impact on fabric (recorded material + synthetic snap) |
@@ -618,6 +630,7 @@ Descargados y no usados (BigSoundBank): 0147, 0148, 0246, 0247, 0248, 0249, 0387
 | `impact.glass` | grab. | 6 | 0.58–0.94 s | mono | bullet impact on glass (recorded material + synthetic snap) |
 | `impact.grass` | grab. | 6 | 0.22–0.28 s | mono | bullet impact on grass (recorded material + synthetic snap) |
 | `impact.metal` | grab. | 6 | 0.17–0.50 s | mono | bullet impact on metal (recorded material + synthetic snap) |
+| `impact.picon` | grab. | 4 | 0.57–0.57 s | mono | Bullet into volcanic gravel |
 | `impact.plaster` | grab. | 6 | 0.29–0.33 s | mono | bullet impact on plaster (recorded material + synthetic snap) |
 | `impact.tile` | grab. | 6 | 0.26–0.28 s | mono | bullet impact on tile (recorded material + synthetic snap) |
 | `impact.water` | grab. | 6 | 0.67–0.80 s | mono | bullet impact on water (recorded material + synthetic snap) |
@@ -693,10 +706,30 @@ Descargados y no usados (BigSoundBank): 0147, 0148, 0246, 0247, 0248, 0249, 0387
 | `amb.birds` | sint. | 1 | 60.00 s (bucle) | estéreo | sparrows, distant swifts and pigeons bed (60 s loop) |
 | `amb.car_pass` | sint. | 2 | 5.39–6.55 s | mono | car passing in a side street |
 | `amb.city` | sint. | 1 | 60.00 s (bucle) | estéreo | distant city/traffic bed, far car & moped passes, far horn/dog (60 s loop) |
+| `amb.cl.chicharra` | sint. | 1 | 16.00 s (bucle) | mono | Calas: one cicada in a pine (16 s loop) |
+| `amb.cl.gaviota` | sint. | 5 | 3.21–5.38 s | mono | Calas: distant gulls |
+| `amb.cl.obra` | sint. | 4 | 4.30 s | mono | Calas: stopped building site: tarpaulin, scaffold tube |
+| `amb.cl.ola` | sint. | 6 | 5.60 s | mono | Calas: one small wave: break at 0.5 s, run-up, backwash |
+| `amb.cl.orilla` | sint. | 1 | 40.00 s (bucle) | mono | Calas: steady wash at the waterline (40 s loop) |
 | `amb.dog` | grab. | 6 | 1.89–3.39 s | mono | real dog barks, distant |
 | `amb.door` | sint. | 2 | 0.38 s | mono | door slam far away |
 | `amb.fountain` | sint. | 1 | 16.00 s (bucle) | mono | plaza fountain water (positional, 16 s loop) |
 | `amb.horn` | sint. | 2 | 0.66–0.96 s | mono | distant car horn |
+| `amb.ja.cable` | sint. | 1 | 20.00 s (bucle) | mono | Barri de Jaén: overhead cable humming in the wind (20 s loop) |
+| `amb.ja.canalon` | sint. | 1 | 12.00 s (bucle) | mono | Barri de Jaén: trickle inside a downpipe (12 s loop) |
+| `amb.ja.chapa` | grab. | 4 | 2.86–3.06 s | mono | Barri de Jaén: container wall buckling |
+| `amb.ja.cierre` | grab. | 3 | 2.23–2.96 s | mono | Barri de Jaén: shop roller shutter trembling |
+| `amb.ja.coche` | sint. | 2 | 7.50–8.49 s | mono | Barri de Jaén: car on the wet road up the hill |
+| `amb.ja.columpio` | sint. | 3 | 7.70–10.17 s | mono | Barri de Jaén: swing hook squeaking, 2.6 s period |
+| `amb.ja.goteo` | sint. | 2 | 22.00–26.00 s (bucle) | mono | Barri de Jaén: gutter dripping into a puddle (loops) |
+| `amb.ja.hojas` | grab. | 4 | 2.32–3.52 s | mono | Barri de Jaén: leaves dragged along the pavement |
+| `amb.ja.lona` | grab. | 6 | 2.61–4.17 s | mono | Barri de Jaén: tarpaulin flapping, no crack |
+| `amb.ja.persiana` | grab. | 4 | 1.88–2.68 s | mono | Barri de Jaén: loose window blind knocking |
+| `amb.ja.pino` | grab. | 4 | 2.99–3.93 s | mono | Barri de Jaén: fallen pine creaking |
+| `amb.ja.racha` | grab. | 4 | 7.60–8.93 s | estéreo | Barri de Jaén: one gust, peaks about 3 s in |
+| `amb.ja.radio` | sint. | 1 | 38.00 s (bucle) | mono | Barri de Jaén: bar radio, speech cadence without words (38 s loop) |
+| `amb.ja.tortola` | sint. | 3 | 7.27–11.05 s | mono | Barri de Jaén: collared dove |
+| `amb.ja.viento` | grab. | 1 | 34.00 s (bucle) | estéreo | Barri de Jaén: steady wind between houses (34 s loop) |
 | `amb.moped` | sint. | 2 | 5.30–6.90 s | mono | two-stroke moped passing |
 | `amb.mp.autillo` | sint. | 2 | 7.00–9.88 s | mono | scops owl |
 | `amb.mp.cohete` | sint. | 6 | 3.88–4.43 s | mono | distant rocket: whistle and thump |

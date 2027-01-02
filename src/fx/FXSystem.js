@@ -45,6 +45,10 @@ const SURF = {
   water: { kind: 'water', dust: [0.85, 0.9, 0.95], tint: [1, 1, 1], chunk: [1, 1, 1] },
   fabric: { kind: 'fabric', dust: [0.62, 0.6, 0.56], tint: [1, 1, 1], chunk: [0.5, 0.5, 0.5] },
   plastic: { kind: 'fabric', dust: [0.7, 0.7, 0.7], tint: [1, 1, 1], chunk: [0.6, 0.6, 0.6] },
+  // Barri de Jaén: caucho continuo, grava volcánica y chapa grande (contenedores): como la tela, la tierra y el metal
+  caucho: { kind: 'fabric', dust: [0.3, 0.32, 0.36], tint: [1, 1, 1], chunk: [0.16, 0.2, 0.3] },
+  picon: { kind: 'dirt', dust: [0.34, 0.24, 0.21], tint: [1, 1, 1], chunk: [0.2, 0.12, 0.1] },
+  chapa: { kind: 'metal', dust: [0.5, 0.5, 0.5], tint: [1, 1, 1], chunk: [0.4, 0.4, 0.42] },
 };
 
 // Trazadoras: hilo fino (2-3 cm, como mucho ~3 px en pantalla) y aditivo (el bloom pone el halo), con
@@ -65,6 +69,8 @@ const SHELL_TYPES = {
 
 /** Una luz el doble de fuerte se nota 1,4 veces más lejos. */
 const alcance = () => Math.sqrt(fxLighting.destello);
+
+const BLANCA = 2.1; // el agua deshecha devuelve casi toda la luz, y a contraluz más: a 1 salía gris contra el mar
 
 export class FXSystem {
   /**
@@ -148,9 +154,15 @@ export class FXSystem {
       this._offs.push(bus.on('hit', (e) => this.onHit(e)));
       this._offs.push(bus.on('weapon:fire', (e) => this.onWeaponFire(e)));
       this._offs.push(bus.on('explosion', (e) => this.explosion(e.position, e)));
+      // agua (mapas con mar): chapoteo al andar, al saltar dentro y de lo que cae en ella
+      this._offs.push(bus.on('footstep', (e) => { if (e?.surface === 'water') this._chapoteo(e); }));
+      this._offs.push(bus.on('land', (e) => { if (this.mar?.moja(e.position.x, e.position.y, e.position.z)) this.salpica(e.position, Math.min(2.6, e.impactSpeed * 0.32)); }));
+      this._offs.push(bus.on('agua', (e) => this.salpica(e.position, e.fuerza)));
     }
     this.syncLighting();
   }
+
+  get mar() { return this.engine.collision?.agua ?? null; }
 
   // ------------------------------------------------------------------ utilidades
   _t() {
@@ -514,26 +526,74 @@ export class FXSystem {
     }
   }
 
+  /** Bala en el agua: un surtidor fino que sube a plomo, se deshace y cae, y el anillo que deja. */
   _splash(point, pw) {
-    const n = this._count(12 * pw);
-    for (let i = 0; i < n; i++) {
-      const T = this._t();
-      const a = Math.random() * 6.283;
-      const r = rnd(0.2, 1.2);
-      T.x = point.x; T.y = point.y + 0.02; T.z = point.z;
-      T.vx = Math.cos(a) * r; T.vy = rnd(2.5, 6) * Math.sqrt(pw); T.vz = Math.sin(a) * r;
-      T.gravity = 9.8; T.drag = 0.6; T.life = rnd(0.4, 0.8); T.size0 = T.size1 = rnd(0.012, 0.025);
-      T.mode = 2; T.stretch = 0.05; T.r = T.g = 0.95; T.b = 1.0; T.alpha = 0.85; T.fadeIn = 0; T.fadePow = 0.8;
-      T.floorY = point.y - 0.02; T.bounce = 0;
+    const k = Math.sqrt(pw), y = point.y;
+    this.mar?.onda(point.x, point.z, 0.55 * k);
+    const nc = this._humo(9);
+    for (let i = 0; i < nc; i++) { // la columna: cuanto más arriba llega, más fina
+      const T = this._t(), f = (i + 0.6) / nc;
+      T.x = point.x + rnd(-0.02, 0.02); T.y = y + 0.03; T.z = point.z + rnd(-0.02, 0.02);
+      T.vx = rnd(-0.16, 0.16); T.vy = (0.9 + 4.6 * f) * k * rnd(0.85, 1.12); T.vz = rnd(-0.16, 0.16);
+      T.gravity = 9.8; T.drag = 0.7; T.life = rnd(0.34, 0.5) * (0.6 + 0.6 * f) * Math.sqrt(k); T.size0 = 0.12 * k * (1.25 - 0.6 * f); T.size1 = rnd(0.24, 0.36) * k; T.sizePow = 0.9;
+      T.r = T.g = BLANCA; T.b = BLANCA * 1.03; T.alpha = 1; T.fadeIn = 0; T.fadePow = 1; T.ero1 = 0.7; T.rotVel = rnd(-2, 2);
       this.alpha.emit(T);
     }
-    for (let i = 0; i < this._count(2); i++) {
+    for (let i = this._humo(6); i > 0; i--) { // y los hilos de agua que la envuelven
       const T = this._t();
-      T.x = point.x; T.y = point.y + 0.1; T.z = point.z; T.vy = rnd(0.5, 1.2); T.drag = 2;
-      T.life = rnd(0.6, 1.0); T.size0 = 0.1; T.size1 = 0.6; T.sizePow = 2; T.r = T.g = 0.9; T.b = 0.95;
-      T.alpha = 0.35; T.ero1 = 0.8;
+      T.x = point.x; T.y = y + 0.02; T.z = point.z; T.vx = rnd(-0.3, 0.3); T.vy = rnd(2.4, 5.4) * k; T.vz = rnd(-0.3, 0.3);
+      T.gravity = 9.8; T.drag = 0.6; T.life = 0.1 + T.vy * 0.11; T.size0 = 0.035 * k; T.size1 = 0.012; T.mode = 2; T.stretch = 0.055;
+      T.r = T.g = BLANCA; T.b = BLANCA * 1.03; T.alpha = 0.95; T.fadeIn = 0; T.fadePow = 0.7; T.floorY = y - 0.02; T.bounce = 0;
       this.alpha.emit(T);
     }
+    this._gotas(point.x, y, point.z, 12 * pw, 0.25, 1.15, 2 * k, 5.6 * k, 0.014);
+    this._flor(point.x, y, point.z, 0.36 * k, 0.8);
+  }
+
+  /** Gotas que saltan de un punto de la lámina: n, rapidez hacia fuera (v0…v1) y hacia arriba (s0…s1), tamaño en metros. */
+  _gotas(x, y, z, n, v0, v1, s0, s1, g, hx = 0, hz = 0) {
+    for (let i = this._count(n); i > 0; i--) {
+      const T = this._t(), a = Math.random() * 6.283, r = rnd(v0, v1);
+      T.x = x + Math.cos(a) * 0.03; T.y = y + 0.02; T.z = z + Math.sin(a) * 0.03;
+      T.vx = Math.cos(a) * r + hx; T.vy = rnd(s0, s1); T.vz = Math.sin(a) * r + hz;
+      T.gravity = 9.8; T.drag = 0.5; T.life = Math.min(1.3, 0.12 + T.vy * 0.21); T.size0 = T.size1 = g * rnd(0.7, 1.9);
+      T.mode = 2; T.stretch = 0.03; T.r = T.g = BLANCA; T.b = BLANCA * 1.03; T.alpha = 0.95; T.fadeIn = 0; T.fadePow = 0.5;
+      T.floorY = y - 0.02; T.bounce = 0;
+      this.alpha.emit(T);
+    }
+  }
+
+  /** Espuma que se abre a ras de agua y se deshace. */
+  _flor(x, y, z, r, alfa) {
+    const T = this._t();
+    T.x = x; T.y = y + r * 0.16; T.z = z; T.vy = 0.25; T.drag = 3; T.gravity = 0.6;
+    T.life = rnd(0.5, 0.75); T.size0 = r * 0.5; T.size1 = r * 1.7; T.sizePow = 0.8;
+    T.r = T.g = BLANCA * 0.95; T.b = BLANCA; T.alpha = alfa; T.fadeIn = 0.03; T.fadePow = 1.2; T.ero0 = 0.05; T.ero1 = 0.85;
+    this.alpha.emit(T);
+  }
+
+  /** Algo entra en el agua. fuerza: 1 una granada, 2,5 un cuerpo. */
+  salpica(p, fuerza = 1) {
+    const mar = this.mar;
+    if (!mar || !(fuerza > 0)) return;
+    const y = Math.max(mar.cota, p.y), k = Math.sqrt(fuerza);
+    mar.onda(p.x, p.z, 0.6 * fuerza);
+    this._gotas(p.x, y, p.z, 11 * fuerza, 0.4 * k, 1.5 * k, 1.1 * k, 3.1 * k, 0.018);
+    for (let i = this._humo(2 * k); i > 0; i--) this._flor(p.x + rnd(-0.1, 0.1) * fuerza, y, p.z + rnd(-0.1, 0.1) * fuerza, 0.34 * k, 0.9);
+  }
+
+  /** Un paso en el agua: anillo, y gotas hacia delante que dependen de lo honda que esté y de lo deprisa que se vaya. */
+  _chapoteo(e) {
+    const mar = this.mar, p = e.position;
+    if (!mar) return;
+    const h = e.hondo || 0, v = e.entity?.velocity, k = Math.min(1.5, (e.speed ?? 3) / 4), y = Math.max(mar.cota, p.y);
+    if (h > 0.02) mar.onda(p.x, p.z, (0.35 + Math.min(0.5, h)) * (0.6 + 0.5 * k));
+    this.engine.camera.getWorldPosition(_camPos);
+    if (_camPos.distanceToSquared(p) > 2500) return;
+    const flojo = e.crouch ? 0.4 : 1, hx = (v?.x || 0) * 0.45, hz = (v?.z || 0) * 0.45;
+    const ax = p.x + hx * 0.12, az = p.z + hz * 0.12;
+    this._gotas(ax, y, az, (h > 0.05 ? 9 : 5) * k * flojo, 0.3, 1.1 * k, 0.7, (h > 0.05 ? 2.3 : 1.5) * k, 0.014, hx, hz);
+    if (h > 0.05) this._flor(ax, y, az, 0.2 + 0.2 * k * flojo, 0.6 * flojo);
   }
 
   /** Impacto en personaje: bruma oscura y breve (sin gore). */
@@ -613,6 +673,8 @@ export class FXSystem {
     const floorY = this._floorBelow(_v.set(p.x, p.y + 0.3, p.z), 3);
     const onGround = p.y - floorY < 1.2;
     const gy = onGround ? floorY : p.y;
+    const mar = this.mar, agua = mar && p.y < mar.cota + 0.8 ? mar.hondo(p.x, floorY, p.z) : 0; // metros de agua donde estalla
+    if (agua > 0.12) { this._tromba(p, mar.cota, Math.min(1, agua / 0.7), R); return; }
 
     // luz y destello
     this.lights.flash(p.x, p.y + 0.6, p.z, 1, 0.62, 0.32, 650, 0.45, 26);
@@ -722,6 +784,42 @@ export class FXSystem {
       this.decals.add(_v.set(p.x, floorY, p.z), _n, 'scorch', rnd(3.0, 3.8), 1, 1, 1, 0.92);
     }
 
+    this._sacude(p, R);
+    void q;
+  }
+
+  /** Estalla bajo el agua: ni fuego ni polvo; una columna blanca que sube, se abre y cae alrededor. */
+  _tromba(p, y, k, R) {
+    this.lights.flash(p.x, y + 0.5, p.z, 0.9, 0.95, 1, 160, 0.16, 16);
+    for (let i = this._humo(22); i > 0; i--) { // chorros: lo primero que sale, a plomo y abriéndose
+      const T = this._t(), a = Math.random() * 6.283, sp = rnd(0.3, 3.2);
+      T.x = p.x + Math.cos(a) * 0.3; T.y = y; T.z = p.z + Math.sin(a) * 0.3; T.vx = Math.cos(a) * sp; T.vy = rnd(7, 13.5) * (0.75 + 0.25 * k); T.vz = Math.sin(a) * sp;
+      T.gravity = 9.8; T.drag = 0.35; T.life = rnd(0.8, 1.5); T.size0 = rnd(0.12, 0.26); T.size1 = 0.05; T.mode = 2; T.stretch = 0.09;
+      T.r = T.g = BLANCA; T.b = BLANCA * 1.03; T.alpha = 0.9; T.fadeIn = 0; T.fadePow = 0.8; T.floorY = y - 0.1; T.bounce = 0;
+      this.alpha.emit(T);
+    }
+    for (let i = this._humo(38); i > 0; i--) {
+      const T = this._t(), a = Math.random() * 6.283, f = Math.random(), r = rnd(0.1, 0.6), sp = rnd(0.3, 1.5) * (1.3 - f);
+      T.x = p.x + Math.cos(a) * r; T.y = y + rnd(0, 0.35); T.z = p.z + Math.sin(a) * r;
+      T.vx = Math.cos(a) * sp; T.vy = (3 + 9.5 * f) * (0.75 + 0.25 * k); T.vz = Math.sin(a) * sp;
+      T.gravity = 9.8; T.drag = 0.55; T.life = rnd(1, 1.6) * (0.75 + 0.5 * f); T.size0 = rnd(1, 1.7); T.size1 = rnd(2, 3.3) * (1.25 - 0.5 * f); T.sizePow = 0.7;
+      T.r = T.g = BLANCA * 0.8; T.b = BLANCA * 0.85; T.alpha = 1; T.fadeIn = 0; T.fadePow = 0.8; T.ero1 = 0.5; T.rotVel = rnd(-0.8, 0.8);
+      this.alpha.emit(T);
+    }
+    for (let i = this._humo(12); i > 0; i--) { // rocío que se queda en el aire, y la espuma que corre a ras de agua
+      const T = this._t(), a = Math.random() * 6.283, bajo = i % 2, sp = bajo ? rnd(3, 6) : rnd(0.4, 1.3);
+      T.x = p.x + Math.cos(a) * 0.5; T.y = y + (bajo ? 0.15 : rnd(1, 2.8)); T.z = p.z + Math.sin(a) * 0.5;
+      T.vx = Math.cos(a) * sp; T.vy = bajo ? 0.3 : rnd(0.6, 1.8); T.vz = Math.sin(a) * sp;
+      T.drag = bajo ? 2.6 : 1.2; T.gravity = bajo ? 0 : 0.5; T.life = rnd(1.2, 2.2); T.size0 = 0.6; T.size1 = rnd(1.8, 3); T.sizePow = 0.8;
+      T.r = T.g = BLANCA * 0.9; T.b = BLANCA * 0.95; T.alpha = bajo ? 0.85 : 0.4; T.fadeIn = 0.04; T.fadePow = 1.3; T.ero0 = 0.1; T.ero1 = 0.9; T.rotVel = rnd(-0.4, 0.4);
+      this.alpha.emit(T);
+    }
+    this._gotas(p.x, y, p.z, 70, 0.8, 4.5, 4, 11, 0.034);
+    for (let i = 0; i < 4; i++) this.mar?.onda(p.x + rnd(-0.5, 0.5), p.z + rnd(-0.5, 0.5), 2.6);
+    this._sacude(p, R);
+  }
+
+  _sacude(p, R) {
     // temblor y destello según distancia a la cámara
     const cam = this.engine.camera;
     cam.getWorldPosition(_camPos);
@@ -729,7 +827,6 @@ export class FXSystem {
     const shake = Math.max(0, 1 - d / (R * 4));
     if (shake > 0 && this.player?.addCameraShake) this.player.addCameraShake(Math.min(1, shake * 1.1));
     if (d < R * 0.9) this._flash = Math.max(this._flash, 0.35 * (1 - d / (R * 0.9)));
-    void q;
   }
 
   // ------------------------------------------------------------------ bucle
@@ -761,6 +858,12 @@ export class FXSystem {
     this.beams.uPixelWorld.value = (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2)) / h;
     this.beams.update(dt);
     this.decals.update(dt);
+    const mar = this.mar;
+    if (mar !== this._mar) { // lo que cae en el agua se hunde
+      this._mar = mar;
+      const anillo = mar && ((x, z, sp) => { if (sp > 0.8) mar.onda(x, z, 0.16); });
+      for (const s of [this.rocks, this.splinters, this.shards, ...Object.values(this.worldShells)]) { s.agua = mar; s.onAgua = anillo; }
+    }
     this.rocks.update(dt);
     this.splinters.update(dt);
     this.shards.update(dt);

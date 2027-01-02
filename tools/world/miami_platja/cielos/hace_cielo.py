@@ -5,6 +5,7 @@
   --solo-nubes  calcula las nubes en la gráfica, las guarda y acaba; la pasada siguiente las aprovecha (así no se retiene el turno de procesador esperando gráfica)
 
   noche  hora azul del 23 de junio a las 21:45 (sol a −2,8°)          dia  mañana del 15 de septiembre a las 10:15 (sol a 28,4°)
+  dia --mapa mp_calas   el mismo día a las 10:45 (sol a 33,5°, por el mar): lo suyo está en PROPIO y en LUGARES
 
 Salida (mismos nombres y formato que process_hdri.py y process_fondo.py), en el borrador:
   assets/env/hdri/<mapa>_sky_2k.hdr   luz e IBL, sin disco solar         <mapa>_fondo_8k.jpg   lo que se ve, log2 por canal, de +90° a −2°
@@ -42,7 +43,13 @@ PRUEBA = '--prueba' in sys.argv                        # a un cuarto de resoluci
 MAPA = opt('--mapa', f'mp_corte_{CUAL}')
 TRAB = os.path.join(TALLER, 'luz', 'cielo_' + CUAL + ('' if MAPA.startswith('mp_corte') else '_' + MAPA))
 GPU = opt('--gpu', os.environ.get('BDB_GPU') or os.path.join(TALLER, '..', '..', 'gpu.sh'))
-OJOS = dict(mp_plaza=(18.7, 25.8, 140.0))                # desde dónde se ve el horizonte (ejes de juego): en la plaza, el tablero de la pasarela
+# centro de los ejes y rumbo de +x de los mapas que no están en la plaza (docs/maps/miami_platja/PLAN.md §2.1)
+LUGARES = dict(mp_calas=dict(centro=(327463.0, 4542290.0), giro=127.0), mp_jaen=dict(centro=(326013.0, 4541009.0), giro=130.0))
+# desde dónde se ve el horizonte (ejes de juego): en la plaza, el tablero de la pasarela; en las calas, el paseo (20 m: la línea del mar cae 0,13°)
+OJOS = dict(mp_plaza=(18.7, 25.8, 140.0), mp_calas=(0.0, 20.0, 100.0), mp_jaen=(26.0, 27.6, -15.0))
+# caja (x0, z0, x1, z1) que ya dibuja la malla del mapa (lvl_costa/cl_fondo.py): dentro no se pinta tierra, solo mar
+# (con un quinto número, el suelo de dentro no baja de esa parte de su cota: en el barrio no hay mar que enseñar; lvl_costa/ja_fondo.py)
+MALLAS = dict(mp_calas=(-760.0, -1500.0, 400.0, 1500.0), mp_jaen=(-640.0, -860.0, 420.0, 700.0, .8))
 OJO = OJOS.get(MAPA, (0.0, 25.0, -103.0))
 # hacia dónde se ve el mar limpio: rumbo del centro del claro (grados desde +x hacia +z), medio ancho y transición. En los mapas de prueba no hay ninguno
 CLAROS = dict(mp_plaza=(88.5, 32.0, 14.0))
@@ -67,6 +74,24 @@ CONF = dict(
             uMapa=[[1.15, 2.35, .30, 42.0], [4.6, 4.95, .22, 7.0]], uForma=[[4.6, .92, 1.0, 5.0], [5.0, .55, 1.8, 23.0]],
             uCirro=[9.8, .32, .50, .35], uCirro2=[8.2, .16, .34, .8], uReparto=[-.60, -.80, .30, 22.0])),
 )[CUAL]
+# lo que cambia en un mapa respecto a la luz de su momento
+PROPIO = dict(
+    mp_calas=dict(
+        cuando=(2025, 9, 15, 8.75), aire=dict(turbidez=2.1, ozono=300.0, suelo=.16), log2=(-5.0, 3.5), viveza=1.02, calima=4.2, azul=(1.07, 1.19, 1.06),
+        foto=((0, 1, 1, 1), (1, 1, 1, 1), (4, .97, 1.02, 1.12), (9, .96, 1.09, 1.25), (20, 1.0, 1.11, 1.19), (35, 1.18, 1.24, 1.22), (90, 1.25, 1.28, 1.22)),
+        nubes=dict(
+            # cúmulos pequeños de buen tiempo tierra adentro, alguno suelto sobre el mar, y un velo de cirros muy ligero
+            uMapa=[[1.05, 2.25, .27, 46.0], [4.6, 4.95, .08, 6.0]], uForma=[[3.4, .90, 1.0, 9.0], [5.0, .55, 1.8, 31.0]],
+            uCirro=[9.8, .15, .40, 1.9], uCirro2=[8.2, .08, .30, 2.3], uReparto=[-.96, -.28, .26, 20.0])),
+    # 14 de febrero a las 11:00, la mañana después del temporal: aire recién lavado, nubes rotas con claros
+    mp_jaen=dict(
+        cuando=(2025, 2, 14, 10.0), aire=dict(turbidez=1.55, ozono=330.0, suelo=.14), log2=(-5.0, 3.5), viveza=1.03, calima=1.5, azul=(1.02, 1.07, 1.05),
+        nubes=dict(
+            # cúmulos rotos a 1.000 m por todo el cielo, con claros anchos y el sol en uno de ellos, restos de la capa media y cirros deshilachados
+            uMapa=[[.95, 2.6, .64, 44.0], [3.3, 3.95, .32, 11.0]], uForma=[[2.4, .95, 1.0, 12.0], [6.0, .78, 1.6, 27.0]],
+            uCirro=[9.4, .14, .36, 1.2], uCirro2=[7.9, .07, .28, 1.6], uReparto=[-.80, -.60, .04, 16.0])),
+)
+CONF = CONF | PROPIO.get(MAPA, {})
 LUMA = A.LUMA
 
 
@@ -99,6 +124,9 @@ class Rejilla:
 
 def main():
     os.makedirs(TRAB, exist_ok=True)
+    if MAPA in LUGARES:
+        astros.GIRO_X = H.GIRO = LUGARES[MAPA]['giro']
+        H.EC, H.NC = LUGARES[MAPA]['centro']
     jd = astros.dia_juliano(*CONF['cuando'])
     alt, azv = astros.sol(jd)
     azj = astros.az_juego(azv)
@@ -192,6 +220,10 @@ def main():
     for i in range(0, alto, 256):
         cielo[i:i + 256] = R(np.broadcast_to(np.maximum(el[i:i + 256], -.004)[:, None], (len(el[i:i + 256]), W)), np.broadcast_to(phi - phis, (len(el[i:i + 256]), W)))
 
+    if 'azul' in CONF:                                                         # retoque del azul por encima de la calima (sin tocar horizonte ni nubes)
+        t = np.clip((np.degrees(el) - 3) / 24, 0, 1)
+        cielo *= 1 + (t * t * (3 - 2 * t))[:, None, None] * (np.array(CONF['azul'], np.float32) - 1)
+
     # ---------------------------------------------------------------- nubes (gráfica)
     L, T = nubes(atm, R, e, sol, Eh, Esol, aire, trans, (nD, nE, nA), alto) if '--sin-nubes' not in sys.argv else (0, np.ones((alto, W), np.float32))
     if noche:
@@ -201,8 +233,8 @@ def main():
 
     # ---------------------------------------------------------------- horizonte
     luz = dict(sol=sol_enu, sol_juego=sol, E_sol=lambda h: atm.sol(e, h) / CIELO_DIA * k if not noche else 0, E_cielo=E_cielo, noche=noche, lamparas=1 / F.LUX,
-               cielo=lambda q, p: R(q, p - phis) * k, aire=l_aire, trans=t_aire)
-    pan, cub, _ = H.panorama(W, ALTO_H, BAJO, OJO, luz, 3 if not PRUEBA else 2, claro=CLAROS.get(MAPA))
+               cielo=lambda q, p: R(q, p - phis) * k, aire=l_aire, trans=t_aire, calima=CONF.get('calima', 1.0))
+    pan, cub, _ = H.panorama(W, ALTO_H, BAJO, OJO, luz, 3 if not PRUEBA else 2, claro=CLAROS.get(MAPA), malla=MALLAS.get(MAPA))
     f0 = int(round((90 - ALTO_H) / (90 + BAJO) * alto))
     # el panorama tiene su propio paso vertical: se lleva al del fondo
     y = (ALTO_H - np.degrees(el[f0:])) / (ALTO_H + BAJO) * pan.shape[0] - .5
@@ -286,7 +318,11 @@ def escribe(cielo, alto, sol, alt, azj, Esol, k, Eh, noche):
     os.makedirs(hd, exist_ok=True)
     os.makedirs(gen, exist_ok=True)
     lo, hi = CONF['log2']
-    v = np.clip((np.log2(np.maximum(cielo, 1e-6)) - lo) / (hi - lo), 0, 1) * 255
+    foto = cielo
+    if 'foto' in CONF:                                     # revelado del fondo que se ve, por altura: no toca la luz que da el cielo (el HDR)
+        g = np.array(CONF['foto'], float)
+        foto = cielo * np.stack([np.interp(90 - (np.arange(alto) + .5) / alto * (90 + BAJO), g[:, 0], g[:, q]) for q in (1, 2, 3)], -1)[:, None].astype(np.float32)
+    v = np.clip((np.log2(np.maximum(foto, 1e-6)) - lo) / (hi - lo), 0, 1) * 255
     rng = np.random.default_rng(7)
     v += (rng.random(v.shape[:2] + (1,), np.float32) - rng.random(v.shape[:2] + (1,), np.float32)) * .5
     nombre = f'{MAPA}_fondo_8k.jpg'

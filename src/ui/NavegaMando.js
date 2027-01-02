@@ -8,6 +8,7 @@
 //   data-volver="Texto"  lo que se pulsa con B o Esc, y cómo se llama en la barra
 //   data-ayuda="Texto"   qué hace A sobre ese elemento (si no, «Elegir»)
 //   data-luego="css"     adónde va el foco después de elegirlo
+//   data-arriba="css"    adónde va con la dirección arriba, si no es lo que tiene encima
 //   data-captura         en la capa: el mando está ocupado (se prueba o se asignan botones) y no mueve el menú
 //   raiz.atajos = { PadX: ['Texto', fn] }
 import { el, uiRoot, uiSound } from './dom.js';
@@ -21,6 +22,7 @@ const VIGILA = ['PadA', 'PadB', 'PadX', 'PadY', 'PadLB', 'PadRB', 'PadMenu'];
 
 const seVe = (e) => e.isConnected && e.getClientRects().length > 0;
 const esTexto = (e) => e?.tagName === 'TEXTAREA' || (e?.tagName === 'INPUT' && e.type === 'text');
+const pegado = (e) => getComputedStyle(e).position === 'sticky';
 const esValor = (e) => e?.tagName === 'INPUT' && e.type === 'range';
 const calma = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -245,8 +247,8 @@ export class NavegaMando {
   /** Desplaza el panel lo justo para que se vea entero, con el título de su grupo, sin que lo tape el botón pegado abajo. */
   _asegura(e, suave = true) {
     const p = this._panel(e);
-    if (!p || p.scrollHeight <= p.clientHeight + 1 || getComputedStyle(e).position === 'sticky') return;
-    const m = p.getBoundingClientRect(), q = (e.closest('.bdb-row') || e).getBoundingClientRect(), pie = p.querySelector('.bdb-go');
+    if (!p || p.scrollHeight <= p.clientHeight + 1 || pegado(e)) return;
+    const m = p.getBoundingClientRect(), q = (e.closest('.bdb-row') || e).getBoundingClientRect(), pie = [...p.querySelectorAll('.bdb-go')].find(pegado);
     const alto = m.top + 46, bajo = m.bottom - 18 - (pie && pie !== e ? pie.offsetHeight + 6 : 0);
     let d = 0;
     if (q.bottom > bajo) d = q.bottom - bajo;
@@ -262,7 +264,7 @@ export class NavegaMando {
   /** Sitio de un elemento. En vertical, un control cuenta como su fila entera; el botón pegado abajo, como si estuviera al final del panel. */
   _sitio(e, vertical) {
     const r = ((vertical && e.closest('.bdb-row')) || e).getBoundingClientRect(), c = { l: r.left, r: r.right, t: r.top, b: r.bottom };
-    if (e.classList.contains('bdb-go')) {
+    if (e.classList.contains('bdb-go') && pegado(e)) {
       const p = this._panel(e);
       if (p) { c.b = p.getBoundingClientRect().top - p.scrollTop + p.scrollHeight - 28; c.t = c.b - r.height; }
     }
@@ -325,7 +327,8 @@ export class NavegaMando {
         if (e) { this._pon(e, { sonido: true }); return; }
       }
     }
-    const v = this._vecino(dir);
+    const fijo = dir === 'up' && f.dataset.arriba && this.raiz.querySelector(f.dataset.arriba);
+    const v = fijo && this._sirve(fijo) ? fijo : this._vecino(dir);
     if (v) { this._pon(v, { sonido: true }); return; }
     if (lado) return;
     if (f.closest('.m-nav') && veces === 0) { // un menú corto da la vuelta
@@ -378,11 +381,17 @@ export class NavegaMando {
     else this._cuida();
   }
 
+  /** Lo que se pulsa con B o Esc. En la pantalla de carga, solo si se ofrece (su botón está siempre, escondido). */
+  _vuelta() {
+    const b = this.raiz?.querySelector('[data-volver]');
+    return b && (this.tipo !== 'carga' || seVe(b)) ? b : null;
+  }
+
   vuelve() {
     const t = document.activeElement;
     if (esTexto(t)) { t.blur(); return true; }
     const card = this.modo && this.foco && seVe(this.foco) && this.foco.closest('.av-tarjeta');
-    const b = card ? card.querySelector('button:last-of-type') : this.raiz?.querySelector('[data-volver]');
+    const b = card ? card.querySelector('button:last-of-type') : this._vuelta();
     if (!b) return false;
     b.click();
     this._mira();
@@ -509,9 +518,9 @@ export class NavegaMando {
       else if (this.tipo === 'clic') l.push(['PadA', 'Jugar']);
       else {
         if (esValor(f)) { l.push(['PadLeft PadRight', 'Cambiar']); const b = f.closest('.bdb-row')?.querySelector('button'); if (b) l.push(['PadA', b.textContent]); }
-        else if (f && !f.matches('.bdb-tab.sel')) l.push(['PadA', f.dataset.ayuda || (f.getAttribute('role') === 'switch' ? 'Cambiar' : esTexto(f) ? 'Escribir' : f.matches('.bdb-btn, #loading-retry') ? f.textContent : 'Elegir')]);
+        else if (f && !f.matches('.bdb-tab.sel')) l.push(['PadA', f.dataset.ayuda || (f.getAttribute('role') === 'switch' ? 'Cambiar' : esTexto(f) ? 'Escribir' : f.matches('.bdb-btn, #loading-retry, #loading-volver') ? f.textContent : 'Elegir')]);
         else { const p = this._panel(); if (p && p.scrollHeight > p.clientHeight + 4) l.push(['PadR', 'Desplazar']); }
-        const v = r.querySelector('[data-volver]'), card = f?.closest('.av-tarjeta');
+        const v = this._vuelta(), card = f?.closest('.av-tarjeta');
         if (card) l.push(['PadB', card.querySelector('button:last-of-type').textContent]);
         else if (v) l.push(['PadB', v.dataset.volver || 'Volver']);
         if (r.querySelector('.bdb-tabs')) l.push(['PadLB PadRB', 'Pestaña']);

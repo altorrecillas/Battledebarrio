@@ -165,11 +165,17 @@ export class Combat {
       }
       const hit = this.hitscan(origin, _dir, range, { shooter });
       this.collision.objetos?.bala(origin, _dir, hit, def, range, shooter); // macetas, sillas… (world/Sueltos.js)
+      // antes del fondo está el agua: salta un surtidor donde entra la bala, y abajo ni polvo ni agujero
+      const agua = this.collision.agua, moja = agua ? agua.corta(origin, _dir, hit ? hit.distance : range) : -1;
+      if (moja >= 0 && impactsEmitted < 6) {
+        impactsEmitted++;
+        this.bus.emit('impact', { point: origin.clone().addScaledVector(_dir, moja), normal: _up.clone(), surface: 'water', weaponId: def.id, shooter, object: null, dir: _dir.clone() });
+      }
       if (!hit) continue;
       hit.dir = _dir.clone();
       results.push(hit);
       if (hit.kind === 'world') {
-        if (impactsEmitted < 6) {
+        if (moja < 0 && impactsEmitted < 6) {
           impactsEmitted++;
           this.bus.emit('impact', { point: hit.point, normal: hit.normal, surface: hit.surface, weaponId: def.id, shooter, object: hit.object, dir: hit.dir });
         }

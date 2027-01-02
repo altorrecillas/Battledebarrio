@@ -58,6 +58,18 @@ export default async function visitas({ SRC, es, parte, cierra }) {
   { limpia(); equipo.gl = 'NVIDIA GeForce GTX 980, or similar'; equipo.info = null; const j = await juego({ cronometro: false, webgpu: false }); await hasta(() => j.arranca()); es('Firefox, va suelto en Media: se dice que quizá dé para más', [j.game.settings.quality, j.eq.quizaMas], ['medium', true]); cajon.clear(); otraVisita(); const k = await juego({ cronometro: false, webgpu: false, grafica: 22 }); await hasta(() => k.arranca()); es('y si no va suelto, no', k.eq.quizaMas, false); }
   cierra();
 
+  parte('visitas: el menú sin ningún mapa cargado');
+  { limpia(); const g = (q) => (q === 'high' ? 30 : 12); let j = await juego({ mapa: false, grafica: g }); const r = await hasta(() => j.arranca()); es('primera visita: al menú enseguida, sin medir y sabiendo el refresco', [r.ya, r.seg < 0.5, j.eq.porMedir, guardado(), j.rotulos, j.e.gobernador.ritmo.hz], [true, true, true, null, [], 60]);
+    ve(false); ve(true); await reloj.corre(5); es('se va a otra pestaña y vuelve: sigue sin haber con qué medir', [j.eq.porMedir, j.rotulos], [true, []]);
+    await hasta(() => j.despliega()); es('al cargar el primer mapa se mide, antes de jugar', [j.eq.porMedir, j.game.settings.quality, guardado()?.calidad], [false, 'medium', 'medium']);
+    const n = j.rotulos.length; j.menu(true); await reloj.corre(5); await hasta(() => j.despliega()); es('con el segundo, ya no', j.rotulos.length, n);
+    limpia(); pantalla.oculta = true; j = await juego({ mapa: false, grafica: g }); await hasta(() => j.arranca(), 40); const p = hasta(() => j.despliega(), 40); await p; es('tapada mientras carga: se juega sin medir', [j.game.state, j.eq.porMedir], ['playing', true]); const rot = j.rotulos.length; ve(true); await reloj.corre(5); es('y no se interrumpe la partida', [j.eq.porMedir, j.rotulos.length], [true, rot]);
+    j.menu(true); await reloj.corre(25); es('al volver al menú, con el mapa puesto, se mide', [j.eq.porMedir, j.game.settings.quality], [false, 'medium']);
+    limpia(); pantalla.oculta = true; j = await juego({ mapa: false }); await hasta(() => j.arranca(), 40); j.game._desplegando = true; j.game.world = j.e.world = { menuCameras: [1, 2] }; ve(true); await reloj.corre(5); es('se mira la página a media carga: la medida espera a que acabe', [!!j.eq.midiendo, j.eq.porMedir, j.rotulos], [false, true, []]); }
+  { limpia(); conocido(); const j = await juego({ mapa: false }); await hasta(() => j.arranca()); const r = await hasta(() => j.eq.vuelveAMedir()); es('«Volver a medir» sin mapa: se apunta y se dice', [r.r, j.eq.pendiente, guardado().prueba], ['Se medirá al entrar en el próximo mapa', true, undefined]);
+    await hasta(() => j.despliega()); es('se mide al entrar en él', [j.eq.pendiente, guardado().prueba?.con, j.tarjetas.length], [false, 'high', 0]); j.menu(true); await reloj.corre(2); es('y se dice al volver al menú', /^Medido: calidad Alta/.test(j.tarjetas.at(-1)?.texto), true); }
+  cierra();
+
   parte('visitas: ahorro de batería, motores y reinicios');
   { limpia(); pantalla.hz = 30; let j = await juego(); await hasta(() => j.arranca()); pantalla.hz = 60; otraVisita(); j = await juego({ js: 6, grafica: 26 }); await hasta(() => j.arranca()); await j.partida(120, false); es('la primera vez a 30 avisos por segundo; otro día, enchufado: se corrige', [j.e.dynScale < 1, Math.round(j.e.gobernador.reg.objetivo.escala.ms)], [true, 17]);
     limpia(); conocido(); pantalla.hz = 30; j = await juego({ js: 6, grafica: 26 }); await hasta(() => j.arranca()); pantalla.hz = 60; await j.partida(120, false); es('se enchufa a mitad de la visita: también', j.e.dynScale < 1, true);

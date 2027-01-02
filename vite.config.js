@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { closeSync, existsSync, openSync, readFileSync, readSync, readdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, posix, resolve } from 'node:path';
 import { defineConfig } from 'vite';
 
 // Versión del juego: se cambia solo en package.json («0.39.0» se enseña como «0.39»). index.html la pone en la esquina.
@@ -16,36 +16,43 @@ const portArg = (() => {
 /**
  * Lista de los archivos del juego (public/assets) con el tamaño y la huella de su contenido, metida en el propio programa: así es siempre la de
  * la versión que se está jugando. Con ella src/core/descarga.js no vuelve a bajar lo que no ha cambiado y sabe cuántos megas faltan.
- * Texto: «hora mapas…»; luego, por carpetas («ruta/»), «nombre tamaño huella mapas». Tamaño y mapas (un bit por mapa) en base 36.
+ * Texto: «hora mapas… comun»; luego, por carpetas («ruta/»), «nombre tamaño huella mapas». Tamaño y mapas (un bit por mapa, y otro para lo que
+ * vale en todos) en base 36.
  */
 function huellas() {
   let raiz;
   const json = (ruta) => JSON.parse(readFileSync(join(raiz, ruta), 'utf8'));
-  const materiales = (glb) => { // solo la cabecera del .glb
+  const cabecera = (glb) => {
     const f = openSync(join(raiz, glb), 'r'), n = Buffer.alloc(20);
     readSync(f, n, 0, 20, 0);
     const b = Buffer.alloc(n.readUInt32LE(12));
     readSync(f, b, 0, b.length, 20);
     closeSync(f);
-    return (JSON.parse(b.toString()).materials || []).map((m) => m.name.split('.')[0]);
+    return JSON.parse(b.toString());
   };
+  const materiales = (glb) => (cabecera(glb).materials || []).map((m) => m.name.split('.')[0]);
+  /** Lo que hace falta en cualquier mapa: los soldados y las armas. Las carpetas guardan también piezas de otras versiones que no se piden. */
+  const COMUN = { has: (ruta) => /^assets\/(characters\/(soldado|soldier_hr_anims|movimiento|tex\/(uniforme|cabezas|cuerpo|equipo)_?\w*)\.|weapons\/(?!arms_b\.))/.test(ruta) };
   /** Lo que pide un mapa al cargar: lo que nombra su .json, los modelos del kit, las texturas de sus materiales y su cielo. Orientativo: es para la barra. */
   const deMapa = (id) => {
     const M = 'assets/env/maps/', T = 'assets/env/textures/', C = 'assets/env/hdri/', I = 'assets/env/impostors/';
     const s = new Set([`${M}${id}.json`, `${M}${id}.glb`, `${T}materials.json`, `${T}detail/grunge.jpg`]);
     const nombra = (v, dir) => { if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (k === 'file') s.add(dir + x); else nombra(x, dir); };
     const mapa = json(`${M}${id}.json`), defs = json(`${T}materials.json`);
-    for (const k of ['bake', 'vistas']) nombra(mapa[k], M);
+    for (const k of ['bake', 'vistas', 'nav', 'minimap']) nombra(mapa[k], M);
     const plantas = existsSync(join(raiz, `${I}impostores.json`)) ? json(`${I}impostores.json`) : { plantas: {} };
     for (const p of new Set([...(mapa.props || []).map((x) => x.id), ...Object.keys(mapa.arboles || {})])) {
       s.add(`assets/env/props/${p}.glb`);
+      if (existsSync(join(raiz, `assets/env/props/${p}.glb`))) for (const { uri } of cabecera(`assets/env/props/${p}.glb`).images || []) if (uri && !uri.startsWith('data:')) s.add(posix.normalize(`assets/env/props/${uri}`)); // láminas que comparten varias piezas (las rocas, texturas del suelo: «../»)
       const roto = `assets/env/props/rotos/${p}.glb`; // sus trozos
       if (existsSync(join(raiz, roto))) s.add(roto).add('assets/env/props/rotos/rotos.json');
       const atlas = plantas.paginas?.[plantas.plantas[p]?.pagina];
       if (atlas) for (const f of ['impostores.json', atlas.color, atlas.normal, atlas.aux]) s.add(I + f);
     }
-    for (const m of materiales(`${M}${id}.glb`)) {
-      for (const k of defs[m]?.maps || []) s.add(`${T}${m}/${defs[m].files?.[k] || `${k}.webp`}`);
+    const suyos = materiales(`${M}${id}.glb`);
+    if (suyos.includes('alb_sierra_cerca')) suyos.push('alb_monte_suelo', 'alb_monte_mata'); // farTerrain.js
+    for (const m of suyos) {
+      for (const k of defs[m]?.maps || []) s.add(posix.normalize(`${T}${m}/${defs[m].files?.[k] || `${k}.webp`}`)); // hay materiales que usan las de otro («../»)
       if (defs[m]?.detail) s.add(`${T}detail/${defs[m].detail}.jpg`);
     }
     const cielo = existsSync(join(raiz, `${C}${id}_sky.json`)) ? id : 'calle_del_sol';
@@ -60,7 +67,8 @@ function huellas() {
       if (command !== 'build' || !publicDir || !existsSync(join(raiz, 'assets'))) return undefined;
       const t = performance.now();
       const mapas = readdirSync(join(raiz, 'assets/env/maps')).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).filter((id) => existsSync(join(raiz, `assets/env/maps/${id}.glb`))).sort();
-      const piden = mapas.map(deMapa), lineas = [[Date.now(), ...mapas].join(' ')];
+      for (const id of mapas) for (const f of [`${id}.jpg`, `${id}_fondo.webp`]) if (!existsSync(join(raiz, `assets/ui/maps/${f}`))) console.warn(`[huellas] falta la foto assets/ui/maps/${f}, la del menú y la pantalla de carga`);
+      const piden = [...mapas.map(deMapa), COMUN], lineas = [[Date.now(), ...mapas, 'comun'].join(' ')];
       let n = 0, bytes = 0;
       const anda = (dir) => {
         const todo = readdirSync(join(raiz, dir), { withFileTypes: true }).filter((e) => !/[\s]|^\./.test(e.name));

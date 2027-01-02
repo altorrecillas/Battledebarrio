@@ -124,6 +124,11 @@ class Forma:
 class Turismo(Forma):
     """Turismo de dos volúmenes (utilitario, todocamino, furgoneta): cuerpo de abajo + cabina + alerón."""
 
+    cab_recto = 0.0
+    forro_techo = 0.030                                        # lo que se aparta de la chapa el forro del techo
+    basto = 1.0                                                # de cerca, cuánto más abierta puede ser la malla (ángulo y flecha)
+    marcos = {}                                                # cercos de rejilla y toma: {hueco: (ancho, alto, color)}
+
     def __init__(self, **k):
         self.__dict__.update(k)
 
@@ -200,6 +205,8 @@ class Turismo(Forma):
     def cabina(self, x, y, z):
         ax = np.sqrt(x * x + 1e-8)
         dz = z - self.z_cintura
+        if self.cab_recto:                                     # techo alto: por encima de esta altura el costado ya no se cierra más, sube con la caída que lleva
+            dz = smin(dz, self.cab_recto + (dz - self.cab_recto) * 0.45, 0.12)
         lado = (ax - (self.cab_planta(y) - dz * self.cab_cae - np.sign(dz) * dz * dz / (2 * self.cab_r))) * self.cab_n
         luna = (self.luna_d(z) + self.luna_planta * ax * ax - y) * self.luna_n
         techo = z - self.techo(y) + self.techo_corona * ax * ax
@@ -217,6 +224,56 @@ class Turismo(Forma):
 
 
 # --------------------------------------------------------------------------- añadidos
+def paragolpes_d(yf, z_alto, k=0.016, k_canto=0.024, fondo=-1.72):
+    """Paragolpes delantero que sobresale de la chapa: yf(z) perfil, canto superior en z_alto(ax), con repisa encima."""
+    def f(s, x, y, z, F):
+        ax = np.sqrt(x * x + 1e-8)
+        b = (yf(z) + s.morro_planta(ax) - y) * s.k_morro_n
+        b = smax(b, ax - s.costado(y, z) - 0.004, s.k_esquina_d)
+        b = smax(b, z - z_alto(ax), k_canto)
+        b = smax(b, s.bajo(y) - z, s.k_bajo)
+        b = smax(b, y - fondo, 0.05)
+        return smin(F, b, k)
+    return f
+
+
+def caja_suave(u, v, caja, r, an):
+    """1 dentro de un rectángulo de esquinas redondas (u0, v0, u1, v1), 0 fuera, con una rampa de ancho an hacia dentro."""
+    cu, cv, hu, hv = (caja[0] + caja[2]) / 2, (caja[1] + caja[3]) / 2, (caja[2] - caja[0]) / 2, (caja[3] - caja[1]) / 2
+    qx, qy = np.abs(u - cu) - hu + r, np.abs(v - cv) - hv + r
+    d = np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - r
+    return paso(0.0, an, -d)
+
+
+def estampado(cajas, hondo=0.007, r=0.05, an=0.022):
+    """Paños hundidos en los costados, como las ventanas ciegas de un furgón: cajas en alzado (y0, z0, y1, z1)."""
+    def f(s, x, y, z, F):
+        m = 0.0
+        for c in cajas:
+            m = np.maximum(m, caja_suave(y, z, c, r, an))
+        return F + hondo * m * paso(0.50, 0.60, np.abs(x))
+    return f
+
+
+def estampado_cola(cajas, y0, hondo=0.007, r=0.05, an=0.022):
+    """Lo mismo en las hojas de atrás: cajas (x0, z0, x1, z1) de la hoja izquierda."""
+    def f(s, x, y, z, F):
+        m = 0.0
+        for c in cajas:
+            m = np.maximum(m, caja_suave(np.abs(x), z, c, r, an))
+        return F + hondo * m * paso(y0, y0 + 0.05, y)
+    return f
+
+
+def nervios_techo(xs, y0, y1, z0, alto=0.008, ancho=0.030):
+    """Nervios a lo largo del techo."""
+    def f(s, x, y, z, F):
+        ax = np.abs(x)
+        m = sum(np.exp(-((ax - q) / ancho) ** 4) for q in xs)
+        return F - alto * m * paso(y0, y0 + 0.28, y) * paso(y1, y1 - 0.22, y) * paso(z0, z0 + 0.06, z)
+    return f
+
+
 def paragolpes_t(yf, z_alto, k=0.03, k_canto=0.03, planta=0.16):
     """Paragolpes trasero que sobresale: yf(z) perfil, canto superior en z_alto(ax)."""
     def f(s, x, y, z, F):

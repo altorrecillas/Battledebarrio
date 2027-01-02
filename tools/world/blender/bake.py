@@ -170,7 +170,7 @@ def deja_pasar_luz(objs):
     y las calcas que flotan sobre el suelo no le hacen sombra."""
     for ob in objs:
         mat = ob.get('mat') or ''
-        if mat in ('mp_calcas', 'mp_pintura', 'mp_vidrio', 'mp_luz', 'shopglass'):
+        if mat in ('mp_calcas', 'mp_pintadas', 'mp_pinaza', 'mp_pintura', 'mp_pintura_tactica', 'mp_vidrio', 'mp_luz', 'shopglass'):
             for k in ('visible_diffuse', 'visible_glossy', 'visible_transmission', 'visible_shadow', 'visible_volume_scatter'):
                 setattr(ob, k, False)
         if mat not in ('mp_lona', 'mp_esfera_lona'):
@@ -207,7 +207,7 @@ def hide_from_rays(objs):
     """Decals float 1 cm over the ground: they must not occlude the surfaces under them. The fountain water is
     see-through at runtime (Fresnel opacity): as an opaque lid it left the basin floor and walls unlit (black)."""
     for ob in objs:
-        if ob.get('mat') in ('decals', 'alb_calcas', 'water', 'emit'):
+        if ob.get('mat') in ('decals', 'alb_calcas', 'water', 'emit', 'mp_calcas', 'mp_pintadas', 'mp_pinaza'):
             for k in ('visible_diffuse', 'visible_glossy', 'visible_transmission', 'visible_shadow',
                       'visible_volume_scatter'):
                 try:

@@ -100,7 +100,8 @@ def escribe(cid, tra, sal):
         tris.append(tt)
         mallas.append(dict(name=f"{cid}_LOD{n}", primitives=pr))
         nodos.append(dict(name=f"{cid}_LOD{n}", mesh=len(mallas) - 1, extras=dict(surface="metal")))
-    V, T = d["COL|P"], d["COL|T"]
+    fija = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "colision.json"))).get(cid)
+    V, T = (np.array(fija["P"]), np.array(fija["T"])) if fija else (d["COL|P"], d["COL|T"])       # la publicada no se mueve: de ella dependen las coberturas
     a, b, c = V[T[:, 0]], V[T[:, 1]], V[T[:, 2]]
     fn = np.cross(b - a, c - a)
     fn /= np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-9)
@@ -128,7 +129,7 @@ def escribe(cid, tra, sal):
              notes=F["notas"] + f". Frente a +Z. Pintura '{cid}_paint' (color de instancia = color del coche), lunas '{cid}_glass', lo demás en el atlas común 'mp_coches' (archivos sueltos mp_coches_*.webp, junto al GLB).",
              tint=dict(default=TINTES[F["tinte"]], suggested=TINTES), meshopt=True)
     print(cid, "LOD", tris, "COL", len(T), "peso", e["sizeKB"], "KB, tamaño", e["size"])
-    return e, h["placas"]
+    return e
 
 
 def funde(ruta, clave, nuevo, base=None):
@@ -145,9 +146,6 @@ if __name__ == "__main__":
     for u in COMUNES:
         shutil.copyfile(os.path.join(tra, "tex", u), os.path.join(sal, u + ".tmp~"))
         os.replace(os.path.join(sal, u + ".tmp~"), os.path.join(sal, u))
-    M, P = {}, {}
-    for c in ids:
-        M[c], P[c] = escribe(c, tra, sal)
+    M = {c: escribe(c, tra, sal) for c in ids}
     funde(os.path.join(sal, "props_manifest.mas.coches.json"), "props", M)
-    funde(os.path.join(sal, "plates.mas.coches.json"), "plates", P)
     print("comunes", sum(os.path.getsize(os.path.join(sal, u)) for u in COMUNES) // 1024, "KB; coches", sum(e["sizeKB"] for e in M.values()), "KB")

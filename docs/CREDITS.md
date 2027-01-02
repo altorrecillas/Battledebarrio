@@ -2,9 +2,10 @@
 
 Battle de Barrio es un juego original. El diseño, el mapa "Calle del Sol", las armas (TORO-7, CHISPA-9, BRAVO-45,
 TRUENO-12, HALCÓN-338), el equipamiento de los soldados, la interfaz, los efectos, el audio y la música se han creado
-para este proyecto. Ningún nombre, personaje, mapa o arte procede de otro juego. Dos mapas recrean
+para este proyecto. Ningún nombre, personaje, mapa o arte procede de otro juego. Cuatro mapas recrean
 lugares reales a partir de datos públicos abiertos (catastro, relieve, calles) y están modelados desde cero: «Albanchez»,
-un pueblo de Almería, y «Plaza de Tarragona», el centro de Miami Platja (Tarragona), con rótulos y comercios inventados.
+un pueblo de Almería, y, en Miami Platja (Tarragona), «Plaza de Tarragona» (el centro), «Les Cales» (la costa) y «Barri de Jaén», con
+rótulos, comercios y el detalle de cada casa inventados.
 
 El arte y el audio de terceros son **CC0 (dominio público)**, y el código y las tipografías tienen licencias permisivas.
 CC0 no exige atribución, pero se acredita igualmente. Los datos geográficos de los dos lugares reales sí la exigen: cada
@@ -132,7 +133,7 @@ descarga en docs/assets/CHARACTERS.md → «Fuentes y licencias».
 - El cuerpo anterior (Quaternius, *Universal Base Characters*, CC0 1.0) ya no se carga en el juego.
 
 ## Audio — grabaciones CC0
-Parte del banco de sonido (125 de 191 sonidos: disparos, mecánica de armas, casquillos, pasos, impactos, balas,
+Parte del banco de sonido (140 de 219 sonidos: disparos, mecánica de armas, casquillos, pasos, impactos, balas,
 granada, cuchillo, explosiones y ambiente) se ha construido a partir de grabaciones reales **CC0 1.0** (dominio
 público; se pueden redistribuir y modificar en un juego gratuito sin atribución obligatoria). Se descargaron sin
 cuenta de las webs oficiales, la licencia se comprobó archivo por archivo (`tools/audio/sources.lock.json`) y solo
@@ -142,7 +143,7 @@ docs/assets/AUDIO.md → «Fuentes grabadas (CC0)».
 | Fuente | Autor | Uso |
 |---|---|---|
 | [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library) (OpenGameArt) | Ben Jaszczak, Brian Nelson, Kevin Heras y Matthew Nanney; subida por bart | disparos cercanos y lejanos de las cinco armas |
-| [BigSoundBank](https://bigsoundbank.com) (105 grabaciones) | Joseph Sardin | casquillos, mecánica de pistola, pasos, caídas, impactos, chasquidos y silbidos, explosiones, granada, cuchillo, ambiente (chicharras, campo, golondrinas, gorriones, perros, gallo, campana, viento, fuente, grillos de campo, petardos) |
+| [BigSoundBank](https://bigsoundbank.com) (110 grabaciones) | Joseph Sardin | casquillos, mecánica de pistola, pasos, caídas, impactos, chasquidos y silbidos, explosiones, granada, cuchillo, ambiente (chicharras, campo, golondrinas, gorriones, perros, gallo, campana, viento, fuente, grillos de campo, petardos) |
 | [Impact Sounds](https://kenney.nl/assets/impact-sounds) y [RPG Audio](https://kenney.nl/assets/rpg-audio) | Kenney (kenney.nl) | capas de impactos y pasos; cuchillo, anilla y lanzamiento de granada |
 | [Shotgun Reload](https://opengameart.org/content/shotgun-reload-sound-effects) y [Handgun Reload](https://opengameart.org/content/handgun-reload-sound-effect) | zer0_sol | bomba y cartuchos de escopeta; botón y golpe de cargador |
 | [Metal Impact Sounds](https://opengameart.org/content/metal-impact-sounds) | BMacZero (Brian MacIntosh) | impactos en metal, rebotes |
@@ -171,6 +172,8 @@ Procedencia, fechas y cómo regenerarlo todo: [`docs/maps/albanchez/FUENTES.md`]
 
 ## Mapas de Miami Platja (Tarragona): datos geográficos
 
+Valen para «Plaza de Tarragona», «Les Cales» y «Barri de Jaén».
+
 - **Terreno, arbolado y ortofoto de consulta:** Institut Cartogràfic i Geològic de Catalunya (ICGC),
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.es) — [icgc.cat](https://www.icgc.cat/). Datos transformados
   para el juego.
@@ -194,6 +197,11 @@ Procedencia y fechas: [`docs/maps/miami_platja/FUENTES.md`](maps/miami_platja/FU
   `make_netting.py`, `make_ads.py`.
 - **Verbena de «Plaza de Tarragona»:** el pasodoble y la cumbia de la orquesta, la gente, el mar, los cohetes, el generador y el
   autillo son composición y síntesis propias (`tools/audio/gen/verbena.py`).
+- **Mar de «Les Cales»:** el agua es código propio (`src/world/sea.js`), y las olas, las gaviotas, la chicharra y la obra parada,
+  síntesis (`tools/audio/gen/calas.py`).
+- **Ambiente del «Barri de Jaén»:** el viento y lo que mueve, el agua, la radio del bar y los suelos y golpes nuevos, hechos con síntesis
+  y con grabaciones CC0 de las fuentes ya citadas (`tools/audio/gen/barrio.py`). Las pintadas y los rótulos son inventados.
+- **Cielos de los mapas de Miami Platja:** calculados (`tools/world/miami_platja/cielos/hace_cielo.py`), sin fotos de nadie.
 - **Audio y música:** diseño sonoro, mezcla, espacialización y la música propios (`tools/audio/`, `src/audio/`); la
   música, la interfaz, las rachas y el resto de sonidos sin grabación son síntesis propia. Las grabaciones de
   terceros que se usan como materia prima están en «Audio — grabaciones CC0».

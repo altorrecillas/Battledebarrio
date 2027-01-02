@@ -5,7 +5,8 @@ import { MeshBVH } from 'three-mesh-bvh';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Consultas } from './consultas.js';
 
-export const SURFACES = ['concrete', 'brick', 'plaster', 'metal', 'wood', 'glass', 'dirt', 'grass', 'tile', 'asphalt', 'fabric', 'water', 'plastic', 'flesh', 'cobble', 'gravel'];
+export const SURFACES = ['concrete', 'brick', 'plaster', 'metal', 'wood', 'glass', 'dirt', 'grass', 'tile', 'asphalt', 'fabric', 'water', 'plastic', 'flesh', 'cobble', 'gravel', 'cierre', 'caucho', 'picon', 'chapa'];
+// «cierre»: pared invisible que solo cuenta para quien anda o trepa. Los rayos contra lo sólido (granadas, armas que caen, sonido) la atraviesan, salvo que pidan `cierres`
 const SURFACE_INDEX = Object.fromEntries(SURFACES.map((s, i) => [s, i]));
 
 const _ray = new THREE.Ray();
@@ -61,6 +62,8 @@ export class CollisionWorld {
     this.sueltos = null; // objetos que pueden moverse (Sueltos), si el mapa los tiene
     this.objetos = null; // y quien sabe qué hacer con ellos (world/Sueltos.js)
     this._mios = null; // qué triángulos son de cada uno, en cada BVH
+    this.agua = null; // el mar (world/sea.js), si el mapa tiene: no choca, pero frena, salpica y se traga las balas
+    this._cierres = false; // ¿tiene paredes invisibles de las que solo paran a las personas?
     this.solidBVH = null;
     this.shootBVH = null;
     this.ready = false;
@@ -123,6 +126,7 @@ export class CollisionWorld {
     }
     if (matrix) g.applyMatrix4(matrix);
     const sid = SURFACE_INDEX[surface] ?? 0;
+    if (surface === 'cierre') this._cierres = true;
     let oid = 0;
     if (srcObject) {
       oid = this.objects.indexOf(srcObject);
@@ -172,10 +176,11 @@ export class CollisionWorld {
   posa(i) { for (const m of this._mios) { for (let k = m.ini[i]; k < m.ini[i + 1]; k++) { const t = m.tri[k] * 3; m.ix[t] = m.abc[k * 3]; m.ix[t + 1] = m.abc[k * 3 + 1]; m.ix[t + 2] = m.abc[k * 3 + 2]; } if (m.consultas) m.consultas.vez++; } }
 
   clear() {
-    this._solidas = this._tiros = this.sueltos = this.objetos = this._mios = null;
+    this._solidas = this._tiros = this.sueltos = this.objetos = this._mios = this.agua = null;
     this.solidBVH?.geometry?.dispose();
     if (this.shootBVH !== this.solidBVH) this.shootBVH?.geometry?.dispose();
     this.solidBVH = this.shootBVH = null;
+    this._cierres = false;
     this._solid = [];
     this._shoot = [];
     this.objects = [];
@@ -231,13 +236,22 @@ export class CollisionWorld {
    * Rayo contra el mundo disparable. dir debe estar normalizado. `suelto`: número del objeto que puede moverse al que ha dado, o −1.
    * movidos = false: sin contar lo que ya no está en su sitio (nadie trepa a una mesa volcada).
    */
-  raycast(origin, dir, maxDist = 1000, { solid = false, movidos = true } = {}) {
+  raycast(origin, dir, maxDist = 1000, { solid = false, movidos = true, cierres = false } = {}) {
     const bvh = solid ? this.solidBVH : this.shootBVH;
     if (!bvh) return null;
     _ray.origin.copy(origin);
     _ray.direction.copy(dir);
     const rapidas = solid ? this._solidas : this._tiros;
-    const hit = this._choque(bvh, rapidas, maxDist);
+    let hit = this._choque(bvh, rapidas, maxDist), pasado = 0;
+    if (solid && this._cierres && !cierres) {
+      while (hit && hit.distance + pasado <= maxDist && this._metaOf(bvh, hit.faceIndex).surface === 'cierre') { // sigue desde el otro lado de la pared
+        pasado += hit.distance + 1e-3;
+        _ray.origin.copy(origin).addScaledVector(dir, pasado);
+        _ray.direction.copy(dir);
+        hit = this._choque(bvh, rapidas, maxDist - pasado);
+      }
+      if (hit) hit.distance += pasado;
+    }
     const hay = hit && hit.distance <= maxDist;
     const s = movidos && this.sueltos?.nm ? this.sueltos.rayo(origin, dir, hay ? hit.distance : maxDist) : null;
     if (s) return { point: new THREE.Vector3().copy(s.point), normal: new THREE.Vector3().copy(s.normal), distance: s.distance, surface: this.sueltos.piel[s.i], object: null, suelto: s.i };
@@ -337,7 +351,7 @@ export class CollisionWorld {
   moveCharacter(position, velocity, dt, op = {}) {
     const S = this.sueltos, { radius = 0.34, height = 1.78 } = op;
     if (S) S.pasa(position, velocity, radius, height);
-    const x0 = position.x, y0 = position.y, z0 = position.z;
+    const x0 = position.x, y0 = position.y, z0 = position.z, baja = -velocity.y * dt;
     const res = this._mueve(position, velocity, dt, op);
     // En una rendija más estrecha que la persona (un camión contra una barandilla), lo que empuja por un lado puede meterla en lo del
     // otro, y se queda encerrada dentro. Su eje no cruza nunca una cara maciza: si la ha cruzado, no avanza.
@@ -347,6 +361,18 @@ export class CollisionWorld {
       position.z = z0;
       velocity.x = velocity.z = 0;
       res.hitWall = true;
+    }
+    // Acuñado entre dos cosas que lo sujetan en el aire, la caída se iba acumulando hasta atravesar el suelo. El suelo que corta su eje lo para,
+    // y si cuelga sin bajar a un palmo de él, está de pie. Solo en los mapas con cierres: en los demás, todo como estaba.
+    if (this._cierres && !res.onGround && baja > 0 && position.y <= y0) {
+      const cadera = y0 + height / 2, cuelga = y0 - position.y < baja * 0.25 ? 0.08 : 0;
+      const g = this.rayoMapa(_s.set(position.x, cadera, position.z), _e.set(0, -1, 0), cadera - position.y + cuelga, true);
+      if (g && g.normal.y > 0.6) {
+        position.y = Math.max(position.y, cadera - g.distance);
+        velocity.y = 0;
+        res.onGround = true;
+        res.groundNormal.copy(g.normal);
+      }
     }
     if (S?.nm && S.choca(position, radius, height, 30, dt)) {
       res.hitWall = true;

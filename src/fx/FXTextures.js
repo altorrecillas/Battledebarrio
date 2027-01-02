@@ -21,6 +21,18 @@ export function getFXTextures() {
   return _cache;
 }
 
+/** Las mismas, de una en una: entre dos, `paso` deja respirar al navegador (son unas décimas de segundo de cálculo). */
+export async function preparaFXTextures(paso) {
+  if (_cache) return;
+  const smoke = genSmokeAtlas(256);
+  await paso();
+  const flash = genFlashAtlas(256);
+  await paso();
+  const decals = genDecalAtlas(128);
+  await paso();
+  _cache ??= { smoke, flash, ...decals };
+}
+
 function makeTex(data, w, h, { srgb = false, mips = true } = {}) {
   const tex = new THREE.DataTexture(data, w, h, THREE.RGBAFormat, THREE.UnsignedByteType);
   tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;

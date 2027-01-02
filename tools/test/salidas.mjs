@@ -16,7 +16,7 @@ let mal = 0;
 
 for (const id of mapas) {
   const datos = JSON.parse(fs.readFileSync(path.join(DIR, `${id}.json`), 'utf8'));
-  const query = new NavMeshQuery(await importa(new Uint8Array(zlib.inflateSync(fs.readFileSync(path.join(DIR, `${id}_nav.bin`))))));
+  const query = new NavMeshQuery(await importa(new Uint8Array(zlib.inflateSync(fs.readFileSync(path.join(DIR, `${id}_nav.bin`))))), { maxNodes: 8192 }); // como el juego: con los 2048 de serie, los caminos largos de la Plaza se quedan a medias
   const v = ([x, y, z]) => ({ x, y, z });
   const pega = (p) => { const r = query.findClosestPoint(p, { halfExtents: CERCA }); return r.success && r.polyRef ? r.point : null; };
   const llega = (a, b) => {

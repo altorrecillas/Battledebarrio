@@ -164,10 +164,11 @@ def flanco():
     t.H -= dientes * 1.6
     t.O *= 1 - dientes * 0.35
     for k in range(2):
-        for tx, u, vv, tam, an in (("MARJAL", 0.12, 0.49, 52, 0.17), ("TR 60", 0.335, 0.49, 36, 0.075)):
-            m = t.texto(tx, (u + 0.5 * k) % 1, vv, tam, ancho=an, blando=0.5)
-            t.H += m * 2.6
-            t.C *= (1 + m * 0.5)[..., None]
+        # dos tramos de estrías radiales donde iría el nombre: goma sin marca
+        for u, an in ((0.12, 0.17), (0.335, 0.075)):
+            d = np.abs((t.U - u - 0.5 * k + 0.5) % 1 - 0.5)
+            m = (1 - paso(an / 2 - 0.002, an / 2, d)) * (1 - paso(0.055, 0.065, np.abs(v - 0.49))) * (np.sin(t.U * 2 * np.pi * 220) > 0)
+            t.H += m * 1.6
         for tx, u, vv, tam in (("195/60 R15 88H", 0.235, 0.56, 15), ("RADIAL · SIN CÁMARA", 0.235, 0.40, 11), ("TWI", 0.42, 0.72, 10), ("PRESIÓN MÁX. 340 kPa", 0.43, 0.50, 10), ("GIRO →", 0.03, 0.70, 11)):
             t.H += t.texto(tx, (u + 0.5 * k) % 1, vv, tam, blando=0.4) * 1.8
     n = ruido(t.h, t.w, 50, 5)
@@ -247,14 +248,20 @@ def llanta(n, tipo):
     t = Lam(n, (0.012, 0.012, 0.012), 0.7)
     x, y = (t.U - 0.5) * 2.04, (t.V - 0.5) * 2.04
     r, a = np.hypot(x, y), np.arctan2(y, x)
-    if tipo == "c":                                            # rueda de chapa pintada de negro satinado, con agujeros y óxido
-        t.C[:] = 0.030; t.G[:] = 0.5
+    if tipo == "c":                                            # rueda de chapa pintada de gris aluminio, con ventanas, pestaña y óxido en los cantos
+        t.C[:] = (0.235, 0.238, 0.245); t.G[:] = 0.42; t.M[:] = 0.35
         f = ((a + np.pi / 2) / (2 * np.pi) * 10) % 1 - 0.5
-        ag = (1 - paso(0.8, 1.05, np.hypot(f * 2 * np.pi * 0.68 / 10 / 0.115, (r - 0.68) / 0.085)))
-        t.pinta(ag, (0.002, 0.002, 0.002), 0.95, h=-5); t.O *= 1 - ag * 0.8
+        q = np.hypot(f * 2 * np.pi * 0.68 / 10 / 0.120, (r - 0.68) / 0.088)
+        ag = 1 - paso(0.86, 1.0, q)
+        cerco = np.exp(-((q - 1.16) / 0.13) ** 2)              # labio embutido alrededor de cada ventana
+        t.H += cerco * 2.2
+        t.pinta(ag, (0.003, 0.003, 0.003), 0.95, 0.0, h=-6); t.O *= 1 - ag * 0.85
+        t.O *= 1 - 0.55 * np.exp(-((r - 0.865) / 0.030) ** 2)  # encuentro del disco con el aro
+        t.O *= 1 - 0.35 * np.exp(-((r - 0.43) / 0.03) ** 2)
+        t.H += 2.0 * np.exp(-((r - 0.955) / 0.022) ** 2)
         n_ = ruido(t.h, t.w, 18, 5)
-        t.pinta(paso(0.62, 0.8, n_) * (paso(0.55, 0.9, r) * 0.6 + 0.15), (0.13, 0.055, 0.022), 0.95)
-        t.pinta(np.clip(n_ * 0.22 * paso(0.3, 0.9, r), 0, 1), (0.15, 0.13, 0.105), 0.93)
+        t.pinta(paso(0.66, 0.84, n_) * np.clip(cerco * 0.5 + np.exp(-((r - 0.865) / 0.04) ** 2) * 0.7, 0, 1), (0.15, 0.062, 0.026), 0.95, 0.0)
+        t.pinta(np.clip(0.10 + n_ * 0.30 * paso(0.3, 0.95, r), 0, 1), (0.13, 0.11, 0.088), 0.9, 0.0)
         return t
     m = (r < 0.17) * 1.0
     N, dob, an = (5, 0.11, 0.055) if tipo == "a" else (10, 0.0, 0.062)
@@ -414,32 +421,42 @@ def chapa_neg():
     return t
 
 
-def led():
-    t = Lam("led", (0.72, 0.73, 0.72), 0.35)
+def faro_lejos():
+    """El faro visto de lejos: mascarilla negra, dos bocas claras, la ámbar y la tira de luz de día. u de dentro afuera."""
+    t = Lam("faro_lejos", (0.020, 0.020, 0.022), 0.30)
+    x, y = t.U * 2, t.V
+    for c, ro, col in ((0.52, 0.30, (0.62, 0.63, 0.65)), (1.06, 0.30, (0.52, 0.53, 0.55)), (1.60, 0.19, (0.50, 0.20, 0.03))):
+        d = np.hypot(x - c, (y - 0.54) * 1.0)
+        t.pinta(1 - paso(ro - 0.03, ro + 0.03, d), col, 0.14, 0.8)
+        t.pinta(1 - paso(ro * 0.5, ro * 0.62, d), (0.10, 0.10, 0.11), 0.10, 0.3)
+    t.pinta(t.caja(0.03, 0.07, 0.97, 0.15, 5, 0.6), (0.72, 0.73, 0.72), 0.3)
     return t
 
 
 def reflector():
-    t = Lam("reflector", (0.86, 0.87, 0.88), 0.10, 1.0)
-    f = np.abs((t.U * 16) % 1 - 0.5) * 2
-    g = np.abs((t.V * 5) % 1 - 0.5) * 2
-    t.H += np.minimum(1 - f ** 2, 1 - g ** 2) * 4
+    """Parábola facetada, vista de frente: el centro de la lámina es el de la bombilla."""
+    t = Lam("reflector", (0.80, 0.81, 0.83), 0.12, 1.0)
+    x, y = (t.U - 0.5) * 2, (t.V - 0.5) * 2
+    r, a = np.hypot(x, y), np.arctan2(y, x)
+    f = np.abs((x * 5.5) % 1 - 0.5) * 2                          # husos verticales
+    t.H += (1 - f ** 2) * 3.0 * paso(0.25, 0.45, r)
+    t.O *= 0.55 + 0.45 * paso(0.0, 0.75, r)
+    t.C *= (0.45 + 0.55 * paso(0.05, 0.85, r))[..., None]
+    t.pinta(1 - paso(0.10, 0.20, r), (0.05, 0.05, 0.05), 0.4, 0.2)
     return t
 
 
 def faro_fondo():
-    """Bisel de dentro del faro: plástico negro con zonas cromadas y nervios."""
-    t = Lam("faro_fondo", (0.010, 0.010, 0.011), 0.45)
+    """Mascarilla de dentro del faro: plástico negro satinado con nervios finos y un filete claro que la cruza."""
+    t = Lam("faro_fondo", (0.026, 0.026, 0.028), 0.30)
     U, V = t.U, t.V
-    cr = t.caja(0.0, 0.62, 0.62, 1.0, 40, 1.0)
-    t.pinta(cr, (0.62, 0.63, 0.65), 0.16, 1.0, 5)
-    t.H += cr * np.sin(U * 2 * np.pi * 26) * 1.6
-    amb = t.caja(0.66, 0.25, 0.97, 0.95, 40, 1.0)
-    t.pinta(amb, (0.55, 0.55, 0.56), 0.2, 0.9, 3)
-    x, y = U * 34, V * 21
-    t.H += amb * (np.minimum(1 - (np.abs(x % 1 - 0.5) * 2) ** 2, 1 - (np.abs(y % 1 - 0.5) * 2) ** 2)) * 4
-    t.H += np.sin(V * 2 * np.pi * 14) * 0.8 * (1 - cr) * (1 - amb)
-    return t
+    t.H += np.sin(V * 2 * np.pi * 40) * 0.5
+    t.C *= (1 + 0.14 * np.sin(V * 2 * np.pi * 40))[..., None]
+    lis = t.caja(0.0, 0.78, 1.0, 1.0, 8, 1.0)
+    t.H *= 1 - lis
+    t.pinta(lis, (0.040, 0.040, 0.043), 0.20, 0.0, 2)
+    t.pinta(t.caja(0.02, 0.735, 0.98, 0.765, 3, 0.5), (0.45, 0.455, 0.46), 0.22, 0.8, 2)
+    return t.polvo(0.02)
 
 
 def piloto_fondo():
@@ -459,31 +476,35 @@ def piloto_fondo():
 
 
 def placa():
-    """Matrícula inventada (formato que no existe), la misma de vehicles.js: campo blanco, banda verde con un sol, dos grupos."""
-    t = Lam("placa", (0.80, 0.80, 0.77), 0.35)
-    t.pinta(1 - t.caja(0.006, 0.03, 0.994, 0.97, 6, 0.3), (0.006, 0.006, 0.006), 0.5)
-    t.pinta(t.caja(0.012, 0.055, 0.112, 0.945, 5, 0.2), (0.003, 0.070, 0.038), 0.35)
+    """Placa lisa: sin letras, números ni distintivo. Chapa blanca con su filete embutido, dos tornillos y el barro que la tapa a medias."""
+    t = Lam("placa", (0.60, 0.60, 0.575), 0.42)
+    t.pinta(1 - t.caja(0.006, 0.03, 0.994, 0.97, 6, 0.3), (0.010, 0.010, 0.010), 0.5)
+    fil = np.clip(t.caja(0.014, 0.065, 0.986, 0.935, 7, 0.4) - t.caja(0.019, 0.090, 0.981, 0.910, 6, 0.4), 0, 1)
+    t.pinta(fil, (0.30, 0.30, 0.29), 0.45, h=1.6)
     asp = t.w / t.h
-    r = np.hypot((t.U - 0.062) * asp, t.V - 0.66)
-    t.pinta(1 - paso(0.085, 0.098, r), (0.91, 0.64, 0.03)); t.pinta(1 - paso(0.008, 0.022, np.abs(r - 0.15)), (0.91, 0.64, 0.03))
-    t.pinta(t.texto("CS", 0.062, 0.24, 30), (0.88, 0.88, 0.87))
-    for tx, u, an in (("B47", 0.315, 0.31), ("21KD", 0.772, 0.375)):
-        m = t.texto(tx, u, 0.47, 112, True, an, 0.25)
-        t.pinta(m, (0.006, 0.006, 0.006), 0.4, h=2.2)
-    r = np.hypot((t.U - 0.533) * asp, t.V - 0.5)
-    t.pinta(1 - paso(0.05, 0.062, r), (0.01, 0.01, 0.01)); t.pinta(1 - paso(0.007, 0.02, np.abs(r - 0.11)), (0.01, 0.01, 0.01))
+    for u in (0.17, 0.83):
+        r = np.hypot((t.U - u) * asp, t.V - 0.80)
+        t.pinta(1 - paso(0.030, 0.040, r), (0.16, 0.155, 0.15), 0.45, 0.6, 2.0)
+    g, f = ruido(t.h, t.w, 260, 5), ruido(t.h, t.w, 26, 4)
+    barro = np.clip(paso(1.15, 0.0, t.V + (g - 0.5) * 0.35) * 0.80 + 0.16 * f + 0.04, 0, 0.92)      # de abajo arriba, sin manchas que de lejos parezcan letras
+    t.pinta(barro, (0.225, 0.185, 0.140), 0.93)
+    sal = paso(0.72, 0.88, ruido(t.h, t.w, 9, 3)) * paso(1.1, 0.2, t.V)
+    t.pinta(sal * 0.35, (0.13, 0.105, 0.080), 0.95)
     return t.polvo(0.10)
 
 
 def rejilla():
-    """Panal del radiador."""
-    t = Lam("rejilla", (0.02, 0.02, 0.02), 0.6)
+    """Malla de la parrilla: rombos de plástico negro con el hueco hondo detrás."""
+    t = Lam("rejilla", (0.030, 0.030, 0.031), 0.55)
     y, x = np.mgrid[0:t.h, 0:t.w]
-    f = np.abs((x % 9) - 4.5) / 4.5
-    t.C *= (0.3 + 1.6 * f)[..., None]
-    t.H += f * 3
-    t.O *= 0.5 + 0.5 * f
-    return t.polvo(0.15)
+    a, b = x / 16.0, y / 11.0
+    bar = paso(0.52, 0.80, np.maximum(np.abs(((a + b) % 1) - 0.5), np.abs(((a - b) % 1) - 0.5)) * 2)
+    t.C = t.C * (0.10 + 0.90 * bar)[..., None]
+    t.H += bar * 5
+    t.O *= 0.25 + 0.75 * bar
+    t.polvo(0.10)
+    t.C *= (0.25 + 0.75 * bar)[..., None]
+    return t
 
 
 def altavoz():
@@ -497,7 +518,7 @@ def muestras():
              espejo=((0.86, 0.87, 0.88), 0.035, 1), blanco=((0.72, 0.72, 0.70), 0.4, 0), rojo=((0.46, 0.010, 0.006), 0.16, 0), rojo_osc=((0.10, 0.004, 0.003), 0.3, 0),
              ambar=((0.75, 0.27, 0.02), 0.2, 0), blanco_led=((0.82, 0.83, 0.82), 0.25, 0), gris_met=((0.11, 0.112, 0.118), 0.33, 0.6), bronce=((0.25, 0.16, 0.09), 0.4, 0.8),
              pinza=((0.16, 0.155, 0.15), 0.6, 0.5), tierra=((0.28, 0.22, 0.16), 0.95, 0), cinturon=((0.018, 0.018, 0.019), 0.75, 0), laton=((0.5, 0.36, 0.14), 0.4, 1),
-             vidrio_neg=((0.012, 0.013, 0.018), 0.03, 0), tapiz_claro=((0.34, 0.33, 0.31), 0.95, 0), madera=((0.2, 0.12, 0.06), 0.6, 0), azul=((0.02, 0.05, 0.2), 0.4, 0),
+             vidrio_neg=((0.012, 0.013, 0.018), 0.03, 0), tapiz_claro=((0.34, 0.33, 0.31), 0.95, 0), madera=((0.2, 0.12, 0.06), 0.6, 0), lupa=((0.16, 0.175, 0.20), 0.03, 0.55),
              negro_brillo=((0.007, 0.007, 0.008), 0.12, 0), oxido=((0.13, 0.056, 0.024), 0.93, 0.1), escape=((0.17, 0.155, 0.14), 0.55, 0.8), caja_filtro=((0.03,) * 3, 0.7, 0),
              cable=((0.02,) * 3, 0.7, 0), papel=((0.7, 0.7, 0.67), 0.8, 0))
     for i, n in enumerate(A.MUESTRAS):
@@ -538,7 +559,7 @@ def todo(salida):
     nor = np.zeros((L, L, 3)); nor[..., 2] = 1
     piezas = [rodadura(), flanco(), asiento(), tela(), panel_puerta(), llanta("llanta_a", "a"), llanta("llanta_b", "b"), llanta("llanta_c", "c"), altavoz(),
               tela("tela", (0.09, 0.09, 0.1)), plastico("goma", (0.02,) * 3, 0.8), plastico("cuero", (0.022, 0.022, 0.023), 0.5, 0.25), salpicadero(), cuadro(), pantalla(), disco(), aro_luz(),
-              bajos(), moqueta(), techo_int(), plastico(), plastico("plastico_int", (0.028, 0.028, 0.030), 0.76, 0.2), led(), reflector(), chapa_neg(), faro_fondo(), piloto_fondo(),
+              bajos(), moqueta(), techo_int(), plastico(), plastico("plastico_int", (0.028, 0.028, 0.030), 0.76, 0.2), faro_lejos(), reflector(), chapa_neg(), faro_fondo(), piloto_fondo(),
               placa(), rejilla(), muestras()]
     for t in piezas:
         s = (slice(t.y, t.y + t.h), slice(t.x, t.x + t.w))
@@ -554,7 +575,7 @@ def todo(salida):
     srgb = np.where(c <= 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055)
     # la verde del normal hacia arriba (glTF): v baja en la imagen, así que se cambia de signo
     nor[..., 1] *= 1
-    for n, a, q in (("color", srgb, 86), ("normal", nor * 0.5 + 0.5, 78), ("orm", orm, 84)):
+    for n, a, q in (("color", srgb, 86), ("normal", nor * 0.5 + 0.5, 78), ("orm", orm, 81)):
         im = Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8))
         im.save(os.path.join(salida, f"mp_coches_{n}.png"))
         im.save(os.path.join(salida, f"mp_coches_{n}.webp"), quality=q, method=6)

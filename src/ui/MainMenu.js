@@ -1,4 +1,5 @@
-// Menú principal de Battle de Barrio (DOM). El mundo se ve detrás (cámara cinemática de main.js).
+// Menú principal de Battle de Barrio (DOM). Detrás se ve el mapa cargado (cámara cinemática de main.js); si no hay ninguno, o se está eligiendo
+// otro, su foto (fotos.js). Funciona igual con engine.world a null.
 //   const menu = new MainMenu({ engine, bus, settings });
 //   menu.onPlay(({ mode, map, loadout }) => ...); menu.onSettingsChange((partial) => ...); menu.show(); menu.hide();
 import { el, uiRoot, uiSound, esc } from './dom.js';
@@ -8,18 +9,14 @@ import { NavegaMando } from './NavegaMando.js';
 import { tecla } from './glifos.js';
 import { buildFootprint } from './hud/Minimap.js';
 import { WEAPONS, PRIMARY_IDS, SECONDARY_IDS, DEFAULT_LOADOUT, FRAG, KNIFE, weaponStats } from '../weapons/WeaponDefs.js';
-import { MAPS, DEFAULT_MAP, mapInfo, mapAvailable } from '../world/maps.js';
-import { adelanta, publicado } from '../core/descarga.js';
+import { Fotos, fotoTarjeta, traeFoto } from './fotos.js';
+import { MODOS, cuantos } from './modos.js';
+import { MAPS, DEFAULT_MAP, mapInfo, mapAvailable, mapasDelMenu, mapaDelMenu } from '../world/maps.js';
+import { adelanta, pesoDe } from '../core/descarga.js';
 
-const BASE = import.meta.env.BASE_URL || '/';
+const PASEO = 10e3; // ms que dura cada foto del fondo
 
 const LOADOUT_KEY = 'bdb.loadout.v1';
-
-const MODES = [
-  { id: 'tdm', k: 'EQUIPOS', t: 'Duelo por equipos', d: 'Los Lobos contra los Cuervos. El primer equipo en llegar a 75 bajas gana.', m: '6 contra 6 · 10 min' },
-  { id: 'ffa', k: 'LIBRE', t: 'Todos contra todos', d: 'Sin aliados. El primero en llegar a 30 bajas se lleva la partida.', m: '8 jugadores · 10 min' },
-  { id: 'practice', k: 'ENTRENAMIENTO', t: 'Práctica', d: 'Calienta contra cuatro Cuervos, sin límite de tiempo ni de bajas.', m: 'Sin límite' },
-];
 
 export function loadLoadout() {
   try {
@@ -41,13 +38,19 @@ export class MainMenu {
     this._play = [];
     this._settingsCbs = [];
     this.mode = 'tdm';
-    this.map = this.engine?.world?.id || DEFAULT_MAP;
+    this.map = this.engine?.world?.id || this.settings.map || DEFAULT_MAP;
+    this.pueblos = []; // los del menú, con sus mapas
     this.loadout = loadLoadout();
     this.panel = null;
     this._build();
     this.nav = new NavegaMando({ mando: this.engine?.mando, bus: this.bus }); // mando, flechas, Intro y Esc
-    const pie = () => { this.foot.innerHTML = this._footHTML(); };
-    this._offs = [this.bus?.on('mando:conectado', () => { pie(); this._miraMando(); }), this.bus?.on('mando:desconectado', pie)];
+    const pie = () => this._rotula();
+    this._offs = [this.bus?.on('mando:conectado', () => { pie(); this._miraMando(); }), this.bus?.on('mando:desconectado', pie),
+      this.bus?.on('world:change', () => { if (this.root.classList.contains('open')) this._detras(); })];
+    this._listo = (async () => { // qué mapas hay y cuál sale marcado
+      this.pueblos = await mapasDelMenu();
+      if (!this.engine?.world) this.map = await mapaDelMenu(this.map);
+    })();
   }
 
   onPlay(cb) { this._play.push(cb); }
@@ -56,11 +59,13 @@ export class MainMenu {
 
   _build() {
     const root = el('div.bdb-ui.bdb-menu');
-    root.append(el('div.m-shade'), el('div.m-grain'));
-    if (!this.engine) root.append(el('div.m-fallback'));
+    const caja = el('div.fotos');
+    this.fotos = new Fotos(caja);
+    this.fondo = el('div.m-fondo', null, caja);
+    root.append(this.fondo, el('div.m-shade'), el('div.m-grain'));
     const left = el('div.m-left');
     left.append(
-      (this.tag = el('div.m-tag', { text: `Operación ${this._worldName()}` })),
+      (this.tag = el('div.m-tag')),
       el('h1.m-title', { html: 'Battle<b>de Barrio</b>' }),
       el('div.m-sub', { text: 'Combate urbano · Lobos contra Cuervos' }),
     );
@@ -85,17 +90,61 @@ export class MainMenu {
     }
     left.append(nav);
     root.append(left);
-    const foot = el('div.m-foot', { html: this._footHTML() });
+    const foot = el('div.m-foot');
     root.append(foot);
     this.root = root;
     this.foot = foot;
     uiRoot().appendChild(root);
+    this._rotula();
   }
 
-  _worldName() { return this.engine?.world?.name || mapInfo(this.map).name; }
+  // ------------------------------------------------------------------ lo que se ve detrás
+  /** El mapa cargado, si es el que se está enseñando; si no, null: lo de detrás es una foto. */
+  _vivo() {
+    const w = this.engine?.world;
+    return w && w.id === this.map ? w : null;
+  }
+
+  /** Pone detrás el mapa marcado: en vivo si está cargado, o su foto. Sin elegir ni nada cargado, las fotos de todos van pasando. */
+  _detras() {
+    clearInterval(this._paseo);
+    const sigue = () => { if (this.root.classList.contains('open')) this._foto(this.map); };
+    if (this._vivo()) sigue(); else this._listo.then(sigue);
+    if (this.engine?.world || this.panel?.classList.contains('p-jugar') || navigator.connection?.saveData) return;
+    this._paseo = setInterval(() => {
+      if (document.hidden) return;
+      const ids = this.pueblos.flatMap((p) => p.mapas.map((m) => m.id)), i = ids.indexOf(this.fotos.id);
+      if (ids.length < 2) return;
+      this._foto(ids[(i + 1) % ids.length], 1800);
+      traeFoto(ids[(i + 2) % ids.length]);
+    }, PASEO);
+  }
+
+  /** De vivo a foto se espera a tener la foto, y de foto a vivo el mapa ya está dibujado debajo: nunca se ve un hueco en negro. */
+  async _foto(id, ms = 700) {
+    const vivo = this.engine?.world?.id === id, n = (this._nFoto = (this._nFoto || 0) + 1);
+    if (!vivo) {
+      if (this.fondo.classList.contains('vivo')) ms = 0;
+      const antes = this.fotos.id;
+      await this.fotos.pon(id, ms);
+      if (antes !== id) await new Promise((r) => { setTimeout(r, ms / 2); }); // el rótulo cambia a mitad del fundido, cuando ya se ve más la nueva
+      if (n !== this._nFoto) return;
+    }
+    this.fondo.classList.toggle('vivo', vivo);
+    this._rotula();
+  }
+
+  /** Los rótulos que nombran un mapa: solo «Operación …» si es el que está cargado; con una foto, se dice que es una foto. */
+  _rotula() {
+    const w = this._vivo();
+    this.tag.textContent = w ? `Operación ${w.name || mapInfo(w.id).name}` : 'Elige tu barrio';
+    this.foot.innerHTML = this._footHTML();
+  }
 
   _footHTML() {
-    return `<span><b>${esc(this._worldName())}</b> · Mapa</span><span>Motor <b>${esc(this._backendName())}</b>${this.engine?.guard?.nivel ? ' · texturas ligeras (faltó memoria gráfica)' : ''}</span>${
+    const w = this._vivo(), f = !w && this.fotos.id && mapInfo(this.fotos.id);
+    const que = w ? `<span><b>${esc(w.name || mapInfo(w.id).name)}</b> · Mapa</span>` : f ? `<span>En la foto, <b>${esc(f.name)}</b> · ${esc(f.place)}</span>` : '';
+    return `${que}<span>Motor <b>${esc(this._backendName())}</b>${this.engine?.guard?.nivel ? ' · texturas ligeras (faltó memoria gráfica)' : ''}</span>${
       this.engine?.mando && !this.engine.mando.conectado ? '<span class="m-pad">¿Tienes mando? Pulsa A · Si no responde, Ajustes → Mando</span>' : ''}`;
   }
 
@@ -117,10 +166,13 @@ export class MainMenu {
   }
 
   _closePanel() {
+    const jugar = this.panel?.classList.contains('p-jugar');
     if (this.panel) this.panel.remove();
     this.root.querySelector('.ma-asigna')?.remove();
     this.panel = null;
+    clearInterval(this._cuenta);
     this._setSel(null);
+    if (jugar && this.root.classList.contains('open')) this._detras();
   }
 
   /** Si el mando no se reconoce, se ofrece asignar sus botones. */
@@ -152,66 +204,108 @@ export class MainMenu {
     this._setSel(id); // al abrir un panel se cierra el de antes, que lo borra
   }
 
+  /** Elegir modo y mapa: a la izquierda, el mapa marcado y «Desplegar»; a la derecha, los modos y los mapas por pueblos. */
   _openPlay() {
     const p = this._panel('Jugar', 'Elige modo y mapa, y a la calle');
-    p.append(el('h3', { text: 'Modo de juego' }));
-    const grid = el('div.bdb-modes');
-    for (const m of MODES) {
+    p.classList.add('p-jugar');
+    const modos = el('div.bdb-modes');
+    for (const m of MODOS) {
       const c = el('button.bdb-card', { type: 'button', 'data-luego': '.bdb-mapcard.sel', class: `bdb-card${m.id === this.mode ? ' sel' : ''}` }, [
-        el('div.c-k', { text: m.k }), el('div.c-t', { text: m.t }), el('div.c-d', { text: m.d }), el('div.c-m', { text: m.m }),
+        el('div.c-k', { text: m.k }), el('div.c-t', { text: m.t }), el('div.c-d', { text: m.d }), el('div.c-m', { text: cuantos(m, this.map) }),
       ]);
       c.addEventListener('click', () => {
         this.mode = m.id;
-        for (const x of grid.children) x.classList.remove('sel');
+        for (const x of modos.children) x.classList.remove('sel');
         c.classList.add('sel');
         uiSound(this.bus, 'click');
       });
       c.addEventListener('dblclick', () => this._go());
-      grid.append(c);
+      modos.append(c);
     }
-    p.append(grid);
-    p.append(el('h3', { text: 'Mapa' }));
-    const mapas = el('div.bdb-maps');
-    this._mapCards(mapas);
-    p.append(mapas);
-    p.append(el('h3', { text: 'Tu equipo' }));
-    const lo = el('div.bdb-equip');
-    lo.append(
-      el('div', null, [el('div', { html: weaponIcon(this.loadout.primary) }), el('div', null, [el('b', { text: WEAPONS[this.loadout.primary].name }), el('span', { text: WEAPONS[this.loadout.primary].type })])]),
-      el('div', null, [el('div', { html: weaponIcon(this.loadout.secondary) }), el('div', null, [el('b', { text: WEAPONS[this.loadout.secondary].name }), el('span', { text: 'Secundaria' })])]),
-    );
-    p.append(lo);
-    const go = el('button.bdb-go', { type: 'button', 'data-foco': 2, 'data-ayuda': 'Desplegar', html: 'Desplegar <span>Entrar en combate ▸</span>' });
+    const armas = () => { uiSound(this.bus, 'click'); this._openLoadout(() => this._open('play')); this._setSel('loadout'); };
+    const arma = (id, que) => el('div', null, [el('div', { html: weaponIcon(id) }), el('div', null, [el('b', { text: WEAPONS[id].name }), el('span', { text: que })])]);
+    const cambia = el('button.j-cambia.nm-raton', { type: 'button', text: 'Cambiar' });
+    cambia.addEventListener('click', armas);
+    const go = el('button.bdb-go', { type: 'button', 'data-foco': 2, 'data-ayuda': 'Desplegar', 'data-arriba': '.bdb-mapcard.sel', html: 'Desplegar <span>Entrar en combate ▸</span>' });
     go.addEventListener('click', () => this._go());
-    p.append(go);
+    const pueblos = el('div.j-pueblos');
+    this.info = el('div.j-info');
+    this.modos = modos;
+    p.append(
+      el('div.j-lado', null, [this.info, el('div.bdb-equip', null, [arma(this.loadout.primary, WEAPONS[this.loadout.primary].type), arma(this.loadout.secondary, 'Secundaria'), cambia]), go]),
+      el('div.j-elige', null, [el('h3', { text: 'Modo de juego' }), modos, pueblos]),
+    );
+    this._mapCards(pueblos);
     // con mando se llega a la partida con A, A, A: Jugar, el mapa (que ya está marcado) y Desplegar. Las armas, a un botón
-    p.atajos = { PadX: ['Armamento', () => { uiSound(this.bus, 'click'); this._openLoadout(() => this._open('play')); this._setSel('loadout'); }] };
+    p.atajos = { PadX: ['Armamento', armas] };
+    this._detras();
   }
 
-  /** Tarjetas de mapa: foto del mapa en el juego (public/assets/ui/maps/<id>.jpg), nombre, lugar y rasgos. */
-  async _mapCards(grid) {
-    for (const m of Object.values(MAPS)) {
-      if (!publicado(`${BASE}assets/env/maps/${m.id}.json`) && !(await mapAvailable(m.id))) continue; // los que no están publicados no salen
-      const pic = el('div.mp-pic');
-      const img = el('img', { src: `${BASE}assets/ui/maps/${m.id}.jpg`, alt: '', loading: 'lazy' });
-      img.addEventListener('error', () => { img.remove(); if (m.id === this.engine?.world?.id) pic.append(this._mapThumb()); });
-      pic.append(img);
-      const c = el('button.bdb-mapcard', { type: 'button', 'data-foco': m.id === this.map && 1, 'data-luego': '.bdb-go', class: `bdb-mapcard${m.id === this.map ? ' sel' : ''}` }, [
-        pic,
-        el('div.mp-body', null, [
-          el('div.mp-k', { text: m.place }), el('div.mp-n', { text: m.name }), el('div.mp-d', { text: m.desc }),
-          el('div.mp-t', null, m.traits.map((t) => el('span', { text: t }))),
-        ]),
-      ]);
-      c.addEventListener('click', () => {
-        this.map = m.id;
-        for (const x of grid.children) x.classList.toggle('sel', x === c);
-        uiSound(this.bus, 'click');
-        adelanta(m.id === this.engine?.world?.id ? null : m.id); // lo que falte de ese mapa se va bajando mientras elige lo demás
-      });
-      c.addEventListener('dblclick', () => this._go());
-      grid.append(c);
-      grid.classList.toggle('tres', grid.children.length > 2);
+  /** Lo que se dice del mapa marcado. */
+  _informa() {
+    const m = mapInfo(this.map);
+    MODOS.forEach((x, i) => { this.modos.children[i].querySelector('.c-m').textContent = cuantos(x, m.id); });
+    this.info.replaceChildren(
+      el('div.j-lugar', { text: m.place }), el('div.j-nombre', { text: m.name, class: `j-nombre${m.name.length > 12 ? ' larga' : ''}` }), el('p', { text: m.desc }),
+      el('div.j-rasgos', null, m.traits.map((t) => el('span', { text: t }))), (this.estado = el('div.j-estado')),
+    );
+  }
+
+  /** Las tarjetas, un renglón por pueblo (world/maps.js, PUEBLOS). */
+  async _mapCards(caja) {
+    await this._listo;
+    const tarjetas = new Map();
+    const marca = (m) => {
+      this.map = m.id;
+      for (const [id, c] of tarjetas) c.classList.toggle('sel', id === m.id);
+      this._informa();
+      this._pesa(tarjetas);
+    };
+    for (const p of this.pueblos) {
+      const mapas = el('div.bdb-maps');
+      for (const m of p.mapas) {
+        const pic = el('div.mp-pic'), img = el('img', { src: fotoTarjeta(m.id), alt: '', draggable: 'false' });
+        img.addEventListener('error', () => {
+          img.remove();
+          if (m.id === this.engine?.world?.id) pic.append(this._mapThumb());
+          else addEventListener('online', () => { img.src = fotoTarjeta(m.id); pic.append(img); }, { once: true }); // se había cortado la red
+        });
+        pic.append(img);
+        const c = el('button.bdb-mapcard', { type: 'button', 'data-foco': m.id === this.map && 1, 'data-luego': '.bdb-go', class: `bdb-mapcard${m.id === this.map ? ' sel' : ''}` }, [
+          pic, el('div.mp-body', null, [el('div.mp-n', { text: m.name }), el('div.mp-e')]), el('i.mp-b'),
+        ]);
+        c.addEventListener('click', () => {
+          uiSound(this.bus, 'click');
+          marca(m);
+          this._foto(m.id);
+          adelanta(m.id === this.engine?.world?.id ? null : m.id); // lo que falte de ese mapa se va bajando mientras elige lo demás
+        });
+        c.addEventListener('dblclick', () => this._go());
+        tarjetas.set(m.id, c);
+        mapas.append(c);
+      }
+      caja.append(el('section.j-pueblo', { class: `j-pueblo${p.mapas.length === 1 ? ' uno' : ''}` }, [el('h3', null, [el('b', { text: p.nombre }), el('span', { text: p.lugar })]), mapas]));
+    }
+    this._informa();
+    this._pesa(tarjetas);
+    clearInterval(this._cuenta);
+    this._cuenta = setInterval(() => { if (caja.isConnected) this._pesa(tarjetas); else clearInterval(this._cuenta); }, 1000);
+  }
+
+  /** En cada tarjeta, si ya se puede entrar: cargado, descargado o lo que falta por bajar. En desarrollo no se sabe y no se dice nada. */
+  _pesa(tarjetas) {
+    for (const [id, c] of tarjetas) {
+      const p = pesoDe(id), falta = p?.faltan, MB = Math.max(1, Math.round(falta / 1e6));
+      let que = '', corto = '', largo = '';
+      if (this.engine?.world?.id === id) [que, corto, largo] = ['cargado', 'Cargado', 'Ya está cargado: entras al momento'];
+      else if (p && falta < 1e5) [que, corto, largo] = ['listo', 'Descargado', 'Ya está descargado en este equipo'];
+      else if (p?.baja) [que, corto, largo] = ['baja', `Faltan ${MB} MB`, `Descargando: faltan ${MB} MB`];
+      else if (p) [que, corto, largo] = ['falta', `Faltan ${MB} MB`, `Faltan ${MB} MB por descargar. Solo la primera vez`];
+      const e = c.querySelector('.mp-e');
+      if (e.textContent !== corto) e.textContent = corto;
+      e.dataset.que = que;
+      c.querySelector('.mp-b').style.transform = `scaleX(${que === 'baja' || que === 'falta' ? Math.max(0, 1 - falta / p.total) : 0})`;
+      if (id === this.map && this.estado) { this.estado.dataset.que = que; if (this.estado.textContent !== largo) this.estado.textContent = largo; }
     }
   }
 
@@ -322,14 +416,17 @@ export class MainMenu {
 
   async _openCredits() {
     const p = this._panel('Créditos', 'Un juego original');
-    const plaza = await mapAvailable('mp_plaza'); // sus datos solo se citan si el mapa está publicado
+    // de cada pueblo, los mapas que están publicados: los demás ni se nombran, ni sus datos
+    const hay = async (...ids) => (await Promise.all(ids.map(async (id) => (await mapAvailable(id)) && mapInfo(id).name))).filter(Boolean);
+    const miami = await hay('mp_plaza', 'mp_calas', 'mp_jaen'), trozos = await hay(...MAPS.albanchez.trozos);
+    const junta = (l) => l.map((n) => `<b>${n}</b>`).join(', ').replace(/, (?=[^,]*$)/, ' y ');
     p.append(el('div.bdb-credits', { html: `
       <p><b>Battle de Barrio</b> es un juego de disparos en primera persona original: armas, mapas, personajes, interfaz y efectos se han creado para este proyecto.</p>
       <h3>Hecho para el juego</h3>
       <p>Armas, brazos y kit de entorno modelados en Blender para el juego.<br>
       Mapa <b>Calle del Sol</b> generado y horneado en Blender, con rótulos propios.<br>
-      Mapa <b>Albanchez</b>: reconstrucción propia del pueblo (Almería) en Blender a partir de datos abiertos.<br>${plaza ? `
-      Mapa <b>Plaza de Tarragona</b>: reconstrucción propia de la plaza (Miami Platja) en Blender a partir de datos abiertos; comercios, rótulos y fiesta, inventados.<br>` : ''}
+      ${trozos.length === MAPS.albanchez.trozos.length ? `Mapas ${junta(trozos)}` : 'Mapa <b>Albanchez</b>'}: reconstrucción propia del pueblo de Albanchez (Almería) en Blender a partir de datos abiertos.<br>${miami.length ? `
+      ${miami.length > 1 ? 'Mapas' : 'Mapa'} ${junta(miami)}: reconstrucción propia de Miami Platja (Tarragona) en Blender a partir de datos abiertos; el detalle de cada casa, los comercios, los rótulos y la fiesta, inventados.<br>` : ''}
       Música y parte de los sonidos: síntesis propia.<br>
       Efectos visuales (humo, fogonazos, chispas, impactos y casquillos) generados por código.</p>
       <h3>Recursos CC0 (dominio público)</h3>
@@ -341,13 +438,13 @@ export class MainMenu {
       <p><b>100STYLE</b>, de Ian Mason, Sebastian Starke y Taku Komura, 2022 (zenodo.org/records/8127870) — CC BY 4.0.<br>
       <b>Open Motion Project by ACCAD/The Ohio State University</b> (accad.osu.edu) — CC BY 3.0.<br>
       Capturas de personas reales recortadas, limpiadas y adaptadas al esqueleto del juego.</p>
-      <h3>Datos abiertos (mapa Albanchez)</h3>
+      <h3>Datos abiertos (Albanchez)</h3>
       <p>Edificios: <b>Dirección General del Catastro</b>.<br>
       Terreno y arbolado: derivado del LiDAR PNOA 2020-21, <b>REDIAM, Junta de Andalucía</b> (CC BY 4.0).<br>
       Relieve lejano: derivado de MDT05 y MDT25 <b>CC-BY 4.0 scne.es</b>.<br>
       Color de la sierra: <b>Obra derivada de PNOA 2022 CC-BY 4.0 scne.es</b>.<br>
-      Calles: © colaboradores de <b>OpenStreetMap</b> (ODbL).</p>${plaza ? `
-      <h3>Datos abiertos (mapa Plaza de Tarragona)</h3>
+      Calles: © colaboradores de <b>OpenStreetMap</b> (ODbL).</p>${miami.length ? `
+      <h3>Datos abiertos (Miami Platja)</h3>
       <p>Edificios: <b>Dirección General del Catastro</b>.<br>
       Terreno, arbolado y color del entorno: derivado de datos del <b>Institut Cartogràfic i Geològic de Catalunya (ICGC)</b>, CC BY 4.0.<br>
       Relieve lejano: derivado de MDT25 <b>CC-BY 4.0 scne.es</b>.<br>
@@ -384,22 +481,24 @@ export class MainMenu {
 
   show() {
     this.nav.olvida(this.root); // se empieza en Jugar
+    if (this.engine?.world?.id) this.map = this.engine.world.id;
     this.root.classList.add('open');
     this._miraMando();
     this.engine?.input?.exitLock?.();
-    const f = this.foot;
-    if (f) f.innerHTML = this._footHTML();
-    if (this.engine?.world?.id) this.map = this.engine.world.id;
-    if (this.tag) this.tag.textContent = `Operación ${this._worldName()}`;
+    this._rotula();
+    this._detras();
   }
 
   hide() {
-    this._closePanel();
     this.root.classList.remove('open');
+    this._closePanel();
+    clearInterval(this._paseo);
   }
 
   dispose() {
     for (const off of this._offs) off?.();
+    clearInterval(this._paseo);
+    clearInterval(this._cuenta);
     this.root.remove();
   }
 }

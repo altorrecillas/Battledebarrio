@@ -106,7 +106,7 @@ def superficie(x, z):
 # El suelo es una pila de capas pintadas unas sobre otras: en cada punto manda la última que lo contiene. Cada capa es un
 # polígono en planta con su tipo (qué fórmula de altura lleva) y su material. Las líneas de bordillo van aparte, dibujadas por
 # la cara que ve la calzada. Todo medido sobre la ortofoto de 2025 y el LiDAR; terreno.py solo lo convierte en malla.
-AMBITO = {'mp_plaza': (-88.0, -188.0, 88.0, -12.0), 'plaza': (-150.0, -212.0, 150.0, 196.0)}      # hasta aquí llega el trazado; fuera, relieve tal cual
+AMBITO = {'mp_plaza': (-88.0, -188.0, 88.0, -12.0), 'plaza': (-150.0, -212.0, 150.0, 196.0), 'calas': (-110.0, -200.0, 125.0, 190.0)}      # hasta aquí llega el trazado; fuera, relieve tal cual
 ANILLO = (20.0, -67.2, 35.4, 45.5)                       # rotonda de la plaza: centro x, z; radio de la isla y del bordillo de fuera
 ROSADO = (.9744, .2250)                                  # rumbo del paseo y del aparcamiento central
 FACHADA = (.8202, -.5721)                                # rumbo de la fachada del edificio del oeste: orienta panot y losa
@@ -530,6 +530,9 @@ def _acera(n, campo, x, z):
 
 def altura(x, z):
     """Cota del suelo terminado. Escalares o arrays."""
+    if _clave() == 'calas':                                # las calas no llevan capas de calle: su trazado es cl_plano.py
+        from . import cl_plano
+        return cl_plano.altura(x, z, terreno)
     T = trazado()
     if T is None:
         return terreno(x, z)
@@ -795,6 +798,10 @@ def genera_horizonte(region, medio=640.0, celda=16.0):
 def horizonte(region=None):
     d = np.load(os.path.join(DERIVADOS, f'{region or ficha().region}_horizonte.npz'))
     return dict(cota=d['cota'] * .05, clase=d['clase'], tejado=d['tejado'], medio=float(d['medio']), celda=float(d['celda']))
+
+
+if ficha().region == 'mp_jaen' and __name__ != '__main__':      # las calles del barrio llevan su propio trazado: ja_calles.engancha() pone aquí sus cotas y sus capas
+    from . import ja_calles  # noqa: E402,F401
 
 
 if __name__ == '__main__':

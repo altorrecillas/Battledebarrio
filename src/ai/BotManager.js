@@ -1,4 +1,5 @@
 // BotManager: sistema del motor que crea, actualiza y gestiona los bots.
+//   BotManager.comun(engine)              → lo que vale en cualquier mapa: soldados y armas, sin mapa cargado
 //   BotManager.prepara(engine, world)     → con el menú en pantalla: navmesh, soldados y armas listos antes de desplegar
 //   BotManager.suelta(world)              → al cambiar de mapa
 //   new BotManager({ engine, world, combat, collision, bus, match, difficulty })
@@ -48,13 +49,10 @@ const muestras = new WeakMap(); // mundo → soldados de muestra (prepara)
 
 export class BotManager {
   /**
-   * Adelanta lo que no depende de la partida: malla de navegación, y un soldado de cada aspecto con todas las armas repartidas, para
-   * tener hechas sus geometrías, sus texturas y sus materiales. Devuelve el grupo con esos soldados, que no está en la escena:
-   * main.js compila con él los sombreadores. Se guarda mientras dure el mapa (sin él se soltarían los programas entre partidas).
-   * paso(): deja respirar al navegador entre dos trozos; avance(0..1).
+   * Un soldado de cada aspecto con todas las armas repartidas, para tener hechas sus geometrías, sus texturas y sus materiales. Devuelve el
+   * grupo con esos soldados, que no está en la escena. paso(): deja respirar al navegador entre dos trozos; avance(0..1).
    */
-  static async prepara(engine, world, { paso = async () => {}, avance = () => {} } = {}) {
-    const nav = preparaNav(world).catch((e) => console.warn('[ai] navmesh sin preparar:', e.message));
+  static async comun(engine, { paso = async () => {}, avance = () => {} } = {}) {
     const assets = recursos(engine);
     await assets.load();
     avance(0.3);
@@ -70,6 +68,16 @@ export class BotManager {
       av.addedTo(grupo);
       avance(0.3 + 0.6 * (i + 1) / lista.length);
     }
+    return grupo;
+  }
+
+  /**
+   * Adelanta lo que no depende de la partida: la malla de navegación y los soldados de `comun`, con los que main.js compila los
+   * sombreadores. Se guardan mientras dure el mapa (sin ellos se soltarían los programas entre partidas).
+   */
+  static async prepara(engine, world, opciones) {
+    const nav = preparaNav(world).catch((e) => console.warn('[ai] navmesh sin preparar:', e.message));
+    const grupo = await BotManager.comun(engine, opciones);
     await nav;
     muestras.set(world, grupo);
     return grupo;

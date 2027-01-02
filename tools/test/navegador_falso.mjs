@@ -54,8 +54,8 @@ export function monta() {
     gpu: { requestAdapter: () => { equipo.pedidas++; return equipo.info === 'cuelga' ? new Promise(() => {}) : Promise.resolve(equipo.info && { info: equipo.info, features: new Set(equipo.compatible ? [] : ['core-features-and-limits']) }); } } } });
 }
 
-/** Un juego con lo justo. js y grafica: ms por fotograma a escala 1, número o función de (calidad, segundo). Devuelve { game, e, eq, tarjetas, … }. */
-export async function hazJuego(SRC, { direccion = '', ajustes = {}, js = 5, grafica = 6, cronometro = true, webgpu = true, nivel = 0, perdidas = 0 } = {}) {
+/** Un juego con lo justo. mapa: false = el camino normal, menú sin mapa. js y grafica: ms por fotograma a escala 1, número o función de (calidad, segundo). Devuelve { game, e, eq, tarjetas, … }. */
+export async function hazJuego(SRC, { direccion = '', ajustes = {}, js = 5, grafica = 6, cronometro = true, webgpu = true, nivel = 0, perdidas = 0, mapa = true } = {}) {
   const trae = (f) => import(pathToFileURL(path.join(SRC, f))), { Gobernador } = await trae('core/Gobernador.js'), { Equipo } = await trae('core/Equipo.js');
   const oye = {}, val = (v, q) => (typeof v === 'function' ? v(q, ahora / 1000) : v), settings = { quality: 'high', autoQuality: true, carga: 'auto', limite: 0, backend: 'auto', ...ajustes };
   const e = { params: new URLSearchParams(direccion), settings, paused: false, dynScale: 1, tamanos: 0, vueltas: 0, backendName: webgpu ? 'WebGPU' : 'WebGL2', guard: { nivel, perdidas, caida: false }, input: { action: () => false },
@@ -65,15 +65,18 @@ export async function hazJuego(SRC, { direccion = '', ajustes = {}, js = 5, graf
   const G = () => val(grafica, settings.quality) * e.dynScale ** 2;
   const be = { isWebGPUBackend: webgpu, hasTimestamp: cronometro, beginTimer: () => 1, endTimer: () => Promise.resolve({ delta: G() }), beginRender() {} };
   e.renderer = { backend: be, _pipelines: { caches: new Map() }, setAnimationLoop(f) { fn = f; const v = ++vuelta, da = (t) => { if (v !== vuelta || !fn) return; if (ahora >= libre) fn(t); requestAnimationFrame(da); }; if (f) requestAnimationFrame(da); } };
-  const bucle = () => { e.vueltas++; if (webgpu) be.beginRender(); e.pipeline.render(); libre = ahora + G(); ahora += val(js, settings.quality); };
+  const bucle = () => { e.vueltas++; if (!e.world) return; if (webgpu) be.beginRender(); e.pipeline.render(); libre = ahora + G(); ahora += val(js, settings.quality); };
   e.gobernador = new Gobernador(e); e.gobernador.conecta(e.renderer);
   e.start = () => { e.renderer.setAnimationLoop(bucle); }; e.stop = () => { e.renderer.setAnimationLoop(null); };
+  const mundo = e.world; if (!mapa) e.world = null;
   const game = { engine: e, settings, world: e.world, state: 'boot', cambios: [], _placeMenuCamera() {}, applySettings(s) { Object.assign(settings, s); }, async _cambiaCalidad() { game.cambios.push(settings.quality); e.dynScale = 1; e.gobernador.calidadNueva(); e.bus.emit('engine:quality', {}); } };
   const tarjetas = [], rotulos = [], eq = new Equipo({ settings, params: e.params, pantalla: { pon(t) { rotulos.push(t); }, quita() { rotulos.push(''); } } });
   eq._ui = async () => ({ tarjeta: (t) => tarjetas.push(t), espera: async (t) => { tarjetas.push(t); await t.antes; } });
   const menu = (open) => { game.state = open ? 'menu' : 'playing'; e.bus.emit('ui:menu', { open }); };
   return { game, e, eq, tarjetas, rotulos, menu,
-    async arranca() { await eq.antesDeCargar(); eq.conecta(game); await eq.antesDeJugar(); e.start(); menu(true); },
+    async arranca() { await eq.antesDeCargar(); eq.conecta(game); if (mapa) await eq.antesDeJugar(); e.start(); menu(true); if (!mapa) await eq.refresco(); },
+    /** Lo que hace main.js al desplegar en un mapa que no está cargado. */
+    async despliega() { game._desplegando = true; e.stop(); game.world = e.world = mundo; await eq.antesDeJugar(); e.start(); game._desplegando = null; menu(false); },
     /** Una partida de tantos segundos. acaba: false = «Salir al menú» a medias */
     async partida(seg, acaba = true) { menu(false); e.bus.emit('match:start'); const v = e.vueltas; await reloj.corre(seg); const ips = (e.vueltas - v) / seg; if (acaba) { e.bus.emit('match:end', {}); await reloj.corre(12); } menu(true); await reloj.corre(1); return ips; } };
 }

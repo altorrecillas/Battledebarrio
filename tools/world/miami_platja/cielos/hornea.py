@@ -73,6 +73,30 @@ def cristal_transparente(bake):
     bake.hide_from_rays = oculta
 
 
+# Cuánto color del cielo azul queda en lo horneado. Entero, en las calas salían violetas los peldaños y el hormigón en sombra.
+COLOR_CIELO = {'mp_calas': .62}
+
+
+def templa_cielo(bake, k):
+    """Solo para el horneado: el mismo cielo, con la misma claridad, a k de su color."""
+    real = bake.setup_world
+
+    def pone(sc, *a, **kw):
+        real(sc, *a, **kw)
+        nt = sc.world.node_tree
+        for env in [n for n in nt.nodes if n.type == 'TEX_ENVIRONMENT']:
+            salidas = [q.to_socket for q in env.outputs['Color'].links]
+            gris, mezcla = nt.nodes.new('ShaderNodeRGBToBW'), nt.nodes.new('ShaderNodeMixRGB')
+            mezcla.inputs['Fac'].default_value = k
+            nt.links.new(env.outputs['Color'], gris.inputs['Color'])
+            nt.links.new(gris.outputs['Val'], mezcla.inputs['Color1'])
+            nt.links.new(env.outputs['Color'], mezcla.inputs['Color2'])
+            for s in salidas:
+                nt.links.new(mezcla.outputs['Color'], s)
+            print(f'[hornea] cielo al {k:.0%} de su color en {len(salidas)} entrada(s)')
+    bake.setup_world = pone
+
+
 def main():
     import bpy
     mapa, banco = opt('--map', 'mp_corte_noche'), '--banco' in argv
@@ -95,8 +119,10 @@ def main():
         if sc.cycles.device == 'CPU':
             sc.render.threads_mode, sc.render.threads = 'FIXED', hilos
     bake.setup_cycles = setup_cycles
-    if mapa == 'mp_plaza':
+    if mapa in ('mp_plaza', 'mp_calas', 'mp_jaen'):
         cristal_transparente(bake)
+    if mapa in COLOR_CIELO:
+        templa_cielo(bake, COLOR_CIELO[mapa])
     os.makedirs(out, exist_ok=True)
     calidad, muestras = opt('--bake', 'full'), opt('--samples')
     comun = ['--map', mapa, '--level', nivel, '--out', out] + (['--samples', muestras] if muestras else []) + (['--cpu'] if '--cpu' in argv else [])

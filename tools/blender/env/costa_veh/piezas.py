@@ -49,10 +49,13 @@ def rueda(R, w, rr, estilo, nivel):
     lab = [(xo + 0.002, rr + 0.010), (xo + 0.005, rr + 0.004), (xo - 0.002, rr - 0.007), (xo - 0.024, rr - 0.017), (xo - 0.105, rr - 0.026)]
     if nivel == 1:
         lab = [lab[0], lab[2], lab[4]]
-    M.suma(S.torno(lab, seg + (8 if nivel == 0 else 0), estilo.get("labio", col), et="rueda", fuera=True)._dentro())
+    chapa = estilo["tipo"] == "chapa"
+    if nivel == 0 and chapa:                                   # detrás del disco de chapa no se ve la garganta
+        lab = [lab[0], lab[2], lab[3], (xo - 0.064, rr - 0.020)]
+    M.suma(S.torno(lab, seg + (8 if nivel == 0 and not chapa else 0), estilo.get("labio", col), et="rueda", fuera=True)._dentro())
     M.suma(S.torno([(xo - 0.105, 0.03), (xo - 0.105, rr - 0.02)], seg // 2, "negro", et="rueda")._mira(1))
     # disco y pinza
-    if nivel == 0:
+    if nivel == 0 and not chapa:
         def u_disco(u, v, P):
             return A.uv("disco", 0.5 + P[:, 1] / 0.29, 0.5 + P[:, 2] / 0.29)
         rd = min(0.138, rr - 0.045)
@@ -210,50 +213,152 @@ def lamas(s, vista, poli, vs, alto, grueso, hunde, que, u0=0.0, paso=0.09):
     return M
 
 
+def encoge2(U, e):
+    """Contorno cerrado 2D (interior a la izquierda) metido e metros hacia dentro."""
+    U = np.asarray(U, float)
+    ar = np.sum(U[:, 0] * np.roll(U[:, 1], -1) - np.roll(U[:, 0], -1) * U[:, 1])
+    t1 = unit(np.roll(U, -1, 0) - U)
+    t0 = np.roll(t1, 1, 0)
+    n0, n1 = np.stack([-t0[:, 1], t0[:, 0]], 1), np.stack([-t1[:, 1], t1[:, 0]], 1)
+    b = unit(n0 + n1)
+    k = 1 / np.clip(np.einsum("ij,ij->i", b, n1), 0.5, 1)
+    return U + b * (e * k)[:, None] * (1 if ar > 0 else -1)
+
+
+def parejo(U, n):
+    """El mismo contorno con n puntos a la misma distancia."""
+    q = np.concatenate([[0], np.cumsum(np.hypot(*(np.roll(U, -1, 0) - U).T))])
+    t = np.linspace(0, q[-1], n + 1)[:-1]
+    return np.stack([np.interp(t, q, np.r_[U[:, k], U[0, k]]) for k in (0, 1)], 1)
+
+
+def faro(s, L, nivel):
+    """Faro entero detrás de su lente: cerco, mascarilla con sus bocas, parábolas hondas con bombilla o lupa y tira de luz de día. Todo sigue la
+    chapa: la mascarilla es la misma superficie de la lente, metida hacia dentro."""
+    vis = s.vistas["frente"]
+    M = Malla()
+    uL = vis.uv(L)
+    if np.sum(uL[:, 0] * np.roll(uL[:, 1], -1) - np.roll(uL[:, 0], -1) * uL[:, 1]) < 0:
+        uL = uL[::-1]
+    lo, hi = uL.min(0), uL.max(0)
+
+    def pon(U, hun):
+        _, D = vis.rayos(U)
+        return vis.a3d(s, U) + D * np.broadcast_to(np.asarray(hun, float), (len(U),))[:, None], D
+    caja = lambda reg: (lambda P_, N_: A.uv(reg, *((vis.uv(P_) - lo) / (hi - lo)).T))                  # noqa: E731
+    if nivel == 2:                                             # de lejos, una lámina con el faro dibujado
+        P, D = pon(parejo(uL, 12), 0.012)
+        M.suma(S.pieza(P, -D, _triangula(vis.uv(P), []), caja("faro_lejos"), et="faro_int"))
+        return M
+    n0 = nivel == 0
+    hp = 0.026                                                 # hondura de la mascarilla
+    U0 = parejo(uL, 44 if n0 else 18)
+    U1 = encoge2(U0, 0.007)
+    A0, D0 = pon(U0, 0.003)
+    A1, _ = pon(U1, hp)
+    M.suma(S.cinta(A0, A1, "plast_osc", cierra=True, normal=lambda P: np.repeat([[*(P.mean(0) + [0, 0.25, 0])]], len(P), 0) - P, et="faro_int"))
+    bocas = []
+    for q in s.opticas[: 9 if n0 else 2]:
+        fu, fv, ru, rv, tipo = q
+        u = lo[0] + (hi[0] - lo[0]) * fu
+        m = np.abs(uL[:, 0] - u) < 0.05
+        z0, z1 = uL[m, 1].min(), uL[m, 1].max()
+        rv = min(rv, (z1 - z0) * 0.5 - 0.016)
+        ru = min(ru, rv * 1.35)
+        k = (18 if n0 else 9) if tipo != "ambar" else (14 if n0 else 7)
+        a = np.linspace(0, 2 * pi, k + 1)[:-1]
+        pot = lambda c, e: np.sign(c) * np.abs(c) ** e         # noqa: E731
+        e = 1.0 if tipo == "proyector" else 0.72
+        if tipo == "proyector":
+            ru = rv = min(ru, rv)
+        c = np.array([u, z0 + (z1 - z0) * fv])
+        bocas.append((c, np.stack([ru * pot(np.cos(a), e), rv * pot(np.sin(a), e)], 1), tipo))
+    # mascarilla con los agujeros de las bocas
+    V2 = np.concatenate([U1] + [c + b * 1.10 for c, b, _ in bocas])
+    g = [np.stack(np.meshgrid(np.linspace(lo[0], hi[0], 9), [(lo[1] + hi[1]) / 2]), -1).reshape(-1, 2)] if n0 else []
+    T, V2 = _triangula(U1, [c + b * 1.10 for c, b, _ in bocas], g, True)
+    P, D = pon(V2, hp)
+    N = -D * 0.35 + s.normal(vis.a3d(s, V2)) * 0.65
+    M.suma(S.pieza(P, N, T, caja("faro_fondo"), et="faro_int"))
+    for c, b, tipo in bocas:
+        k = len(b)
+        _, Dc = vis.rayos(c[None])
+        ej = unit(Dc[0] * 0.55 + np.array([0, 0.45, 0]))       # mira más al frente que la lente
+        B0, _ = pon(c + b * 1.10, hp)
+        B1, _ = pon(c + b * 1.04, hp - 0.005)
+        B2, _ = pon(c + b, hp - 0.001)
+        C = B2.mean(0)
+        if n0:                                                 # aro de la boca, en resalte
+            M.suma(S.cinta(B0, B1, "aluminio" if tipo != "ambar" else "plast_osc", cierra=True, normal=lambda P, C=C: P - C - ej * 0.05, et="faro_int"))
+            M.suma(S.cinta(B1, B2, "cromo", cierra=True, normal=lambda P, C=C: C - P - ej * 0.05, et="faro_int"))
+        rad = np.hypot(*b.T).mean()
+        prof = rad * (0.95 if tipo != "proyector" else 0.75)
+        qs = (1.0, 0.72, 0.38) if n0 else (1.0, 0.45)
+        an = [(C + (B2 - C) * q + ej * prof * (1 - q * q)) for q in qs]
+        R0 = np.concatenate(an + [(C + ej * prof)[None]])
+        # normal de la parábola: hacia el eje y hacia fuera
+        Nn = np.concatenate([unit(-(B2 - C) * (2 * q * prof / rad ** 2) - ej) for q in qs] + [-ej[None]])
+        TT = []
+        for r in range(len(qs) - 1):
+            i = np.arange(k); j_ = (i + 1) % k
+            TT += list(np.stack([r * k + i, r * k + j_, (r + 1) * k + j_], 1)) + list(np.stack([r * k + i, (r + 1) * k + j_, (r + 1) * k + i], 1))
+        r = len(qs) - 1
+        TT += [(r * k + i, r * k + (i + 1) % k, (r + 1) * k) for i in range(k)]
+        ang = np.concatenate([np.arange(k) / k] * len(qs) + [[0.5]])
+        rr = np.concatenate([np.full(k, q) for q in qs] + [[0.0]])
+        que = (lambda P_, N_: A.uv("reflector", 0.5 + rr * np.cos(ang * 2 * pi) * 0.5, 0.5 + rr * np.sin(ang * 2 * pi) * 0.5)) if tipo != "proyector" else "negro_brillo"
+        M.suma(S.pieza(R0, Nn, TT, que, et="faro_int"))
+        B = np.eye(4)                                          # ejes de la óptica: x hacia fuera
+        x = -ej
+        y = unit(np.cross([0, 0, 1.0], x))
+        B[:3, 0], B[:3, 1], B[:3, 2], B[:3, 3] = x, y, np.cross(x, y), C + ej * prof
+        if tipo == "proyector":                                # lupa de cristal con su collar
+            rl = rad * 0.66
+            sg = 16 if n0 else 7
+            M.suma(S.torno([(prof * 0.30, rl * 1.20), (prof * 0.62, rl * 1.10), (prof * 0.62, rl)], sg, "cromo", et="faro_int").mueve(B))
+            M.suma(S.torno([(prof * 0.60 + rl * 0.55 * np.cos(t), rl * np.sin(t) + 1e-4) for t in np.linspace(0, pi / 2, 5 if n0 else 3)], sg, "lupa", et="faro_int")._mira(1).mueve(B))
+        elif n0:                                               # bombilla y su tapa
+            M.suma(S.torno([(prof * 0.66, 1e-4), (prof * 0.64, 0.0055), (prof * 0.58, 0.0075), (0.0, 0.0085)], 8, "ambar" if tipo == "ambar" else "blanco", et="faro_int")._mira(1).mueve(B))
+    # tira de luz de día, pegada al borde de abajo
+    a, b = encoge2(U0, 0.0125), encoge2(U0, 0.0215)
+    t = unit(np.roll(U0, -1, 0) - np.roll(U0, 1, 0))
+    k = np.nonzero((t[:, 0] > 0.50) & (U0[:, 0] > lo[0] + 0.02))[0]      # lazo a izquierdas: por abajo se recorre hacia fuera
+    if len(k) > 2:
+        k = k[np.argsort(U0[k, 0])]
+        P, D = pon(a[k], hp - 0.005)
+        Q, _ = pon(b[k], hp - 0.005)
+        M.suma(S.cinta(P, Q, "blanco_led", normal=-D, et="faro_int"))
+        if n0:
+            Q2, _ = pon(b[k], hp)
+            M.suma(S.cinta(Q, Q2, "plast_gris", normal=(0, 0, 1.0), et="faro_int"))
+    return M
+
+
+def _triangula(borde, huecos, sueltos=(), con_v=False):
+    """Triángulos del polígono con agujeros (todo en 2D). Con con_v, también los vértices (por si entran puntos sueltos)."""
+    from mathutils import Vector
+    from mathutils.geometry import delaunay_2d_cdt
+    vs, ed = [], []
+    for l in [borde, *huecos]:
+        i0, n = len(vs), len(l)
+        vs += [Vector(q) for q in l]
+        ed += [(i0 + i, i0 + (i + 1) % n) for i in range(n)]
+    for g in sueltos:
+        g = g[(dist(g, borde) < -0.01) & np.all([dist(g, h) > 0.008 for h in huecos] or [np.ones(len(g), bool)], 0)]
+        vs += [Vector(q) for q in g]
+    V, _, F, _, _, _ = delaunay_2d_cdt(vs, ed, [], 0, 1e-7, False)
+    V = np.array([v[:] for v in V])
+    F = np.array([f for f in F if len(f) == 3], int)
+    c = V[F].mean(1)
+    den = dist(c, borde) < 0
+    for h in huecos:
+        den &= dist(c, h) > 0
+    return (F[den], V) if con_v else F[den]
+
+
 def luces(s, bordes, nivel):
     M = Malla()
-    # ---- faro: cubeta, proyector, reflector y guía de luz
-    L = _lazo(bordes["faro"][0])
-    c = L.mean(0)
-    cub, Q, d = cubeta(L, 0.085, 0.16, "plast_osc", dir=(0.35, -1, 0.10), uvf=_uv_caja("faro_fondo", L, (0, 2)), et="faro_int")
-    M.suma(cub)
-    if nivel < 2:
-        lo, hi = L.min(0), L.max(0)
-        vis = s.vistas["frente"]
-        uL = vis.uv(L)
-
-        def pon(fu, fv, hun):
-            """Punto del interior del faro: fracción del contorno en u y v, hundido desde la óptica."""
-            u = uL[:, 0].min() + np.ptp(uL[:, 0]) * fu
-            m = np.abs(uL[:, 0] - u) < 0.06
-            z0, z1 = uL[m, 1].min(), uL[m, 1].max()
-            P = vis.a3d(s, np.array([[u, z0 + (z1 - z0) * fv]]))[0]
-            return P + np.array([-0.20, 0.96, 0]) * hun, z1 - z0
-        fw = np.array([0.0, -1.0, 0.0])
-        for fu, fv, hun, tipo in s.opticas[: 9 if nivel == 0 else 2]:
-            P, h = pon(fu, fv, hun)
-            r = min(0.036, h * 0.36)
-            seg = 16 if nivel == 0 else 6
-            aro = S.torno([(-0.035, r * 1.05), (0.004, r * 1.18), (0.008, r * 1.10), (0.0, r * 0.97)], seg, "cromo" if tipo == "proyector" else "aluminio", et="faro_int")
-            if tipo == "proyector":
-                aro.suma(S.torno([(0.0005 + 0.016 * np.cos(a), r * 0.97 * np.sin(a) + 1e-4) for a in np.linspace(0, pi / 2, 5)], seg, "vidrio_neg", et="faro_int")._mira(1))
-            else:                                                  # reflector con su bombilla
-                aro.suma(S.torno([(-0.030 + 0.030 * q * q, r * 0.97 * q + 1e-4) for q in np.linspace(0, 1, 5)], seg, None, et="faro_int",
-                                 uvf=lambda u, v, P: A.uv("reflector", u, v))._mira(1))
-                if nivel == 0:
-                    aro.suma(S.bulto((0.03, 0.014, 0.014), 1, 1, 6, 4, "ambar" if tipo == "ambar" else "blanco", et="faro_int").mueve(mt(-0.012, 0, 0)))
-            M.suma(aro.mueve(mt(*P) @ mr("z", -90)))
-        # guía de luz de día por el borde de abajo
-        b = unit(np.cross(unit(np.roll(L, -1, 0) - np.roll(L, 1, 0)), s.normal(L)))
-        ab = b[:, 2] < -0.55
-        k = np.nonzero(ab)[0]
-        if len(k) > 2:
-            cad = L[k[np.argsort(uL[k, 0])]]
-            uu = np.linspace(uL[k, 0].min() + 0.02, uL[k, 0].max() - 0.02, 12 if nivel == 0 else 6)
-            o = np.argsort(uL[k, 0])
-            zz = np.interp(uu, uL[k, 0][o], uL[k, 1][o]) + 0.012
-            P = vis.a3d(s, np.stack([uu, zz], 1)) + np.array([-0.05, 0.16, 0]) * 0.10
-            M.suma(S.tubo(P, 0.0036, 5 if nivel == 0 else 3, "blanco_led", et="faro_int"))
+    M.suma(faro(s, _lazo(bordes["faro"][0]), nivel))
     # ---- piloto
     L = _lazo(bordes["piloto"][0])
     cub, Q, d = cubeta(L, 0.045, 0.10, "rojo_osc", dir=(0.55, 1, 0), uvf=_uv_caja("piloto_fondo", L, (1, 2)), et="piloto_int")
@@ -283,6 +388,29 @@ def luces(s, bordes, nivel):
     return M
 
 
+def marco(s, L, ancho, alto, que, nivel):
+    """Cerco en resalte alrededor de un hueco de la chapa."""
+    P = np.asarray(L, float)
+    N = s.normal(P)
+    t = unit(np.roll(P, -1, 0) - np.roll(P, 1, 0))
+    eje = np.abs(P[:, 0]) < 3e-4
+    w = np.cross(t, N)                                         # hacia fuera del hueco (interior a la izquierda)
+    w[eje, 0] = 0
+    w = unit(w)
+    n = len(P)
+    j = (np.arange(n) + 1) % n
+    usa = ~(eje & eje[j])
+    i0 = int(np.nonzero(~usa & np.roll(usa, -1))[0][0] + 1) % n if (~usa).any() else 0
+    o = (np.arange(n + 1) + i0) % n if usa.all() else (np.arange(usa.sum() + 1) + i0) % n
+    P, N, w = P[o], N[o], w[o]
+    a, b, c, d = P - N * 0.012, P + N * alto, P + w * ancho * 0.75 + N * alto, P + w * ancho - N * 0.001
+    M = Malla()
+    M.suma(S.cinta(b, c, que, normal=N.mean(0), N=N, et="marco"))
+    M.suma(S.cinta(c, d, que, N=unit(w + N * 0.5), et="marco"))
+    M.suma(S.cinta(a, b, que, N=unit(-w + N * 0.3), et="marco"))
+    return M
+
+
 def huecos(s, bordes, nivel):
     M = Malla()
     pol = {r["n"]: r["p"] for r in s.regiones if r["n"] in ("rejilla", "toma", "difusor")}
@@ -291,8 +419,11 @@ def huecos(s, bordes, nivel):
             continue
         for L in bordes[n]:
             v = -1 if n == "difusor" else 1
-            cub, Q, d = cubeta(L, prof, 0.03, "plast_osc" if n == "difusor" else "negro", "negro" if n != "difusor" else "plast_osc", dir=(0, -v, 0), et="hueco")
+            cub, Q, d = cubeta(L, prof if nivel == 2 else prof * 0.7, 0.03, "plast_osc" if n == "difusor" else "negro", "negro" if n != "difusor" else "plast_osc", dir=(0, -v, 0), et="hueco",
+                               uvf=_uv_caja("rejilla", np.asarray(L), (0, 2)) if n != "difusor" else None)
             M.suma(cub)
+            if nivel < 2 and n in s.marcos:
+                M.suma(marco(s, L, *s.marcos[n], nivel))
         if nivel < 2:
             M.suma(lamas(s, "cola" if n == "difusor" else "frente", pol[n], vs if nivel == 0 else vs[::2], alto * (1 if nivel == 0 else 1.5), gr, hun, "plast_osc" if n != "rejilla" else s.reja_color))
     return M
@@ -565,7 +696,8 @@ def interior(s, nivel):
         M.suma(S.caja((2 * xb, b1 - b0, 0.02), 0.006, "moqueta", et="bandeja", dens=300).mueve(mt(0, (b0 + b1) / 2, zb)))
     if H.get("mampara"):
         ym, z1 = H["mampara"]
-        M.suma(S.lamina([(-xw - 0.05, ym, suelo), (xw + 0.05, ym, suelo), (xw - 0.02, ym, z1 - 0.16), (xw - 0.13, ym, z1), (-xw + 0.13, ym, z1), (-xw + 0.02, ym, z1 - 0.16)], "plast_gris", normal=(0, -1, 0), et="mampara"))
+        xa, xb = (min(q, s.costado_x(ym, z) - 0.06) for q, z in ((xw - 0.02, z1 - 0.16), (xw - 0.13, z1)))
+        M.suma(S.lamina([(-xw - 0.05, ym, suelo), (xw + 0.05, ym, suelo), (xa, ym, z1 - 0.16), (xb, ym, z1), (-xb, ym, z1), (-xa, ym, z1 - 0.16)], "plast_gris", normal=(0, -1, 0), et="mampara"))
     if nivel == 2:
         return M
     # ---- volante, columna y palancas

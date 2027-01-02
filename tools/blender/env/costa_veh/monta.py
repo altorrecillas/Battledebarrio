@@ -43,7 +43,7 @@ def forro(s, nivel):
             T = Malla()
             C.panel(T, s, R[k], r, n2, estilo=lambda v, nv: None)
             for t in T.tr:
-                P, N, V = t["P"] - t["N"] * (gr if r != "techo" else 0.030), -t["N"], t["UV"]
+                P, N, V = t["P"] - t["N"] * (gr if r != "techo" else s.forro_techo), -t["N"], t["UV"]
                 if r == "lateral":                              # solo de la cintura al techo: lo demás lo tapan asientos y bandeja
                     q = P[t["T"]].mean(1)
                     m = (q[:, 2] > s.hab["suelo"]) & (q[:, 1] < s.hab["fondo"] + (0.10 if s.ciego else 0.35)) & (q[:, 1] > s.hab["pies"] - 0.05)
@@ -78,7 +78,7 @@ def forro(s, nivel):
 
 
 def monta(s, nivel):
-    """Devuelve (Malla entera con UV de glTF, matrículas)."""
+    """Devuelve (Malla entera con UV de glTF, sitios de las placas)."""
     R = redes(s, nivel)
     if not hasattr(s, "hoja"):
         s.hoja = Hoja(s, redes(s, 0))
@@ -119,7 +119,23 @@ def monta(s, nivel):
     return todo, sitios
 
 
-MENUDO = {"tirador", "moldura", "antena", "limpia", "limpias", "placa", "luz", "barra", "bisagra", "espejo"}      # no dan sombra a la chapa: sus vértices están lejos y saldrían manchas
+MENUDO = {"tirador", "moldura", "antena", "limpia", "limpias", "placa", "luz", "barra", "bisagra", "espejo", "marco", "banda"}      # no dan sombra a la chapa: sus vértices están lejos y saldrían manchas
+
+
+def sin_motas(T, ao):
+    """Un vértice del interior de un panel que queda un pelo por debajo de los triángulos de al lado sale negro y deja una mota en la chapa:
+    toma la luz de sus vecinos. Los de los bordes (cantos de las juntas) no se tocan."""
+    n = len(ao)
+    E = np.sort(np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), 1)
+    E, c = np.unique(E, axis=0, return_counts=True)
+    borde = np.zeros(n, bool)
+    borde[E[c != 2].ravel()] = True
+    a, b = np.concatenate([E, E[:, ::-1]]).T
+    lo, su, cu = np.full(n, 9.0), np.zeros(n), np.bincount(a, minlength=n)
+    np.minimum.at(lo, a, ao[b])
+    np.add.at(su, a, ao[b])
+    mota = ~borde & (cu >= 3) & (lo > 0.55) & (ao < 0.55 * lo)
+    return np.where(mota, su / np.maximum(cu, 1), ao)
 
 
 def oclusion(M, rayos=28, alcance=1.6, suelo=0.55, semilla=3):
@@ -157,5 +173,6 @@ def oclusion(M, rayos=28, alcance=1.6, suelo=0.55, semilla=3):
                 else:
                     v += 0.35 * (hit[3] / alcance) ** 1.5
             out[i] = v / rayos
-        t["ao"] = np.clip(t["ao"] * out, 0.02, 1) ** 0.9
+        ao = np.clip(t["ao"] * out, 0.02, 1) ** 0.9
+        t["ao"] = sin_motas(t["T"], ao) if t["mat"] == "paint" else ao
     return M

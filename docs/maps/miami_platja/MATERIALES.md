@@ -61,3 +61,77 @@ En total, 16,0 MB.
 - **`mp_lona`**: `COLOR_0.a` = luz que le llega por detrás; sin lámpara detrás, 0.
 - Las normales y el ORM son JPEG con los canales sin mezclar (RGB, no YCbCr) y la Z de la normal a 255: el motor la rehace. A igual error pesan un tercio menos. Quien los recodifique tiene
   que conservar las dos cosas.
+
+## Roca y arena de las calas
+
+Cuatro materiales de `mp_calas` (`tools/world/miami_platja/texturas/calas.py`) más el grano de arena `detail/mp_arena.jpg` (30 cm, 512 px). Son propios y procedurales.
+
+```
+cd tools/world/miami_platja/texturas
+MP_TEX_FUENTE=<carpeta de trabajo> MP_TEX_SALIDA=<carpeta textures> python3 calas.py [mp_arena mp_conglomerado mp_costra mp_roca_orilla detalle] [--rapido]   # pinta, comprime y escribe la ficha
+MP_TEX_FUENTE=… MP_TEX_SALIDA=… python3 calas.py --ficha                                                                                                     # solo la ficha (materials.mas.R.json)
+```
+
+| id | repite | píxeles | relieve en el juego | color medio | MB | qué es |
+|---|---|---|---|---|---|---|
+| `mp_arena` | 3,0 m | 1536 | POM 26 mm | 0,47 0,38 0,26 | 1,26 | arena dorada pisada: hoyos blandos unos sobre otros, conchas y granos sueltos |
+| `mp_conglomerado` | 3,0 m | 1536 | POM 40 mm | 0,36 0,20 0,10 | 1,30 | cantos grises y rosados de 2 a 15 cm que asoman de una masa ocre picada; sin dirección |
+| `mp_costra` | 2,0 m | 1024 | POM 14 mm | 0,48 0,39 0,30 | 0,68 | la capa clara que hace visera, con hoyos de disolución y grietas finas |
+| `mp_roca_orilla` | 2,0 m | 1024 | POM 22 mm | 0,07 0,05 0,04 | 0,71 | roca oscura y mojada, con lapas, algo de verdín y charquitos |
+
+- **UV0 en metros.** En la roca, U a lo largo de la pared y V = −altura, para que los estratos queden horizontales. El antitile solo da saltos, no gira. Ninguno lleva juntas: valen también
+  proyectados en caja (así van las rocas sueltas, `tools/blender/env/costa_rocas.py`), con la costura en cualquier sitio.
+- **`COLOR_0.a` en `mp_arena`** (`moja` en la ficha): 1 seca y pisada; 0,5 húmeda, compacta y sin huellas; 0 empapada, lisa, oscura y con reflejo.
+- **`COLOR_0.a` en la roca** (`arena: 'mp_arena'` en la ficha): 1 limpia; por debajo, arena metida primero en los huecos. `COLOR_0.rgb` es el tinte, como siempre.
+- **`pomVc`**: el relieve actúa también en las mallas sin mapa de luz (modo `vc`), que es como va el acantilado.
+- **`marea`** (en `mp_conglomerado` y `mp_costra`): por debajo de `alto` metros sobre el mar (y = 0) la roca se oscurece, cría verdín y se moja. El borde lo ponen el ruido (`ruido`) y el
+  relieve de la textura, píxel a píxel, así que no depende de por dónde vayan los triángulos. En esa franja tampoco queda arena en los huecos. Sin la ficha no cambia nada.
+- Los objetos que usan la misma roca (`mp_roca_*`, `mp_bloque_*`) no llevan textura dentro: su GLB apunta a `../textures/<material>/`. Su oclusión y el tono de cada estrato van en `COLOR_0`,
+  que el motor lee si el material lleva `extras.tinte`.
+
+## Hoja de follaje de las calas
+
+`mp_calas_hojas_{color,normal,orm}.webp` (2048 × 1024, 0,44 MB las tres), para los pinos 03, 04 y 05, el palmito y el romero (`mp_matorral_02`). Las hojas se modelan en 3D y se fotografían
+con Cycles: agujas finas en manojos, con aire entre uno y otro para que de lejos no se fundan en una hoja ancha.
+
+```
+MP_SALIDA=<carpeta> blender -b -P tools/blender/env/costa_calas_hojas.py -- hojas [celdas…]   # las celdas
+MP_SALIDA=<carpeta> python3 tools/blender/env/costa_calas_hojas.py atlas                      # las junta y mide la cobertura por mipmap
+MP_SALIDA=<carpeta> python3 tools/blender/env/costa_calas.py modelos [ids…]                   # los objetos
+```
+
+El lentisco (`mp_matorral_01`) y las colgantes siguen con `mp_costa_hojas`. Las cortezas son las de la costa.
+
+## Barri de Jaén
+
+Veinte fichas de `mp_jaen`, propias y procedurales, hechas por `goma.py`, `barrio_suelo.py`, `barrio_norte.py`, `barrio_sur.py`, `barrio_pintadas.py`, `pinaza.py` y
+`tools/blender/env/costa_juegos.py tierra`. Las definiciones están en `tools/world/matlib_mp_barrio_norte.py` y `matlib_mp_barrio_sur.py`. Si se rehace una, hay que pasarle
+al final `aligera.py` (y `aligera_cielo.py` al cielo): son las que dejan el peso publicado.
+
+| id | repite | superficie | relieve | qué es |
+|---|---|---|---|---|
+| `mp_caucho` | 2,4 m | `caucho` | normal | goma continua de gránulo: zonas lavadas, costuras, uso; con charcos y antirrepetición; detalle de 0,30 m en `detail/mp_caucho.jpg` |
+| `mp_caucho_roto` | 2,4 m | `caucho` | normal | los archivos de `mp_caucho`, para losetas sueltas y cantos: no es suelo |
+| `mp_hormigon_blanco` | 3,0 m | `concrete` | normal | encofrado blanco del cráter: coqueras, juntas, churretes; con charcos |
+| `mp_polietileno` | 1,0 m | `plastic` | normal | tableros recortados y toboganes (teñible) |
+| `mp_pinaza` | calca | `dirt` | alfa | agujas de pino arrastradas; `COLOR_0.a` es cuánta hay |
+| `mp_tierra_removida` | 2,0 m | `dirt` | normal | tierra levantada por el pino caído |
+| `mp_tierra_mojada` | 3,0 m | `dirt` | POM 9 mm | los archivos de `mp_tierra`, oscurecidos y con brillo |
+| `mp_granate` | 3,0 m | `asphalt` | POM 5 mm | pavimento granate de la avenida |
+| `mp_pintura_tactica` | 2,0 m | `asphalt` | normal, alfa | pintura de colores sobre la calzada |
+| `mp_losa_trabada` | 2,4 m | `tile` | POM 5 mm | losa gris trabada de las aceras |
+| `mp_podotactil` | 0,8 m | `tile` | POM 5 mm | baldosa de botones de los pasos de peatones |
+| `mp_grava_volcanica` | 2,0 m | `picon` | POM 14 mm | picón rojizo de los parterres |
+| `mp_bloque` | 2,4 m | `concrete` | POM 8 mm | bloque de hormigón visto |
+| `mp_canizo` | 2,0 m | `wood` | POM 12 mm | cañizo atado |
+| `mp_pintadas` | calca | `concrete` | alfa | 2048 × 2048, 26 pintadas inventadas (sin marcas, nombres ni política). `PINTADAS`, en `matlib_mp_barrio_sur.py`, da la celda y el ancho de cada una; las de `DE_COLOR` traen su color y las demás toman el de `COLOR_0` |
+| `mp_cal` | 3,0 m | `plaster` | normal | cal a brocha sobre muro viejo (teñible) |
+| `mp_raspado` | 2,4 m | `plaster` | normal | monocapa raspado: poro y árido arrancado |
+| `mp_repinte` | 3,0 m | `plaster` | normal | pintura que salta en lascas y deja ver la cal; `sano` 0,55 |
+| `mp_gotele` | 1,5 m | `plaster` | normal | gotelé de interior pintado a rodillo |
+| `mp_lisa` | 3,0 m | `plaster` | normal | pintura lisa de interior: los archivos de `mp_cal` |
+
+- **Goma:** el tinte solo oscurece. Usar `ja_plaza._goma('#rrggbb')`, que divide por el color medio y baja los tres canales por igual (k = 0,70): si se recorta uno, el azul sale cian.
+  `COLOR_0.a` = 1 limpia; hacia 0, arena metida en el poro (0,44 como mucho: por debajo parece pintura levantada). En `mp_hormigon_blanco`, el alfa es el pulido por el roce.
+- **`caucho`, `picon` y `chapa`** (chapa grande: contenedor de obra y autobús) son superficies con sonido y salpicadura propios: `src/physics/CollisionWorld.js`, `src/fx/FXSystem.js`.
+- Los sitios de las pintadas están en `ja_tapias.PINTADAS`: dos veces como mucho cada dibujo y nunca a menos de 40 m.

@@ -1,7 +1,7 @@
 """Los tres coches: forma y dibujo (juntas, lunas, faros...). Diseños inventados: no siguen a ningún modelo real."""
 import numpy as np
 
-from .forma import Curva, Turismo, aleron, paragolpes_t, paso, smax
+from .forma import Curva, Turismo, aleron, estampado, estampado_cola, nervios_techo, paragolpes_d, paragolpes_t, paso, smax
 from .plano import Alto, Aro, Lado, Plancha, redondea, suave, une
 
 
@@ -105,7 +105,7 @@ def dibuja(s, c):
         fin = une(arco((et, rr), ra + c["arco_t"][0], c["arco_t"][1], c["arco_t"][2], 12), [(c["arco_t"][3], zp)])
     else:
         fin = np.array([(c["puerta_t"][-1][0], zp)])
-    d("puerta_t", "lado", redondea(une(mont[::-1], suave(c["puerta_t_alto"], 14), suave(c["puerta_t"], 8), fin), 0.03))
+    d("puerta_t", "lado", redondea(une(mont[::-1], suave(c["puerta_t_alto"], 40), suave(c["puerta_t"], 8), fin), 0.03))
     for n, q in c.get("mas_lado", {}).items():
         d(n, "lado", np.array(q), "negro")
     # ---- capó, faros, parabrisas y techo: vistos en su sitio y desde el costado
@@ -130,7 +130,7 @@ def dibuja(s, c):
     ya = c["techo"][-1][1]
     d("techo", "planta", une([(0, q[1] - 0.17), (q[0] + 0.01, q[1] - 0.17)], ltecho, suave([(0.25, ya + 0.022), (0, ya + 0.030)], 6)))
     d.corte("techo", "sesgo", d.curva("planta", une(ltecho, laleron), "sesgo"), "arriba", antes=0.10, despues=0.2)
-    xx = np.linspace(laleron[-1, 0], 0, 14)
+    xx = laleron[-1, 0] * np.sin(np.linspace(np.pi / 2, 0, 14)) if ciego else np.linspace(laleron[-1, 0], 0, 14)      # en la caja, más puntos en la esquina
     lborde = np.stack([xx, c["borde"](xx)], 1)
     lborde[0] = laleron[-1]
     d("aleron", "planta", une([(0, ya - 0.05), (0.4, ya - 0.05)], laleron, lborde))
@@ -152,17 +152,17 @@ def dibuja(s, c):
     for n in ("rejilla", "toma", "antiniebla"):
         if n in c:
             d(n, "frente", redondea(c[n][0], c[n][1]), "negro")
+    laleta = suave(c["aleta"], 20)
+    lf = d.curva("lado", laleta, "frente")                    # antes que el labio: si no, el plástico del paragolpes seguiría por debajo de la aleta
+    d("aleta", "frente", une([(lf[0, 0], -2)], lf, [(lf[-1, 0], 4), (4, 4), (4, -2)]))
     if "labio_d" in c:                                        # bajos de los paragolpes, de plástico
         d.corte("labio_d", "frente", np.array(c["labio_d"]), "abajo", "negro")
         d.corte("labio_t", "cola", np.array(c["labio_t"]), "abajo", "negro")
-    laleta = suave(c["aleta"], 20)
     la = d.curva("lado", laleta, "sesgo")
     ypu = c["puerta_d"][0][0] + 0.025
     if "faldon" in c:
         d.corte("faldon", "sesgo", d.curva("lado", [(la[0, 0] - 0.2, c["faldon"]), (et + 0.1, c["faldon"])], "sesgo"), "abajo", "negro")
     d("aleta", "sesgo", une([(la[0, 0], -2)], la, [(la[-1, 0], 4), (ypu, 4), (ypu, -2)]))
-    lf = d.curva("lado", laleta, "frente")
-    d("aleta", "frente", une([(lf[0, 0], -2)], lf, [(lf[-1, 0], 4), (4, 4), (4, -2)]))
     lp = c["junta_t"]
     lc = d.curva("lado", lp, "cola")
     fin = (lporton[0, 0] - 0.02, zb + 0.022)                   # el mismo final en las dos vistas: si no, asoma una astilla
@@ -172,7 +172,7 @@ def dibuja(s, c):
     d("lateral", "sesgo", [(ypu - 0.175, -2), (4, -2), (4, 4), (ypu - 0.175, 4)])
     d("paragolpes_d", "frente", [(0, -2), (4, -2), (4, 4), (0, 4)])
     s.regiones = d.r
-    s.guias = canto_repisa(s, *c["repisa"]) + ([] if ciego else canto_labio(s))
+    s.guias = canto_repisa(s, *c["repisa"]) + ([] if ciego else canto_labio(s)) + (canto_repisa(s, *c["repisa_d"], "frente", 0.03) if "repisa_d" in c else [])
     lun = ["luna_dd"] + ([] if ciego else ["luna_dt"])
     pr = lambda *q: [("reviste", a) for a in q]
     s.particiones = dict(
@@ -191,13 +191,13 @@ def dibuja(s, c):
     return s
 
 
-def canto_repisa(s, z0, z1):
-    """Líneas para la malla en el canto de arriba del paragolpes trasero, una cada pocos grados de curva: es una repisa casi de perfil
-    en la vista de cola y si no se quedaría sin puntos. Cada una: (partición, vista, puntos, último nivel que la usa)."""
+def canto_repisa(s, z0, z1, vista="cola", sube=0.0085):
+    """Líneas para la malla en el canto de arriba de un paragolpes, una cada pocos grados de curva: es una repisa casi de perfil en la
+    vista de cola (o de frente) y si no se quedaría sin puntos. Cada una: (partición, vista, puntos, último nivel que la usa)."""
     z = np.linspace(z0, z1, 160)
-    P = s.vistas["cola"].a3d(s, np.stack([np.full(160, 0.02), z], 1))
+    P = s.vistas[vista].a3d(s, np.stack([np.full(160, 0.02), z], 1))
     N = s.normal(P)
-    a = np.degrees(np.arctan2(N[:, 2], N[:, 1]))
+    a = np.degrees(np.arctan2(N[:, 2], np.abs(N[:, 1])))
     giro = np.concatenate([[0], np.cumsum(np.abs(np.diff(a)))])
     largo = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(P[:, 1:], axis=0).T))])
     m = giro / 13 + largo / 0.05
@@ -206,7 +206,7 @@ def canto_repisa(s, z0, z1):
     for i, q in enumerate(np.linspace(0, m[-1], n + 1)):
         zz = np.interp(q, m, z)
         u = np.linspace(0.0, 1.03, 15)                             # desde el eje: ahí también hace falta un vértice por línea
-        out.append(("cola", "cola", np.stack([u, zz + 0.0085 * np.minimum(u, 0.8) ** 2], 1), 2 if i in (n // 3, 2 * n // 3) else 0))
+        out.append((vista, vista, np.stack([u, zz + sube * np.minimum(u, 0.8) ** 2], 1), 2 if i in (n // 3, 2 * n // 3) else 0))
     return out
 
 
@@ -293,7 +293,9 @@ def utilitario():
     s.giro, s.ciego, s.extra_lado = 0.0, False, None
     s.via, s.llanta_r = 0.853, 0.196
     s.llanta = dict(cara2="llanta_a", tipo="radios", n=5, doble=0.022, a0=0.030, a1=0.026, color="aluminio", filo="aluminio", buje=0.034, cara=0.014)
-    s.opticas = [(0.24, 0.50, 0.055, "proyector"), (0.50, 0.52, 0.060, "reflector"), (0.75, 0.55, 0.050, "ambar")]
+    s.guias += guias_capo(0.10, 1.3, (0.40, 0.435, 0.47), -1.90, -0.85)
+    s.opticas = [(0.22, 0.50, 0.050, 0.050, "proyector"), (0.51, 0.50, 0.060, 0.052, "reflector"), (0.77, 0.56, 0.034, 0.040, "ambar")]
+    s.marcos = dict(rejilla=(0.010, 0.004, "cromo"))
     s.rejas = dict(rejilla=(0.05, [0.700, 0.722], 0.007, 0.012, 0.012), toma=(0.09, [0.320, 0.355, 0.390, 0.425], 0.010, 0.016, 0.016), difusor=(0.05, [], 0.01, 0.01, 0.01))
     s.reja_color = "gris_met"
     s.placa_d, s.placa_t = ((-1.999, 0.545), (-1, 0.02)), ((1.905, 0.810), (1, 0.05))
@@ -370,7 +372,9 @@ def todocamino():
     s.giro, s.ciego, s.extra_lado = 0.0, False, barras_techo
     s.via, s.llanta_r = 0.888, 0.224
     s.llanta = dict(cara2="llanta_b", tipo="radios", n=10, a0=0.030, a1=0.034, color="gris_met", filo="aluminio", labio="aluminio", buje=0.040, cara=0.010)
-    s.opticas = [(0.20, 0.50, 0.045, "proyector"), (0.42, 0.50, 0.050, "proyector"), (0.66, 0.52, 0.050, "ambar")]
+    s.guias += guias_capo(0.06, 1.4, (0.34, 0.37, 0.40), -1.96, -0.90)
+    s.opticas = [(0.17, 0.50, 0.050, 0.050, "proyector"), (0.43, 0.50, 0.062, 0.050, "reflector"), (0.70, 0.54, 0.040, 0.040, "ambar")]
+    s.marcos = dict(rejilla=(0.011, 0.005, "cromo"))
     s.rejas = dict(rejilla=(0.07, [0.735, 0.775, 0.815, 0.855], 0.012, 0.014, 0.014), toma=(0.09, [0.455, 0.490, 0.525], 0.012, 0.016, 0.016))
     s.reja_color = "cromo"
     s.placa_d, s.placa_t = ((-2.134, 0.620), (-1, 0.0)), ((2.043, 0.865), (1, 0.05))
@@ -395,99 +399,169 @@ def barras_techo(s, nivel, bordes, R):
     return S.tubo(P, 1.0, 4, "plast_osc", et="barra", perfil=[(-0.013, -0.009), (0.013, -0.009), (0.011, 0.008), (-0.011, 0.008)], arriba=(0, 0, 1), tapa=True)
 
 
-# =========================================================================== mp_coche_03
-def furgoneta():
-    """mp_coche_03: furgoneta de reparto pequeña de 2016. 4,32 × 1,80 × 1,83 m, batalla 2,72. Caja ciega, puerta corredera y dos hojas atrás."""
+# =========================================================================== mp_coche_03 y mp_furgon_01
+def furgoneta(cid="mp_coche_03", mas=0.0, alto=0.0):
+    """mp_coche_03: furgoneta de reparto pequeña de 2016. 4,32 × 1,80 × 1,83 m, batalla 2,72. Caja ciega, puerta corredera y dos hojas atrás.
+    Con mas (metros de caja) y alto (altura del techo) sale el furgón de techo alto: mismo morro y misma cabina, otra caja."""
+    f = alto > 0
+    R = lambda *q: [(y + mas, z) for y, z in q]                # puntos del alzado que se van con la cola
+    estampa = [(0.255, 1.215, 1.075, 1.90), (1.275, 1.215, 2.235, 1.90)] if f else [(0.900, 1.205, 1.900, 1.560)]
+    estampa_t = [(0.080, 1.190, 0.560, 1.95)] if f else [(0.080, 1.190, 0.570, 1.560)]
+    cola = [(0.2, 2.130), (0.50, 2.150), (0.90, 2.152), (1.30, 2.140), (1.60, 2.115), (1.9, 2.07)]
+    if f:
+        cola = [(0.2, 2.130), (0.50, 2.150), (0.90, 2.152), (1.30, 2.146), (1.80, 2.128), (2.3, 2.092)]
     s = Turismo(
-        id="mp_coche_03", eje_d=-1.420, eje_t=1.300, rueda_r=0.316, rueda_w=0.195, via=0.76, paso_rueda=0.360, y_cintura=(-0.75, 1.95),
-        planta=Curva((-2.15, 0.74), (-1.90, 0.825), (-1.42, 0.868), (-0.7, 0.884), (0.4, 0.888), (1.4, 0.886), (1.9, 0.872), (2.2, 0.835)),
+        id=cid, eje_d=-1.420, eje_t=1.300 + mas, rueda_r=0.316, rueda_w=0.195, via=0.76, paso_rueda=0.360, y_cintura=(-0.75, 1.95 + mas),
+        planta=Curva((-2.15, 0.76), (-1.90, 0.838), (-1.42, 0.872), (-0.7, 0.884), (0.4, 0.888), (1.4 + mas, 0.886), (1.9 + mas, 0.872), (2.2 + mas, 0.835)),
         z_panza=0.70, r_panza=3.2,
-        nervio=Curva((-1.8, 0.800), (-1.0, 0.815), (0.0, 0.820), (1.0, 0.822), (2.1, 0.825)),
-        hombro=Curva((-2.1, 0.000), (-1.0, 0.003), (0.3, 0.005), (1.3, 0.006), (2.1, 0.004)), caida=0.10,
-        k_nervio=Curva((-1.7, 0.07), (-1.1, 0.03), (-0.5, 0.018), (1.8, 0.018), (2.1, 0.03)),
-        linea_baja=Curva((-1.0, 0.420), (0.0, 0.420), (0.9, 0.430), (1.4, 0.45)), rebaje_cae=0.35,
+        nervio=Curva((-1.8, 0.860), (-1.0, 0.880), (0.0, 0.885), (1.0, 0.887), (2.1 + mas, 0.890)),
+        hombro=Curva((-2.1, 0.000), (-1.0, 0.006), (0.3, 0.008), (1.3, 0.008), (2.1 + mas, 0.006)), caida=0.16,
+        k_nervio=Curva((-1.7, 0.05), (-1.1, 0.022), (-0.5, 0.014), (1.8 + mas, 0.014), (2.1 + mas, 0.03)),
+        linea_baja=Curva((-1.0, 0.420), (0.0, 0.420), (0.9, 0.430), (1.4 + mas, 0.45)), rebaje_cae=0.35,
         z_estribo=0.27, estribo_entra=0.014, estribo_cae=0.10, k_linea=0.025,
-        aleta_d=0.016, aleta_t=0.014, aleta_ancho=0.11,
-        morro=Curva((0.18, -2.030), (0.30, -2.085), (0.45, -2.110), (0.60, -2.105), (0.75, -2.070), (0.88, -2.010), (1.05, -1.87)),
-        morro_planta=lambda ax: 0.30 * ax ** 2.6, k_morro_n=0.97, k_esquina_d=0.38,
-        cola=Curva((0.2, 2.130), (0.50, 2.150), (0.90, 2.152), (1.30, 2.140), (1.60, 2.115), (1.9, 2.07)),
+        aleta_d=0.020, aleta_t=0.018, aleta_ancho=0.075,
+        morro=Curva((0.18, -2.030), (0.30, -2.070), (0.45, -2.088), (0.60, -2.084), (0.75, -2.066), (0.88, -2.022), (1.05, -1.90)),
+        morro_planta=lambda ax: 0.27 * ax ** 2.8, k_morro_n=0.97, k_esquina_d=0.30,
+        cola=Curva(*[(z, y + mas) for z, y in cola]),
         cola_planta=lambda ax: 0.055 * ax ** 2.6, k_cola_n=0.99, k_esquina_t=0.16,
         w_hombro=0.86,
-        hombro_z=Curva((-2.12, 0.810), (-1.85, 0.905), (-1.5, 0.985), (-1.1, 1.045), (-0.7, 1.085), (0.0, 1.10), (1.0, 1.10), (2.1, 1.10)),
-        capo_alto=Curva((-2.1, 0.070), (-1.7, 0.088), (-1.3, 0.088), (-1.0, 0.076), (0.0, 0.03), (2.1, 0.0)),
-        capo_nervio=lambda ax, y: -0.008 * paso(0.44, 0.50, ax - 0.08 * (y + 1.5)) * paso(-0.95, -1.15, y) * paso(-1.98, -1.75, y),
-        k_hombro=Curva((-2.1, 0.18), (-1.6, 0.15), (-1.1, 0.10), (-0.7, 0.07), (2.1, 0.07)),
-        bajo=Curva((-2.1, 0.240), (-1.6, 0.205), (0.0, 0.195), (1.4, 0.215), (2.1, 0.285)), k_bajo=0.06,
-        z_cintura=1.08, cab_planta=Curva((-1.2, 0.800), (-0.7, 0.832), (0.0, 0.850), (0.9, 0.856), (1.7, 0.850), (2.2, 0.826)),
-        cab_cae=0.085, cab_r=2.6, cab_n=0.99,
+        hombro_z=Curva((-2.12, 0.835), (-1.85, 0.920), (-1.5, 0.992), (-1.1, 1.047), (-0.7, 1.085), (0.0, 1.10), (1.0, 1.10), (2.1 + mas, 1.10)),
+        capo_alto=Curva((-2.1, 0.056), (-1.7, 0.074), (-1.3, 0.080), (-1.0, 0.072), (0.0, 0.03), (2.1 + mas, 0.0)),
+        capo_nervio=lambda ax, y: -0.011 * paso(0.445, 0.485, ax - 0.08 * (y + 1.5)) * paso(-0.95, -1.15, y) * paso(-2.02, -1.80, y),
+        k_hombro=Curva((-2.1, 0.11), (-1.6, 0.10), (-1.1, 0.08), (-0.7, 0.065), (2.1 + mas, 0.065)),
+        bajo=Curva((-2.1, 0.240), (-1.6, 0.205), (0.0, 0.195), (1.4 + mas, 0.215), (2.1 + mas, 0.285)), k_bajo=0.06,
+        z_cintura=1.08, cab_planta=Curva((-1.2, 0.800), (-0.7, 0.834), (0.0, 0.852), (0.9 + mas, 0.857), (1.7 + mas, 0.851), (2.2 + mas, 0.827)),
+        cab_cae=0.075, cab_r=3.0, cab_n=0.99, cab_recto=0.58 if f else 0.0,
         luna_d=Curva((1.02, -1.370), (1.15, -1.190), (1.35, -0.905), (1.60, -0.525), (1.75, -0.28)), luna_planta=0.26, luna_n=0.56,
         techo=Curva((-0.7, 1.700), (-0.3, 1.775), (0.2, 1.812), (0.9, 1.822), (1.6, 1.812), (2.2, 1.785)), techo_corona=0.055,
         luna_t=Curva((1.0, 2.152), (1.3, 2.140), (1.6, 2.112), (1.85, 2.07)), luna_t_planta=0.035, luna_t_n=0.99,
-        k_montante_a=0.20, k_montante_c=0.12, k_techo=Curva((-0.6, 0.22), (0.0, 0.16), (2.0, 0.13)),
+        k_montante_a=0.17, k_montante_c=0.12, k_techo=Curva((-0.6, 0.20), (0.0, 0.14), (2.0, 0.12)),
         k_cintura=0.030,
-        extras=[paragolpes_t(Curva((0.2, 2.14), (0.38, 2.195), (0.50, 2.205), (0.60, 2.195)), lambda ax: 0.555 + 0.0 * ax, k=0.018, k_canto=0.035, planta=0.075)],
-        aro_d=(-1.58, 0.45), aro_t=(1.72, 0.33), v_luna=(-0.80, 1.40, 124), v_luneta=(2.14, 1.4, 5),
+        extras=[paragolpes_t(Curva((0.2, 2.14 + mas), (0.38, 2.195 + mas), (0.50, 2.205 + mas), (0.60, 2.195 + mas)), lambda ax: 0.555 + 0.0 * ax, k=0.018, k_canto=0.035, planta=0.075),
+                paragolpes_d(Curva((0.20, -2.050), (0.30, -2.098), (0.42, -2.112), (0.55, -2.114), (0.66, -2.105)), lambda ax: 0.612 + 0.03 * ax ** 2),
+                estampado(estampa), estampado_cola(estampa_t, 1.98 + mas)],
+        aro_d=(-1.58, 0.45), aro_t=(1.72 + mas, 0.33), v_luna=(-0.80, 1.40, 124), v_luneta=(2.14 + mas, 1.4, 5),
     )
+    if f:                                                      # la luna sigue en una visera más de pie que remata el techo
+        s.luna_d = Curva((1.02, -1.370), (1.15, -1.190), (1.35, -0.905), (1.60, -0.525), (1.72, -0.345), (1.82, -0.222), (1.95, -0.122), (2.10, -0.040), (2.30, 0.055))
+        s.techo = Curva((-0.3, alto - 0.034), (0.2, alto - 0.010), (1.0, alto), (2.0, alto - 0.003), (2.6, alto - 0.018))
+        s.techo_corona = 0.045
+        s.luna_t = Curva((1.0, 2.152 + mas), (1.3, 2.146 + mas), (1.8, 2.128 + mas), (2.3, 2.092 + mas))
+        s.k_techo = Curva((-0.3, 0.17), (0.3, 0.13), (2.4, 0.11))
+        s.forro_techo = 0.085                                  # la visera es cóncava: el forro, más adentro
+        s.extras.append(nervios_techo((0.0, 0.26, 0.52), 0.35, 1.98 + mas, alto - 0.10))
+    else:
+        s.extras.append(nervios_techo((0.20, 0.44), 0.10, 1.86, alto + 1.70))
+    zt = alto or 1.822
+    zr = zt - 0.068                                            # junta del techo del furgón: la curva de nivel donde el hombro ya mira hacia arriba
+
+    def tras(x):
+        x = np.atleast_1d(np.asarray(x, float))
+        return s.rayo(np.stack([x, np.full(len(x), 3.2), np.full(len(x), zr)], 1), np.tile([0, -1.0, 0], (len(x), 1)), pasos=160)[0][:, 1]
     dibuja(s, dict(
-        ciego=True, plastico=("paragolpes_d", "paragolpes_t"),
+        ciego=True, plastico=("paragolpes_t",),
         bajo_d=[0.262, 0.252, 0.235, 0.225], bajo_t=[0.300, 0.290, 0.265, 0.240],
         ven_techo=[(-1.02, 1.060), (-0.72, 1.330), (-0.45, 1.520), (-0.15, 1.610), (0.12, 1.625), (0.25, 1.625)],
         ven_bajo=[(-1.02, 1.120), (-0.4, 1.128), (0.25, 1.135)],
         ven_d=((-0.80, 0.055), (-0.80, 0.050)), cerco=((-0.90, 0.105), (-0.90, 0.10)),
-        puerta_z=0.300, puerta_d=[(-0.945, 0.32), (-0.985, 0.60), (-0.980, 0.85), (-0.935, 1.040)], puerta_d_alto=[(-0.90, 1.100), (-0.66, 1.385), (-0.42, 1.565), (-0.12, 1.662), (0.125, 1.672)],
-        montante_b=[(0.150, 1.1), (0.150, 0.8), (0.145, 0.300)], puerta_t_alto=[(0.140, 1.672), (0.5, 1.674), (0.80, 1.674)],
-        puerta_t=[(0.845, 1.62), (0.848, 1.0), (0.845, 0.36)],
-        mas_lado=dict(guia=[(0.86, 1.128), (1.70, 1.128), (1.70, 1.152), (0.86, 1.152)]),
-        capo_morro=-2.035, capo=[(0.25, -2.020), (0.50, -1.955), (0.66, -1.810), (0.735, -1.56), (0.765, -1.25), (0.768, -1.06)], capo_tras=[(0.748, -1.000), (0.40, -1.155), (0, -1.200)],
-        faro_abajo=[(0.500, 0.735), (0.74, 0.720), (0.98, 0.752), (1.12, 0.815)], faro_arriba=[(1.15, 0.905), (1.07, 0.995), (0.85, 1.07)],
-        luna_lado=[(0.700, -0.260), (0.690, -0.19), (0.640, 0.12), (0.580, 0.38)], luna_abajo=[(0, -0.445), (0.35, -0.400), (0.700, -0.260)], luna_arriba=[(0.555, 0.415), (0.28, 0.448), (0, 0.456)],
-        techo=[(0.625, -0.2), (0.650, 0.5), (0.652, 1.3), (0.640, 1.95)], aleron=[(0.637, 2.00), (0.632, 2.045)],
-        borde=lambda x: 2.062 - 0.045 * x ** 2.0,
-        porton_z=0.590, porton=[(0.665, 0.62), (0.668, 0.90), (0.663, 1.25), (0.642, 1.52), (0.605, 1.68)],
-        piloto=([(0.60, 0.800), (0.74, 0.797), (0.865, 0.812)], [(0.885, 0.90), (0.880, 1.05), (0.860, 1.20), (0.60, 1.215)]),
+        puerta_z=0.300, puerta_d=[(-0.945, 0.32), (-0.985, 0.60), (-0.980, 0.85), (-0.935, 1.040)], puerta_d_alto=[(-0.90, 1.100), (-0.66, 1.385), (-0.42, 1.565), (-0.12, 1.662), (0.145, 1.672)],
+        montante_b=[(0.150, 1.1), (0.150, 0.8), (0.145, 0.300)],
+        puerta_t_alto=[(0.145, 1.672), (0.145, 1.80), (0.146, 1.95), (0.158, 2.000), (0.195, 2.028), (0.25, 2.036), (0.33, 2.036), (0.6, 2.036), (0.9, 2.036), (1.03, 2.036), (1.095, 2.030), (1.142, 2.002)] if f else [(0.145, 1.672), (0.5, 1.674), (0.80, 1.674)],
+        puerta_t=[(1.165, 1.96), (1.170, 1.0), (1.165, 0.36)] if f else [(0.845, 1.62), (0.848, 1.0), (0.845, 0.36)],
+        mas_lado=dict(guia=[(1.185 if f else 0.86, 1.100), (1.70 + mas, 1.100), (1.70 + mas, 1.122), (1.185 if f else 0.86, 1.122)]),
+        capo_morro=-2.012, capo=[(0.25, -1.998), (0.52, -1.940), (0.69, -1.815), (0.752, -1.56), (0.772, -1.25), (0.772, -1.06)], capo_tras=[(0.750, -1.000), (0.40, -1.155), (0, -1.200)],
+        faro_abajo=[(0.495, 0.742), (0.74, 0.728), (0.98, 0.752), (1.13, 0.806)], faro_arriba=[(1.17, 0.900), (1.09, 0.972), (0.85, 1.07)],
+        luna_lado=[(0.710, -0.260), (0.702, -0.19), (0.660, 0.12), (0.612, 0.38)], luna_abajo=[(0, -0.445), (0.35, -0.400), (0.710, -0.260)], luna_arriba=[(0.588, 0.412), (0.28, 0.448), (0, 0.456)],
+        techo=[(s.costado_x(y, z), y) for y, z in ((0.02, 2.03), (0.10, 2.115), (0.20, 2.175), (0.34, 2.215), (0.50, zr), (0.8, zr), (1.5, zr), (1.92 + mas, zr))] if f else [(0.645, -0.2), (0.668, 0.5), (0.670, 1.3), (0.655, 1.95)],
+        aleron=[(s.costado_x(y + mas, zr), y + mas) for y in (1.945, 1.970)] if f else [(0.652, 2.00), (0.645, 2.045)],
+        borde=tras if f else (lambda x: 2.062 - 0.045 * x ** 2.0),
+        porton_z=0.590, porton=[(0.665, 0.62), (0.670, 0.90), (0.668, 1.25), (0.664, 1.60), (0.657, 1.95), (0.652, 2.12)] if f else [(0.665, 0.62), (0.668, 0.90), (0.663, 1.25), (0.648, 1.52), (0.620, 1.68)],
+        piloto=([(0.60, 0.800), (0.74, 0.797), (0.865, 0.812)], [(0.885, 0.90), (0.880, 1.05), (0.860, 1.26), (0.60, 1.275)]),
         reflectante=[(0.60, 0.40), (0.80, 0.40), (0.80, 0.43), (0.60, 0.43)],
-        rejilla=([(0, 0.640), (0.440, 0.655), (0.455, 0.768), (0, 0.776)], {1: 0.03, 2: 0.03}), toma=([(0, 0.330), (0.46, 0.338), (0.500, 0.440), (0, 0.450)], {1: 0.03, 2: 0.03}),
-        aleta=[(-1.70, 0.40), (-1.70, 0.540), (-1.685, 0.64), (-1.670, 0.76), (-1.655, 0.88)], junta_t=[(1.600, 0.520), (1.625, 0.575), (1.640, 0.594)],
-        repisa=(0.480, 0.578),
+        rejilla=([(0, 0.664), (0.455, 0.676), (0.462, 0.800), (0, 0.806)], {1: 0.022, 2: 0.022}), toma=([(0, 0.325), (0.47, 0.333), (0.515, 0.438), (0, 0.448)], {1: 0.03, 2: 0.03}),
+        antiniebla=([(0.68, 0.345), (0.90, 0.360), (0.925, 0.470), (0.66, 0.455)], 0.030),
+        labio_d=[(0, 0.632), (0.60, 0.642), (1.0, 0.662), (1.7, 0.672)], labio_t=[(0, 0.285), (0.6, 0.275), (1.7, 0.25)],
+        aleta=[(-1.70, 0.40), (-1.70, 0.540), (-1.685, 0.64), (-1.670, 0.76), (-1.655, 0.88)], junta_t=R((1.600, 0.520), (1.625, 0.575), (1.640, 0.594)),
+        repisa=(0.480, 0.578), repisa_d=(0.560, 0.628),
     ))
+    s.guias += guias_capo(0.08, 1.5, (0.445, 0.465, 0.485), -1.96, -1.02) + [q for c in estampa for q in guias_estampa(c)] + [q for c in estampa_t for q in guias_estampa(c, "cola")]
+    s.guias += guias_aleta(s, s.eje_d) + guias_aleta(s, s.eje_t)
+    s.guias += [("costado", "lado", np.stack([np.linspace(0.05, 2.02 + mas, 14), np.full(14, z)], 1), 0) for z in ((2.10, 2.17) if f else (1.630, 1.700))]      # hombro del techo
+    if f:
+        s.guias += [("capo", "planta", np.stack([np.linspace(0, 0.60, 9), y + 0.10 * np.linspace(0, 0.60, 9) ** 2], 1), 1) for y in (-0.300, -0.225, -0.10, 0.02)]
     s.z_col = (-0.45, 1.68, -0.60, 2.05)
-    s.sucio, s.tintes, s.corte_tinte, s.y_morro = 1.15, (0.28, 0.36, 0.4), 9.0, -2.02
-    s.roces = [("sesgo", 0.50, 0.42, 0.01, 0.26, 0.010, (0.35, 0.35, 0.34), 0.8), ("sesgo", 1.75, 0.75, -0.03, 0.14, 0.008, (0.05, 0.05, 0.05), 0.7), ("cola", 0.40, 0.95, 0.02, 0.07, 0.006, (0.4, 0.4, 0.4), 0.7)]
-    s.giro, s.ciego, s.extra_lado = 0.0, True, herrajes
+    s.sucio, s.tintes, s.corte_tinte, s.y_morro = 1.0, (0.28, 0.36, 0.4), 9.0, -2.02
+    s.roces = [("sesgo", 0.50, 0.42, 0.01, 0.18, 0.006, (0.35, 0.35, 0.34), 0.5), ("sesgo", 1.75 + mas, 0.34, -0.03, 0.12, 0.006, (0.05, 0.05, 0.05), 0.6), ("cola", 0.40, 0.95, 0.02, 0.07, 0.005, (0.4, 0.4, 0.4), 0.5)]
+    s.giro, s.ciego, s.extra_lado, s.basto = 0.0, True, herrajes, 1.3 if f else 1.0
     s.via, s.llanta_r = 0.872, 0.196
     s.llanta = dict(cara2="llanta_c", tipo="chapa", color="plast_osc", n=5)
-    s.opticas = [(0.27, 0.45, 0.055, "reflector"), (0.55, 0.50, 0.055, "reflector"), (0.80, 0.55, 0.045, "ambar")]
-    s.rejas = dict(rejilla=(0.06, [0.678, 0.708, 0.738], 0.012, 0.014, 0.012), toma=(0.08, [0.365, 0.395, 0.425], 0.010, 0.016, 0.014))
+    s.opticas = [(0.27, 0.50, 0.062, 0.050, "reflector"), (0.55, 0.52, 0.062, 0.056, "proyector"), (0.815, 0.56, 0.036, 0.046, "ambar")]
+    s.rejas = dict(rejilla=(0.06, [0.694, 0.722, 0.750, 0.778], 0.011, 0.020, 0.014), toma=(0.08, [0.362, 0.387, 0.412], 0.009, 0.016, 0.014))
     s.reja_color = "plast_osc"
-    s.placa_d, s.placa_t = ((-2.120, 0.525), (-1, 0.0)), ((2.158, 0.985), (1, 0.0))
+    s.marcos = dict(rejilla=(0.014, 0.005, "negro_brillo"))
+    s.placa_d, s.placa_t = ((-2.128, 0.525), (-1, 0.0)), ((2.160 + mas, 0.985), (1, 0.0))
     s.espejo_yz, s.espejo_dim, s.espejo_pintado = (-0.82, 1.17), (0.205, 0.130, 0.215), False
-    s.tiradores, s.tirador_pintado, s.moldura = [(0.045, 0.960, 0.17), (0.26, 0.960, 0.17)], False, "goma_n"
-    s.limpias = [((0.42, -0.480), ((0.64, -0.300), (-0.06, -0.392))), ((-0.17, -0.490), ((0.05, -0.420), (-0.56, -0.318)))]
-    s.antena, s.limpia_t, s.freno_alto = -0.10, None, (2.075, 1.770, 0.24)
-    s.bajo_z, s.largo_bajo, s.escape = 0.220, (-2.0, 2.10), (-0.55, 2.10, 0.265)
+    s.tiradores, s.tirador_pintado, s.moldura = [(0.045, 0.975, 0.17), (0.26, 0.975, 0.17)], False, "goma_n"
+    s.limpias = [((0.42, -0.480), ((0.60, -0.312), (-0.06, -0.392))), ((-0.17, -0.490), ((0.05, -0.420), (-0.56, -0.318)))]
+    s.antena, s.limpia_t, s.freno_alto = -0.10, None, ((2.102 + mas, 2.185, 0.30) if f else (2.075, 1.770, 0.24))
+    if f:
+        s.antena = None
+    s.bandas = [(-0.925, 0.120), (0.175, 1.135 if f else 0.815)]                       # molduras de goma de las puertas
+    s.bisagras, s.alto_cola = ((0.78, 1.42, 1.98) if f else (0.78, 1.50)), zt
+    s.bajo_z, s.largo_bajo, s.escape = 0.220, (-2.0, 2.10 + mas), (-0.55, 2.10 + mas, 0.265)
     s.hab = dict(y=-0.93, z=0.66, x=0.745, suelo=0.36, tablero=1.05, fondo=0.72, vol_x=0.385, vol_dy=0.37, asiento_y=-0.04, tras_y=None,
-                 mampara=(0.62, 1.73), retro=(-0.42, 1.60), puertas=[(-0.38, 0.70)], pies=-0.78)
+                 mampara=(0.62, zt - 0.10), retro=(-0.42, 1.60), puertas=[(-0.38, 0.70)], pies=-0.78)
     return s
 
 
+def furgon_alto():
+    """La forma de mp_furgon_01, en medidas de la furgoneta: furgones.py la agranda un 12 % (5,20 × 2,02 × 2,58 m)."""
+    return furgoneta("mp_furgon_01", 0.318, 2.296)
+
+
+def guias_aleta(s, y, hasta=0):
+    """Dos arcos sobre cada paso de rueda: el vuelo de la aleta lleva así vértices a la misma distancia de la rueda y el brillo no sale a dientes."""
+    return [("costado", "lado", arco((y, s.rueda_r), s.paso_rueda + r, 12, 168, 13), hasta) for r in (0.030, 0.068)]
+
+
+def guias_capo(pend, y0, xs, a, b, hasta=1):
+    """Líneas de malla en los nervios del capó: con ellas el quiebro del reflejo sale recto y no a dientes."""
+    y = np.linspace(a, b, 12)
+    return [("capo", "planta", np.stack([x + pend * (y + y0), y], 1), hasta if i != 1 else 0) for i, x in enumerate(xs)]
+
+
+def guias_estampa(c, parte="costado", r=0.05, an=0.022):
+    """Líneas de malla en el borde de un paño hundido: el canto de arriba y el de abajo de la rampa."""
+    out = []
+    for m, hasta in ((0.001, 1), (an * 0.5, 0), (an - 0.001, 1)):
+        q = np.array([(c[0] + m, c[1] + m), (c[2] - m, c[1] + m), (c[2] - m, c[3] - m), (c[0] + m, c[3] - m)])
+        P = redondea(q, r - m, 4)
+        out.append((parte, "lado" if parte == "costado" else "cola", np.vstack([P, P[:1]]), hasta))
+    return out
+
+
 def herrajes(s, nivel, bordes, R):
-    """Bisagras y tirador de las hojas de atrás, y el fondo negro de la junta del centro."""
+    """Bisagras y tirador de las hojas de atrás, el fondo negro de la junta del centro y las molduras de goma de las puertas."""
     from . import solidos as S
     from .malla import Malla, mt
     M = Malla()
     v = s.vistas["cola"]
-    z = np.linspace(0.60, 1.78, 6)
+    z = np.linspace(0.60, s.alto_cola - 0.045, 6)
     P = v.a3d(s, np.stack([np.full(6, 0.02), z], 1)); P[:, 0] = 0
     M.suma(S.cinta(P + [0, -0.006, 0], P + [0.02, -0.006, 0], "negro", normal=(0, 1, 0), et="junta"))
+    for y0, y1 in s.bandas if nivel < 2 else ():
+        y = np.linspace(y0, y1, 5 if nivel == 0 else 2)
+        P = s.vistas["lado"].a3d(s, np.stack([y, np.full(len(y), 0.60)], 1))
+        M.suma(S.tubo(P + s.normal(P) * 0.003, 1.0, 4, "plast_osc", et="banda", perfil=[(-0.008, -0.040), (0.006, -0.032), (0.009, 0.0), (0.006, 0.032), (-0.008, 0.040)], arriba=(0, 0, 1), tapa=True))
     if nivel == 2:
         return M
-    for zz in (0.78, 1.50):
+    for zz in s.bisagras:
         p = v.a3d(s, np.array([[0.655, zz]]))[0]
-        M.suma(S.caja((0.075, 0.024, 0.050), 0.006, "plast_osc", et="bisagra").mueve(mt(p[0], p[1] + 0.004, p[2])))
+        M.suma(S.caja((0.066, 0.020, 0.046), 0.005, "plast_osc", et="bisagra").mueve(mt(p[0] - 0.006, p[1] - 0.001, p[2])))
     if nivel == 0:
         p = v.a3d(s, np.array([[0.10, 0.905]]))[0]
         M.suma(S.caja((0.16, 0.030, 0.045), 0.010, "plast_osc", et="tirador").mueve(mt(p[0] + 0.02, p[1] + 0.008, p[2] - 0.05)))
     return M
 
 
-COCHES = {"mp_coche_01": utilitario, "mp_coche_02": todocamino, "mp_coche_03": furgoneta}
+COCHES = {"mp_coche_01": utilitario, "mp_coche_02": todocamino, "mp_coche_03": furgoneta, "mp_furgon_01": furgon_alto}

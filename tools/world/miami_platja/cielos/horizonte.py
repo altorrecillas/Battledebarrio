@@ -87,6 +87,35 @@ class Terreno:
         self.copa[(self.copa < .9) | (self.num > 0)] = 0
         self.cer = np.where(self.num > 0, media[self.num], g + self.copa)
 
+    bloques = None
+
+    def pueblos(self):
+        """Los pueblos de la costa lejana como bloques de 25 m sobre el relieve del IGN (a 10 km, dos o tres píxeles) y la playa como tira clara."""
+        agua = self.sue_fino < .8                                              # el modelo de superficie trae ruido sobre el mar: salían árboles
+        self.cer = np.where(agua, self.sue_fino, self.cer)
+        self.copa, self.num = np.where(agua, 0, self.copa), np.where(agua, 0, self.num)
+        r = np.random.default_rng(11)
+        h, w = self.lej.shape
+        N, E = np.meshgrid(self.ly - (np.arange(h) + .5) * 25, self.lx + (np.arange(w) + .5) * 25, indexing='ij')
+        mar = self.lej < .4
+        cerca = mar.copy()
+        anillos = []
+        for k in range(1, 37):                                                 # casillas de tierra por su distancia al agua
+            q = cerca.copy()
+            q[1:] |= cerca[:-1]; q[:-1] |= cerca[1:]; q[:, 1:] |= cerca[:, :-1]; q[:, :-1] |= cerca[:, 1:]      # noqa: E702
+            anillos.append(q & ~cerca)
+            cerca = q
+        self.bloques = np.zeros((h, w), np.uint8)
+        self.bloques[(anillos[0] | anillos[1]) & (self.lej < 6)] = 1
+        orilla = np.any(anillos[2:], 0) & (self.lej < 45) & (np.hypot(E - EC, N - NC) > 5500)      # más cerca se vería que son bultos
+        suma = np.zeros((h, w), np.float32)
+        for e, n, rad, alto, k in COSTA:
+            g = k * np.exp(-((E - e) ** 2 + (N - n) ** 2) / (2 * rad * rad))
+            m = orilla & (r.random((h, w)) < g) & (suma == 0)
+            suma[m] = (alto * r.uniform(.45, 1.25, (h, w)))[m]
+        self.bloques[suma > 0] = 2
+        self.lej = self.lej + suma
+
     def _edificios(self, alto, orto):
         """Número de edificio de cada medio metro, color de cada fachada y cota de cada cubierta (la mediana de lo medido dentro)."""
         gen = os.path.join(AQUI, '..', '..', '_gen', 'mp_horizonte_edificios.json')
@@ -164,6 +193,11 @@ def self_grad(T, e, n):
     return (sum(q(-k, 0) - q(k, 0) for k in (1.5, 3)), sum(q(0, -k) - q(0, k) for k in (1.5, 3)))
 
 
+# pueblos de la costa que se ven de día: (este, norte, radio m, alto de sus bloques m, cuánto llenan)
+COSTA = ((328300, 4543900, 500, 9, .30), (330200, 4544300, 900, 8, .35), (333500, 4545600, 1300, 9, .40), (336700, 4547600, 1700, 15, .62), (339800, 4548300, 1500, 15, .50),
+         (343200, 4549000, 1700, 26, .70), (346300, 4547000, 1300, 15, .42), (325250, 4540000, 700, 13, .55), (314600, 4528300, 1100, 11, .45))
+
+
 def _azar(*a):
     h = np.zeros(a[0].shape, np.uint32)
     for k, q in zip((374761393, 668265263, 2246822519), a):
@@ -172,13 +206,16 @@ def _azar(*a):
     return ((h ^ (h >> np.uint32(16))) & np.uint32(0xFFFFFF)).astype(np.float32) / 0xFFFFFF
 
 
-def panorama(W, el_alto, bajo, ojo, luz, muestras=3, d0=230.0, claro=None):
+def panorama(W, el_alto, bajo, ojo, luz, muestras=3, d0=230.0, claro=None, malla=None):
     """Devuelve (rgb, cubre, z-buffer, ángulos): panorama de W columnas desde +el_alto hasta −bajo grados, a la resolución vertical de W.
 
     claro: (centro, medio ancho, transición) en grados desde +x hacia +z: en ese abanico se quitan edificios y copas y el terreno baja hasta el agua,
-    para que se vea el mar. ojo: (x, y, z) de juego. luz: dict con sol (dirección ENU o None), E_sol (rgb), E_cielo(n) → rgb, cielo(el, az_juego_rad) → rgb,
+    para que se vea el mar. malla: caja (x0, z0, x1, z1) que ya dibuja el mapa: ahí dentro no se pinta tierra, solo mar, y la costa lejana lleva
+    sus pueblos; un quinto número, opcional, es la parte de su cota de la que no baja el suelo de dentro. ojo: (x, y, z) de juego. luz: dict con sol (dirección ENU o None), E_sol (rgb), E_cielo(n) → rgb, cielo(el, az_juego_rad) → rgb,
     aire(el, phi, d_km) → rgb, trans(el, d_km) → rgb, noche (bool), lamparas (unidades por candela)."""
     T = Terreno()
+    if malla:
+        T.pueblos()
     filas = int(round((el_alto + bajo) / 360 * W))
     phi = ((np.arange(W) + .5) / W - .5) * 2 * math.pi
     E0, N0 = a_mapa(ojo[0], ojo[2])
@@ -200,6 +237,8 @@ def panorama(W, el_alto, bajo, ojo, luz, muestras=3, d0=230.0, claro=None):
         s = slice(c0, min(W, c0 + 512))
         ang, zz = [], []
         z = _bil(T.sue, T.cy - (N0 + dn[s, None] * dn0), E0 + de[s, None] * dn0 - T.cx)
+        if malla:
+            z = np.zeros_like(z)
         zz.append(z)
         ang.append(np.arctan2(z - ojo[1], dn0))
         for d, cerca in ((dc, True), (dl, False)):
@@ -211,6 +250,14 @@ def panorama(W, el_alto, bajo, ojo, luz, muestras=3, d0=230.0, claro=None):
                     z = np.where(f, T.z(Ex, Nx, False), z)
             if claro:
                 z = _despeja(z, T._suelo(Ex, Nx) if cerca else z, phi[s], d, ojo[1], claro)
+            if malla:
+                mx_, mz_ = ojo[0] + dx[s, None] * d, ojo[2] + dz[s, None] * d
+                den = (mx_ > malla[0]) & (mx_ < malla[2]) & (mz_ > malla[1]) & (mz_ < malla[3])
+                # tierra adentro, el suelo pelado sube poco a poco hasta el borde de la caja: con el corte a plomo salía un muro a rayas
+                sube = np.maximum(np.clip((-130.0 - mx_) / (-130.0 - malla[0]), 0, 1), np.clip((np.abs(mz_) - .6 * malla[3]) / (.4 * malla[3]), 0, 1) * (mx_ < 250))
+                if len(malla) > 4:
+                    sube = np.maximum(sube, malla[4])
+                z = np.where(den, (np.where(f, z, T._suelo(Ex, Nx)) if cerca else z) * sube, z)
             zz.append(z)
             ang.append(np.arctan2(z - d * d / (2 * R_TIERRA) - ojo[1], d))
         ang, zz, d = np.concatenate(ang, 1), np.concatenate(zz, 1), np.concatenate([dn0, dc, dl])
@@ -229,6 +276,11 @@ def panorama(W, el_alto, bajo, ojo, luz, muestras=3, d0=230.0, claro=None):
         muro = (zz[j, kk] - zz[j, k0] > .9) & (d[kk] < 1340)
         dd = np.where(muro, d[kk], d[k0] + (d[kk] - d[k0]) * f)                          # un muro está todo a la misma distancia
         zt = zz[j, k0] + (zz[j, kk] - zz[j, k0]) * f
+        if malla:                                          # dentro de la caja la cota va rebajada: para la luz vale la de verdad, o todo saldría en sombra
+            ex, nx = E0 + de[s][j] * dd, N0 + dn[s][j] * dd
+            px, pz = ojo[0] + dx[s][j] * dd, ojo[2] + dz[s][j] * dd
+            m = (px > malla[0]) & (px < malla[2]) & (pz > malla[1]) & (pz < malla[3]) & (zt > .35)
+            zt[m] = np.maximum(T.z(ex[m], nx[m], True), .5)
         rgb = _sombrea(T, E0 + de[s][j] * dd, N0 + dn[s][j] * dd, zt, dd, el[i], phi[s][j], luz, (kk == len(dn0)) | muro, d0)
         fino = np.zeros((len(el), n, 3), np.float32)
         fino[i, j] = rgb
@@ -283,6 +335,10 @@ def _sombrea(T, E, N, z, d, el, phi, luz, canto, d0):
         else:
             rug = _azar(np.floor(e / 9), np.floor(n / 9))
             alb = alb * (.78 + .44 * rug)[:, None]                             # copas y matas
+            if T.bloques is not None:                                          # bloques blancos de la costa lejana, y su arena
+                b = T.bloques[np.clip(((T.ly - n) / 25).astype(int), 0, T.lej.shape[0] - 1), np.clip(((e - T.lx) / 25).astype(int), 0, T.lej.shape[1] - 1)]
+                alb = np.where((b > 1)[:, None], np.array([.60, .56, .50]) * (.72 + .36 * rug)[:, None], alb)
+                alb = np.where((b == 1)[:, None], (.52, .43, .30), alb)
         L = alb * luz['E_cielo'](nn) / math.pi
         if luz['sol'] is not None:
             s = luz['sol']
@@ -299,7 +355,11 @@ def _sombrea(T, E, N, z, d, el, phi, luz, canto, d0):
             L = L + enc[:, None] * (np.array([1.6, .87, .30]) * (1 - t) + np.array([1.05, .98, .85]) * t) * 38 * luz['lamparas']
             # charcos de luz de las calles sobre lo de abajo
             L = L + alb * np.array([1.9, .8, .2]) * (6 * np.exp(-np.maximum(alto, 0) / 3.5))[:, None] / math.pi * luz['lamparas'] * (_azar(np.floor(e / 26), np.floor(n / 26)) > .45)[:, None]
-        out[m] = L * luz['trans'](el[m], dd / 1000) + luz['aire'](el[m], phi[m], dd / 1000)
+        # con `calima`, el aire pesa más en las laderas que sobre el mar: sierras azules sin borrar la tira clara de la costa
+        da = dd * (1 + (luz.get('calima', 1.0) - 1) * np.clip((z[m] - 25) / 90, 0, 1)) / 1000
+        if T.bloques is not None:                                              # la tira baja de la costa, algo más limpia: que se lea clara
+            da = da * np.where(z[m] < 25, .6, 1)
+        out[m] = L * luz['trans'](el[m], da) + luz['aire'](el[m], phi[m], da)
     if mar.any():
         e, p, dd = el[mar], phi[mar], d[mar]
         onda = _azar(np.floor(E[mar] / 25), np.floor(N[mar] / 60))

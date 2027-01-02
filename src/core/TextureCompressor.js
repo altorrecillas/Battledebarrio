@@ -320,6 +320,7 @@ export class TextureCompressor {
     this.enabled = this.supported;
     this.directo = this.supported && !this.webgl; // sin pasar por la CPU; `?bccpu=1`, por la CPU (para comparar)
     this.maxSize = Infinity; // lado máximo en la gráfica (preset): lo que sobre se queda en los mipmaps grandes que no se suben
+    this.suave = false; // true: de dos en dos, con algo en pantalla que no puede ir a tirones
     this.ajusta = true; // quitar los niveles grandes que no aportan detalle
     this.stats = { textures: 0, before: 0, after: 0, ms: 0, skipped: 0, failed: 0, reducidas: 0, ahorro: 0 };
     this._enc = {};
@@ -334,14 +335,14 @@ export class TextureCompressor {
   _encoder(kind) { return (this._enc[kind] ??= new Encoder(kind, this.webgl)); }
 
   async _slot(n) {
-    if (this._busy && (this._queue.length || this._texeles + n > this._max || this._busy >= 12)) await new Promise((listo) => this._queue.push({ n, listo }));
+    if (this._busy && (this._queue.length || this._texeles + n > this._max || this._busy >= (this.suave ? 2 : 12))) await new Promise((listo) => this._queue.push({ n, listo }));
     else { this._busy++; this._texeles += n; }
   }
 
   _free(n) {
     this._busy--;
     this._texeles -= n;
-    while (this._queue.length && (!this._busy || (this._texeles + this._queue[0].n <= this._max && this._busy < 12))) {
+    while (this._queue.length && (!this._busy || (this._texeles + this._queue[0].n <= this._max && this._busy < (this.suave ? 2 : 12)))) {
       const q = this._queue.shift();
       this._busy++; this._texeles += q.n; // el sitio se reserva aquí: quien espera ya lo encuentra suyo
       q.listo();

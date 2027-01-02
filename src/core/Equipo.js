@@ -182,7 +182,7 @@ export class Equipo {
     this.recuerdo = lee();
     this.id = null;
     this.porMedir = false;
-    this.pendiente = false; // «Volver a medir» pulsado en plena partida: al volver al menú
+    this.pendiente = false; // «Volver a medir» pulsado en plena partida, o sin ningún mapa cargado: en cuanto se pueda
     this.avisos = null; // src/ui/Avisos.js, solo si hace falta
     this.game = null;
   }
@@ -230,23 +230,33 @@ export class Equipo {
     document.addEventListener('visibilitychange', () => this._alMirar());
   }
 
-  /** El mundo está cargado y compilado y la pantalla de carga sigue puesta: se mide, si toca, y se decide. */
+  /**
+   * El mundo está cargado y compilado y la pantalla de carga sigue puesta: se mide, si toca, y se decide. En el camino normal, con el primer mapa
+   * al que se juega; los siguientes no esperan nada.
+   */
   async antesDeJugar() {
     if (this.game.engine.guard.caida) return; // se ha perdido la gráfica al cargar: en pantalla está el aviso de main.js
-    if (this._toca || this.params.has('prueba')) {
+    if (this.pendiente) this._resultado = await this.vuelveAMedir(); // se pidió en Ajustes sin mapa: se dice al volver al menú
+    else if (this.falta || this.params.has('prueba') && !this._probado) {
+      this._probado = true;
       this.pantalla.pon('Midiendo tu equipo…');
       await this._mideYDecide();
-    } else if (!this.manda || this.params.has('limite')) await this._refresco(); // no se recuerda de una visita a otra: la pantalla o el ahorro de batería pueden haber cambiado
+    } else await this.refresco();
+  }
+
+  /** Mide el refresco de la pantalla si aún no se sabe. No se recuerda de una visita a otra: la pantalla o el ahorro de batería pueden haber cambiado. */
+  async refresco() {
+    if ((!this.manda || this.params.has('limite')) && !this.game.engine.gobernador.ritmo.hz) await this._refresco();
   }
 
   /** ¿Falta por medir este equipo? */
-  get _toca() { return this.porMedir && this.settings.autoQuality !== false; }
+  get falta() { return this.porMedir && this.settings.autoQuality !== false; }
 
   /** Vuelven a mirar la página. Si se cargó en una pestaña de fondo no se pudo medir nada, porque ahí no se dibuja: ahora. */
   _alMirar() {
     const { game } = this, gob = game.engine.gobernador;
-    if (document.hidden || game.state !== 'menu' || this.midiendo) return;
-    if (this._toca) this.vuelveAMedir();
+    if (document.hidden || game.state !== 'menu' || this.midiendo || game._desplegando) return; // desplegando ya se hace, si toca, al acabar de cargar
+    if (this.falta) { if (game.world) this.vuelveAMedir(); } // sin mapa no hay con qué: con el primero que se cargue
     else if (!gob.ritmo.hz) gob.ritmo.vuelveAMedir();
   }
 
@@ -255,6 +265,7 @@ export class Equipo {
     const { game } = this;
     if (this.midiendo || game.engine.guard.caida) return 'Ahora no se puede medir';
     if (game.state !== 'menu') { this.pendiente = true; return 'Se medirá al volver al menú'; }
+    if (!game.world) { this.pendiente = true; return 'Se medirá al entrar en el próximo mapa'; }
     const { engine } = game, s = this.settings, gob = engine.gobernador, antes = { calidad: s.quality, carga: NIVELES[gob.reg.carga] };
     this.midiendo = true;
     this.pendiente = false;
@@ -393,8 +404,10 @@ export class Equipo {
   }
 
   async _enElMenu() {
-    if (this.pendiente) { await espera(50); this._dice(await this.vuelveAMedir()); return; }
-    if (this._toca && !document.hidden) { await espera(50); await this.vuelveAMedir(); return; } // al cargar no se pudo
+    const { world } = this.game;
+    if (this._resultado) { this._dice(this._resultado); this._resultado = null; return; }
+    if (this.pendiente && world) { await espera(50); this._dice(await this.vuelveAMedir()); return; }
+    if (this.falta && world && !document.hidden) { await espera(50); await this.vuelveAMedir(); return; } // al cargar no se pudo
     const s = this.settings, q = this._propuesta;
     if (q === 'limite') {
       this._propuesta = 'hecha';

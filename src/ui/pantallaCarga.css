@@ -1,0 +1,43 @@
+/* La pantalla de carga con un mapa (pantallaCarga.js). Lo que hace falta antes de que llegue el programa está en index.html */
+#loading:not(.mapa) :is(.fotos, .lo-velo, .lo-datos, .lo-consejo), #loading.mapa .title, #loading.corta .lo-consejo { display: none; }
+#loading.hidden .fotos img { animation-play-state: paused; }
+#loading .lo-velo { position: absolute; inset: 0; background:
+    linear-gradient(0deg, rgba(6, 8, 10, .94) 0%, rgba(6, 8, 10, .82) 17%, rgba(6, 8, 10, .34) 46%, rgba(6, 8, 10, 0) 72%),
+    linear-gradient(90deg, rgba(6, 8, 10, .62) 0%, rgba(6, 8, 10, .3) 36%, rgba(6, 8, 10, 0) 62%); }
+#loading .lo-velo::after { content: ''; position: absolute; inset: 0; opacity: .05; mix-blend-mode: overlay; background-image: repeating-linear-gradient(0deg, rgba(255,255,255,.5) 0 1px, transparent 1px 3px); } /* el rayado del menú */
+
+/* todo cuelga del alto de la ventana, con el ancho de tope: los mismos huecos de 1366 × 768 a 4K */
+#loading .lo-datos { --u: min(1vh, .62vw); position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 5vw; margin-bottom: calc(4.6 * var(--u)); }
+#loading :is(h2, h3, p) { margin: 0; }
+#loading .lo-ficha { flex: 1 1 auto; min-width: 0; max-width: 64vw; }
+#loading .lo-lugar { display: flex; align-items: center; gap: 14px; font: 600 max(14px, calc(1.75 * var(--u)))/1.1 var(--bdb-font); letter-spacing: .3em; text-transform: uppercase; color: var(--bdb-accent); text-shadow: 0 1px 6px rgba(0,0,0,.7); }
+#loading .lo-lugar::before { content: ''; flex: none; width: 34px; height: 2px; background: currentColor; }
+#loading .lo-ficha h2 { margin: calc(2.9 * var(--u)) 0 calc(.6 * var(--u)) -.03em; font: 600 calc(19 * var(--u))/.78 var(--bdb-num); letter-spacing: .005em; text-transform: uppercase; color: #f7f2e7; overflow-wrap: break-word; text-wrap: balance;
+  text-shadow: 0 2px 0 rgba(0,0,0,.3), 0 10px 46px rgba(0,0,0,.55); }
+#loading .lo-ficha h2.larga { font-size: calc(14.5 * var(--u)); }
+#loading .lo-ficha p { max-width: 36em; font: 500 max(16px, calc(2.15 * var(--u)))/1.36 var(--bdb-font); letter-spacing: .01em; color: rgba(244, 239, 228, .9); text-shadow: 0 1px 4px rgba(0,0,0,.75); text-wrap: pretty; }
+#loading .lo-rasgos { display: flex; flex-wrap: wrap; gap: 7px; margin-top: calc(1.8 * var(--u)); }
+#loading .lo-rasgos span { padding: .42em .72em; border: 1px solid rgba(236, 231, 220, .3); background: rgba(8, 10, 12, .46); font: 600 max(13px, calc(1.5 * var(--u)))/1 var(--bdb-font); letter-spacing: .1em; text-transform: uppercase; color: var(--bdb-ink); }
+
+#loading .lo-modo { flex: 0 0 auto; width: max(270px, calc(39 * var(--u))); padding: calc(2 * var(--u)) calc(2.2 * var(--u)); background: linear-gradient(180deg, rgba(12, 14, 16, .7), rgba(12, 14, 16, .84)); border-top: 2px solid var(--bdb-accent); }
+#loading .lo-k { font: 600 max(12px, calc(1.45 * var(--u)))/1 var(--bdb-font); letter-spacing: .26em; text-transform: uppercase; color: var(--bdb-accent); }
+#loading .lo-modo h3 { margin: calc(1.1 * var(--u)) 0 calc(.6 * var(--u)); font: 500 max(28px, calc(4.3 * var(--u)))/.9 var(--bdb-num); letter-spacing: .02em; text-transform: uppercase; color: #f4efe4; }
+#loading .lo-modo p { font: 500 max(15px, calc(1.9 * var(--u)))/1.32 var(--bdb-font); color: rgba(236, 231, 220, .86); }
+#loading .lo-m { margin-top: calc(.9 * var(--u)); font: 600 max(13px, calc(1.5 * var(--u)))/1.2 var(--bdb-font); letter-spacing: .14em; text-transform: uppercase; color: var(--bdb-ink-2); }
+#loading .lo-bandos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: calc(1.6 * var(--u)); }
+#loading .lo-bandos div { padding-left: 10px; border-left: 3px solid var(--c); }
+#loading .lo-bandos span { display: block; font: 600 max(12px, calc(1.3 * var(--u)))/1.1 var(--bdb-font); letter-spacing: .12em; text-transform: uppercase; color: var(--bdb-ink-2); }
+#loading .lo-bandos b { display: block; margin-top: 3px; font: 500 max(20px, calc(2.6 * var(--u)))/.95 var(--bdb-num); letter-spacing: .03em; color: var(--ct); white-space: nowrap; }
+
+/* el pie mide siempre lo mismo: ni un consejo de dos líneas ni un aviso mueven lo de encima */
+#loading.mapa .lo-pie { min-height: max(100px, 11.6vh); }
+#loading .lo-dos { align-items: flex-start; }
+#loading .lo-consejo { display: flex; align-items: baseline; gap: 14px; max-width: 62em; min-height: 2.8em; font: 500 max(15px, 2vh)/1.4 var(--bdb-font); color: var(--bdb-ink); }
+#loading .lo-consejo > b { flex: none; font: 600 max(12px, 1.5vh)/1 var(--bdb-font); letter-spacing: .24em; text-transform: uppercase; color: var(--bdb-accent); }
+#loading .lo-consejo > span { --gl: 1.5em; }
+#loading .lo-consejo kbd { display: inline-block; margin: 0 .1em; padding: .18em .45em; border: 1px solid rgba(236, 231, 220, .45); border-bottom-width: 2px; background: rgba(255, 255, 255, .08); font: 600 .84em/1 var(--bdb-font); letter-spacing: .06em; color: #fff; white-space: nowrap; vertical-align: .06em; }
+#loading .lo-consejo kbd.con-mando { display: inline-flex; margin: 0; padding: 0; border: 0; background: none; line-height: 0; vertical-align: -.36em; } /* el botón del mando ya lleva su dibujo */
+#loading.aviso .lo-consejo { display: none; }
+
+@media (max-width: 900px) { #loading .lo-modo { display: none; } #loading .lo-ficha { max-width: none; } }
+@media (max-height: 560px) { #loading :is(.lo-rasgos, .lo-modo p) { display: none; } }

@@ -2,7 +2,7 @@
 import numpy as np
 
 from .malla import Malla, unit
-from .paneles import JUNTA, NIVEL, Red, densifica, encoge, tesela
+from .paneles import JUNTA, Red, densifica, encoge, niv, tesela
 from .plano import dist
 
 NEGRO_UV = (-9.0, -9.0)      # marca: va al texel negro del atlas
@@ -70,7 +70,7 @@ def guias(s, vista, nivel=0):
 
 def panel(M, s, red, region, nivel, mat="paint", hunde=0.0, estilo=None, uv=None, espejo=False):
     """Malla una región con sus bordes. estilo(vecino) -> dict(mete=m, canto=m, fondo=m) o None (borde soldado)."""
-    nv = NIVEL[nivel]
+    nv = niv(s, nivel)
     forma, vista = s, red.v
     lazos = red.lazos.get(region)
     if not lazos:
@@ -139,7 +139,7 @@ def por_defecto(vecino, nv):
 
 def cintas(M, s, red, nivel):
     """Fondo negro de las juntas."""
-    nv = NIVEL[nivel]
+    nv = niv(s, nivel)
     if not nv["cinta"]:
         return
     for r in red.propias:

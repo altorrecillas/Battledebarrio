@@ -40,7 +40,7 @@ let _ficha = null;
 /** Ficha de los atlas (impostores.json) o null si no están publicados. `?impostores=0` los apaga. */
 export async function fichaImpostores(engine) {
   if (/[?&]impostores=0\b/.test(globalThis.location?.search || '')) return null;
-  _ficha ??= engine.assets.json(DIR + 'impostores.json' + EDICION).catch((e) => { console.warn('[impostores] sin atlas', e.message); return null; });
+  _ficha ??= engine.assets.json(DIR + 'impostores.json' + EDICION).catch((e) => { console.warn('[impostores] sin atlas', e.message); if (e.corte) _ficha = null; return null; });
   return _ficha;
 }
 

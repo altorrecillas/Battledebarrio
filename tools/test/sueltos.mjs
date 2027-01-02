@@ -33,6 +33,8 @@ export const DT = 1 / 60;
 const TERRAZA = {
   albanchez: { suelo: [-59.95, 15.25, 74.9], rutas: [[[-56.6, 15.25, 73.9], [-63.2, 15.25, 75.35]], [[-63.2, 15.25, 75.35], [-56.6, 15.25, 73.9]], [[-59.5, 15.25, 72.4], [-60.2, 15.25, 77.2]]] },
   calle_del_sol: { suelo: [-14.8, 0, 2.3], rutas: [[[-17.8, 0, 0.6], [-11.8, 0, 4]], [[-11.8, 0, 4], [-17.8, 0, 0.6]], [[-18.5, 0, 2.3], [-11, 0, 2.3]]] },
+  mp_calas: { suelo: [57.5, 1.83, 166], rutas: [[[60.9, 1.51, 166], [54.1, 1.86, 166]], [[59.19, 1.66, 168.95], [55.81, 1.89, 163.05]], [[55.78, 1.85, 168.93], [59.22, 1.68, 163.07]]] }, // la arena, junto a las mesas del chiringuito
+  mp_jaen: { suelo: [1, 25.74, -28], rutas: [[[4.4, 25.74, -28], [-2.4, 25.74, -28]], [[4.29, 25.74, -27.13], [-2.29, 25.74, -28.87]], [[1, 25.74, -24.6], [1, 25.74, -31.4]]] },
 };
 function terraza(S, C) {
   const f = S.fisica, q = S.lugares.map((p, i) => i).filter((i) => S.fichas[i].son === 'aluminio');
@@ -107,7 +109,7 @@ async function prueba(id) {
   // ---------------- al tocarlos sin empujar, cada uno se queda donde está
   let saltan = [], peor = 0;
   for (let i = 0; i < f.n; i++) {
-    if (f.clavado[i] || !f.fo[i]) continue;
+    if (f.clavado[i] || f.hincado[i] || !f.fo[i]) continue;
     f.despierta(i);
     const x = f.P[i * 3], y = f.P[i * 3 + 1], z = f.P[i * 3 + 2];
     let vmax = 0;
@@ -151,7 +153,7 @@ async function prueba(id) {
     }
     S.recoge();
   }
-  ok(rotas === macetas && (macetas > 50 || !TERRAZA[id]), `${rotas} de ${macetas} se rompen con sus tiros`);
+  ok(rotas === macetas && (macetas > (id.startsWith('mp_') ? 20 : 50) || !TERRAZA[id]), `${rotas} de ${macetas} se rompen con sus tiros`);
   ok(!enElAire.length, `los trozos acaban apoyados${enElAire.length ? `: ${enElAire.length}\n        ${enElAire.slice(0, 30).join('\n        ')}` : ''}`);
   ok(lejos.length < 3, `y a menos de 4 m (más, si caen de alto)${lejos.length ? `: ${lejos.slice(0, 8).join(' · ')}` : ''}; lo que más tarda, ${tardan.toFixed(1)} s; ${(desde.reduce((a, b) => a + b, 0) / (desde.length || 1)).toFixed(3)} ms por fotograma, el peor ${msPeor.toFixed(2)}`);
 
@@ -195,6 +197,22 @@ async function prueba(id) {
     for (let k = 0; k < 240 && f.nd; k++) S.update(DT);
     const s = [0, 1.6, 3.1, 4.7].map((a) => anda(suelo, [suelo[0] + Math.cos(a) * 3, suelo[1], suelo[2] + Math.sin(a) * 3], 4.6, C, S));
     ok(s.every((x) => x.t < 9 && x.max < suelo[1] + 0.4), `cercado por ${Math.min(8, cual.length)} ${que}: sale en ${s.map((x) => x.t.toFixed(1)).join(', ')} s sin subirse a nada (${Math.max(...s.map((x) => x.max - suelo[1])).toFixed(2)} m)`);
+  }
+  // ---------------- lo clavado en la arena: nadie lo tira al pasar, y una bala o una granada sí
+  const firmes = L.map((p, i) => i).filter((i) => f.hincado[i] && !f.clavado[i]);
+  if (firmes.length) {
+    S.recoge(); M.paso(0.3);
+    let movidas = 0, trabados = 0, enPie = 0; const p0 = f.P.slice();
+    for (const i of firmes) for (const [dx, lado] of [[2, 0], [-2, 0.15], [1.4, 0.3], [-1.4, -0.45]]) { // de frente contra el palo y rozándolo
+      const [x, y, z] = L[i].pos, suelo = (px, pz) => C.rayoMapa(O.set(px, y + 1.2, pz), D.set(0, -1, 0), 4, true)?.point.y ?? y;
+      const de = [x + lado, suelo(x + lado, z + dx), z + dx], a = [x + lado, 0, z - dx], n = anda(de, a, 6.2, C, S);
+      if (lado && n.t > 13 && anda(de, a, 6.2, N.collision).t < 13) trabados++;
+    }
+    for (const i of firmes) if (f.E[i] !== 0 || Math.hypot(f.P[i * 3] - p0[i * 3], f.P[i * 3 + 1] - p0[i * 3 + 1], f.P[i * 3 + 2] - p0[i * 3 + 2]) > 1e-9) movidas++;
+    ok(!movidas && !trabados, `${firmes.length} clavados en la arena: corriendo contra el palo no se mueve ninguno (${movidas}) y quien lo roza pasa (${trabados} trabados)`);
+    for (const i of firmes) { S.recoge(); S._da(i, O.set(f.P[i * 3], f.P[i * 3 + 1], f.P[i * 3 + 2]).clone(), D.set(1, 0, 0).clone(), 2.9); M.corre(20); if (f.R[i * 9 + 4] > 0.85 || f.E[i] !== 2) enPie++; }
+    for (const i of firmes) { S.recoge(); M.paso(0.3); M.combat.explode(O.set(L[i].pos[0] + 1.5, L[i].pos[1] + 0.2, L[i].pos[2]).clone(), { radius: 7.5 }); M.corre(20); if (f.R[i * 9 + 4] > 0.85 || f.E[i] !== 2) enPie++; }
+    ok(!enPie, `y con una bala de pistola o una granada caen, y se quedan quietos (${enPie} que no)`);
   }
   // ---------------- lo que contaría un servidor
   S.recoge(); M.combat.explode(G, { radius: 7.5 }); M.corre(15);

@@ -80,6 +80,7 @@ export class FoliageLightingModel extends THREE.PhysicalLightingModel {
     const N = normalView;
     const L = lightDirection;
     const V = positionViewDirection;
+    if (this.fp.solHoja) lightColor = lightColor.mul(this.fp.solHoja);
     const ndl = N.dot(L);
     const leafK = this.fp.leafK ?? float(1);
     const w = float(this.fp.wrap).mul(leafK);
@@ -153,7 +154,8 @@ export class FoliageMaterial extends LevelMaterial {
  * Un único grafo de nodos para todas las especies (mismos programas de shader); las texturas del atlas se
  * comparten entre GLBs de la misma especie.
  */
-export function createFoliage(engine) {
+/** sinAO = [luz ambiente, sol de lejos, desde, hasta (m)]: lo que les queda a las hojas en las calidades sin oclusión en pantalla (ficha del mapa, look.hojasSinAO); sin él, como siempre. */
+export function createFoliage(engine, { sinAO = null } = {}) {
   const uTime = comun(0);
   const uTimePrev = comun(0);
   const uFrame = comun(0);
@@ -165,6 +167,7 @@ export function createFoliage(engine) {
   const uLeafNat = comun(1); // verde natural (ver colorNode; 0 = el de la textura; A/B)
   const uFino = comun(0); // sesgo de mipmap de las hojas con TRAA (lo limpia él): de media distancia se siguen viendo hojas
   const uLeafSun = comun(0.75); // cuánto se apaga el brillo del sol en las hojas mirando hacia él (0 = nada; A/B)
+  const uSinAO = sinAO && comun(1), uSinSol = sinAO && comun(1); // oclusión fija de la copa donde no hay AO en pantalla
   const uLeafBack = comun(1); // luz de rebote transmitida por la hoja (0 = sin; A/B)
   const uWindDir = comun(new THREE.Vector2(0.8, 0.6).normalize());
   const uStrength = comun(1);
@@ -259,8 +262,11 @@ export function createFoliage(engine) {
     });
     m.name = src.name + (solid ? '+' + solid.name : '');
     m.envDiffuseNode = envDiffuse;
+    // de cerca las hojas se dan sombra unas a otras; donde acaban las sombras de verdad (en Baja, pronto), la copa entera se quedaba al sol, pálida
+    if (sinAO) m.foliageParams.solHoja = mix(float(1), uSinSol, smoothstep(float(sinAO[2] ?? 18), float(sinAO[3] ?? 40), length(positionView)).mul(leafK));
     // luz de rebote que atraviesa la hoja (LightGrid): el mismo reparto que el sol transmitido de direct()
     m.leafBack = vec3(...sp.trans).mul(sp.transK * 0.6).mul(leafK).mul(uLeafBack);
+    if (sinAO) m.leafBack = m.leafBack.mul(uSinAO);
     m.side = THREE.DoubleSide;
     m.alphaTest = 0.5; // pase de sombras (y referencia del umbral)
 
@@ -332,6 +338,7 @@ export function createFoliage(engine) {
     // de lo roto se ve lo que antes tapaban el tiesto y la planta, que en la textura viene casi negro
     const aoSolid = solid?.aoMap ? (posicion && posicion !== vientoMovil ? sorm.r.max(0.85) : sorm.r) : float(1);
     m.aoNode = mix(aoLeaf, aoSolid, sf).mul(veg.y.sub(sf.mul(2)));
+    if (sinAO) m.aoNode = m.aoNode.mul(mix(uSinAO, float(1), sf));
     m.metalnessNode = float(0);
     m.positionNode = posicion ?? windPosition;
     m.userData.foliage = species;
@@ -429,6 +436,7 @@ export function createFoliage(engine) {
     frame = (frame + 1) % 64;
     uDither.value = engine?.pipeline?.preset?.traa ? 1 : 0;
     uFino.value = uDither.value * FINO;
+    if (sinAO) { const p = engine?.pipeline?.preset, falta = !!p && !p.ao && !p.ssgi; uSinAO.value = falta ? sinAO[0] : 1; uSinSol.value = falta ? sinAO[1] : 1; }
     uFrame.value = uDither.value ? frame : 0; // sin TRAA nadie promedia el tramado: quieto, o parpadea
   }
 
